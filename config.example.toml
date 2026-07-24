@@ -16,6 +16,13 @@
 # persisten los datos normalizados y el histórico de consultas.
 path = ".investmentops_cache/"
 
+[watchlist]
+# Watchlist local (Fase 8, ver
+# investmentops/data_layer/WATCHLIST_MODEL.md): lista de tickers de
+# interés del usuario, sin datos de portafolio. Un único archivo JSON
+# compartido (no uno por ticker como [cache]).
+path = "watchlist.json"
+
 # --- Proveedores de datos (investmentops.data_providers) ------------------
 # Una sección por proveedor. El nombre de la subsección (ej. "fundamentals")
 # es el identificador que el proveedor usa en código.

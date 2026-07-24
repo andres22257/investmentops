@@ -26,6 +26,11 @@ config.local.*
 # Caché de datos local de la aplicación (ver ARCHITECTURE.md > Data Layer)
 .investmentops_cache/
 
+# Watchlist local (Fase 8, ver
+# investmentops/data_layer/WATCHLIST_MODEL.md): lista de tickers de
+# interés del usuario, nunca se versiona.
+watchlist.json
+
 # Editores / SO
 .vscode/
 .idea/

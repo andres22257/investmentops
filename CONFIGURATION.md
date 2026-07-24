@@ -53,7 +53,6 @@ Bootstrap esperado para un usuario nuevo del proyecto:
 cp config.example.toml config.local.toml
 # luego editar config.local.toml y completar las API keys reales
 ```
-
 ## Estructura del archivo
 
 El archivo se organiza en las siguientes secciones, alineadas con lo que
@@ -62,6 +61,12 @@ exige `ARCHITECTURE.md`:
 - **`[cache]`** — ruta local donde la capa de normalización y
   almacenamiento (`investmentops.data_layer`) persiste los datos
   normalizados y el histórico de consultas.
+- **`[watchlist]`** — ruta local del archivo único que persiste la
+  watchlist (Fase 8, ver `investmentops/data_layer/WATCHLIST_MODEL.md`):
+  una lista simple de tickers de interés del usuario, sin ningún dato de
+  portafolio (posiciones, montos, rendimientos). A diferencia de
+  `[cache]` (un archivo por ticker), la watchlist es un único archivo
+  compartido (`watchlist.json` por defecto).
 - **`[data_providers.<nombre>]`** — una sección por proveedor de datos
   configurado (ej. `[data_providers.fundamentals]` para el proveedor de
   datos financieros fundamentales de la Fase 1, `[data_providers.news]`
