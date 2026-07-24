@@ -2,13 +2,14 @@
 
 Responsabilidad (ver ARCHITECTURE.md, componente 1):
 - Parsear comandos y argumentos del usuario (ej. investigar una empresa por
-  ticker, elegir formato de salida, comparar dos o más empresas).
+  ticker, elegir formato de salida, comparar dos o más empresas, listar
+  investigaciones anteriores).
 - Validar argumentos básicos (ticker, formato, rango de fechas).
 - Invocar al orquestador (investmentops.core) y mostrar progreso/errores.
 - No contiene lógica financiera ni de formateo de reportes; todo eso se
   delega a las capas correspondientes.
 
-Cubre siete tareas:
+Cubre ocho tareas:
 
 Fase 1, "CLI" (TASKS.md):
 - "Implementar el parseo del argumento ticker." (`build_parser`,
@@ -32,20 +33,35 @@ Fase 5, "Orquestador y CLI" (TASKS.md):
   de tickers)." — nuevo subcomando `compare`, sobre la sintaxis ya fijada
   en `investmentops/cli/COMPARE_CLI.md`.
 - "Conectar el comando CLI de comparación con esa función del
-  orquestador." (esta tarea) — `dispatch` ahora reconoce
-  `args.command == "compare"`, invocando
-  `investmentops.core.orchestrator.compare(args.tickers, config=config,
-  provider=provider)` y devolviendo el `ComparisonResult` obtenido, sin
-  modificar el comportamiento ya existente para `"investigate"`.
+  orquestador." — `dispatch` reconoce `args.command == "compare"`,
+  invocando `investmentops.core.orchestrator.compare(args.tickers,
+  config=config, provider=provider)` y devolviendo el `ComparisonResult`
+  obtenido, sin modificar el comportamiento ya existente para
+  `"investigate"`.
 
-```
+Fase 7, "CLI" (TASKS.md):
+- "Definir la sintaxis del nuevo comando para listar investigaciones
+  anteriores." — decisión ya documentada en
+  `investmentops/cli/HISTORY_CLI.md`: nuevo subcomando `history`, sin
+  argumentos ni flags.
+- "Implementar el comando de listado (empresa, fecha de la última
+  investigación)." (esta tarea) — `build_parser` agrega el tercer
+  subparser, `history`, sin ningún argumento; `dispatch` reconoce
+  `args.command == "history"`, invocando
+  `investmentops.data_layer.history.list_research_history(config=config)`
+  (ya implementada en Fase 7, "Capa de datos") y devolviendo la lista de
+  `ResearchHistoryEntry` obtenida tal cual, sin transformarla. Se agrega
+  `format_research_history`, que traduce esa lista a texto simple para
+  consola (ticker + fecha de la última investigación + tipos de datos
+  disponibles), indicando explícitamente si no hay ninguna investigación
+  previa guardada, mismo criterio ya usado por `format_research_result`
+  para "No se completó ningún análisis.".
 python -m investmentops investigate TICKER
 python -m investmentops investigate TICKER --format markdown
 python -m investmentops investigate TICKER --format html
 python -m investmentops investigate TICKER --format both
 python -m investmentops compare TICKER1 TICKER2 [TICKER3 ...]
-
-```
+python -m investmentops history  
 ## Parseo (`build_parser`/`parse_args`)
 
 Construye el `ArgumentParser` (con `add_subparsers`, tal como fija
@@ -77,6 +93,11 @@ devuelve el resultado ya parseado.
   adicionales todavía (ej. `--format`): su necesidad se decidirá, si
   aplica, en la sección "Reportes" de esta misma fase (ver
   `COMPARE_CLI.md`, "Sin flags adicionales en esta tarea").
+- **`history`** (esta tarea, ver `investmentops/cli/HISTORY_CLI.md`) es
+  un tercer subcomando, sin ningún argumento posicional ni flag: listar
+  el histórico no necesita identificar ninguna empresa concreta, ya que
+  `list_research_history` recorre todo el directorio de caché por su
+  cuenta.
 
 ## Validación básica (`_validate_ticker`)
 
@@ -85,8 +106,7 @@ nativo que ya usa `argparse` para exigir que un argumento posicional esté
 *presente*: si `_validate_ticker` levanta `argparse.ArgumentTypeError`,
 `argparse` lo traduce automáticamente a un mensaje de error en `stderr` y
 un `SystemExit`, igual comportamiento que ya tienen los demás errores de
-parseo de esta CLI (ticker ausente, subcomando ausente/desconocido,
-formato desconocido). Se reutiliza sin cambios como `type=` de cada
+parseo de esta CLI. Se reutiliza sin cambios como `type=` de cada
 elemento de `tickers` en `compare` (`nargs="+"` aplica `type=` a cada
 valor individual antes de agruparlos en la lista).
 
@@ -113,37 +133,51 @@ el mínimo se cumple, simplemente asigna la lista al namespace
 (`setattr(namespace, self.dest, values)`), comportamiento equivalente al
 de `argparse._StoreAction` por defecto.
 
-## Conexión de `compare` con el orquestador (`dispatch`, esta tarea)
+## Conexión de `compare` con el orquestador (`dispatch`)
 
-`dispatch` ahora reconoce `args.command == "compare"`: invoca
+`dispatch` reconoce `args.command == "compare"`: invoca
 `investmentops.core.orchestrator.compare(args.tickers, config=config,
-provider=provider)` (ya implementada en la tarea anterior de esta misma
-sección) y devuelve el `ComparisonResult` obtenido tal cual, sin
-transformarlo. Sigue exactamente el mismo criterio ya usado para
-`"investigate"`: `provider`/`config` son los mismos parámetros ya
-aceptados por `dispatch`, propagados sin cambios; no se agrega un
-parámetro `news_provider` a `dispatch` en esta tarea, porque la rama de
-`"investigate"` tampoco lo propaga hoy — mantener ambas ramas
-consistentes entre sí es preferible a introducir una asimetría nueva sin
-necesidad concreta. `compare` internamente ya usa `news_provider=None`
-por defecto para cada `investigate(...)` que ejecuta (ver
-`investmentops/core/orchestrator.py`), igual que la propia rama de
-`"investigate"` de `dispatch`.
+provider=provider)` (ya implementada) y devuelve el `ComparisonResult`
+obtenido tal cual, sin transformarlo. Sigue exactamente el mismo criterio
+ya usado para `"investigate"`: `provider`/`config` son los mismos
+parámetros ya aceptados por `dispatch`, propagados sin cambios.
 
-Esta tarea no toca `format_research_result`: formatear un
-`ComparisonResult` para consola (en vez de un `ResearchResult` a secas)
-es explícitamente parte de "Reportes" en esta misma fase, no de esta
-tarea de conexión.
+## Conexión de `history` con la capa de datos (`dispatch`, esta tarea)
 
-## Fuera de alcance de esta tarea (aún, ver TASKS.md, "Orquestador y CLI")
+`dispatch` ahora también reconoce `args.command == "history"`: invoca
+`investmentops.data_layer.history.list_research_history(config=config)`
+(ya implementada en Fase 7, "Capa de datos") y devuelve la lista de
+`ResearchHistoryEntry` obtenida tal cual, sin transformarla ni ordenarla
+de nuevo (`list_research_history` ya devuelve las entradas ordenadas
+alfabéticamente por ticker). No recibe ni usa `provider`: listar el
+histórico no consulta ningún proveedor de datos externo, solo lee lo ya
+persistido en la caché local.
 
-- La impresión en consola del resultado comparativo y el manejo de
-  errores específicos de `compare`: no desglosadas todavía como tareas
-  explícitas en `TASKS.md` para esta sección.
+## Formateo en consola del histórico (`format_research_history`, esta tarea)
+
+Mismo criterio ya usado por `format_research_result`: una función pura
+que traduce el resultado ya obtenido (aquí, `list[ResearchHistoryEntry]`)
+a texto plano para consola, sin imprimir nada por sí misma. Por cada
+entrada, muestra el ticker, la fecha de la última investigación
+(`last_updated`, ISO 8601) y los tipos de datos disponibles
+(`available_data`, ya como etiquetas legibles). Si la lista está vacía,
+indica explícitamente que no hay ninguna investigación previa guardada,
+en vez de imprimir una salida vacía sin explicación (mismo criterio ya
+usado por `format_research_result` para "No se completó ningún
+análisis.").
+
+## Fuera de alcance de esta tarea (aún, ver TASKS.md, "CLI")
+
+- La sintaxis y la implementación del comando de **detalle** de una
+  investigación específica (`get_research_detail`): tareas separadas y
+  posteriores de esta misma sección.
+- La impresión en consola del resultado comparativo (`ComparisonResult`)
+  y el manejo de errores específicos de `compare`: no desglosadas
+  todavía como tareas explícitas en `TASKS.md` para esa sección.
 - Cualquier sección de reporte de comparación (Markdown/HTML): tareas
-  separadas y posteriores en la sección "Reportes" de esta misma fase.
-- Los subcomandos de fases posteriores (listar investigaciones,
-  watchlist, ver `ROADMAP.md`, Fases 7 y 8): no se anticipan aquí.
+  separadas y posteriores en la sección "Reportes" de la Fase 5.
+- Los subcomandos de fases posteriores (watchlist, ver `ROADMAP.md`,
+  Fase 8): no se anticipan aquí.
 """
 
 from __future__ import annotations
@@ -159,6 +193,7 @@ from investmentops.core.orchestrator import (
     investigate_and_generate_reports,
 )
 from investmentops.core.research_result import ResearchResult
+from investmentops.data_layer.history import ResearchHistoryEntry, list_research_history
 from investmentops.data_providers.contracts import DataProvider
 
 #: Nombre del programa mostrado en la ayuda de la CLI (`--help`), consistente
@@ -261,7 +296,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     Implementa la estructura de subcomandos (`argparse` con
     `add_subparsers`) ya decidida en `investmentops/cli/CLI.md`. Expone
-    dos subcomandos:
+    tres subcomandos:
 
     - `investigate`: un argumento posicional obligatorio `ticker`
       (validado mediante `_validate_ticker`: no vacío, no solo espacios)
@@ -272,11 +307,13 @@ def build_parser() -> argparse.ArgumentParser:
       elemento validado con `_validate_ticker`), con un mínimo de dos
       elementos exigido por `_MinimumTwoTickersAction`. Sin flags
       adicionales todavía.
+    - `history` (ver `investmentops/cli/HISTORY_CLI.md`): sin ningún
+      argumento posicional ni flag. Lista todas las investigaciones
+      previas guardadas en caché/histórico.
 
-    Subcomandos futuros (listar investigaciones, watchlist) se añadirán
-    aquí como subparsers adicionales, sin modificar los existentes,
-    cuando les corresponda su propia tarea (ver `CLI.md`, "Decisión:
-    subcomandos").
+    Subcomandos futuros (watchlist) se añadirán aquí como subparsers
+    adicionales, sin modificar los existentes, cuando les corresponda su
+    propia tarea (ver `CLI.md`, "Decisión: subcomandos").
 
     Returns
     -------
@@ -329,6 +366,11 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
 
+    subparsers.add_parser(
+        "history",
+        help="Lista las investigaciones previas guardadas en caché/histórico.",
+    )
+
     return parser
 
 
@@ -353,7 +395,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         si no se indicó `--format`). Para el subcomando `compare`, expone
         `command == "compare"` y `tickers` (la lista de valores tal cual
         se recibieron, cada uno ya validado individualmente, sin
-        normalizar; ya garantizada con al menos dos elementos).
+        normalizar; ya garantizada con al menos dos elementos). Para el
+        subcomando `history`, expone únicamente `command == "history"`
+        (sin ningún otro atributo adicional).
 
     Raises
     ------
@@ -378,25 +422,33 @@ def dispatch(
     config: dict[str, Any] | None = None,
     provider: DataProvider | None = None,
     output_dir: str | Path | None = None,
-) -> ResearchResult | tuple[ResearchResult, list[Path]] | ComparisonResult:
-    """Conecta el comando ya parseado con el orquestador.
+) -> (
+    ResearchResult
+    | tuple[ResearchResult, list[Path]]
+    | ComparisonResult
+    | list[ResearchHistoryEntry]
+):
+    """Conecta el comando ya parseado con el orquestador/capa de datos.
 
     Traduce el `argparse.Namespace` producido por `parse_args` en una
-    llamada real al orquestador (`investmentops.core.orchestrator`).
+    llamada real al orquestador (`investmentops.core.orchestrator`) o,
+    para `history`, a la capa de datos
+    (`investmentops.data_layer.history`).
 
     - **`"investigate"`**: sin `--format`, invoca
       `investigate(args.ticker, config=config, provider=provider)` y
       devuelve el `ResearchResult` obtenido. Con `--format`, invoca en
       su lugar `investigate_and_generate_reports(...)`, devolviendo
       `tuple[ResearchResult, list[Path]]`.
-    - **`"compare"`** (esta tarea): invoca
+    - **`"compare"`**: invoca
       `investmentops.core.orchestrator.compare(args.tickers,
       config=config, provider=provider)` y devuelve el `ComparisonResult`
-      obtenido tal cual, sin transformarlo. Mismo criterio ya usado por
-      `"investigate"`: no se propaga ningún `news_provider` desde
-      `dispatch` (la rama de `"investigate"` tampoco lo hace hoy);
-      `compare` ya usa `news_provider=None` por defecto internamente
-      para cada `investigate(...)` que ejecuta.
+      obtenido tal cual.
+    - **`"history"`** (esta tarea): invoca
+      `investmentops.data_layer.history.list_research_history(config=config)`
+      y devuelve la lista de `ResearchHistoryEntry` obtenida tal cual,
+      sin transformarla. No usa `provider`: listar el histórico no
+      consulta ningún proveedor de datos externo.
 
     Parameters
     ----------
@@ -406,25 +458,31 @@ def dispatch(
     config:
         Configuración ya cargada, propagada tal cual a
         `investigate(...)`/`investigate_and_generate_reports(...)`/
-        `compare(...)`.
+        `compare(...)`/`list_research_history(...)`.
     provider:
         Proveedor de datos ya construido, propagado tal cual al
-        orquestador.
+        orquestador (`"investigate"`/`"compare"`). No se usa para
+        `"history"`.
     output_dir:
         Ruta al directorio donde guardar los reportes generados, si
         `args.format` no es `None` (solo aplica a `"investigate"`).
 
     Returns
     -------
-    ResearchResult | tuple[ResearchResult, list[Path]] | ComparisonResult
+    ResearchResult | tuple[ResearchResult, list[Path]] | ComparisonResult | list[ResearchHistoryEntry]
         Ver el detalle por comando arriba.
 
     Raises
     ------
     ValueError
-        Si `args.command` no es `"investigate"` ni `"compare"`.
+        Si `args.command` no es `"investigate"`, `"compare"` ni
+        `"history"`.
     ReportError, ConfigError
-        Ver `investmentops.core.orchestrator.generate_reports`.
+        Ver `investmentops.core.orchestrator.generate_reports` (para
+        `"investigate"` con `--format`) y
+        `investmentops.data_layer.history.list_research_history` (para
+        `"history"`, `ConfigError` si no se puede cargar
+        `config.local.toml`).
     """
     if args.command == "investigate":
         requested_format = getattr(args, "format", None)
@@ -443,6 +501,9 @@ def dispatch(
     if args.command == "compare":
         return compare(args.tickers, config=config, provider=provider)
 
+    if args.command == "history":
+        return list_research_history(config=config)
+
     raise ValueError(f"Comando desconocido: {args.command!r}")
 
 
@@ -453,10 +514,9 @@ def format_research_result(result: ResearchResult) -> str:
     (texto simple, sin formato de reporte todavía)" (TASKS.md, Fase 1,
     "CLI"). Espera un `ResearchResult`, no la tupla que `dispatch` puede
     devolver cuando `args.format` no es `None`, ni el `ComparisonResult`
-    que `dispatch` devuelve para `"compare"` (ver docstring de
-    `dispatch`; la impresión en consola de un resultado comparativo es
-    alcance de una tarea separada, todavía pendiente en TASKS.md,
-    "Reportes").
+    que `dispatch` devuelve para `"compare"`, ni la lista de
+    `ResearchHistoryEntry` que devuelve para `"history"` (ver docstring
+    de `dispatch`).
 
     Esta función solo produce el texto: no imprime nada por sí misma
     (`print(format_research_result(result))` es responsabilidad de quien
@@ -515,5 +575,51 @@ def format_research_result(result: ResearchResult) -> str:
                 f"  - [{failure.stage}] {failure.identifier}: {failure.reason}"
             )
         lines.append("")
+
+    return "\n".join(lines).rstrip("\n")
+
+
+def format_research_history(entries: Sequence[ResearchHistoryEntry]) -> str:
+    """Formatea una lista de `ResearchHistoryEntry` como texto simple para consola.
+
+    Cubre la tarea "Implementar el comando de listado (empresa, fecha de
+    la última investigación)" (TASKS.md, Fase 7, "CLI"), sobre la
+    expectativa mínima de salida ya fijada en
+    `investmentops/cli/HISTORY_CLI.md`: mostrar, por cada entrada, al
+    menos `ticker` y `last_updated`. Se agrega también `available_data`
+    (ya como etiquetas legibles, ver
+    `investmentops.data_layer.history.ResearchHistoryEntry`), sin costo
+    adicional de diseño y coherente con lo que ya expone el modelo.
+
+    Esta función solo produce el texto: no imprime nada por sí misma,
+    mismo criterio ya usado por `format_research_result`.
+
+    Parameters
+    ----------
+    entries:
+        La lista de `ResearchHistoryEntry` a formatear (típicamente la
+        salida de `investmentops.data_layer.history.list_research_history`),
+        en el orden recibido (ya alfabético por ticker, ver esa función).
+
+    Returns
+    -------
+    str
+        Texto plano, multilínea, listo para imprimirse en consola. Nunca
+        está vacío: si `entries` está vacía, lo indica explícitamente en
+        vez de devolver una cadena vacía sin contexto (mismo criterio ya
+        usado por `format_research_result` para "No se completó ningún
+        análisis.").
+    """
+    if not entries:
+        return "No hay investigaciones previas guardadas."
+
+    lines: list[str] = []
+    for entry in entries:
+        lines.append(
+            f"{entry.ticker} — última investigación: "
+            f"{entry.last_updated.isoformat()}"
+        )
+        if entry.available_data:
+            lines.append(f"  Datos disponibles: {', '.join(entry.available_data)}")
 
     return "\n".join(lines).rstrip("\n")

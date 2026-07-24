@@ -197,3 +197,40 @@ def test_main_does_not_print_reports_section_when_dispatch_returns_plain_result(
     captured = capsys.readouterr()
     assert exit_code == 0
     assert "Reportes generados:" not in captured.out
+# --- Comando `history` --------------------------------------------------------
+
+
+def test_main_prints_history_when_dispatch_returns_list(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from datetime import datetime, timezone
+
+    from investmentops.data_layer import ResearchHistoryEntry
+
+    entries = [
+        ResearchHistoryEntry(
+            ticker="AAPL",
+            last_updated=datetime.now(timezone.utc),
+            available_data=["datos fundamentales"],
+        )
+    ]
+    monkeypatch.setattr(main_module, "dispatch", lambda args, **kwargs: entries)
+
+    exit_code = main_module.main(["history"])
+
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert "AAPL" in captured.out
+    assert "Reportes generados:" not in captured.out
+
+
+def test_main_prints_no_history_message_when_dispatch_returns_empty_list(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(main_module, "dispatch", lambda args, **kwargs: [])
+
+    exit_code = main_module.main(["history"])
+
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert "No hay investigaciones previas guardadas." in captured.out
