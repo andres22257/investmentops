@@ -1,15 +1,16 @@
+# investmentops/cli/__init__.py
 """Capa CLI (punto de entrada).
 
 Responsabilidad (ver ARCHITECTURE.md, componente 1):
 - Parsear comandos y argumentos del usuario (ej. investigar una empresa por
   ticker, elegir formato de salida, comparar dos o más empresas, listar
-  investigaciones anteriores).
+  investigaciones anteriores, ver el detalle de una investigación previa).
 - Validar argumentos básicos (ticker, formato, rango de fechas).
 - Invocar al orquestador (investmentops.core) y mostrar progreso/errores.
 - No contiene lógica financiera ni de formateo de reportes; todo eso se
   delega a las capas correspondientes.
 
-Cubre ocho tareas:
+Cubre nueve tareas:
 
 Fase 1, "CLI" (TASKS.md):
 - "Implementar el parseo del argumento ticker." (`build_parser`,
@@ -45,8 +46,8 @@ Fase 7, "CLI" (TASKS.md):
   `investmentops/cli/HISTORY_CLI.md`: nuevo subcomando `history`, sin
   argumentos ni flags.
 - "Implementar el comando de listado (empresa, fecha de la última
-  investigación)." (esta tarea) — `build_parser` agrega el tercer
-  subparser, `history`, sin ningún argumento; `dispatch` reconoce
+  investigación)." — `build_parser` agrega el tercer subparser,
+  `history`, sin ningún argumento; `dispatch` reconoce
   `args.command == "history"`, invocando
   `investmentops.data_layer.history.list_research_history(config=config)`
   (ya implementada en Fase 7, "Capa de datos") y devolviendo la lista de
@@ -56,12 +57,33 @@ Fase 7, "CLI" (TASKS.md):
   disponibles), indicando explícitamente si no hay ninguna investigación
   previa guardada, mismo criterio ya usado por `format_research_result`
   para "No se completó ningún análisis.".
+- "Definir la sintaxis del nuevo comando para ver el detalle de una
+  investigación anterior específica." — decisión ya documentada en
+  `investmentops/cli/DETAIL_CLI.md`: nuevo subcomando `detail TICKER`.
+- "Implementar el comando de detalle, reutilizando los generadores de
+  reporte existentes si aplica." (esta tarea) — `build_parser` agrega el
+  cuarto subparser, `detail`, con un único argumento posicional `ticker`
+  (validado con `_validate_ticker`, reutilizada sin cambios); `dispatch`
+  reconoce `args.command == "detail"`, invocando
+  `investmentops.data_layer.history.get_research_detail(args.ticker,
+  config=config)` (ya implementada en Fase 7, "Capa de datos") y
+  devolviendo el `ResearchDetail | None` obtenido tal cual. Se agrega
+  `format_research_detail`, que traduce ese resultado a texto simple para
+  consola. **No reutiliza `render_markdown`/`render_html`** (ver
+  justificación en el docstring de esa función): `ResearchDetail` es una
+  forma de dato distinta de `ResearchResult` (datos normalizados de
+  entrada, sin hallazgos de IA ni `AnalysisProvenance`), por lo que
+  forzarlo a través de esos generadores exigiría inventar una procedencia
+  de IA inexistente — mismo principio de "no inventar un dato que no
+  existe" ya aplicado repetidamente en el proyecto.
+
 python -m investmentops investigate TICKER
 python -m investmentops investigate TICKER --format markdown
 python -m investmentops investigate TICKER --format html
 python -m investmentops investigate TICKER --format both
 python -m investmentops compare TICKER1 TICKER2 [TICKER3 ...]
-python -m investmentops history  
+python -m investmentops history
+python -m investmentops detail TICKER
 ## Parseo (`build_parser`/`parse_args`)
 
 Construye el `ArgumentParser` (con `add_subparsers`, tal como fija
@@ -74,7 +96,9 @@ devuelve el resultado ya parseado.
   y `investmentops.core.orchestrator.assemble_research_result`), conforme
   a `CLI.md`: "no es responsabilidad de la capa CLI". Mismo criterio
   aplicado a los tickers de `compare` (ver `COMPARE_CLI.md`, "Sin
-  normalización ni deduplicación de tickers en esta capa").
+  normalización ni deduplicación de tickers en esta capa") y al ticker de
+  `detail` (ver `DETAIL_CLI.md`: "sin normalizar a mayúsculas en esta
+  capa... esa normalización ya ocurre dentro de `get_research_detail`").
 - **`--format`** es un flag opcional del subcomando `investigate`, con
   `choices` restringidos a `"markdown"`, `"html"` y `"both"` (validados
   nativamente por `argparse`: un valor fuera de esa lista termina el
@@ -93,11 +117,18 @@ devuelve el resultado ya parseado.
   adicionales todavía (ej. `--format`): su necesidad se decidirá, si
   aplica, en la sección "Reportes" de esta misma fase (ver
   `COMPARE_CLI.md`, "Sin flags adicionales en esta tarea").
-- **`history`** (esta tarea, ver `investmentops/cli/HISTORY_CLI.md`) es
+- **`history`** (ver `investmentops/cli/HISTORY_CLI.md`) es
   un tercer subcomando, sin ningún argumento posicional ni flag: listar
   el histórico no necesita identificar ninguna empresa concreta, ya que
   `list_research_history` recorre todo el directorio de caché por su
   cuenta.
+- **`detail`** (esta tarea, ver `investmentops/cli/DETAIL_CLI.md`) es un
+  cuarto subcomando, con un único argumento posicional obligatorio
+  `ticker` (validado con `_validate_ticker`, mismo criterio ya usado por
+  `investigate`). A diferencia de `history` (que lista todas las
+  empresas), muestra el contenido completo ya cacheado para una única
+  empresa concreta. Sin flags en esta tarea (ver `DETAIL_CLI.md`, "Sin
+  flags en esta tarea").
 
 ## Validación básica (`_validate_ticker`)
 
@@ -107,8 +138,9 @@ nativo que ya usa `argparse` para exigir que un argumento posicional esté
 `argparse` lo traduce automáticamente a un mensaje de error en `stderr` y
 un `SystemExit`, igual comportamiento que ya tienen los demás errores de
 parseo de esta CLI. Se reutiliza sin cambios como `type=` de cada
-elemento de `tickers` en `compare` (`nargs="+"` aplica `type=` a cada
-valor individual antes de agruparlos en la lista).
+elemento de `tickers` en `compare` y como `type=` del argumento `ticker`
+en `detail` (`nargs="+"` aplica `type=` a cada valor individual antes de
+agruparlos en la lista, para `compare`).
 
 "Formato esperado", en el alcance de esta tarea, es deliberadamente
 mínimo: no vacío y no compuesto solo de espacios en blanco. No se aplica
@@ -142,9 +174,9 @@ obtenido tal cual, sin transformarlo. Sigue exactamente el mismo criterio
 ya usado para `"investigate"`: `provider`/`config` son los mismos
 parámetros ya aceptados por `dispatch`, propagados sin cambios.
 
-## Conexión de `history` con la capa de datos (`dispatch`, esta tarea)
+## Conexión de `history` con la capa de datos (`dispatch`)
 
-`dispatch` ahora también reconoce `args.command == "history"`: invoca
+`dispatch` reconoce `args.command == "history"`: invoca
 `investmentops.data_layer.history.list_research_history(config=config)`
 (ya implementada en Fase 7, "Capa de datos") y devuelve la lista de
 `ResearchHistoryEntry` obtenida tal cual, sin transformarla ni ordenarla
@@ -153,7 +185,7 @@ alfabéticamente por ticker). No recibe ni usa `provider`: listar el
 histórico no consulta ningún proveedor de datos externo, solo lee lo ya
 persistido en la caché local.
 
-## Formateo en consola del histórico (`format_research_history`, esta tarea)
+## Formateo en consola del histórico (`format_research_history`)
 
 Mismo criterio ya usado por `format_research_result`: una función pura
 que traduce el resultado ya obtenido (aquí, `list[ResearchHistoryEntry]`)
@@ -166,11 +198,53 @@ en vez de imprimir una salida vacía sin explicación (mismo criterio ya
 usado por `format_research_result` para "No se completó ningún
 análisis.").
 
-## Fuera de alcance de esta tarea (aún, ver TASKS.md, "CLI")
+## Conexión de `detail` con la capa de datos (`dispatch`, esta tarea)
 
-- La sintaxis y la implementación del comando de **detalle** de una
-  investigación específica (`get_research_detail`): tareas separadas y
-  posteriores de esta misma sección.
+`dispatch` ahora también reconoce `args.command == "detail"`: invoca
+`investmentops.data_layer.history.get_research_detail(args.ticker,
+config=config)` (ya implementada en Fase 7, "Capa de datos") y devuelve
+el `ResearchDetail | None` obtenido tal cual, sin transformarlo. No usa
+`provider`: consultar el detalle ya cacheado no dispara ninguna consulta
+nueva a un proveedor de datos externo (mismo criterio ya aplicado a
+`"history"`).
+
+## Formateo en consola del detalle (`format_research_detail`, esta tarea)
+
+A diferencia de `format_research_result`/`format_research_history`, esta
+función **no reutiliza los generadores de reporte existentes**
+(`render_markdown`/`render_html`, `investmentops.reports`): esos
+generadores consumen un `ResearchResult` (con `AnalysisResult` —
+hallazgos ya interpretados por IA, métricas de soporte, limitaciones,
+`AnalysisProvenance`), mientras que `get_research_detail` devuelve un
+`ResearchDetail` — los datos **normalizados de entrada** ya cacheados
+(`FinancialStatement`, `MarketData`, `FinancialStatementSeries`, lista de
+`News`, `Comparables`), sin ningún hallazgo de IA (ver
+`investmentops/data_layer/history.py`, "Limitación importante: la caché
+no guarda resultados de análisis"). Forzar `ResearchDetail` a través de
+esos generadores exigiría inventar una `AnalysisProvenance`/
+`AnalysisResult` ficticios donde no los hay — el mismo principio de "no
+inventar un dato que no existe" ya aplicado repetidamente en el proyecto
+(`FINANCIAL_HEALTH_METRICS.md`, `VALUATION_METRICS.md`,
+`NEWS_RELEVANCE.md`).
+
+En su lugar, `format_research_detail(ticker, detail)` es una función pura
+de texto plano, mismo criterio que `format_research_history`: recorre
+cada una de las cinco secciones posibles de `ResearchDetail`, mostrando
+sus campos si la sección está presente (`is not None`), y omitiendo por
+completo las secciones ausentes (nunca inventando un valor). Si
+`detail` es `None` (el ticker no tiene ningún archivo de caché
+reconocido), lo indica explícitamente en vez de imprimir una salida
+vacía sin explicación (mismo criterio ya usado por
+`format_research_history` para "No hay investigaciones previas
+guardadas.", conforme a la expectativa mínima ya anotada en
+`DETAIL_CLI.md`).
+
+## Fuera de alcance de esta tarea (ver TASKS.md, "CLI")
+
+- Cualquier flag adicional para `detail` (ej. `--format` para reutilizar
+  los generadores de reporte): descartado explícitamente en
+  `DETAIL_CLI.md` y confirmado en esta tarea — `ResearchDetail` no es la
+  forma de dato que esos generadores consumen.
 - La impresión en consola del resultado comparativo (`ComparisonResult`)
   y el manejo de errores específicos de `compare`: no desglosadas
   todavía como tareas explícitas en `TASKS.md` para esa sección.
@@ -193,7 +267,12 @@ from investmentops.core.orchestrator import (
     investigate_and_generate_reports,
 )
 from investmentops.core.research_result import ResearchResult
-from investmentops.data_layer.history import ResearchHistoryEntry, list_research_history
+from investmentops.data_layer.history import (
+    ResearchDetail,
+    ResearchHistoryEntry,
+    get_research_detail,
+    list_research_history,
+)
 from investmentops.data_providers.contracts import DataProvider
 
 #: Nombre del programa mostrado en la ayuda de la CLI (`--help`), consistente
@@ -220,18 +299,30 @@ _FORMAT_TO_REPORT_FORMATS: dict[str, tuple[str, ...]] = {
 #: menos dos empresas").
 _MIN_COMPARE_TICKERS = 2
 
+#: Etiquetas legibles de las secciones de `ResearchDetail`, en el orden en
+#: que se muestran (mismo orden en que `HISTORY_MODEL.md`/`CACHE.md` las
+#: enumeran: fundamentales, mercado, serie histórica, noticias,
+#: comparables). Usadas por `format_research_detail`.
+_DETAIL_SECTION_TITLES: dict[str, str] = {
+    "financial_statement": "Estados financieros normalizados",
+    "market_data": "Datos de mercado",
+    "financial_statement_series": "Serie histórica",
+    "news": "Noticias",
+    "comparables": "Comparables",
+}
+
 
 def _validate_ticker(value: str) -> str:
     """Valida que el ticker recibido no esté vacío ni sea solo espacios.
 
     Usada como `type=` del argumento posicional `ticker` en
-    `build_parser` (subcomando `investigate`) y de cada elemento de
-    `tickers` en el subcomando `compare`. `argparse` invoca esta función
-    con el valor crudo recibido en la línea de comandos; si levanta
-    `argparse.ArgumentTypeError`, `argparse` lo traduce automáticamente a
-    un mensaje de error en `stderr` y termina el proceso con
-    `SystemExit`, el mismo mecanismo ya usado para el resto de errores de
-    parseo de esta CLI (ver docstring del módulo).
+    `build_parser` (subcomandos `investigate` y `detail`) y de cada
+    elemento de `tickers` en el subcomando `compare`. `argparse` invoca
+    esta función con el valor crudo recibido en la línea de comandos; si
+    levanta `argparse.ArgumentTypeError`, `argparse` lo traduce
+    automáticamente a un mensaje de error en `stderr` y termina el
+    proceso con `SystemExit`, el mismo mecanismo ya usado para el resto
+    de errores de parseo de esta CLI (ver docstring del módulo).
 
     Parameters
     ----------
@@ -296,7 +387,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     Implementa la estructura de subcomandos (`argparse` con
     `add_subparsers`) ya decidida en `investmentops/cli/CLI.md`. Expone
-    tres subcomandos:
+    cuatro subcomandos:
 
     - `investigate`: un argumento posicional obligatorio `ticker`
       (validado mediante `_validate_ticker`: no vacío, no solo espacios)
@@ -310,6 +401,10 @@ def build_parser() -> argparse.ArgumentParser:
     - `history` (ver `investmentops/cli/HISTORY_CLI.md`): sin ningún
       argumento posicional ni flag. Lista todas las investigaciones
       previas guardadas en caché/histórico.
+    - `detail` (ver `investmentops/cli/DETAIL_CLI.md`, esta tarea): un
+      argumento posicional obligatorio `ticker` (mismo validador que
+      `investigate`), sin ningún flag adicional. Muestra el detalle
+      completo ya cacheado para una única empresa.
 
     Subcomandos futuros (watchlist) se añadirán aquí como subparsers
     adicionales, sin modificar los existentes, cuando les corresponda su
@@ -371,6 +466,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="Lista las investigaciones previas guardadas en caché/histórico.",
     )
 
+    detail_parser = subparsers.add_parser(
+        "detail",
+        help=(
+            "Muestra el detalle completo ya cacheado de una investigación "
+            "anterior para una empresa concreta."
+        ),
+    )
+    detail_parser.add_argument(
+        "ticker",
+        type=_validate_ticker,
+        help=(
+            "Ticker de la empresa cuyo detalle ya cacheado se desea "
+            "consultar (ej. AAPL)."
+        ),
+    )
+
     return parser
 
 
@@ -397,13 +508,15 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         se recibieron, cada uno ya validado individualmente, sin
         normalizar; ya garantizada con al menos dos elementos). Para el
         subcomando `history`, expone únicamente `command == "history"`
-        (sin ningún otro atributo adicional).
+        (sin ningún otro atributo adicional). Para el subcomando
+        `detail`, expone `command == "detail"` y `ticker` (mismo criterio
+        que `investigate`: valor tal cual se recibió, sin normalizar).
 
     Raises
     ------
     SystemExit
         Comportamiento estándar de `argparse` si falta el subcomando, si
-        falta el argumento posicional `ticker` (`investigate`) o
+        falta el argumento posicional `ticker` (`investigate`/`detail`) o
         `tickers` (`compare`), si algún ticker está vacío o es solo
         espacios (ver `_validate_ticker`), si `compare` recibe menos de
         dos tickers (ver `_MinimumTwoTickersAction`), si `--format`
@@ -427,12 +540,14 @@ def dispatch(
     | tuple[ResearchResult, list[Path]]
     | ComparisonResult
     | list[ResearchHistoryEntry]
+    | ResearchDetail
+    | None
 ):
     """Conecta el comando ya parseado con el orquestador/capa de datos.
 
     Traduce el `argparse.Namespace` producido por `parse_args` en una
     llamada real al orquestador (`investmentops.core.orchestrator`) o,
-    para `history`, a la capa de datos
+    para `history`/`detail`, a la capa de datos
     (`investmentops.data_layer.history`).
 
     - **`"investigate"`**: sin `--format`, invoca
@@ -444,11 +559,17 @@ def dispatch(
       `investmentops.core.orchestrator.compare(args.tickers,
       config=config, provider=provider)` y devuelve el `ComparisonResult`
       obtenido tal cual.
-    - **`"history"`** (esta tarea): invoca
+    - **`"history"`**: invoca
       `investmentops.data_layer.history.list_research_history(config=config)`
       y devuelve la lista de `ResearchHistoryEntry` obtenida tal cual,
       sin transformarla. No usa `provider`: listar el histórico no
       consulta ningún proveedor de datos externo.
+    - **`"detail"`** (esta tarea): invoca
+      `investmentops.data_layer.history.get_research_detail(args.ticker,
+      config=config)` y devuelve el `ResearchDetail | None` obtenido tal
+      cual. No usa `provider`: consultar el detalle ya cacheado no
+      dispara ninguna consulta a un proveedor de datos externo (mismo
+      criterio ya aplicado a `"history"`).
 
     Parameters
     ----------
@@ -458,31 +579,36 @@ def dispatch(
     config:
         Configuración ya cargada, propagada tal cual a
         `investigate(...)`/`investigate_and_generate_reports(...)`/
-        `compare(...)`/`list_research_history(...)`.
+        `compare(...)`/`list_research_history(...)`/
+        `get_research_detail(...)`.
     provider:
         Proveedor de datos ya construido, propagado tal cual al
         orquestador (`"investigate"`/`"compare"`). No se usa para
-        `"history"`.
+        `"history"` ni `"detail"`.
     output_dir:
         Ruta al directorio donde guardar los reportes generados, si
         `args.format` no es `None` (solo aplica a `"investigate"`).
 
     Returns
     -------
-    ResearchResult | tuple[ResearchResult, list[Path]] | ComparisonResult | list[ResearchHistoryEntry]
+    ResearchResult | tuple[ResearchResult, list[Path]] | ComparisonResult | list[ResearchHistoryEntry] | ResearchDetail | None
         Ver el detalle por comando arriba.
 
     Raises
     ------
     ValueError
-        Si `args.command` no es `"investigate"`, `"compare"` ni
-        `"history"`.
+        Si `args.command` no es `"investigate"`, `"compare"`,
+        `"history"` ni `"detail"`.
     ReportError, ConfigError
         Ver `investmentops.core.orchestrator.generate_reports` (para
         `"investigate"` con `--format`) y
-        `investmentops.data_layer.history.list_research_history` (para
-        `"history"`, `ConfigError` si no se puede cargar
+        `investmentops.data_layer.history.list_research_history`/
+        `get_research_detail` (`ConfigError` si no se puede cargar
         `config.local.toml`).
+    CacheError
+        Ver `investmentops.data_layer.history.get_research_detail` (para
+        `"detail"`): si el archivo de caché del ticker existe pero está
+        corrupto o incompleto.
     """
     if args.command == "investigate":
         requested_format = getattr(args, "format", None)
@@ -504,6 +630,9 @@ def dispatch(
     if args.command == "history":
         return list_research_history(config=config)
 
+    if args.command == "detail":
+        return get_research_detail(args.ticker, config=config)
+
     raise ValueError(f"Comando desconocido: {args.command!r}")
 
 
@@ -515,7 +644,8 @@ def format_research_result(result: ResearchResult) -> str:
     "CLI"). Espera un `ResearchResult`, no la tupla que `dispatch` puede
     devolver cuando `args.format` no es `None`, ni el `ComparisonResult`
     que `dispatch` devuelve para `"compare"`, ni la lista de
-    `ResearchHistoryEntry` que devuelve para `"history"` (ver docstring
+    `ResearchHistoryEntry` que devuelve para `"history"`, ni el
+    `ResearchDetail | None` que devuelve para `"detail"` (ver docstring
     de `dispatch`).
 
     Esta función solo produce el texto: no imprime nada por sí misma
@@ -621,5 +751,119 @@ def format_research_history(entries: Sequence[ResearchHistoryEntry]) -> str:
         )
         if entry.available_data:
             lines.append(f"  Datos disponibles: {', '.join(entry.available_data)}")
+
+    return "\n".join(lines).rstrip("\n")
+
+
+def format_research_detail(ticker: str, detail: ResearchDetail | None) -> str:
+    """Formatea un `ResearchDetail` como texto simple para consola.
+
+    Cubre la tarea "Implementar el comando de detalle, reutilizando los
+    generadores de reporte existentes si aplica" (TASKS.md, Fase 7,
+    "CLI"). Ver "Formateo en consola del detalle" en el docstring del
+    módulo para la justificación completa de por qué **no** reutiliza
+    `render_markdown`/`render_html`: `ResearchDetail` (datos normalizados
+    de entrada ya cacheados) no es la forma de dato que esos generadores
+    consumen (`ResearchResult`, con hallazgos de IA ya interpretados).
+
+    Esta función solo produce el texto: no imprime nada por sí misma,
+    mismo criterio ya usado por `format_research_result`/
+    `format_research_history`.
+
+    Parameters
+    ----------
+    ticker:
+        El ticker tal como se recibió en la línea de comandos (sin
+        normalizar), usado únicamente para el mensaje cuando `detail` es
+        `None`. `detail.ticker` (ya normalizado a mayúsculas por
+        `get_research_detail`) se usa para el encabezado cuando `detail`
+        sí está presente.
+    detail:
+        El `ResearchDetail` ya obtenido (típicamente la salida de
+        `investmentops.data_layer.history.get_research_detail`), o
+        `None` si el ticker no tiene ningún archivo de caché reconocido.
+
+    Returns
+    -------
+    str
+        Texto plano, multilínea, listo para imprimirse en consola. Nunca
+        está vacío: si `detail` es `None`, lo indica explícitamente
+        (mismo criterio ya usado por `format_research_history` para "No
+        hay investigaciones previas guardadas."). Cada sección ausente
+        (`None` en el campo correspondiente de `ResearchDetail`) se omite
+        por completo, sin inventar contenido.
+    """
+    if detail is None:
+        return f"No hay ninguna investigación previa guardada para '{ticker}'."
+
+    lines: list[str] = []
+    lines.append(f"Detalle de investigación: {detail.ticker}")
+    lines.append("")
+
+    any_section_present = False
+
+    if detail.financial_statement is not None:
+        any_section_present = True
+        fs = detail.financial_statement
+        lines.append(f"{_DETAIL_SECTION_TITLES['financial_statement']}:")
+        lines.append(f"  - revenue: {fs.revenue}")
+        lines.append(f"  - net_income: {fs.net_income}")
+        lines.append(f"  - debt: {fs.debt}")
+        lines.append(f"  - source: {fs.source}")
+        lines.append(f"  - period_end: {fs.period_end.isoformat()}")
+        lines.append("")
+
+    if detail.market_data is not None:
+        any_section_present = True
+        md = detail.market_data
+        lines.append(f"{_DETAIL_SECTION_TITLES['market_data']}:")
+        lines.append(f"  - price: {md.price}")
+        lines.append(f"  - market_cap: {md.market_cap}")
+        lines.append(f"  - multiples: {dict(md.multiples)}")
+        lines.append(f"  - source: {md.source}")
+        lines.append(f"  - as_of: {md.as_of.isoformat()}")
+        lines.append("")
+
+    if detail.financial_statement_series is not None:
+        any_section_present = True
+        series = detail.financial_statement_series
+        lines.append(
+            f"{_DETAIL_SECTION_TITLES['financial_statement_series']} "
+            f"({len(series.statements)} periodo(s)):"
+        )
+        for statement in series.statements:
+            lines.append(
+                f"  - {statement.period_end.isoformat()}: "
+                f"revenue={statement.revenue}, "
+                f"net_income={statement.net_income}, debt={statement.debt}"
+            )
+        lines.append("")
+
+    if detail.news is not None:
+        any_section_present = True
+        lines.append(f"{_DETAIL_SECTION_TITLES['news']}:")
+        if detail.news:
+            for item in detail.news:
+                lines.append(
+                    f"  - {item.published_at.isoformat()} [{item.source}] "
+                    f"{item.title}"
+                )
+        else:
+            lines.append("  (ninguna noticia reciente cacheada)")
+        lines.append("")
+
+    if detail.comparables is not None:
+        any_section_present = True
+        comparables = detail.comparables
+        lines.append(f"{_DETAIL_SECTION_TITLES['comparables']}:")
+        if comparables.peers:
+            for peer in comparables.peers:
+                lines.append(f"  - {peer.ticker}")
+        else:
+            lines.append("  (ningún par encontrado)")
+        lines.append("")
+
+    if not any_section_present:
+        lines.append("No hay ninguna sección cacheada para este ticker.")
 
     return "\n".join(lines).rstrip("\n")
