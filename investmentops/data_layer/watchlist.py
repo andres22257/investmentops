@@ -1,9 +1,14 @@
 # investmentops/data_layer/watchlist.py
 """Persistencia local de la watchlist (lista de tickers de interés).
 
-Cubre la tarea "Implementar la función para agregar un ticker a la
-watchlist local" (TASKS.md, Fase 8, "Capa de datos"), sobre la
-estructura ya decidida en
+Cubre dos tareas de TASKS.md, Fase 8, "Capa de datos":
+
+- "Implementar la función para agregar un ticker a la watchlist local."
+  (`add_to_watchlist`, ya completada, ver PROGRESS.md).
+- "Implementar la función para quitar un ticker de la watchlist local."
+  (`remove_from_watchlist`, esta tarea).
+
+Ambas viven sobre la estructura ya decidida en
 `investmentops/data_layer/WATCHLIST_MODEL.md`: un único archivo JSON,
 `watchlist.json`, con la forma `{"tickers": [...]}`, sin ningún dato de
 portafolio ni metadato de frescura (a diferencia de la caché de datos
@@ -20,7 +25,7 @@ pruebas) -> `[watchlist].path` en la configuración ya cargada o en
 la raíz del proyecto, mismo valor ya documentado en
 `WATCHLIST_MODEL.md`).
 
-## Agregar un ticker (`add_to_watchlist`, esta tarea)
+## Agregar un ticker (`add_to_watchlist`, ya completada)
 
 Lee la watchlist ya existente (o una lista vacía si el archivo todavía
 no existe, ver `WATCHLIST_MODEL.md`: "watchlist vacía... es un estado
@@ -33,9 +38,25 @@ inserción existente. Devuelve la lista completa de tickers ya
 actualizada, para que quien invoque la función pueda confirmar el estado
 resultante sin tener que leer el archivo de nuevo.
 
-Fuera de alcance de este módulo (tareas separadas y siguientes de esta
+## Quitar un ticker (`remove_from_watchlist`, esta tarea)
+
+Mismo patrón ya usado por `add_to_watchlist`, reutilizando sin
+duplicarlas `_resolve_watchlist_path`/`_read_watchlist`/
+`_write_watchlist`: lee la lista ya existente (vacía si el archivo
+todavía no existe, mismo criterio que `add_to_watchlist`), normaliza el
+ticker recibido a mayúsculas, y lo quita **solo si está presente**
+(operación idempotente en el otro sentido: quitar un ticker que no
+estaba en la lista no es un error, ni levanta ninguna excepción — el
+estado resultante ("ese ticker no está en la watchlist") ya es el que
+el usuario pedía), preservando el orden relativo de los tickers
+restantes. Solo se reescribe el archivo si efectivamente hubo un
+cambio (mismo criterio ya aplicado por `add_to_watchlist`, que tampoco
+reescribe si el ticker ya estaba presente), evitando una escritura de
+E/S innecesaria cuando no hay nada que modificar. Devuelve la lista
+completa de tickers restantes tras la operación.
+
+Fuera de alcance de este módulo (tarea separada y siguiente de esta
 misma sección, ver TASKS.md, Fase 8, "Capa de datos"):
-- Quitar un ticker de la watchlist.
 - Listar los tickers actuales sin modificar el archivo.
 """
 
@@ -178,6 +199,69 @@ def add_to_watchlist(
 
     if normalized_ticker not in tickers:
         tickers.append(normalized_ticker)
+        _write_watchlist(file_path, tickers)
+
+    return tickers
+
+
+def remove_from_watchlist(
+    ticker: str,
+    *,
+    watchlist_path: str | Path | None = None,
+    config: dict[str, Any] | None = None,
+) -> list[str]:
+    """Quita `ticker` de la watchlist local, si está presente.
+
+    Mismo patrón ya usado por `add_to_watchlist` (ver docstring del
+    módulo, "Quitar un ticker"): lee la lista ya existente, normaliza el
+    ticker recibido a mayúsculas, y lo quita solo si está presente,
+    preservando el orden relativo de los tickers restantes. Quitar un
+    ticker que no está en la watchlist no es un error: el estado
+    resultante ya es el que se pedía, por lo que la operación es
+    idempotente en ambos sentidos (agregar dos veces, o quitar algo ya
+    ausente, no produce ningún efecto adicional).
+
+    Parameters
+    ----------
+    ticker:
+        Identificador de la empresa a quitar (ej. ``"AAPL"``). Se
+        normaliza a mayúsculas antes de compararlo, mismo criterio ya
+        usado por `add_to_watchlist`.
+    watchlist_path:
+        Ruta al archivo de watchlist. Si no se indica, se resuelve desde
+        `config.local.toml` (sección `[watchlist]`, ver
+        `WATCHLIST_MODEL.md`).
+    config:
+        Configuración ya cargada, útil para pruebas sin depender de un
+        `config.local.toml` real en disco.
+
+    Returns
+    -------
+    list[str]
+        La lista completa de tickers restantes tras la operación (sin
+        `ticker`), preservando el orden relativo de los demás. Si
+        `ticker` no estaba presente, la lista se devuelve sin cambios.
+
+    Raises
+    ------
+    WatchlistError
+        Si `ticker` está vacío (o son solo espacios), si el archivo de
+        watchlist ya existente está corrupto (JSON inválido o sin la
+        clave `"tickers"`), o si ocurre un fallo de E/S al crear el
+        directorio de destino o al escribir el archivo.
+    ConfigError
+        Si `watchlist_path` no se indica, `config` tampoco, y no se
+        puede cargar `config.local.toml`.
+    """
+    if not ticker or not ticker.strip():
+        raise WatchlistError("El ticker no puede estar vacío.")
+
+    normalized_ticker = ticker.strip().upper()
+    file_path = _resolve_watchlist_path(watchlist_path, config)
+    tickers = _read_watchlist(file_path)
+
+    if normalized_ticker in tickers:
+        tickers = [t for t in tickers if t != normalized_ticker]
         _write_watchlist(file_path, tickers)
 
     return tickers

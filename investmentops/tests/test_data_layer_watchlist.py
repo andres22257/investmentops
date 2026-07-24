@@ -1,13 +1,14 @@
 # investmentops/tests/test_data_layer_watchlist.py
-"""Pruebas para agregar un ticker a la watchlist local
-(investmentops.data_layer.watchlist.add_to_watchlist).
+"""Pruebas para agregar/quitar un ticker de la watchlist local
+(investmentops.data_layer.watchlist.add_to_watchlist /
+remove_from_watchlist).
 
-Cubre la tarea "Implementar la función para agregar un ticker a la
+Cubre las tareas "Implementar la función para agregar un ticker a la
+watchlist local" e "Implementar la función para quitar un ticker de la
 watchlist local" (TASKS.md, Fase 8, "Capa de datos"), sobre la
 estructura ya decidida en
-`investmentops/data_layer/WATCHLIST_MODEL.md`. No prueba todavía quitar
-ni listar tickers: esas son tareas separadas y siguientes de la misma
-sección.
+`investmentops/data_layer/WATCHLIST_MODEL.md`. No prueba todavía listar
+tickers: es la tarea separada y siguiente de la misma sección.
 """
 
 import json
@@ -15,7 +16,11 @@ from pathlib import Path
 
 import pytest
 
-from investmentops.data_layer.watchlist import WatchlistError, add_to_watchlist
+from investmentops.data_layer.watchlist import (
+    WatchlistError,
+    add_to_watchlist,
+    remove_from_watchlist,
+)
 
 
 def test_add_creates_file_with_single_ticker(tmp_path: Path) -> None:
@@ -100,3 +105,101 @@ def test_add_raises_when_existing_file_is_missing_tickers_key(tmp_path: Path) ->
 
     with pytest.raises(WatchlistError, match="no tiene la clave 'tickers'"):
         add_to_watchlist("AAPL", watchlist_path=file_path)
+
+
+# --- remove_from_watchlist -----------------------------------------------
+
+
+def test_remove_removes_existing_ticker(tmp_path: Path) -> None:
+    file_path = tmp_path / "watchlist.json"
+    add_to_watchlist("AAPL", watchlist_path=file_path)
+    add_to_watchlist("MSFT", watchlist_path=file_path)
+
+    result = remove_from_watchlist("AAPL", watchlist_path=file_path)
+
+    assert result == ["MSFT"]
+    with file_path.open() as f:
+        data = json.load(f)
+    assert data == {"tickers": ["MSFT"]}
+
+
+def test_remove_normalizes_ticker_to_uppercase(tmp_path: Path) -> None:
+    file_path = tmp_path / "watchlist.json"
+    add_to_watchlist("AAPL", watchlist_path=file_path)
+
+    result = remove_from_watchlist("aapl", watchlist_path=file_path)
+
+    assert result == []
+
+
+def test_remove_preserves_order_of_remaining_tickers(tmp_path: Path) -> None:
+    file_path = tmp_path / "watchlist.json"
+    add_to_watchlist("AAPL", watchlist_path=file_path)
+    add_to_watchlist("MSFT", watchlist_path=file_path)
+    add_to_watchlist("GOOGL", watchlist_path=file_path)
+
+    result = remove_from_watchlist("MSFT", watchlist_path=file_path)
+
+    assert result == ["AAPL", "GOOGL"]
+
+
+def test_remove_is_idempotent_for_absent_ticker(tmp_path: Path) -> None:
+    file_path = tmp_path / "watchlist.json"
+    add_to_watchlist("AAPL", watchlist_path=file_path)
+
+    result = remove_from_watchlist("MSFT", watchlist_path=file_path)
+
+    assert result == ["AAPL"]
+
+
+def test_remove_does_not_raise_when_file_does_not_exist(tmp_path: Path) -> None:
+    file_path = tmp_path / "watchlist.json"
+
+    result = remove_from_watchlist("AAPL", watchlist_path=file_path)
+
+    assert result == []
+    assert not file_path.exists()
+
+
+def test_remove_does_not_rewrite_file_when_ticker_absent(tmp_path: Path) -> None:
+    """Si el ticker no está presente, no debe reescribirse el archivo
+    (sin efecto de E/S innecesario)."""
+    file_path = tmp_path / "watchlist.json"
+    add_to_watchlist("AAPL", watchlist_path=file_path)
+    original_mtime = file_path.stat().st_mtime_ns
+
+    remove_from_watchlist("MSFT", watchlist_path=file_path)
+
+    assert file_path.stat().st_mtime_ns == original_mtime
+
+
+def test_remove_rejects_empty_ticker(tmp_path: Path) -> None:
+    file_path = tmp_path / "watchlist.json"
+
+    with pytest.raises(WatchlistError, match="no puede estar vacío"):
+        remove_from_watchlist("   ", watchlist_path=file_path)
+
+
+def test_remove_reads_path_from_config_when_not_given_explicitly(tmp_path: Path) -> None:
+    config = {"watchlist": {"path": str(tmp_path / "from_config" / "watchlist.json")}}
+    add_to_watchlist("AAPL", config=config)
+
+    result = remove_from_watchlist("AAPL", config=config)
+
+    assert result == []
+
+
+def test_remove_raises_when_existing_file_is_corrupted(tmp_path: Path) -> None:
+    file_path = tmp_path / "watchlist.json"
+    file_path.write_text("not valid json")
+
+    with pytest.raises(WatchlistError, match="No se pudo leer"):
+        remove_from_watchlist("AAPL", watchlist_path=file_path)
+
+
+def test_remove_raises_when_existing_file_is_missing_tickers_key(tmp_path: Path) -> None:
+    file_path = tmp_path / "watchlist.json"
+    file_path.write_text(json.dumps({"unexpected": []}))
+
+    with pytest.raises(WatchlistError, match="no tiene la clave 'tickers'"):
+        remove_from_watchlist("AAPL", watchlist_path=file_path)
