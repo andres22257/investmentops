@@ -300,7 +300,7 @@ Convención de seguimiento: una tarea marcada con `- [x]` está completada. Las 
 ## Fase 8 — Watchlist
 
 ### Modelo de watchlist
-- [ ] Definir la estructura de almacenamiento local de la watchlist (lista de tickers, sin datos de portafolio).
+- [x] Definir la estructura de almacenamiento local de la watchlist (lista de tickers, sin datos de portafolio). — `investmentops/data_layer/WATCHLIST_MODEL.md` (nuevo, ver PROGRESS.md). Decisión: **un único archivo JSON**, `watchlist.json` (ruta configurable vía nueva sección `[watchlist].path` en `config.local.toml`, valor por defecto `watchlist.json` en la raíz del proyecto, sin versionarse), con la estructura `{"tickers": [...]}` — un arreglo simple de tickers normalizados a mayúsculas, sin duplicados, preservando el orden de inserción. A diferencia de la caché (un archivo por ticker), la watchlist es una única lista compartida, sin ningún campo de frescura (`cached_at`) ni de portafolio (cantidad, precio de compra, fecha, rendimiento) — confirmado contra la exclusión explícita de `GOALS.md` y el mismo criterio ya auditado en `PORTFOLIO_DATA_REVIEW.md`.
 
 ### Capa de datos
 - [ ] Implementar la función para agregar un ticker a la watchlist local.

@@ -4,66 +4,45 @@
 
 ## Última tarea completada
 
-Fase 7, "CLI" → "Implementar el comando de detalle, reutilizando los
-generadores de reporte existentes si aplica." (TASKS.md).
+Fase 8, "Modelo de watchlist" → "Definir la estructura de almacenamiento
+local de la watchlist (lista de tickers, sin datos de portafolio)."
+(TASKS.md).
 
 ### Qué se implementó
 
-Sobre la sintaxis ya fijada en `investmentops/cli/DETAIL_CLI.md`: se
-agregó el subcomando `detail TICKER` como cuarto subparser de la CLI,
-junto a `investigate`/`compare`/`history`, sin modificar ninguno de los
-tres.
+Tarea de diseño/documentación, mismo patrón ya usado en `CACHE.md`/
+`HISTORY_MODEL.md`. Se creó `investmentops/data_layer/WATCHLIST_MODEL.md`,
+que decide:
 
-`investmentops/cli/__init__.py`:
-- `build_parser` agrega el subparser `detail`, con un único argumento
-  posicional obligatorio `ticker` (validado con `_validate_ticker`,
-  reutilizada sin cambios; sin normalizar a mayúsculas en esta capa).
-- `dispatch` reconoce `args.command == "detail"`, invocando
-  `investmentops.data_layer.history.get_research_detail(args.ticker,
-  config=config)` (ya implementada) y devolviendo el `ResearchDetail |
-  None` obtenido tal cual. No usa `provider` (no dispara consultas a
-  proveedores externos).
-- `format_research_detail(ticker, detail)` (nueva): traduce el resultado
-  a texto plano para consola. **Decisión clave:** no reutiliza
-  `render_markdown`/`render_html` (justificada inline en el docstring
-  del módulo) — `ResearchDetail` son los datos normalizados de entrada
-  ya cacheados (sin hallazgos de IA ni `AnalysisProvenance`), una forma
-  de dato distinta de `ResearchResult`, que es lo que esos generadores
-  consumen; forzar `ResearchDetail` a través de ellos exigiría inventar
-  una procedencia de IA inexistente. Muestra cada una de las cinco
-  secciones posibles (`financial_statement`, `market_data`,
-  `financial_statement_series`, `news`, `comparables`) si está presente,
-  omitiendo las ausentes sin inventar contenido; indica explícitamente
-  "No hay ninguna investigación previa guardada para '<ticker>'." si
-  `detail` es `None`.
+- **Formato:** un único archivo JSON, `watchlist.json` (no un archivo
+  por ticker como la caché, ya que la watchlist es una lista única
+  compartida).
+- **Ubicación:** ruta configurable vía nueva sección `[watchlist].path`
+  en `config.local.toml`, con `watchlist.json` en la raíz del proyecto
+  como valor por defecto, sin versionarse.
+- **Estructura:** `{"tickers": [...]}`, un arreglo de tickers
+  normalizados a mayúsculas, sin duplicados, preservando el orden de
+  inserción, sin ningún campo de frescura ni de portafolio.
+- **Confirmación explícita** de que ningún campo se acerca a gestión de
+  portafolio (cantidad, precio de compra, fecha, rendimiento), conforme
+  a la exclusión de `GOALS.md` y al mismo criterio ya aplicado en
+  `PORTFOLIO_DATA_REVIEW.md` (Fase 7).
 
-`investmentops/__main__.py`:
-- `main()` ahora distingue el subcomando `detail` comprobando
-  `args.command == "detail"` (no se puede usar `isinstance`, ya que el
-  resultado de `dispatch` puede ser `None`), imprimiendo
-  `format_research_detail(args.ticker, dispatch_result)` en vez de
-  `format_research_result(...)`.
-
-Se agregó `investmentops/tests/test_cli_detail.py` cubriendo parseo,
-`dispatch` (con/sin caché existente) y `format_research_detail` (todas
-las secciones, secciones ausentes, lista de noticias vacía cacheada,
-ticker sin histórico, y confirmación de que no se usa marcado
-Markdown/HTML).
+No se tocó ningún código: es una decisión de diseño, sin implementación
+todavía (las funciones de la capa de datos son las tareas siguientes de
+esta misma sección).
 
 ## Archivos creados o modificados
 
 Creados:
-- `investmentops/tests/test_cli_detail.py`
+- `investmentops/data_layer/WATCHLIST_MODEL.md`
 
 Modificados:
-- `investmentops/cli/__init__.py`
-- `investmentops/__main__.py`
 - `TASKS.md` (una tarea marcada como completada)
 - `PROGRESS.md` (este archivo)
 
 ## Próxima tarea recomendada
 
-Fase 8, "Watchlist" → "Definir la estructura de almacenamiento local de
-la watchlist (lista de tickers, sin datos de portafolio)." — con esta
-tarea completada, la Fase 7 (Registro personal de investigaciones) queda
-íntegramente implementada.
+Fase 8, "Capa de datos" → "Implementar la función para agregar un ticker
+a la watchlist local." (sobre la estructura ya decidida en
+`WATCHLIST_MODEL.md`).
