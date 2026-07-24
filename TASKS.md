@@ -278,7 +278,7 @@ Convención de seguimiento: una tarea marcada con `- [x]` está completada. Las 
 ## Fase 7 — Registro personal de investigaciones
 
 ### Modelo de histórico
-- [ ] Definir qué campos del histórico ya guardado (desde la capa de normalización/caché) se expondrán al usuario (empresa, fecha, análisis ejecutados).
+- [x] Definir qué campos del histórico ya guardado (desde la capa de normalización/caché) se expondrán al usuario (empresa, fecha, análisis ejecutados). — `investmentops/data_layer/HISTORY_MODEL.md` (nuevo). Decisión: tres campos — `ticker` (del nombre del archivo), `fecha` (el `cached_at` más reciente entre las secciones presentes, como aproximación al momento de la última investigación) y `análisis ejecutados` (interpretado como los tipos de datos disponibles: qué secciones —`financial_statement`, `market_data`, `financial_statement_series`, `news`, `comparables`— están presentes para ese ticker). Documenta explícitamente una limitación: la caché guarda datos normalizados de entrada, no los `AnalysisResult`/hallazgos de IA producidos por `investigate(...)` (que no se persisten en ningún lugar salvo como reportes Markdown/HTML sobrescribibles), por lo que "análisis ejecutados" es una aproximación (disponibilidad de datos), no una garantía de que un agente concreto completó su interpretación.
 - [ ] Confirmar que el histórico no incluye datos de portafolio (posiciones, montos, rendimientos), conforme a `GOALS.md`.
 
 ### Capa de datos
