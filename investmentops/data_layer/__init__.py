@@ -41,13 +41,20 @@ aquí para que el resto del sistema los importe directamente desde
   conjunto de empresas pares de una empresa investigada y sus cifras
   normalizadas equivalentes (`FinancialStatement`/`MarketData` por par),
   ver TASKS.md, Fase 5, "Normalización" > "Definir el modelo de dominio
-  'Comparables'". Aún sin un consumidor real: la transformación desde la
-  respuesta cruda de `FMPComparablesProvider.fetch` es una tarea separada
-  y posterior de la misma sección.
+  'Comparables'".
+- `ResearchHistoryEntry`/`list_research_history` (en
+  `investmentops.data_layer.history`): entrada del histórico de
+  investigaciones ya guardadas en caché (ticker, fecha más reciente,
+  tipos de datos disponibles) y la función de consulta que las lista
+  recorriendo el directorio de caché (ver TASKS.md, Fase 7, "Capa de
+  datos" > "Implementar una función de consulta que liste las
+  investigaciones previas guardadas en caché/histórico", y
+  `investmentops/data_layer/HISTORY_MODEL.md` para la decisión de qué
+  campos expone).
 
-Aún sin implementación (ver TASKS.md, sección "Normalización y
-almacenamiento" de la Fase 1, "Normalización" de la Fase 3, "Normalización"
-de la Fase 4, y "Normalización" de la Fase 5).
+Aún sin implementación (ver TASKS.md, sección "Capa de datos" de la
+Fase 7: recuperar el detalle completo de una investigación previa
+específica).
 """
 
 from investmentops.data_layer.comparables import Comparables, PeerComparable
@@ -56,6 +63,7 @@ from investmentops.data_layer.financial_statement_series import (
     FinancialStatementSeries,
 )
 from investmentops.data_layer.financial_statements import FinancialStatement
+from investmentops.data_layer.history import ResearchHistoryEntry, list_research_history
 from investmentops.data_layer.market_data import MarketData
 from investmentops.data_layer.news import News
 
@@ -67,4 +75,6 @@ __all__ = [
     "MarketData",
     "News",
     "PeerComparable",
+    "ResearchHistoryEntry",
+    "list_research_history",
 ]

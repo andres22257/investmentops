@@ -4,50 +4,50 @@
 
 ## Última tarea completada
 
-Fase 7, "Modelo de histórico" → "Confirmar que el histórico no incluye
-datos de portafolio (posiciones, montos, rendimientos), conforme a
-`GOALS.md`." (TASKS.md).
+Fase 7, "Capa de datos" → "Implementar una función de consulta que liste
+las investigaciones previas guardadas en caché/histórico." (TASKS.md).
 
 ### Qué se implementó
 
-`investmentops/data_layer/PORTFOLIO_DATA_REVIEW.md` (nuevo): documento
-de auditoría, no código. Mismo patrón ya usado en
-`investmentops/reports/VERDICT_REVIEW.md` (Fase 6): revisa el estado
-actual del sistema para confirmar una propiedad ya esperada, en vez de
-implementarla desde cero.
+`investmentops/data_layer/history.py` (nuevo): `list_research_history`/
+`ResearchHistoryEntry`, sobre los tres campos ya decididos en
+`investmentops/data_layer/HISTORY_MODEL.md` (Fase 7, tarea anterior):
+empresa (`ticker`, del nombre del archivo), fecha (`last_updated`, el
+`cached_at` más reciente entre las secciones presentes en
+`<TICKER>.json`) y "análisis ejecutados" (`available_data`, interpretado
+como los tipos de datos disponibles: qué secciones —
+`financial_statement`, `market_data`, `financial_statement_series`,
+`news`, `comparables` — están presentes, traducidas a una etiqueta
+legible en el orden fijo ya documentado).
 
-Se revisaron cuatro puntos:
+`list_research_history` recorre el directorio de caché ya usado por
+`investmentops.data_layer.cache`, reutilizando sin duplicarlas
+`_resolve_cache_dir`/`_read_existing` (misma resolución de ruta y misma
+lectura de archivo ya usadas por `save_*`/`load_*`). Un archivo sin
+ninguna sección reconocida se omite del listado; una sección presente
+sin `cached_at` interpretable levanta `CacheError`, mismo criterio ya
+aplicado en el resto de `investmentops.data_layer` ("no inventar un
+dato"). Devuelve las entradas ordenadas alfabéticamente por ticker.
 
-1. Los tres campos ya decididos en `HISTORY_MODEL.md` (`ticker`,
-   `fecha`, `análisis ejecutados`): ninguno deriva de un dato de
-   portafolio.
-2. Los cinco modelos de dominio que alimentan la caché
-   (`FinancialStatement`, `MarketData`, `FinancialStatementSeries`,
-   `News`, `Comparables`/`PeerComparable`), campo por campo: ninguno
-   tiene, ni ha tenido, un campo de posición, monto, aporte o
-   rendimiento.
-3. La estructura de `investmentops.data_layer.cache` (las cinco
-   secciones de `<TICKER>.json`): son serializaciones directas de esos
-   modelos, sin ninguna sección adicional de portafolio.
-4. `Company` y la configuración local (`config.local.toml`/
-   `config.example.toml`): tampoco contienen datos de portafolio.
+Se re-exportó `ResearchHistoryEntry`/`list_research_history` desde
+`investmentops/data_layer/__init__.py`.
 
-**Conclusión:** el histórico, tal como está definido y respaldado por
-el código real, no incluye ningún dato de portafolio, consistente con
-`GOALS.md` ("No administra portafolios...") y con `ARCHITECTURE.md`
-("Fuera de alcance de esta arquitectura"). No se requirió ningún cambio
-de código.
+No se modificó `investmentops/data_layer/cache.py` ni ningún modelo de
+dominio existente: cambio puramente aditivo.
 
 ## Archivos creados o modificados
 
 Modificados:
+- `investmentops/data_layer/__init__.py`
 - `TASKS.md` (una tarea marcada como completada)
 - `PROGRESS.md` (este archivo)
 
 Creados:
-- `investmentops/data_layer/PORTFOLIO_DATA_REVIEW.md`
+- `investmentops/data_layer/history.py`
+- `investmentops/tests/test_data_layer_history.py`
 
 ## Próxima tarea recomendada
 
-Fase 7, "Capa de datos" → "Implementar una función de consulta que
-liste las investigaciones previas guardadas en caché/histórico."
+Fase 7, "Capa de datos" → "Implementar una función que recupere el
+detalle de una investigación previa específica sin volver a
+ejecutarlas."
