@@ -15,7 +15,12 @@ import json
 from pathlib import Path
 
 import pytest
-
+from investmentops.data_layer.watchlist import (
+    WatchlistError,
+    add_to_watchlist,
+    list_watchlist,
+    remove_from_watchlist,
+)
 from investmentops.data_layer.watchlist import (
     WatchlistError,
     add_to_watchlist,
@@ -203,3 +208,70 @@ def test_remove_raises_when_existing_file_is_missing_tickers_key(tmp_path: Path)
 
     with pytest.raises(WatchlistError, match="no tiene la clave 'tickers'"):
         remove_from_watchlist("AAPL", watchlist_path=file_path)
+# --- list_watchlist --------------------------------------------------------
+
+
+def test_list_returns_empty_list_when_file_does_not_exist(tmp_path: Path) -> None:
+    file_path = tmp_path / "watchlist.json"
+
+    result = list_watchlist(watchlist_path=file_path)
+
+    assert result == []
+
+
+def test_list_returns_tickers_in_insertion_order(tmp_path: Path) -> None:
+    file_path = tmp_path / "watchlist.json"
+    add_to_watchlist("AAPL", watchlist_path=file_path)
+    add_to_watchlist("MSFT", watchlist_path=file_path)
+    add_to_watchlist("GOOGL", watchlist_path=file_path)
+
+    result = list_watchlist(watchlist_path=file_path)
+
+    assert result == ["AAPL", "MSFT", "GOOGL"]
+
+
+def test_list_reflects_removals(tmp_path: Path) -> None:
+    file_path = tmp_path / "watchlist.json"
+    add_to_watchlist("AAPL", watchlist_path=file_path)
+    add_to_watchlist("MSFT", watchlist_path=file_path)
+    remove_from_watchlist("AAPL", watchlist_path=file_path)
+
+    result = list_watchlist(watchlist_path=file_path)
+
+    assert result == ["MSFT"]
+
+
+def test_list_does_not_modify_the_file(tmp_path: Path) -> None:
+    file_path = tmp_path / "watchlist.json"
+    add_to_watchlist("AAPL", watchlist_path=file_path)
+    original_mtime = file_path.stat().st_mtime_ns
+
+    list_watchlist(watchlist_path=file_path)
+
+    assert file_path.stat().st_mtime_ns == original_mtime
+
+
+def test_list_reads_path_from_config_when_not_given_explicitly(tmp_path: Path) -> None:
+    config = {"watchlist": {"path": str(tmp_path / "from_config" / "watchlist.json")}}
+    add_to_watchlist("AAPL", config=config)
+    add_to_watchlist("MSFT", config=config)
+
+    result = list_watchlist(config=config)
+
+    assert result == ["AAPL", "MSFT"]
+
+
+def test_list_raises_when_existing_file_is_corrupted(tmp_path: Path) -> None:
+    file_path = tmp_path / "watchlist.json"
+    file_path.write_text("not valid json")
+
+    with pytest.raises(WatchlistError, match="No se pudo leer"):
+        list_watchlist(watchlist_path=file_path)
+
+
+def test_list_raises_when_existing_file_is_missing_tickers_key(tmp_path: Path) -> None:
+    file_path = tmp_path / "watchlist.json"
+    file_path.write_text(json.dumps({"unexpected": []}))
+
+    with pytest.raises(WatchlistError, match="no tiene la clave 'tickers'"):
+        list_watchlist(watchlist_path=file_path)        
