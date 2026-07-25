@@ -4,34 +4,31 @@
 
 ## Última tarea completada
 
-Fase 9, "Diseño de la ejecución programada" → "Definir el mecanismo
-local a usar para programar la ejecución (scheduler del sistema
-operativo), sin introducir un servidor." (TASKS.md).
+Fase 9, "Diseño de la ejecución programada" → "Documentar los pasos
+para que el usuario configure la ejecución periódica en su propio
+entorno." (TASKS.md).
 
 ### Qué se implementó
 
-`AUTOMATION.md` (nuevo, en la raíz del proyecto, mismo nivel que
-`CONFIGURATION.md`). Documenta la decisión: la ejecución periódica de
-InvestmentOps se apoyará exclusivamente en el scheduler ya provisto por
-el sistema operativo del usuario (`cron`/`launchd`/`systemd` timers en
-Linux/macOS, Task Scheduler en Windows), que invoca periódicamente el
-mismo comando de CLI ya existente y ya implementado en Fase 8
-(`python -m investmentops watchlist run`), sin que el proyecto
-introduzca ningún proceso propio de larga duración (descartado
-explícitamente: un scheduler en proceso con Python, un servicio/daemon
-dedicado, o un servicio en la nube de terceros) ni ninguna dependencia
-nueva de scheduling en `pyproject.toml`. Consistente con
-`ARCHITECTURE.md` ("CLI-first... no hay servidor, no hay proceso
-persistente escuchando peticiones") y con el criterio de no
-sobre-diseñar ya aplicado en el resto del proyecto: `watchlist run`
-(Fase 8) ya es, por diseño, el tipo de comando que cualquier scheduler
-externo necesita (se invoca, hace su trabajo, termina con un código de
-salida), por lo que esta tarea no requirió ningún cambio de código.
+`AUTOMATION_SETUP.md` (nuevo, en la raíz del proyecto, junto a
+`AUTOMATION.md`). Documenta los pasos concretos, por sistema operativo,
+para que el usuario configure la ejecución periódica del comando ya
+existente `python -m investmentops watchlist run` (Fase 8): `cron` y
+`launchd` en macOS, `cron` y `systemd` timers (`.timer` + `.service`
+`oneshot`) en Linux, y Task Scheduler/`schtasks` en Windows. Incluye,
+para cada mecanismo, la ruta absoluta al Python del entorno virtual (no
+el Python global del sistema, ya que los schedulers de sistema operativo
+no activan entornos virtuales), el directorio de trabajo (`cwd`)
+apuntando a la raíz del proyecto (de donde se resuelven por convención
+`config.local.toml`, la caché, la watchlist y los reportes), y la
+redirección de salida a un archivo de log. Es una tarea puramente de
+documentación: no se modificó ningún código, archivo de configuración
+del proyecto ni dependencia.
 
 ## Archivos creados o modificados
 
 Creados:
-- `AUTOMATION.md` (nuevo)
+- `AUTOMATION_SETUP.md` (nuevo)
 
 Modificados:
 - `TASKS.md` (una tarea marcada como completada)
@@ -39,6 +36,7 @@ Modificados:
 
 ## Próxima tarea recomendada
 
-Fase 9, "Diseño de la ejecución programada" → "Documentar los pasos
-para que el usuario configure la ejecución periódica en su propio
-entorno." (siguiente tarea pendiente de esa misma sección).
+Fase 9, "Detección de cambios" → "Definir qué se considera 'cambio
+relevante' desde la última ejecución (ej. nuevas noticias, variación de
+valoración por encima de un umbral)." (siguiente tarea pendiente de esa
+sección).
