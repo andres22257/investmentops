@@ -461,7 +461,12 @@ Fuera de alcance de este módulo (aún):
   en los reportes Markdown/HTML: tareas separadas y posteriores (ver
   TASKS.md, Fase 3/Fase 4, "Reportes").
 """
-
+from investmentops.core.change_detection import ChangeSummary, detect_changes, mark_changes
+from investmentops.data_layer.cache import (
+    save_financial_statement,
+    save_market_data,
+    save_news,
+)
 from investmentops.data_layer.watchlist import list_watchlist
 from __future__ import annotations
 # --- Import nuevo, junto a los demás imports de data_providers ---
@@ -2450,17 +2455,37 @@ class WatchlistRunResult:
     de una sola vez (`investmentops.cli`, subcomando `watchlist run`, ver
     `investmentops/cli/WATCHLIST_RUN_CLI.md`).
 
-    Cubre la tarea "Implementar ese comando, reutilizando el orquestador
-    existente para cada ticker de la lista" (TASKS.md, Fase 8, "CLI").
+    Cubre las tareas "Implementar ese comando, reutilizando el orquestador
+    existente para cada ticker de la lista" (Fase 8) e "Implementar ese
+    comando reutilizando el flujo de la Fase 8, incorporando la detección
+    de cambios" (Fase 9, "Orquestador y CLI"), sobre la decisión ya
+    documentada en `investmentops/cli/AUTOMATED_RUN_CLI.md`: no se
+    introduce ningún comando ni flag nuevo — `watchlist run` se extiende
+    para incorporar, por cada ticker, la comparación contra el histórico
+    cacheado (`investmentops.core.change_detection.detect_changes`/
+    `mark_changes`, Fase 9, ya implementados) antes de sobrescribir ese
+    histórico.
 
-    Reutiliza, sin modificarlas, `list_watchlist` (Fase 8, "Capa de
-    datos") para obtener los tickers actuales, e
-    `investigate_and_generate_reports` (Fase 2) para cada uno de ellos —
-    mismo patrón ya usado por `compare` (Fase 5) de "ejecutar el flujo de
-    investigación una vez por ticker de una lista y agrupar los
-    resultados", pero generando además los reportes de cada empresa
-    (`ROADMAP.md`, Fase 8: "re-investigar de una sola vez todas las
-    empresas de la watchlist y generar sus reportes").
+    Para cada ticker, en orden: (1) se obtienen los datos normalizados
+    actuales (`FinancialStatement`/`MarketData` vía `fetch_and_normalize`,
+    `News` vía `fetch_and_normalize_news`), sin detener la ejecución si
+    alguno falla (`DataProviderError`/`NormalizationError` se tratan como
+    "sin dato disponible para comparar", no como fallo de todo el
+    comando); (2) se comparan esos datos contra el histórico cacheado
+    (`detect_changes`) y se traduce el resultado a un resumen legible
+    (`mark_changes`); (3) los datos obtenidos con éxito se guardan en la
+    caché local (`save_financial_statement`/`save_market_data`/
+    `save_news`), de forma que la próxima ejecución tenga con qué
+    comparar; (4) se ejecuta `investigate_and_generate_reports` tal cual
+    ya existía en la Fase 8, sin modificarla.
+
+    Nota de implementación: esto implica que los datos normalizados de
+    cada ticker se consultan dos veces (una para la detección de
+    cambios, otra dentro de `investigate`), ya que `investigate(...)` no
+    expone los datos normalizados que consume internamente. Se acepta
+    esta duplicación en vez de modificar el contrato de `investigate`
+    (que ya usan múltiples piezas del sistema): es preferible a un
+    cambio de mayor alcance no pedido por esta tarea.
 
     Attributes
     ----------
@@ -2472,22 +2497,25 @@ class WatchlistRunResult:
     results:
         Un `ResearchResult` por cada ticker de `tickers`, en el mismo
         orden, cada uno producido de forma independiente por
-        `investigate_and_generate_reports` (que internamente reutiliza
-        `investigate`, ya con manejo de fallos parciales sin detener el
-        resto del flujo). Un ticker con datos incompletos o sin datos no
-        detiene la re-investigación de los demás: su propio
-        `ResearchResult` refleja el fallo parcial correspondiente en su
-        campo `failures`.
+        `investigate_and_generate_reports`. Un ticker con datos
+        incompletos o sin datos no detiene la re-investigación de los
+        demás: su propio `ResearchResult` refleja el fallo parcial
+        correspondiente en su campo `failures`.
     report_paths:
         Las rutas de los reportes generados para cada ticker (mismo
-        orden que `tickers`/`results`), una lista por empresa (ver
-        `investmentops.core.orchestrator.generate_reports`, parámetro
-        `formats`).
+        orden que `tickers`/`results`), una lista por empresa.
+    change_summaries:
+        Un `ChangeSummary` (ver `investmentops.core.change_detection`)
+        por cada ticker, en el mismo orden, con el resumen de qué cambió
+        desde la última ejecución (noticias nuevas, variación de
+        valoración relevante), o la ausencia explícita de cambios/base de
+        comparación.
     """
 
     tickers: Sequence[str]
     results: Sequence[ResearchResult]
     report_paths: Sequence[list[Path]]
+    change_summaries: Sequence[ChangeSummary]
 
 
 def run_watchlist(
@@ -2499,74 +2527,78 @@ def run_watchlist(
     formats: Sequence[str] | None = None,
     watchlist_path: str | Path | None = None,
 ) -> WatchlistRunResult:
-    """Re-investiga todas las empresas de la watchlist local y genera sus reportes.
+    """Re-investiga todas las empresas de la watchlist local, detecta qué
+    cambió desde la última ejecución, y genera sus reportes.
 
-    Cubre la tarea "Implementar ese comando, reutilizando el orquestador
-    existente para cada ticker de la lista" (TASKS.md, Fase 8, "CLI"),
-    sobre la sintaxis ya fijada en
-    `investmentops/cli/WATCHLIST_RUN_CLI.md` (subcomando `watchlist
-    run`, sin argumentos).
+    Cubre la tarea "Implementar ese comando reutilizando el flujo de la
+    Fase 8, incorporando la detección de cambios" (TASKS.md, Fase 9,
+    "Orquestador y CLI"), sobre la decisión ya fijada en
+    `investmentops/cli/AUTOMATED_RUN_CLI.md`: no se introduce ningún
+    comando ni flag nuevo — este mismo `run_watchlist` (ya existente
+    desde la Fase 8) se extiende para incorporar la detección de cambios.
 
-    Obtiene los tickers actuales de la watchlist local (vía
-    `investmentops.data_layer.watchlist.list_watchlist`, ya implementada
-    en Fase 8, "Capa de datos") y, para cada uno, en el mismo orden,
-    invoca `investigate_and_generate_reports(ticker, ...)` (Fase 2, ya
-    implementada), que internamente reutiliza `investigate` — con su
-    propio manejo de fallos parciales, sin detener el resto del flujo —
-    y genera+guarda los reportes correspondientes.
+    Para cada ticker de la watchlist local (vía
+    `investmentops.data_layer.watchlist.list_watchlist`), en el mismo
+    orden:
 
-    Conforme a `ROADMAP.md`, Fase 8 ("re-investigar de una sola vez todas
-    las empresas de la watchlist y generar sus reportes"), esta función
-    siempre genera reportes para cada empresa: no introduce un flag para
-    omitirlos, ya que ese es precisamente el valor que aporta este
-    comando frente a ejecutar `investigate` manualmente por cada ticker.
-    `formats` se propaga tal cual a `investigate_and_generate_reports`
-    (por defecto, ambos formatos —Markdown y HTML—, mismo comportamiento
-    ya usado en el resto del proyecto cuando no se indica explícitamente).
+    1. Obtiene los datos normalizados actuales (`fetch_and_normalize`
+       para `FinancialStatement`/`MarketData`; `fetch_and_normalize_news`
+       para `News`). Un fallo de cualquiera de las dos consultas
+       (`DataProviderError`/`NormalizationError`) no detiene el resto del
+       flujo para este ticker: simplemente no hay dato de ese tipo con el
+       que comparar ni que cachear en este paso.
+    2. Compara esos datos contra el histórico cacheado de la ejecución
+       anterior (`investmentops.core.change_detection.detect_changes`,
+       Fase 9, ya implementado; no dispara ninguna consulta externa
+       adicional) y traduce el resultado a un `ChangeSummary` legible
+       (`mark_changes`).
+    3. Guarda en la caché local los datos obtenidos con éxito
+       (`save_financial_statement`/`save_market_data`/`save_news`, ya
+       existentes desde las Fases 1/4), sobrescribiendo el histórico
+       anterior — la comparación del paso 2 ya ocurrió contra el valor
+       previo a esta escritura.
+    4. Ejecuta `investigate_and_generate_reports(ticker, ...)` (Fase 2/8,
+       sin modificar), que internamente reutiliza `investigate` con su
+       propio manejo de fallos parciales.
 
     Un ticker problemático (datos incompletos, fallo de un agente) no
-    detiene la re-investigación de los demás: mismo criterio ya aplicado
-    por `compare` (Fase 5), heredado de que `investigate` nunca deja
-    escapar `DataProviderError`/`NormalizationError`/`PromptError`/
-    `AgentProviderSelectionError`/`AIProviderError` (los traduce a
-    `ResearchFailure` dentro del propio `ResearchResult` de esa empresa).
+    detiene la re-investigación de los demás, mismo criterio ya aplicado
+    por `compare` (Fase 5) y por la versión anterior de esta misma
+    función (Fase 8).
 
     Parameters
     ----------
     config:
-        Configuración ya cargada, propagada tal cual a `list_watchlist` y
-        a cada llamada de `investigate_and_generate_reports`. Útil para
-        pruebas, para no depender de un `config.local.toml` real en
-        disco.
-    provider:
-        Proveedor de datos ya construido, propagado tal cual a cada
+        Configuración ya cargada, propagada a `list_watchlist`,
+        `fetch_and_normalize`, `fetch_and_normalize_news`,
+        `detect_changes`, las funciones `save_*` de caché, y a cada
         llamada de `investigate_and_generate_reports`.
+    provider:
+        Proveedor de datos fundamentales ya construido, propagado a
+        `fetch_and_normalize` y a cada llamada de
+        `investigate_and_generate_reports`.
     news_provider:
-        Proveedor de noticias ya construido, propagado tal cual a cada
-        llamada de `investigate_and_generate_reports` (ver
-        `investigate`, "Inclusión del motor de noticias relevantes").
+        Proveedor de noticias ya construido, propagado a
+        `fetch_and_normalize_news` y a cada llamada de
+        `investigate_and_generate_reports`.
     output_dir:
         Ruta al directorio donde guardar los reportes de cada empresa,
         propagada tal cual a cada llamada de
         `investigate_and_generate_reports`.
     formats:
         Qué formato(s) de reporte generar para cada empresa, propagado
-        tal cual a `investigate_and_generate_reports`. Si no se indica,
-        se generan ambos formatos (comportamiento por defecto ya usado
-        en el resto del proyecto).
+        tal cual a `investigate_and_generate_reports`.
     watchlist_path:
         Ruta al archivo de watchlist, propagada tal cual a
-        `list_watchlist`. Útil para pruebas, para no depender de un
-        `watchlist.json` real en disco.
+        `list_watchlist`.
 
     Returns
     -------
     WatchlistRunResult
-        `tickers` (los de la watchlist en el momento de la ejecución),
-        `results` (un `ResearchResult` por ticker) y `report_paths` (las
-        rutas de reporte generadas por ticker), los tres en el mismo
-        orden. Si la watchlist está vacía, los tres campos son listas
-        vacías, sin lanzar ninguna excepción.
+        `tickers`, `results`, `report_paths` y `change_summaries` (nuevo
+        en esta tarea), los cuatro en el mismo orden. Si la watchlist
+        está vacía, los cuatro campos son listas vacías, sin lanzar
+        ninguna excepción.
 
     Raises
     ------
@@ -2575,13 +2607,50 @@ def run_watchlist(
     WatchlistError
         Ver `investmentops.data_layer.watchlist.list_watchlist`, si el
         archivo de watchlist existe pero está corrupto.
+    CacheError
+        Ver `investmentops.core.change_detection.detect_changes` (vía
+        `get_research_detail`), si el archivo de caché existe pero está
+        corrupto.
     """
     tickers = list_watchlist(watchlist_path=watchlist_path, config=config)
 
     results: list[ResearchResult] = []
     report_paths: list[list[Path]] = []
+    change_summaries: list[ChangeSummary] = []
 
     for ticker in tickers:
+        try:
+            company_data = fetch_and_normalize(ticker, config=config, provider=provider)
+            current_financial_statement: FinancialStatement | None = (
+                company_data.financial_statement
+            )
+            current_market_data: MarketData | None = company_data.market_data
+        except (DataProviderError, NormalizationError):
+            current_financial_statement = None
+            current_market_data = None
+
+        try:
+            current_news: list[News] | None = fetch_and_normalize_news(
+                ticker, config=config, provider=news_provider
+            )
+        except (DataProviderError, NormalizationError):
+            current_news = None
+
+        change_result = detect_changes(
+            ticker,
+            current_news=current_news,
+            current_market_data=current_market_data,
+            config=config,
+        )
+        change_summaries.append(mark_changes(change_result))
+
+        if current_financial_statement is not None:
+            save_financial_statement(ticker, current_financial_statement, config=config)
+        if current_market_data is not None:
+            save_market_data(ticker, current_market_data, config=config)
+        if current_news is not None:
+            save_news(ticker, current_news, config=config)
+
         result, paths = investigate_and_generate_reports(
             ticker,
             config=config,
@@ -2594,5 +2663,8 @@ def run_watchlist(
         report_paths.append(paths)
 
     return WatchlistRunResult(
-        tickers=tickers, results=results, report_paths=report_paths
+        tickers=tickers,
+        results=results,
+        report_paths=report_paths,
+        change_summaries=change_summaries,
     )

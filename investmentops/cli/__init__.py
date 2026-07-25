@@ -678,28 +678,22 @@ def format_watchlist(tickers: Sequence[str]) -> str:
         lines.append(f"  - {ticker}")
 
     return "\n".join(lines).rstrip("\n")
-
-
 def format_watchlist_run_result(result: WatchlistRunResult) -> str:
     """Formatea un `WatchlistRunResult` como texto simple para consola.
 
-    Cubre la tarea "Implementar ese comando, reutilizando el orquestador
-    existente para cada ticker de la lista" (TASKS.md, Fase 8, "CLI"),
-    sobre la expectativa mínima ya fijada en
-    `investmentops/cli/WATCHLIST_RUN_CLI.md`: indicar explícitamente si
-    la watchlist está vacía (mismo criterio ya usado por
-    `format_research_history`/`format_watchlist`), y no impedir que se
-    muestre el resultado de las demás empresas si una falla parcialmente
-    (ya garantizado por `run_watchlist`/`investigate`, que reflejan los
-    fallos dentro de cada `ResearchResult.failures`, nunca deteniendo el
-    resto).
-
-    Reutiliza, sin modificarla, `format_research_result` para el
-    contenido de cada empresa (mismo formato ya usado por `investigate`
-    a secas), agregando a continuación las rutas de los reportes
-    generados para esa empresa (si las hay) y un separador visual entre
-    empresas, para que el resultado de varias investigaciones no se
-    confunda con una sola.
+    Cubre la tarea "Implementar ese comando reutilizando el flujo de la
+    Fase 8, incorporando la detección de cambios" (TASKS.md, Fase 9,
+    "Orquestador y CLI"), en su parte de presentación en consola. Además
+    de lo ya implementado en Fase 8 (contenido de cada empresa vía
+    `format_research_result`, rutas de reportes generados, mensaje
+    explícito si la watchlist está vacía), esta tarea agrega, para cada
+    empresa, una sección **"Cambios desde la última ejecución:"** con las
+    descripciones ya generadas por
+    `investmentops.core.change_detection.mark_changes` (Fase 9), o un
+    mensaje explícito si no se detectó ningún cambio (incluyendo el caso
+    de no tener ningún histórico previo con el que comparar — mismo
+    criterio de "no confundir ausencia de base con ausencia de cambios"
+    ya aplicado por `mark_changes`).
 
     Parameters
     ----------
@@ -718,8 +712,19 @@ def format_watchlist_run_result(result: WatchlistRunResult) -> str:
         return "La watchlist está vacía; no hay ninguna empresa que re-investigar."
 
     blocks: list[str] = []
-    for research_result, paths in zip(result.results, result.report_paths):
+    for research_result, paths, change_summary in zip(
+        result.results, result.report_paths, result.change_summaries
+    ):
         block_lines = [format_research_result(research_result)]
+        block_lines.append("")
+        block_lines.append("Cambios desde la última ejecución:")
+        if change_summary.has_changes:
+            for description in change_summary.descriptions:
+                block_lines.append(f"  - {description}")
+        else:
+            block_lines.append(
+                "  (sin cambios detectados, o sin histórico previo con el que comparar)"
+            )
         if paths:
             block_lines.append("")
             block_lines.append("Reportes generados:")
