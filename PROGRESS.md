@@ -4,39 +4,49 @@
 
 ## Última tarea completada
 
-Fase 8, "Capa de datos" → "Implementar la función para listar los
-tickers actuales en la watchlist." (TASKS.md).
+Fase 8, "CLI" → "Definir la sintaxis de los comandos de watchlist
+(agregar, quitar, listar)." (TASKS.md).
 
 ### Qué se implementó
 
-`list_watchlist` en `investmentops/data_layer/watchlist.py`
-(modificado), reutilizando sin duplicarlas `_resolve_watchlist_path`/
-`_read_watchlist` (ya implementadas para `add_to_watchlist`/
-`remove_from_watchlist`):
+`investmentops/cli/WATCHLIST_CLI.md` (nuevo), tarea de
+diseño/documentación, sin cambios de código. Decisión: un subcomando
+anidado `watchlist <acción>` sobre el mismo parser raíz ya fijado en
+`CLI.md` (`add_subparsers` anidados), con tres acciones:
 
-- **`list_watchlist(...)`:** función de solo lectura que resuelve la
-  ruta del archivo de watchlist y devuelve la lista de tickers ya
-  persistida, en el mismo orden de inserción, sin modificar el archivo
-  en ningún caso. Devuelve una lista vacía si el archivo todavía no
-  existe (mismo criterio ya usado por `add_to_watchlist`/
-  `remove_from_watchlist`). Señala `WatchlistError` si el archivo existe
-  pero está corrupto (JSON inválido o sin la clave `"tickers"`).
+- `watchlist add TICKER` — agrega un ticker (idempotente, reutiliza
+  `_validate_ticker` ya existente).
+- `watchlist remove TICKER` — quita un ticker (idempotente, misma
+  validación).
+- `watchlist list` — lista los tickers actuales, sin argumentos (mismo
+  criterio ya usado por `history`).
 
-Con esta función, las tres piezas de la capa de datos de la Fase 8
-("Capa de datos") quedan completas. Los comandos de CLI para exponer
-agregar/quitar/listar quedan como la sección siguiente y separada de
-esta misma fase.
+Se prefirió esta estructura anidada frente a tres verbos planos
+(`watchlist-add`/`watchlist-remove`/`watchlist-list`) porque agrupa un
+mismo recurso bajo un nombre común y deja espacio natural para el cuarto
+comando ya anticipado en esta misma fase (re-investigar toda la
+watchlist de una sola vez), que se documentará y conectará en tareas
+separadas y posteriores.
+
+No se implementó ningún parseo real con `argparse` ni ninguna conexión
+con `investmentops.data_layer.watchlist` (`add_to_watchlist`/
+`remove_from_watchlist`/`list_watchlist`, ya completadas): eso
+corresponde a las tres tareas de implementación siguientes de esta misma
+sección, una por acción.
 
 ## Archivos creados o modificados
 
+Creados:
+- `investmentops/cli/WATCHLIST_CLI.md`
+
 Modificados:
-- `investmentops/data_layer/watchlist.py` (se agregó `list_watchlist`)
-- `investmentops/tests/test_data_layer_watchlist.py` (se agregaron pruebas de `list_watchlist`)
 - `TASKS.md` (una tarea marcada como completada)
 - `PROGRESS.md` (este archivo)
 
 ## Próxima tarea recomendada
 
-Fase 8, "CLI" → "Definir la sintaxis de los comandos de watchlist
-(agregar, quitar, listar)." (tarea de diseño, sobre las tres funciones
-de capa de datos ya completadas en `investmentops/data_layer/watchlist.py`).
+Fase 8, "CLI" → "Implementar el comando para agregar una empresa a la
+watchlist." (sobre la sintaxis ya fijada en
+`investmentops/cli/WATCHLIST_CLI.md`: subcomando `watchlist add TICKER`,
+conectado a `investmentops.data_layer.watchlist.add_to_watchlist`, ya
+implementada).
