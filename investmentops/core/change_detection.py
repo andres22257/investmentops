@@ -1,22 +1,19 @@
 # investmentops/core/change_detection.py
 """Comparación entre la investigación actual y el histórico de la ejecución
-anterior para el mismo ticker.
+anterior para el mismo ticker, y marcado de qué elementos cambiaron.
 
-Cubre la tarea "Implementar la comparación entre el resultado de
-investigación actual y el guardado en el histórico de la ejecución
-anterior para el mismo ticker" (TASKS.md, Fase 9, "Detección de
-cambios"), sobre los dos criterios ya fijados en
-`investmentops/core/CHANGE_DETECTION.md`: nuevas noticias (por `News.url`
-ausente en el histórico cacheado) y variación de valoración por encima
-de un umbral (variación relativa de `MarketData.price`).
+Cubre dos tareas de TASKS.md, Fase 9, "Detección de cambios":
 
-Esta tarea implementa únicamente la **comparación** en sí (los datos
-crudos de qué cambió): `NewsChangeResult`/`ValuationChangeResult` y la
-función que los produce, `detect_changes`. El "marcado" de qué elementos
-cambiaron en una estructura de resultado más rica (para presentación en
-reportes) es la tarea siguiente y separada de esta misma sección
-("Implementar el marcado de qué elementos cambiaron respecto a la
-ejecución previa"), no de esta.
+- "Implementar la comparación entre el resultado de investigación actual
+  y el guardado en el histórico de la ejecución anterior para el mismo
+  ticker." (`detect_news_changes`, `detect_valuation_change`,
+  `detect_changes`, ya completada, ver PROGRESS.md), sobre los dos
+  criterios ya fijados en `investmentops/core/CHANGE_DETECTION.md`:
+  nuevas noticias (por `News.url` ausente en el histórico cacheado) y
+  variación de valoración por encima de un umbral (variación relativa de
+  `MarketData.price`).
+- "Implementar el marcado de qué elementos cambiaron respecto a la
+  ejecución previa." (`ChangeSummary`, `mark_changes`, esta tarea).
 
 ## Nuevas noticias (`detect_news_changes`)
 
@@ -48,10 +45,49 @@ implementada) y produce un `ChangeDetectionResult` con ambos criterios
 ya comparados. No dispara ninguna consulta a un proveedor externo (toda
 la comparación es contra datos ya cacheados).
 
+## Marcado de qué elementos cambiaron (`mark_changes`, esta tarea)
+
+Cubre la tarea "Implementar el marcado de qué elementos cambiaron
+respecto a la ejecución previa" (TASKS.md, Fase 9, "Detección de
+cambios"). `detect_changes` ya produce los datos crudos de la
+comparación (`NewsChangeResult`/`ValuationChangeResult`); esta tarea
+traduce esos datos ya calculados a un **resumen legible** de qué cambió,
+mismo criterio de "plantilla determinista, no generada por IA" ya
+aplicado por `_describe_trend`
+(`investmentops.analysis_engines.trends`) y
+`_describe_relevant_news_count`
+(`investmentops.analysis_engines.news_relevance`): no inventa ningún
+dato nuevo, solo describe en español lo que `ChangeDetectionResult` ya
+expone.
+
+`mark_changes(result)` produce un `ChangeSummary`:
+
+- **Noticias nuevas**: si hay base de comparación y `new_news` no está
+  vacío, agrega una descripción con la cantidad encontrada (singular/
+  plural). Si no hay base de comparación, o no hay ninguna noticia
+  nueva, no se agrega ninguna descripción para este criterio (no se
+  marca un "cambio" donde no hay uno, ni se inventa uno donde no hay
+  base para determinarlo).
+- **Variación de valoración**: si `is_relevant` es `True` (la variación
+  ya superó el umbral, ver `detect_valuation_change`), agrega una
+  descripción indicando si el precio subió o bajó y en qué porcentaje,
+  junto con el umbral usado. Si la variación no es relevante (o no hay
+  base de comparación, o no fue calculable), no se agrega ninguna
+  descripción.
+- `has_changes`: `True` si se agregó al menos una descripción (hay al
+  menos un cambio relevante detectado), `False` en caso contrario —
+  incluyendo el caso en que no hay ninguna base de comparación (primera
+  ejecución para ese ticker), que no es un "cambio", sino ausencia de
+  histórico con el que comparar.
+
+No se agrega ninguna descripción cuando no hay base de comparación para
+un criterio dado: `mark_changes` no confunde "sin histórico previo" con
+"cambió todo", mismo principio ya aplicado en `CHANGE_DETECTION.md` para
+`detect_news_changes`/`detect_valuation_change`.
+
 Fuera de alcance de este módulo:
-- El marcado/presentación de estos cambios en una estructura de resultado
-  más rica o en los reportes: tareas separadas y posteriores de esta
-  misma sección y de "Reportes" (Fase 9).
+- La presentación de este resumen en los reportes Markdown/HTML: tarea
+  separada y posterior de "Reportes" (Fase 9).
 - Cambios en `FinancialStatement`/`FinancialStatementSeries`/
   `Comparables`, o cualquier filtrado temático de noticias: descartados
   explícitamente en `CHANGE_DETECTION.md`.
@@ -153,6 +189,37 @@ class ChangeDetectionResult:
     ticker: str
     news_change: NewsChangeResult
     valuation_change: ValuationChangeResult
+
+
+@dataclass(frozen=True)
+class ChangeSummary:
+    """Resumen legible de qué elementos cambiaron respecto a la ejecución previa.
+
+    Es el tipo de salida de `mark_changes`: traduce el
+    `ChangeDetectionResult` ya calculado a un conjunto de descripciones
+    en lenguaje natural (generadas por plantilla determinista, no vía
+    IA, mismo criterio ya aplicado por `_describe_trend`/
+    `_describe_relevant_news_count`), pensado como insumo para una
+    futura sección de reportes ("cambios desde la última ejecución",
+    ver TASKS.md, Fase 9, "Reportes").
+
+    Attributes
+    ----------
+    has_changes:
+        ``True`` si se detectó al menos un cambio relevante (noticias
+        nuevas, o una variación de valoración por encima del umbral).
+        ``False`` si no se detectó ninguno, incluyendo el caso de no
+        tener ninguna base de comparación (primera ejecución para ese
+        ticker): ausencia de histórico no es lo mismo que "todo cambió".
+    descriptions:
+        Una descripción en español por cada cambio relevante detectado,
+        en el orden: noticias nuevas (si las hay), luego variación de
+        valoración (si es relevante). Lista vacía si `has_changes` es
+        ``False``.
+    """
+
+    has_changes: bool
+    descriptions: Sequence[str]
 
 
 def detect_news_changes(
@@ -317,3 +384,56 @@ def detect_changes(
         news_change=news_change,
         valuation_change=valuation_change,
     )
+
+
+def mark_changes(result: ChangeDetectionResult) -> ChangeSummary:
+    """Marca, en lenguaje natural, qué elementos cambiaron respecto a la
+    ejecución previa.
+
+    Traduce un `ChangeDetectionResult` ya calculado (típicamente la
+    salida de `detect_changes`) a un `ChangeSummary`: una lista de
+    descripciones legibles, generadas por plantilla determinista (no vía
+    IA), una por cada cambio relevante detectado. No recalcula ni
+    reinterpreta ningún dato: solo describe lo que `result` ya expone
+    (ver "Marcado de qué elementos cambiaron" en el docstring del
+    módulo).
+
+    Parameters
+    ----------
+    result:
+        El `ChangeDetectionResult` ya producido por `detect_changes`
+        (o construido directamente a partir de `detect_news_changes`/
+        `detect_valuation_change`, ej. en pruebas).
+
+    Returns
+    -------
+    ChangeSummary
+        - `descriptions`: una entrada por noticias nuevas (si
+          `result.news_change.has_comparison_base` es ``True`` y
+          `new_news` no está vacío) y una entrada por variación de
+          valoración relevante (si `result.valuation_change.is_relevant`
+          es ``True``), en ese orden. Ninguna de las dos se agrega si no
+          aplica (sin base de comparación, sin cambios, o variación no
+          relevante).
+        - `has_changes`: ``True`` si `descriptions` no está vacía.
+    """
+    descriptions: list[str] = []
+
+    news_change = result.news_change
+    if news_change.has_comparison_base and news_change.new_news:
+        count = len(news_change.new_news)
+        noun = "noticia nueva" if count == 1 else "noticias nuevas"
+        descriptions.append(
+            f"Se encontraron {count} {noun} desde la última ejecución."
+        )
+
+    valuation_change = result.valuation_change
+    if valuation_change.is_relevant and valuation_change.price_change is not None:
+        direction = "subió" if valuation_change.price_change > 0 else "bajó"
+        descriptions.append(
+            f"El precio {direction} un {abs(valuation_change.price_change) * 100:.1f}% "
+            "desde la última ejecución (umbral: "
+            f"{valuation_change.threshold * 100:.0f}%)."
+        )
+
+    return ChangeSummary(has_changes=bool(descriptions), descriptions=descriptions)
