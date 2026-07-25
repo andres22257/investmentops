@@ -22,7 +22,7 @@ dev = [
 include = ["investmentops*"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["investmentops/tests"]
 
 [tool.ruff]
 line-length = 100
