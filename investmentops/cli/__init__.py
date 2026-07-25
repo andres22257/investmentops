@@ -11,7 +11,7 @@ Responsabilidad (ver ARCHITECTURE.md, componente 1):
 - No contiene lógica financiera ni de formateo de reportes; todo eso se
   delega a las capas correspondientes.
 
-Cubre diez tareas:
+Cubre once tareas:
 
 Fase 1, "CLI" (TASKS.md):
 - "Implementar el parseo del argumento ticker." (`build_parser`,
@@ -46,23 +46,26 @@ Fase 8, "CLI" (TASKS.md):
   listar)." — decisión ya documentada en
   `investmentops/cli/WATCHLIST_CLI.md`: subcomando anidado `watchlist
   <acción>`.
-- "Implementar el comando para agregar una empresa a la watchlist."
-  (esta tarea) — `build_parser` agrega el quinto subparser de nivel
-  superior, `watchlist`, con su propio `add_subparsers(dest=
-  "watchlist_action", required=True)`; por ahora solo registra la acción
-  `add TICKER` (validado con `_validate_ticker`, reutilizada sin
-  cambios). `dispatch` reconoce `args.command == "watchlist"` y, para
-  `args.watchlist_action == "add"`, invoca
+- "Implementar el comando para agregar una empresa a la watchlist." —
+  `build_parser` agrega el quinto subparser de nivel superior,
+  `watchlist`, con su propio `add_subparsers(dest="watchlist_action",
+  required=True)`, registrando la acción `add TICKER`. `dispatch`
+  reconoce `args.command == "watchlist"` y, para `args.watchlist_action
+  == "add"`, invoca
   `investmentops.data_layer.watchlist.add_to_watchlist(args.ticker,
+  config=config)`, devolviendo la lista completa de tickers resultante.
+  Se agregó `format_watchlist`.
+- "Implementar el comando para quitar una empresa de la watchlist."
+  (esta tarea) — `build_parser` agrega, al mismo `watchlist_subparsers`
+  ya creado por la tarea anterior (sin tocar `add`), la acción `remove
+  TICKER` (validada con `_validate_ticker`, reutilizada sin cambios).
+  `dispatch` reconoce `args.watchlist_action == "remove"` y invoca
+  `investmentops.data_layer.watchlist.remove_from_watchlist(args.ticker,
   config=config)` (ya implementada en Fase 8, "Capa de datos"),
-  devolviendo la lista completa de tickers resultante tal cual. Se
-  agrega `format_watchlist`, que traduce esa lista a texto simple para
-  consola (mismo criterio ya usado por `format_research_history`:
-  indica explícitamente si la watchlist quedó vacía, en vez de imprimir
-  una salida vacía sin explicación). Las acciones `remove`/`list`
-  quedan como tareas separadas y siguientes de esta misma sección, que
-  añadirán sus propios sub-subparsers/ramas de `dispatch` sin modificar
-  la de `add`.
+  devolviendo la lista completa de tickers restantes tal cual. Reutiliza
+  `format_watchlist` sin cambios (misma forma de dato que `add`:
+  `list[str]`). La acción `list` queda como tarea separada y siguiente
+  de esta misma sección.
 
 python -m investmentops investigate TICKER
 python -m investmentops investigate TICKER --format markdown
@@ -72,6 +75,7 @@ python -m investmentops compare TICKER1 TICKER2 [TICKER3 ...]
 python -m investmentops history
 python -m investmentops detail TICKER
 python -m investmentops watchlist add TICKER
+python -m investmentops watchlist remove TICKER
 
 ## Parseo (`build_parser`/`parse_args`)
 
@@ -81,54 +85,54 @@ devuelve el resultado ya parseado.
 
 - **No normaliza** el ticker (ej. a mayúsculas): esa normalización ya
   ocurre más abajo en el pipeline. Mismo criterio aplicado a los
-  tickers de `compare`, al de `detail`, y ahora al de `watchlist add`
-  (ver `WATCHLIST_CLI.md`: "sin normalizar a mayúsculas en esta capa...
-  esa normalización ya ocurre dentro de `add_to_watchlist`").
+  tickers de `compare`, al de `detail`, y a los de `watchlist
+  add`/`watchlist remove` (ver `WATCHLIST_CLI.md`: "sin normalizar a
+  mayúsculas en esta capa... esa normalización ya ocurre dentro de
+  `add_to_watchlist`"/`remove_from_watchlist`).
 - **`watchlist`** (ver `investmentops/cli/WATCHLIST_CLI.md`) es un
   quinto subcomando de nivel superior, con su propio nivel anidado de
   subcomandos (`add_subparsers(dest="watchlist_action",
   required=True)`), siguiendo el patrón `git remote add|remove|list` ya
-  documentado en esa decisión. Esta tarea solo registra la acción `add
-  TICKER`; `remove`/`list` se agregarán en tareas siguientes al mismo
-  `watchlist_subparsers`, sin tocar `add`.
+  documentado en esa decisión. Esta tarea agrega la acción `remove
+  TICKER` al mismo `watchlist_subparsers` ya creado por la tarea
+  anterior (`add`), sin modificarla; `list` se agregará en una tarea
+  siguiente al mismo `watchlist_subparsers`.
 
 ## Validación básica (`_validate_ticker`)
 
 Se implementa como una función `type=` de `argparse`. Reutilizada sin
 cambios como `type=` del argumento `ticker` de `investigate`, `detail`,
 cada elemento de `tickers` en `compare`, y ahora del argumento `ticker`
-de `watchlist add`.
+de `watchlist add`/`watchlist remove`.
 
 ## Mínimo de dos tickers en `compare` (`_MinimumTwoTickersAction`)
 
 Sin cambios respecto a versiones anteriores de este módulo.
 
-## Conexión de `watchlist add` con la capa de datos (`dispatch`, esta tarea)
+## Conexión de `watchlist remove` con la capa de datos (`dispatch`, esta tarea)
 
-`dispatch` reconoce `args.command == "watchlist"`: para
-`args.watchlist_action == "add"`, invoca
-`investmentops.data_layer.watchlist.add_to_watchlist(args.ticker,
+`dispatch` reconoce `args.command == "watchlist"` y, para
+`args.watchlist_action == "remove"`, invoca
+`investmentops.data_layer.watchlist.remove_from_watchlist(args.ticker,
 config=config)` (ya implementada en Fase 8, "Capa de datos") y devuelve
-la lista completa de tickers resultante tal cual, sin transformarla. No
-usa `provider`: agregar un ticker a la watchlist no dispara ninguna
+la lista completa de tickers restantes tal cual, sin transformarla. No
+usa `provider`: quitar un ticker de la watchlist no dispara ninguna
 consulta a un proveedor de datos externo (mismo criterio ya aplicado a
-`"history"`/`"detail"`).
+`"add"`). `remove_from_watchlist` ya es idempotente (quitar un ticker
+ausente no es un error), por lo que esta rama no necesita ninguna lógica
+adicional para ese caso.
 
-## Formateo en consola de la watchlist (`format_watchlist`, esta tarea)
+## Formateo en consola de la watchlist (`format_watchlist`)
 
-Mismo criterio ya usado por `format_research_history`: una función pura
-que traduce la lista de tickers ya obtenida a texto plano para consola,
-sin imprimir nada por sí misma. Si la lista está vacía, lo indica
-explícitamente ("La watchlist está vacía."), en vez de imprimir una
-salida vacía sin explicación (expectativa mínima ya anotada en
-`WATCHLIST_CLI.md`). Compartida, sin cambios previstos, por las acciones
-`add`/`remove`/`list` (todas devuelven la misma forma de dato:
-`list[str]`).
+Sin cambios respecto a la tarea anterior: función pura que traduce la
+lista de tickers ya obtenida a texto plano para consola, indicando
+explícitamente si la watchlist quedó vacía. Reutilizada, sin
+modificarla, por `add`/`remove` (ambas devuelven `list[str]`).
 
 ## Fuera de alcance de esta tarea (ver TASKS.md, "CLI")
 
-- Las acciones `watchlist remove`/`watchlist list`: tareas separadas y
-  siguientes de esta misma sección.
+- La acción `watchlist list`: tarea separada y siguiente de esta misma
+  sección.
 - El comando para re-investigar toda la watchlist de una sola vez:
   tarea separada y posterior de esta misma fase.
 - La impresión en consola del resultado comparativo (`ComparisonResult`)
@@ -155,7 +159,7 @@ from investmentops.data_layer.history import (
     get_research_detail,
     list_research_history,
 )
-from investmentops.data_layer.watchlist import add_to_watchlist
+from investmentops.data_layer.watchlist import add_to_watchlist, remove_from_watchlist
 from investmentops.data_providers.contracts import DataProvider
 
 #: Nombre del programa mostrado en la ayuda de la CLI (`--help`), consistente
@@ -194,8 +198,9 @@ def _validate_ticker(value: str) -> str:
     """Valida que el ticker recibido no esté vacío ni sea solo espacios.
 
     Usada como `type=` del argumento posicional `ticker` en
-    `build_parser` (subcomandos `investigate`, `detail` y `watchlist
-    add`) y de cada elemento de `tickers` en el subcomando `compare`.
+    `build_parser` (subcomandos `investigate`, `detail`, `watchlist
+    add` y `watchlist remove`) y de cada elemento de `tickers` en el
+    subcomando `compare`.
 
     Parameters
     ----------
@@ -253,12 +258,11 @@ def build_parser() -> argparse.ArgumentParser:
     - `history` (ver `HISTORY_CLI.md`): sin argumentos ni flags.
     - `detail` (ver `DETAIL_CLI.md`): un argumento posicional
       obligatorio `ticker`.
-    - `watchlist` (ver `WATCHLIST_CLI.md`, esta tarea): subcomando de
-      dos niveles, con su propio `add_subparsers(dest=
-      "watchlist_action", required=True)`. Por ahora solo registra la
-      acción `add TICKER` (validada con `_validate_ticker`); `remove`/
-      `list` se agregarán en tareas siguientes al mismo
-      `watchlist_subparsers`.
+    - `watchlist` (ver `WATCHLIST_CLI.md`): subcomando de dos niveles,
+      con su propio `add_subparsers(dest="watchlist_action",
+      required=True)`. Registra las acciones `add TICKER` y `remove
+      TICKER` (esta tarea); `list` se agregará en una tarea siguiente al
+      mismo `watchlist_subparsers`.
 
     Returns
     -------
@@ -350,6 +354,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="Ticker de la empresa a agregar a la watchlist (ej. AAPL).",
     )
 
+    watchlist_remove_parser = watchlist_subparsers.add_parser(
+        "remove",
+        help="Quita una empresa de la watchlist local.",
+    )
+    watchlist_remove_parser.add_argument(
+        "ticker",
+        type=_validate_ticker,
+        help="Ticker de la empresa a quitar de la watchlist (ej. AAPL).",
+    )
+
     return parser
 
 
@@ -365,9 +379,10 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     Returns
     -------
     argparse.Namespace
-        El resultado del parseo. Para `watchlist add TICKER`, expone
-        `command == "watchlist"`, `watchlist_action == "add"` y
-        `ticker` (valor tal cual se recibió, sin normalizar).
+        El resultado del parseo. Para `watchlist add TICKER`/`watchlist
+        remove TICKER`, expone `command == "watchlist"`,
+        `watchlist_action == "add"`/`"remove"` y `ticker` (valor tal cual
+        se recibió, sin normalizar).
 
     Raises
     ------
@@ -399,20 +414,21 @@ def dispatch(
     - **`"investigate"`**, **`"compare"`**, **`"history"`**,
       **`"detail"`**: sin cambios respecto a versiones anteriores de
       este módulo (ver docstrings previos).
-    - **`"watchlist"`** (esta tarea): para `args.watchlist_action ==
-      "add"`, invoca
+    - **`"watchlist"`**: para `args.watchlist_action == "add"`, invoca
       `investmentops.data_layer.watchlist.add_to_watchlist(args.ticker,
-      config=config)` y devuelve la lista completa de tickers resultante
-      tal cual. No usa `provider`: no dispara ninguna consulta a un
-      proveedor de datos externo.
+      config=config)`. Para `args.watchlist_action == "remove"` (esta
+      tarea), invoca
+      `investmentops.data_layer.watchlist.remove_from_watchlist(args.ticker,
+      config=config)`. Ambas devuelven la lista completa de tickers
+      resultante tal cual. Ninguna usa `provider`: no disparan ninguna
+      consulta a un proveedor de datos externo.
 
     Raises
     ------
     ValueError
         Si `args.command` no es reconocido, o si `args.command ==
         "watchlist"` y `args.watchlist_action` no es una acción
-        soportada todavía (`"remove"`/`"list"` son tareas separadas y
-        siguientes).
+        soportada todavía (`"list"` es tarea separada y siguiente).
     """
     if args.command == "investigate":
         requested_format = getattr(args, "format", None)
@@ -440,6 +456,8 @@ def dispatch(
     if args.command == "watchlist":
         if args.watchlist_action == "add":
             return add_to_watchlist(args.ticker, config=config)
+        if args.watchlist_action == "remove":
+            return remove_from_watchlist(args.ticker, config=config)
         raise ValueError(
             f"Acción de watchlist desconocida: {args.watchlist_action!r}"
         )
@@ -591,13 +609,14 @@ def format_research_detail(ticker: str, detail: ResearchDetail | None) -> str:
 def format_watchlist(tickers: Sequence[str]) -> str:
     """Formatea la lista actual de tickers de la watchlist para consola.
 
-    Cubre la tarea "Implementar el comando para agregar una empresa a la
-    watchlist" (TASKS.md, Fase 8, "CLI"), sobre la expectativa mínima ya
-    fijada en `investmentops/cli/WATCHLIST_CLI.md`: confirmar el
+    Cubre las tareas "Implementar el comando para agregar una empresa a
+    la watchlist" e "Implementar el comando para quitar una empresa de
+    la watchlist" (TASKS.md, Fase 8, "CLI"), sobre la expectativa mínima
+    ya fijada en `investmentops/cli/WATCHLIST_CLI.md`: confirmar el
     resultado mostrando la lista completa ya actualizada, e indicar
-    explícitamente si la watchlist está vacía. Compartida, sin cambios
-    previstos, por las futuras acciones `remove`/`list` (todas devuelven
-    la misma forma de dato: `list[str]`).
+    explícitamente si la watchlist está vacía. Compartida, sin cambios,
+    por las acciones `add`/`remove` y por la futura acción `list` (todas
+    devuelven la misma forma de dato: `list[str]`).
 
     Esta función solo produce el texto: no imprime nada por sí misma,
     mismo criterio ya usado por `format_research_history`/
