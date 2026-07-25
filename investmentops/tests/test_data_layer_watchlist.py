@@ -21,11 +21,6 @@ from investmentops.data_layer.watchlist import (
     list_watchlist,
     remove_from_watchlist,
 )
-from investmentops.data_layer.watchlist import (
-    WatchlistError,
-    add_to_watchlist,
-    remove_from_watchlist,
-)
 
 
 def test_add_creates_file_with_single_ticker(tmp_path: Path) -> None:

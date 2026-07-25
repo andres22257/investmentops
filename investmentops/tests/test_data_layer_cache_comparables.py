@@ -510,7 +510,7 @@ def test_load_roundtrips_alongside_existing_single_cut_sections(tmp_path: Path) 
     save_financial_statement("AAPL", _sample_financial_statement(), cache_path=tmp_path)
     save_comparables("AAPL", _sample_comparables(), cache_path=tmp_path)
 
-    statement = save_financial_statement.__wrapped__ if False else None  # no-op guard
+
     from investmentops.data_layer.cache import load_financial_statement
 
     loaded_statement = load_financial_statement("AAPL", cache_path=tmp_path)

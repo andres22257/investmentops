@@ -461,49 +461,26 @@ Fuera de alcance de este módulo (aún):
   en los reportes Markdown/HTML: tareas separadas y posteriores (ver
   TASKS.md, Fase 3/Fase 4, "Reportes").
 """
-from investmentops.core.change_detection import ChangeSummary, detect_changes, mark_changes
-from investmentops.data_layer.cache import (
-    save_financial_statement,
-    save_market_data,
-    save_news,
-)
-from investmentops.data_layer.watchlist import list_watchlist
 from __future__ import annotations
-# --- Import nuevo, junto a los demás imports de data_providers ---
 
-from investmentops.analysis_engines.comparables import (
-    AGENT_ID as COMPARABLES_AGENT_ID,
-    ComparablesAnalysisResult,
-    assemble_comparables_analysis,
-    calculate_relative_positioning,
-)
-from investmentops.analysis_engines.growth import AGENT_ID as GROWTH_AGENT_ID, analyze_growth
-from investmentops.analysis_engines.quality import AGENT_ID as QUALITY_AGENT_ID, analyze_quality
-from investmentops.analysis_engines.value import AGENT_ID as VALUE_AGENT_ID, analyze_value
-# --- Import nuevo, junto a los demás imports de data_layer ---
-# --- normalization import block: se agrega comparables_from_raw ---
-
-from investmentops.data_layer.normalization import (
-    NormalizationError,
-    comparables_from_raw,
-    financial_statement_from_raw,
-    financial_statement_series_from_raw,
-    market_data_from_raw,
-    news_from_raw,
-)
-from investmentops.data_layer.comparables import Comparables
-from investmentops.data_providers.comparables import FMPComparablesProvider
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Sequence
 
 from investmentops.ai_providers import AgentProviderSelectionError, AIProviderError
+from investmentops.analysis_engines.comparables import (
+    AGENT_ID as COMPARABLES_AGENT_ID,
+    ComparablesAnalysisResult,
+    assemble_comparables_analysis,
+    calculate_relative_positioning,
+)
 from investmentops.analysis_engines.contracts import AnalysisProvenance, AnalysisResult
 from investmentops.analysis_engines.financial_health import (
     AGENT_ID as FINANCIAL_HEALTH_AGENT_ID,
     analyze_financial_health,
 )
+from investmentops.analysis_engines.growth import AGENT_ID as GROWTH_AGENT_ID, analyze_growth
 from investmentops.analysis_engines.news_relevance import (
     AGENT_ID as NEWS_RELEVANCE_AGENT_ID,
     DEFAULT_RELEVANCE_WINDOW_DAYS,
@@ -512,6 +489,7 @@ from investmentops.analysis_engines.news_relevance import (
     assemble_news_relevance_analysis,
 )
 from investmentops.analysis_engines.prompts import PromptError
+from investmentops.analysis_engines.quality import AGENT_ID as QUALITY_AGENT_ID, analyze_quality
 from investmentops.analysis_engines.trends import (
     AGENT_ID as TREND_AGENT_ID,
     TrendAnalysisResult,
@@ -521,7 +499,15 @@ from investmentops.analysis_engines.valuation import (
     AGENT_ID as VALUATION_AGENT_ID,
     analyze_valuation,
 )
+from investmentops.analysis_engines.value import AGENT_ID as VALUE_AGENT_ID, analyze_value
+from investmentops.core.change_detection import ChangeSummary, detect_changes, mark_changes
 from investmentops.core.research_result import ResearchFailure, ResearchResult
+from investmentops.data_layer.cache import (
+    save_financial_statement,
+    save_market_data,
+    save_news,
+)
+from investmentops.data_layer.comparables import Comparables
 from investmentops.data_layer.domain import Company
 from investmentops.data_layer.financial_statement_series import (
     FinancialStatementSeries,
@@ -531,11 +517,14 @@ from investmentops.data_layer.market_data import MarketData
 from investmentops.data_layer.news import News
 from investmentops.data_layer.normalization import (
     NormalizationError,
+    comparables_from_raw,
     financial_statement_from_raw,
     financial_statement_series_from_raw,
     market_data_from_raw,
     news_from_raw,
 )
+from investmentops.data_layer.watchlist import list_watchlist
+from investmentops.data_providers.comparables import FMPComparablesProvider
 from investmentops.data_providers.contracts import (
     DataProvider,
     DataProviderError,
@@ -549,7 +538,6 @@ from investmentops.reports import (
     save_html_report,
     save_markdown_report,
 )
-
 #: Formatos de reporte soportados por `generate_reports`/
 #: `investigate_and_generate_reports`, en el orden en que deben aparecer
 #: en la lista de rutas devuelta cuando se solicita más de uno. Añadir un

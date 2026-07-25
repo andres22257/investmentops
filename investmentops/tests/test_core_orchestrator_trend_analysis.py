@@ -33,7 +33,7 @@ from investmentops.core.orchestrator import (
     _trend_analysis_result_to_analysis_result,
     run_trend_analysis_engine,
 )
-from investmentops.data_layer.contracts import ProviderMetadata  # type: ignore  # noqa: F401
+
 from investmentops.data_providers.contracts import (
     DataProviderError,
     ProviderMetadata,
