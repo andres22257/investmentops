@@ -324,7 +324,8 @@ Convención de seguimiento: una tarea marcada con `- [x]` está completada. Las 
 ## Fase 9 — Automatización diaria
 
 ### Diseño de la ejecución programada
-- [ ] Definir el mecanismo local a usar para programar la ejecución (scheduler del sistema operativo), sin introducir un servidor.
+### Diseño de la ejecución programada
+- [x] Definir el mecanismo local a usar para programar la ejecución (scheduler del sistema operativo), sin introducir un servidor. — `AUTOMATION.md` (nuevo, ver PROGRESS.md). Decisión: apoyarse exclusivamente en el scheduler ya provisto por el sistema operativo del usuario (`cron`/`launchd`/`systemd` timers en Linux/macOS, Task Scheduler en Windows), que invoca periódicamente el mismo comando de CLI ya existente (`watchlist run`, Fase 8), sin que InvestmentOps introduzca ningún proceso propio de larga duración ni ninguna dependencia nueva de scheduling — consistente con `ARCHITECTURE.md` ("no hay servidor, no hay proceso persistente escuchando peticiones"). No requiere ningún cambio de código: `watchlist run` ya es, por diseño, el tipo de comando que un scheduler externo necesita (se invoca, hace su trabajo, termina).
 - [ ] Documentar los pasos para que el usuario configure la ejecución periódica en su propio entorno.
 
 ### Detección de cambios
