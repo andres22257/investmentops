@@ -1,34 +1,46 @@
 # PROGRESS.md
 
-**Última actualización:** 2026-07-24
+**Última actualización:** 2026-07-25
 
 ## Última tarea completada
 
-Fase 9, "Diseño de la ejecución programada" → "Documentar los pasos
-para que el usuario configure la ejecución periódica en su propio
-entorno." (TASKS.md).
+Fase 9, "Detección de cambios" → "Definir qué se considera 'cambio
+relevante' desde la última ejecución (ej. nuevas noticias, variación de
+valoración por encima de un umbral)." (TASKS.md).
 
 ### Qué se implementó
 
-`AUTOMATION_SETUP.md` (nuevo, en la raíz del proyecto, junto a
-`AUTOMATION.md`). Documenta los pasos concretos, por sistema operativo,
-para que el usuario configure la ejecución periódica del comando ya
-existente `python -m investmentops watchlist run` (Fase 8): `cron` y
-`launchd` en macOS, `cron` y `systemd` timers (`.timer` + `.service`
-`oneshot`) en Linux, y Task Scheduler/`schtasks` en Windows. Incluye,
-para cada mecanismo, la ruta absoluta al Python del entorno virtual (no
-el Python global del sistema, ya que los schedulers de sistema operativo
-no activan entornos virtuales), el directorio de trabajo (`cwd`)
-apuntando a la raíz del proyecto (de donde se resuelven por convención
-`config.local.toml`, la caché, la watchlist y los reportes), y la
-redirección de salida a un archivo de log. Es una tarea puramente de
-documentación: no se modificó ningún código, archivo de configuración
-del proyecto ni dependencia.
+`investmentops/core/CHANGE_DETECTION.md` (nuevo). Decisión: la
+detección de cambios se basa exclusivamente en los datos normalizados
+ya cacheados por la Fase 7 (`ResearchDetail`, vía
+`investmentops.data_layer.history.get_research_detail`), no en
+hallazgos de IA (que nunca se persisten, limitación ya documentada en
+`HISTORY_MODEL.md`). Dos criterios para el MVP:
+
+1. **Nuevas noticias**: una `News` de la investigación actual es
+   "nueva" si su `url` no aparece entre las noticias del
+   `ResearchDetail.news` cacheado de la ejecución anterior. Sin base de
+   comparación (`ResearchDetail.news is None`) se declara
+   explícitamente como tal, sin asumir que todo es nuevo.
+2. **Variación de valoración por encima de un umbral**: variación
+   relativa de `MarketData.price` (no de P/E ni P/S, que pueden ser
+   `None` según los datos financieros del periodo) entre el snapshot
+   cacheado y el actual, con un umbral por defecto del 5% (parámetro
+   explícito de la futura función de comparación, no una clave nueva de
+   `config.local.toml`). Sin base de comparación
+   (`ResearchDetail.market_data is None`) o con `price_old == 0` (no
+   calculable), se declara explícitamente, sin inventar un valor.
+
+Quedan fuera del MVP los cambios en `FinancialStatement`/
+`FinancialStatementSeries`/`Comparables` y cualquier filtrado temático
+de noticias, mismo criterio de "no sobre-diseñar sin caso de uso
+concreto" ya aplicado repetidamente en el proyecto. Es una tarea
+puramente de diseño/documentación: no se modificó ningún código.
 
 ## Archivos creados o modificados
 
 Creados:
-- `AUTOMATION_SETUP.md` (nuevo)
+- `investmentops/core/CHANGE_DETECTION.md` (nuevo)
 
 Modificados:
 - `TASKS.md` (una tarea marcada como completada)
@@ -36,7 +48,7 @@ Modificados:
 
 ## Próxima tarea recomendada
 
-Fase 9, "Detección de cambios" → "Definir qué se considera 'cambio
-relevante' desde la última ejecución (ej. nuevas noticias, variación de
-valoración por encima de un umbral)." (siguiente tarea pendiente de esa
-sección).
+Fase 9, "Detección de cambios" → "Implementar la comparación entre el
+resultado de investigación actual y el guardado en el histórico de la
+ejecución anterior para el mismo ticker" (siguiente tarea pendiente de
+esa sección).
