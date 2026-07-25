@@ -1,9 +1,9 @@
 # investmentops/reports/markdown.py
 """Generador de reportes en Markdown.
 
-Cubre, hasta ahora, once tareas de TASKS.md, Fase 2 ("Generador Markdown"),
-Fase 3 ("Reportes"), Fase 4 ("Reportes"), Fase 5 ("Reportes") y Fase 6
-("Reportes"):
+Cubre, hasta ahora, doce tareas de TASKS.md, Fase 2 ("Generador Markdown"),
+Fase 3 ("Reportes"), Fase 4 ("Reportes"), Fase 5 ("Reportes"), Fase 6
+("Reportes") y Fase 9 ("Reportes"):
 
 - "Implementar la plantilla base de reporte en Markdown (encabezados,
   secciones vacías)." (ya completada, ver PROGRESS.md).
@@ -26,8 +26,10 @@ Fase 3 ("Reportes"), Fase 4 ("Reportes"), Fase 5 ("Reportes") y Fase 6
   (varias empresas) además del reporte individual." (ya completada, ver
   PROGRESS.md).
 - "Añadir la sección 'Lecturas por estrategia de inversión' a la
-  plantilla Markdown, presentando cada estrategia por separado." (esta
-  tarea).
+  plantilla Markdown, presentando cada estrategia por separado." (ya
+  completada, ver PROGRESS.md).
+- "Añadir a la plantilla de reporte (Markdown y HTML) una sección
+  opcional de 'cambios desde la última ejecución'." (esta tarea).
 
 ## Dónde vive la procedencia de IA
 
@@ -182,9 +184,9 @@ Los valores `None` (métrica no calculable para la empresa o el par)
    ese caso basta con el hallazgo ya generado y la limitación
    correspondiente.
 
-Orden dentro de la sección: hallazgos → métricas de la empresa (omitida
-si no hay ninguna) → tabla comparativa (omitida si no hay pares) →
-limitaciones → procedencia.
+Orden dentro de la sección: hallazgos → métricas propias de la empresa
+(omitida si no hay ninguna) → tabla comparativa (omitida si no hay pares) →
+limitaciones → procedencia de IA (centinela).
 
 ## Reporte de comparación (varias empresas)
 
@@ -265,7 +267,7 @@ cada uno ya con su propio ticker normalizado en `result.company.ticker`,
 visible en su propio encabezado `## Investigación: <ticker>` ya
 producido por `render_markdown`).
 
-## Sección "Lecturas por estrategia de inversión" (esta tarea)
+## Sección "Lecturas por estrategia de inversión"
 
 Cubre la tarea "Añadir la sección 'Lecturas por estrategia de inversión'
 a la plantilla Markdown, presentando cada estrategia por separado"
@@ -323,6 +325,54 @@ investing`, `### Growth investing`, `### Calidad (quality investing)`),
 sin ningún contenido debajo — mismo comportamiento ya usado por el resto
 de secciones del reporte.
 
+## Sección opcional "Cambios desde la última ejecución" (Fase 9, esta tarea)
+
+Cubre la tarea "Añadir a la plantilla de reporte (Markdown y HTML) una
+sección opcional de 'cambios desde la última ejecución'" (TASKS.md, Fase
+9, "Reportes"), sobre el `ChangeSummary` ya producido por
+`investmentops.core.change_detection.mark_changes` (Fase 9, "Detección
+de cambios", ya implementado).
+
+A diferencia de las demás secciones (todas derivadas de un
+`AnalysisResult` dentro de `ResearchResult.analysis_results`), este
+`ChangeSummary` no forma parte de `ResearchResult` en absoluto: se
+calcula por separado, hoy únicamente dentro de
+`investmentops.core.orchestrator.run_watchlist` (Fase 9, "Orquestador y
+CLI"), comparando los datos normalizados actuales contra el histórico
+cacheado. Por eso `render_markdown` gana un parámetro **opcional**,
+`change_summary: ChangeSummary | None = None`, en vez de intentar
+derivarlo del propio `ResearchResult` (que no lo expone ni debe
+exponerlo: no es un resultado de análisis, ver
+`investmentops/core/CHANGE_DETECTION.md`).
+
+- **`change_summary=None` (por defecto):** la sección se omite por
+  completo (ni siquiera se imprime un encabezado vacío) — a diferencia
+  de las secciones de análisis (que siempre muestran su encabezado
+  aunque el `AnalysisResult` correspondiente esté ausente), aquí no hay
+  ningún "encabezado siempre presente" que mostrar: la mayoría de
+  investigaciones (`investigate`, fuera del flujo de `watchlist run`)
+  simplemente no tienen ningún `ChangeSummary` que mostrar, y no tendría
+  sentido anunciar una sección vacía que ni siquiera aplica a ese flujo.
+  Esto preserva sin cambios la salida de todo el código ya existente que
+  llama a `render_markdown(result)` sin este parámetro.
+- **`change_summary` presente:** se agrega, como **última sección** del
+  documento, `## Cambios desde la última ejecución`, con una lista `-
+  descripción` por cada entrada de `change_summary.descriptions` si
+  `change_summary.has_changes` es `True`, o el texto explícito
+  `"(sin cambios detectados, o sin histórico previo con el que
+  comparar)"` si es `False` — mismo criterio de "no confundir ausencia
+  de base de comparación con ausencia de cambios" ya aplicado por
+  `mark_changes` y por `format_watchlist_run_result`
+  (`investmentops.cli`).
+- Esta sección **solo contextualiza** los cambios ya detectados
+  (noticias nuevas, variación de valoración): no agrega ninguna
+  interpretación, síntesis ni sugerencia de acción propia; el texto de
+  cada descripción ya viene generado por plantilla determinista desde
+  `mark_changes`, sin pasar por ningún proveedor de IA.
+
+Equivalente HTML: ver `investmentops.reports.html.render_html`, mismo
+parámetro `change_summary` y mismo criterio de omisión/presentación.
+
 ## Guardado del archivo Markdown generado (`save_markdown_report`)
 
 `save_markdown_report` escribe el texto ya renderizado por
@@ -361,9 +411,8 @@ criterio ya aplicado por `CacheError` en
 `investmentops.data_layer.cache`.
 
 Fuera de alcance de este módulo:
-- El generador HTML: tarea separada y siguiente de la misma sección de
-  `TASKS.md` ("Añadir la misma sección [Lecturas por estrategia de
-  inversión] a la plantilla HTML").
+- El generador HTML: ver `investmentops.reports.html`, que implementa el
+  equivalente exacto de esta tarea.
 - Conectar el motor de comparables (`run_comparables_engine`) con
   `investigate()`: no forma parte de esta tarea; hoy ningún
   `ResearchResult` real incluye un `AnalysisResult` con
@@ -371,6 +420,14 @@ Fuera de alcance de este módulo:
 - Conectar `render_markdown_comparison`/`save_markdown_report` con el
   orquestador o con la CLI para un nuevo formato de salida de `compare`:
   tarea separada y posterior de `TASKS.md`.
+- Conectar `render_markdown(..., change_summary=...)` con
+  `run_watchlist`/`format_watchlist_run_result`: no forma parte de esta
+  tarea (que solo agrega la sección a la plantilla); esa conexión, si se
+  hace, sería una tarea separada y posterior.
+- Confirmar explícitamente que la sección nunca emite una sugerencia de
+  acción: tarea separada y siguiente de la misma sección de `TASKS.md`
+  ("Confirmar que esta sección solo contextualiza cambios, sin emitir
+  ninguna sugerencia de acción").
 - Gráficos o visualizaciones: fuera de alcance del MVP.
 """
 
@@ -381,6 +438,7 @@ from typing import Any, Sequence
 
 from investmentops.analysis_engines.contracts import AnalysisResult
 from investmentops.config import load_config
+from investmentops.core.change_detection import ChangeSummary
 from investmentops.core.research_result import ResearchResult
 
 #: Identificador del agente de salud financiera, el mismo usado en
@@ -459,6 +517,16 @@ _STRATEGY_SECTIONS: tuple[tuple[str, str], ...] = (
 #: valor documentado como ejemplo en `config.example.toml`, sección
 #: `[output]`).
 DEFAULT_OUTPUT_DIR = "reports/"
+
+#: Texto usado en la sección opcional "Cambios desde la última
+#: ejecución" cuando `change_summary.has_changes` es `False` (sin
+#: cambios relevantes detectados, o sin histórico previo con el que
+#: comparar). Mismo texto ya usado por
+#: `investmentops.cli.format_watchlist_run_result`, para que la consola
+#: y los reportes describan la misma ausencia de forma consistente.
+NO_CHANGES_MESSAGE = (
+    "(sin cambios detectados, o sin histórico previo con el que comparar)"
+)
 
 
 class ReportError(RuntimeError):
@@ -752,7 +820,9 @@ def _render_comparables_body(analysis: AnalysisResult) -> list[str]:
     return lines
 
 
-def render_markdown(result: ResearchResult) -> str:
+def render_markdown(
+    result: ResearchResult, *, change_summary: ChangeSummary | None = None
+) -> str:
     """Renderiza un `ResearchResult` como reporte Markdown.
 
     Construye el encabezado (identidad de la empresa investigada y fecha
@@ -782,10 +852,18 @@ def render_markdown(result: ResearchResult) -> str:
     "Sección 'Lecturas por estrategia de inversión'" en el docstring del
     módulo), reutilizando el mismo volcado plano ya usado por "Salud
     financiera"/"Valoración" (estos tres agentes ya invocan un proveedor
-    de IA real, con `AnalysisProvenance` genuina). Todavía no se incluye
-    la sección condicional de "Fallos parciales" (tarea separada, fuera
-    del alcance definido para "Generador Markdown" en `TASKS.md`; ya
-    cubierta en texto plano de consola por
+    de IA real, con `AnalysisProvenance` genuina).
+
+    Además, si se indica `change_summary` (ver "Sección opcional
+    'Cambios desde la última ejecución'" en el docstring del módulo), se
+    agrega como última sección del documento. Si no se indica (valor por
+    defecto, `None`), esa sección se omite por completo, preservando sin
+    cambios la salida de todo el código ya existente que invoca esta
+    función.
+
+    Todavía no se incluye la sección condicional de "Fallos parciales"
+    (tarea separada, fuera del alcance definido para "Generador
+    Markdown" en `TASKS.md`; ya cubierta en texto plano de consola por
     `investmentops.cli.format_research_result`, Fase 1).
 
     Parameters
@@ -793,6 +871,13 @@ def render_markdown(result: ResearchResult) -> str:
     result:
         El `ResearchResult` ya ensamblado (ver
         `investmentops.core.orchestrator.investigate`).
+    change_summary:
+        El `ChangeSummary` ya calculado (ver
+        `investmentops.core.change_detection.mark_changes`), típicamente
+        producido dentro de `investmentops.core.orchestrator.run_watchlist`
+        al comparar la investigación actual contra el histórico cacheado.
+        Opcional: si no se indica, no se agrega ninguna sección de
+        cambios al reporte.
 
     Returns
     -------
@@ -855,6 +940,16 @@ def render_markdown(result: ResearchResult) -> str:
         strategy_result = _find_analysis(result, agent_id)
         if strategy_result is not None:
             lines.extend(_render_analysis_body(strategy_result))
+
+    if change_summary is not None:
+        lines.append("## Cambios desde la última ejecución")
+        lines.append("")
+        if change_summary.has_changes:
+            for description in change_summary.descriptions:
+                lines.append(f"- {description}")
+        else:
+            lines.append(NO_CHANGES_MESSAGE)
+        lines.append("")
 
     return "\n".join(lines).rstrip("\n") + "\n"
 

@@ -1,9 +1,9 @@
 # investmentops/reports/html.py
 """Generador de reportes en HTML.
 
-Cubre, hasta ahora, siete tareas de TASKS.md, Fase 2 ("Generador HTML"),
-Fase 3 ("Reportes"), Fase 4 ("Reportes"), Fase 5 ("Reportes") y Fase 6
-("Reportes"):
+Cubre, hasta ahora, ocho tareas de TASKS.md, Fase 2 ("Generador HTML"),
+Fase 3 ("Reportes"), Fase 4 ("Reportes"), Fase 5 ("Reportes"), Fase 6
+("Reportes") y Fase 9 ("Reportes"):
 
 - "Implementar el volcado de las mismas secciones que en Markdown (salud
   financiera, valoración, fuentes)." (ya completada, ver PROGRESS.md).
@@ -20,7 +20,9 @@ Fase 3 ("Reportes"), Fase 4 ("Reportes"), Fase 5 ("Reportes") y Fase 6
   (varias empresas) además del reporte individual." (ya completada, ver
   PROGRESS.md).
 - "Añadir la misma sección [Lecturas por estrategia de inversión] a la
-  plantilla HTML." (esta tarea).
+  plantilla HTML." (ya completada, ver PROGRESS.md).
+- "Añadir a la plantilla de reporte (Markdown y HTML) una sección
+  opcional de 'cambios desde la última ejecución'." (esta tarea).
 
 Sobre la base de diseño ya fijada en `investmentops/reports/HTML_TEMPLATE.md`:
 HTML5 mínimo, sin CSS elaborado, sin JavaScript, sin motor de templating
@@ -139,10 +141,6 @@ Orden dentro de la sección, igual que en la versión Markdown: hallazgos
 → métricas de la empresa (omitida si no hay ninguna) → tabla comparativa
 (omitida si no hay pares) → limitaciones → procedencia.
 
-Esta tarea no conecta el motor de posicionamiento relativo
-(`run_comparables_engine`) con `investigate()`: mismo alcance ya
-documentado para la tarea equivalente de Markdown.
-
 ## Reporte de comparación (varias empresas)
 
 Cubre la tarea "Adaptar el generador HTML para soportar un reporte de
@@ -203,7 +201,7 @@ Fuera de alcance de esta tarea:
   comparadas: ya existe, por separado, como el motor de comparables
   (Fase 5), no conectado a este flujo.
 
-## Sección "Lecturas por estrategia de inversión" (esta tarea)
+## Sección "Lecturas por estrategia de inversión"
 
 Cubre la tarea "Añadir la misma sección [Lecturas por estrategia de
 inversión] a la plantilla HTML" (TASKS.md, Fase 6, "Reportes"),
@@ -253,6 +251,37 @@ se fusione con otra ni con un veredicto único.
 
 Esta tarea no conecta ningún motor nuevo con `investigate()` (ya
 conectados desde una tarea anterior de Fase 6, "Orquestador").
+
+## Sección opcional "Cambios desde la última ejecución" (Fase 9, esta tarea)
+
+Cubre la tarea "Añadir a la plantilla de reporte (Markdown y HTML) una
+sección opcional de 'cambios desde la última ejecución'" (TASKS.md, Fase
+9, "Reportes"), equivalente HTML de la sección ya implementada en
+`investmentops.reports.markdown.render_markdown` (ver ese módulo,
+"Sección opcional 'Cambios desde la última ejecución'" para la
+justificación completa, reutilizada aquí sin una nueva decisión de
+diseño).
+
+`render_html` gana el mismo parámetro opcional, `change_summary:
+ChangeSummary | None = None` (ver
+`investmentops.core.change_detection.ChangeSummary`, producido por
+`mark_changes`). Si no se indica, ninguna sección de cambios se agrega
+al documento, preservando sin cambios la salida de todo el código ya
+existente que invoca `render_html(result)` sin este parámetro. Si se
+indica, se agrega como **última sección** del documento:
+
+    <h2>Cambios desde la última ejecución</h2>
+    <ul>
+      <li>...</li>
+    </ul>
+
+o, si `change_summary.has_changes` es `False`:
+
+    <h2>Cambios desde la última ejecución</h2>
+    <p>(sin cambios detectados, o sin histórico previo con el que comparar)</p>
+
+Todo el contenido dinámico (cada descripción) se escapa con
+`html.escape`, mismo criterio ya aplicado al resto del generador.
 
 ## Guardado del archivo HTML generado (`save_html_report`)
 
@@ -306,6 +335,11 @@ Fuera de alcance de este módulo:
 - Conectar el motor de comparables (`run_comparables_engine`) con
   `investigate()`: mismo alcance ya documentado para la tarea
   equivalente de Markdown.
+- Conectar `render_html(..., change_summary=...)` con
+  `run_watchlist`/`format_watchlist_run_result`: no forma parte de esta
+  tarea (que solo agrega la sección a la plantilla).
+- Confirmar explícitamente que la sección nunca emite una sugerencia de
+  acción: tarea separada y siguiente de la misma sección de `TASKS.md`.
 - Gráficos o visualizaciones de la serie o de noticias: fuera de alcance
   del MVP.
 """
@@ -318,8 +352,9 @@ from typing import Any, Sequence
 
 from investmentops.analysis_engines.contracts import AnalysisResult
 from investmentops.config import load_config
+from investmentops.core.change_detection import ChangeSummary
 from investmentops.core.research_result import ResearchResult
-from investmentops.reports.markdown import DEFAULT_OUTPUT_DIR, ReportError
+from investmentops.reports.markdown import DEFAULT_OUTPUT_DIR, NO_CHANGES_MESSAGE, ReportError
 
 #: Identificador del agente de salud financiera, el mismo usado en
 #: `investmentops.analysis_engines.financial_health.AGENT_ID`. No se
@@ -718,7 +753,12 @@ def _render_result_body_lines(result: ResearchResult) -> list[str]:
     Extraída como pieza reutilizable (ver "Reporte de comparación" en el
     docstring del módulo) para que `render_html` y
     `render_html_comparison` compartan exactamente la misma lógica de
-    volcado de cada sección, sin duplicarla.
+    volcado de cada sección, sin duplicarla. No incluye la sección
+    opcional de "Cambios desde la última ejecución" (ver
+    `render_html`): esa sección no forma parte de ningún
+    `ResearchResult`, por lo que se agrega directamente en `render_html`,
+    no aquí (`render_html_comparison`, que reutiliza esta función, no
+    tiene ningún `ChangeSummary` por empresa que mostrar).
     """
     ticker = escape(result.company.ticker)
 
@@ -770,7 +810,9 @@ def _render_result_body_lines(result: ResearchResult) -> list[str]:
     return lines
 
 
-def render_html(result: ResearchResult) -> str:
+def render_html(
+    result: ResearchResult, *, change_summary: ChangeSummary | None = None
+) -> str:
     """Renderiza un `ResearchResult` como reporte HTML.
 
     Construye el documento HTML5 completo (según el esqueleto ya fijado
@@ -795,20 +837,28 @@ def render_html(result: ResearchResult) -> str:
     tabla comparativa por métrica y par, limitaciones y procedencia
     (centinela). "Lecturas por estrategia de inversión" presenta, cada
     una en su propia subsección `<h3>`, las lecturas de `value`, `growth`
-    y `quality` (ver "Sección 'Lecturas por estrategia de inversión'" en
-    el docstring del módulo), reutilizando el mismo volcado ya usado por
-    "Salud financiera"/"Valoración" (estos tres agentes ya invocan un
-    proveedor de IA real, con `AnalysisProvenance` genuina). Si el
-    agente/motor correspondiente no completó su análisis, la sección
-    conserva solo su encabezado vacío. Todavía no se incluye la sección
-    condicional de "Fallos parciales" (fuera de alcance de esta tarea,
-    ver docstring del módulo).
+    y `quality`. Si el agente/motor correspondiente no completó su
+    análisis, la sección conserva solo su encabezado vacío.
+
+    Además, si se indica `change_summary` (ver "Sección opcional
+    'Cambios desde la última ejecución'" en el docstring del módulo), se
+    agrega como última sección del documento. Si no se indica (valor por
+    defecto, `None`), esa sección se omite por completo, preservando sin
+    cambios la salida de todo el código ya existente que invoca esta
+    función. Todavía no se incluye la sección condicional de "Fallos
+    parciales" (fuera de alcance de esta tarea, ver docstring del
+    módulo).
 
     Parameters
     ----------
     result:
         El `ResearchResult` ya ensamblado (ver
         `investmentops.core.orchestrator.investigate`).
+    change_summary:
+        El `ChangeSummary` ya calculado (ver
+        `investmentops.core.change_detection.mark_changes`). Opcional:
+        si no se indica, no se agrega ninguna sección de cambios al
+        reporte.
 
     Returns
     -------
@@ -818,6 +868,17 @@ def render_html(result: ResearchResult) -> str:
     """
     ticker = escape(result.company.ticker)
     body_lines = _render_result_body_lines(result)
+
+    if change_summary is not None:
+        body_lines.append("<h2>Cambios desde la última ejecución</h2>")
+        if change_summary.has_changes:
+            body_lines.append("<ul>")
+            for description in change_summary.descriptions:
+                body_lines.append(f"<li>{escape(description)}</li>")
+            body_lines.append("</ul>")
+        else:
+            body_lines.append(f"<p>{escape(NO_CHANGES_MESSAGE)}</p>")
+
     body = "\n  ".join(body_lines)
 
     html_document = (
