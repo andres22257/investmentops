@@ -4,43 +4,38 @@
 
 ## Última tarea completada
 
-Fase 9, "Detección de cambios" → "Definir qué se considera 'cambio
-relevante' desde la última ejecución (ej. nuevas noticias, variación de
-valoración por encima de un umbral)." (TASKS.md).
+Fase 9, "Detección de cambios" → "Implementar la comparación entre el
+resultado de investigación actual y el guardado en el histórico de la
+ejecución anterior para el mismo ticker." (TASKS.md).
 
 ### Qué se implementó
 
-`investmentops/core/CHANGE_DETECTION.md` (nuevo). Decisión: la
-detección de cambios se basa exclusivamente en los datos normalizados
-ya cacheados por la Fase 7 (`ResearchDetail`, vía
-`investmentops.data_layer.history.get_research_detail`), no en
-hallazgos de IA (que nunca se persisten, limitación ya documentada en
-`HISTORY_MODEL.md`). Dos criterios para el MVP:
+`investmentops/core/change_detection.py` (nuevo). Implementa los dos
+criterios ya decididos en `investmentops/core/CHANGE_DETECTION.md`:
 
-1. **Nuevas noticias**: una `News` de la investigación actual es
-   "nueva" si su `url` no aparece entre las noticias del
-   `ResearchDetail.news` cacheado de la ejecución anterior. Sin base de
-   comparación (`ResearchDetail.news is None`) se declara
-   explícitamente como tal, sin asumir que todo es nuevo.
-2. **Variación de valoración por encima de un umbral**: variación
-   relativa de `MarketData.price` (no de P/E ni P/S, que pueden ser
-   `None` según los datos financieros del periodo) entre el snapshot
-   cacheado y el actual, con un umbral por defecto del 5% (parámetro
-   explícito de la futura función de comparación, no una clave nueva de
-   `config.local.toml`). Sin base de comparación
-   (`ResearchDetail.market_data is None`) o con `price_old == 0` (no
-   calculable), se declara explícitamente, sin inventar un valor.
+- `detect_news_changes(current_news, previous_news)`: una `News` actual
+  se marca como nueva si su `url` no aparece entre las noticias del
+  histórico cacheado. Sin base de comparación (`previous_news is None`)
+  se declara explícitamente, sin asumir que todo es nuevo.
+- `detect_valuation_change(current_market_data, previous_market_data,
+  threshold=0.05)`: variación relativa de `MarketData.price` contra un
+  umbral por defecto del 5%; sin base de comparación si falta algún
+  `MarketData`; "no calculable" (sin `ZeroDivisionError`) si
+  `price_old == 0`.
+- `detect_changes(ticker, current_news=..., current_market_data=...,
+  ...)`: obtiene el histórico cacheado vía
+  `investmentops.data_layer.history.get_research_detail` (Fase 7, sin
+  disparar ninguna consulta externa) y encadena ambas comparaciones en
+  un `ChangeDetectionResult`.
 
-Quedan fuera del MVP los cambios en `FinancialStatement`/
-`FinancialStatementSeries`/`Comparables` y cualquier filtrado temático
-de noticias, mismo criterio de "no sobre-diseñar sin caso de uso
-concreto" ya aplicado repetidamente en el proyecto. Es una tarea
-puramente de diseño/documentación: no se modificó ningún código.
+No se modificó ningún módulo existente: es un archivo nuevo y
+puramente aditivo. Se agregó `investmentops/tests/test_core_change_detection.py`.
 
 ## Archivos creados o modificados
 
 Creados:
-- `investmentops/core/CHANGE_DETECTION.md` (nuevo)
+- `investmentops/core/change_detection.py` (nuevo)
+- `investmentops/tests/test_core_change_detection.py` (nuevo)
 
 Modificados:
 - `TASKS.md` (una tarea marcada como completada)
@@ -48,7 +43,6 @@ Modificados:
 
 ## Próxima tarea recomendada
 
-Fase 9, "Detección de cambios" → "Implementar la comparación entre el
-resultado de investigación actual y el guardado en el histórico de la
-ejecución anterior para el mismo ticker" (siguiente tarea pendiente de
-esa sección).
+Fase 9, "Detección de cambios" → "Implementar el marcado de qué
+elementos cambiaron respecto a la ejecución previa" (siguiente tarea
+pendiente de esa sección).
