@@ -3,10 +3,10 @@
 
 Conecta las piezas ya implementadas en `investmentops.cli`: `parse_args`,
 `dispatch` y `format_research_result`/`format_research_history`/
-`format_research_detail`/`format_watchlist` (traducción del resultado
-obtenido a texto simple para consola).
+`format_research_detail`/`format_watchlist`/`format_watchlist_run_result`
+(traducción del resultado obtenido a texto simple para consola).
 
-Cubre cinco tareas:
+Cubre seis tareas:
 
 - Fase 1, "CLI": "Implementar mensajes de error legibles en consola ante
   fallos del flujo."
@@ -18,30 +18,37 @@ Cubre cinco tareas:
 - Fase 7, "CLI": "Implementar el comando de detalle..." — `main()`
   reconoce el subcomando `detail` vía `args.command == "detail"`.
 - Fase 8, "CLI": "Implementar el comando para agregar una empresa a la
-  watchlist." (esta tarea) — `main()` ahora también reconoce
-  `args.command == "watchlist"`, imprimiendo
-  `format_watchlist(dispatch_result)` en vez de
-  `format_research_result(...)`, ya que `dispatch(args)` devuelve en ese
-  caso una `list[str]` (la lista de tickers ya actualizada), no un
-  `ResearchResult` ni una `list[ResearchHistoryEntry]`.
+  watchlist." — `main()` reconoce `args.command == "watchlist"`,
+  imprimiendo `format_watchlist(dispatch_result)` en vez de
+  `format_research_result(...)`.
+- Fase 8, "CLI": "Implementar ese comando [watchlist run], reutilizando
+  el orquestador existente para cada ticker de la lista." (esta tarea)
+  — dentro de `args.command == "watchlist"`, `main()` ahora distingue
+  además `args.watchlist_action == "run"` de `"add"`/`"remove"`/`"list"`:
+  las tres primeras devuelven `list[str]` (se imprime con
+  `format_watchlist`), mientras que `"run"` devuelve un
+  `WatchlistRunResult` (se imprime con `format_watchlist_run_result`,
+  ya que ambos formateadores esperan formas de dato distintas).
 
 ## Distinción de tipo de resultado devuelto por `dispatch` (`main()`)
 
 Desde que `dispatch` puede devolver varios tipos según el subcomando
 (`ResearchResult`, `tuple[ResearchResult, list[Path]]`,
 `ComparisonResult`, `list[ResearchHistoryEntry]`, `ResearchDetail | None`,
-`list[str]`), `main()` distingue cada caso **por `args.command`**, no
-solo por `isinstance`: tanto `"history"` como `"watchlist"` devuelven un
-`list` de Python, por lo que un `isinstance(dispatch_result, list)`
-genérico ya no basta para diferenciarlos entre sí. Por eso ambos casos
-se comprueban explícitamente contra `args.command`, en el mismo espíritu
-ya usado para `"detail"` (que tampoco podía distinguirse por
-`isinstance`, ya que su resultado puede ser `None`).
+`list[str]`, `WatchlistRunResult`), `main()` distingue cada caso **por
+`args.command`** (y, dentro de `"watchlist"`, por `args.watchlist_action`),
+no solo por `isinstance`: tanto `"history"` como `"watchlist"`
+(`add`/`remove`/`list`) devuelven un `list` de Python genérico, por lo
+que un `isinstance(dispatch_result, list)` no basta para diferenciarlos
+entre sí, ni para distinguir `"run"` (que devuelve `WatchlistRunResult`,
+no `list`) del resto de acciones de `watchlist`.
 
 1. **`args.command == "history"`**: imprime `format_research_history(...)`.
 2. **`args.command == "detail"`**: imprime
    `format_research_detail(args.ticker, dispatch_result)`.
-3. **`args.command == "watchlist"`** (esta tarea): imprime
+3. **`args.command == "watchlist"`**: si `args.watchlist_action ==
+   "run"` (esta tarea), imprime `format_watchlist_run_result(dispatch_result)`;
+   en cualquier otro caso (`add`/`remove`/`list`), imprime
    `format_watchlist(dispatch_result)`.
 4. **`tuple[ResearchResult, list[Path]]`** (`investigate` con
    `--format`): se separan `result`/`report_paths`.
@@ -67,6 +74,7 @@ from investmentops.cli import (
     format_research_history,
     format_research_result,
     format_watchlist,
+    format_watchlist_run_result,
     parse_args,
 )
 from investmentops.config import ConfigError
@@ -110,7 +118,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     if args.command == "watchlist":
-        print(format_watchlist(dispatch_result))
+        if args.watchlist_action == "run":
+            print(format_watchlist_run_result(dispatch_result))
+        else:
+            print(format_watchlist(dispatch_result))
         return 0
 
     if isinstance(dispatch_result, tuple):

@@ -5,13 +5,13 @@ Responsabilidad (ver ARCHITECTURE.md, componente 1):
 - Parsear comandos y argumentos del usuario (ej. investigar una empresa por
   ticker, elegir formato de salida, comparar dos o más empresas, listar
   investigaciones anteriores, ver el detalle de una investigación previa,
-  administrar la watchlist local).
+  administrar la watchlist local, re-investigar toda la watchlist).
 - Validar argumentos básicos (ticker, formato, rango de fechas).
 - Invocar al orquestador (investmentops.core) y mostrar progreso/errores.
 - No contiene lógica financiera ni de formateo de reportes; todo eso se
   delega a las capas correspondientes.
 
-Cubre doce tareas:
+Cubre trece tareas:
 
 Fase 1, "CLI" (TASKS.md):
 - "Implementar el parseo del argumento ticker." (`build_parser`,
@@ -59,16 +59,30 @@ Fase 8, "CLI" (TASKS.md):
   `watchlist_remove_parser` en `build_parser`, rama `"remove"` en
   `dispatch`, reutilizando `_validate_ticker`/`format_watchlist` sin
   cambios.
-- "Implementar el comando para listar la watchlist actual." (esta
-  tarea) — `build_parser` agrega, al mismo `watchlist_subparsers` ya
-  creado por las tareas anteriores (`add`/`remove`, sin tocarlas), la
-  acción `list` (sin argumentos, mismo criterio ya usado por el
-  subcomando `history`). `dispatch` reconoce
-  `args.watchlist_action == "list"` e invoca
-  `investmentops.data_layer.watchlist.list_watchlist(config=config)`
-  (ya implementada en Fase 8, "Capa de datos"), devolviendo la lista de
-  tickers actual tal cual. Reutiliza `format_watchlist` sin ningún
-  cambio (misma forma de dato que `add`/`remove`: `list[str]`).
+- "Implementar el comando para listar la watchlist actual." —
+  `build_parser` agrega, al mismo `watchlist_subparsers` ya creado por
+  las tareas anteriores (`add`/`remove`, sin tocarlas), la acción `list`
+  (sin argumentos, mismo criterio ya usado por el subcomando `history`).
+  `dispatch` reconoce `args.watchlist_action == "list"` e invoca
+  `investmentops.data_layer.watchlist.list_watchlist(config=config)`,
+  devolviendo la lista de tickers actual tal cual. Reutiliza
+  `format_watchlist` sin ningún cambio.
+- "Definir la sintaxis del comando para re-investigar todas las empresas
+  de la watchlist de una sola vez." — decisión ya documentada en
+  `investmentops/cli/WATCHLIST_RUN_CLI.md`: acción `run` (sin
+  argumentos), anidada bajo el mismo `watchlist_subparsers`.
+- "Implementar ese comando, reutilizando el orquestador existente para
+  cada ticker de la lista." (esta tarea) — `build_parser` agrega la
+  acción `run` (sin argumentos) al mismo `watchlist_subparsers` ya
+  creado por `add`/`remove`/`list`, sin modificarlas. `dispatch`
+  reconoce `args.watchlist_action == "run"` e invoca
+  `investmentops.core.orchestrator.run_watchlist(config=config,
+  provider=provider, output_dir=output_dir)` (ya implementada en esta
+  misma tarea), que reutiliza `list_watchlist` + `investigate_and_generate_reports`
+  para cada ticker de la watchlist, devolviendo un `WatchlistRunResult`
+  (`tickers`, `results`, `report_paths`). Se agregó
+  `format_watchlist_run_result` para su impresión en consola,
+  reutilizando `format_research_result` por cada empresa.
 
 python -m investmentops investigate TICKER
 python -m investmentops investigate TICKER --format markdown
@@ -80,6 +94,7 @@ python -m investmentops detail TICKER
 python -m investmentops watchlist add TICKER
 python -m investmentops watchlist remove TICKER
 python -m investmentops watchlist list
+python -m investmentops watchlist run
 
 ## Parseo (`build_parser`/`parse_args`)
 
@@ -88,58 +103,47 @@ Construye el `ArgumentParser` (con `add_subparsers`, tal como fija
 devuelve el resultado ya parseado.
 
 - **No normaliza** el ticker (ej. a mayúsculas): esa normalización ya
-  ocurre más abajo en el pipeline. Mismo criterio aplicado a los
-  tickers de `compare`, al de `detail`, y a los de `watchlist
-  add`/`watchlist remove` (ver `WATCHLIST_CLI.md`: "sin normalizar a
-  mayúsculas en esta capa... esa normalización ya ocurre dentro de
-  `add_to_watchlist`"/`remove_from_watchlist`).
+  ocurre más abajo en el pipeline.
 - **`watchlist`** (ver `investmentops/cli/WATCHLIST_CLI.md`) es un
   quinto subcomando de nivel superior, con su propio nivel anidado de
   subcomandos (`add_subparsers(dest="watchlist_action",
-  required=True)`), siguiendo el patrón `git remote add|remove|list` ya
-  documentado en esa decisión. Esta tarea agrega la acción `list` (sin
-  argumentos) al mismo `watchlist_subparsers` ya creado por las tareas
-  anteriores (`add`/`remove`), sin modificarlas.
+  required=True)`). Esta tarea agrega la acción `run` (sin argumentos,
+  ver `WATCHLIST_RUN_CLI.md`) al mismo `watchlist_subparsers` ya creado
+  por las tareas anteriores (`add`/`remove`/`list`), sin modificarlas.
 
 ## Validación básica (`_validate_ticker`)
 
-Se implementa como una función `type=` de `argparse`. Reutilizada sin
-cambios como `type=` del argumento `ticker` de `investigate`, `detail`,
-cada elemento de `tickers` en `compare`, y del argumento `ticker` de
-`watchlist add`/`watchlist remove`. La acción `watchlist list` no tiene
-ningún argumento posicional, por lo que no la usa (mismo criterio ya
-aplicado por `history`).
+Sin cambios respecto a versiones anteriores de este módulo. La acción
+`watchlist run` tampoco tiene ningún argumento posicional, mismo
+criterio ya aplicado por `watchlist list`/`history`.
 
-## Mínimo de dos tickers en `compare` (`_MinimumTwoTickersAction`)
-
-Sin cambios respecto a versiones anteriores de este módulo.
-
-## Conexión de `watchlist list` con la capa de datos (`dispatch`, esta tarea)
+## Conexión de `watchlist run` con el orquestador (`dispatch`, esta tarea)
 
 `dispatch` reconoce `args.command == "watchlist"` y, para
-`args.watchlist_action == "list"`, invoca
-`investmentops.data_layer.watchlist.list_watchlist(config=config)` (ya
-implementada en Fase 8, "Capa de datos") y devuelve la lista actual de
-tickers tal cual, sin transformarla. No usa `provider`: listar la
-watchlist no dispara ninguna consulta a un proveedor de datos externo
-(mismo criterio ya aplicado a `"add"`/`"remove"`). `list_watchlist` es
-una función de solo lectura: esta rama no modifica el archivo de
-watchlist bajo ninguna circunstancia.
+`args.watchlist_action == "run"`, invoca
+`investmentops.core.orchestrator.run_watchlist(config=config,
+provider=provider, output_dir=output_dir)` (ya implementada en esta
+misma tarea, ver `investmentops/core/orchestrator.py`), que reutiliza
+`list_watchlist` (Fase 8, "Capa de datos") e
+`investigate_and_generate_reports` (Fase 2) para cada ticker de la
+watchlist, sin duplicar ninguna de las dos. Devuelve el
+`WatchlistRunResult` obtenido tal cual (`tickers`, `results`,
+`report_paths`), sin transformarlo. No usa `news_provider`: mismo
+criterio ya aplicado por `compare` (`news_provider=None` por defecto).
 
-## Formateo en consola de la watchlist (`format_watchlist`)
+## Formateo en consola (`format_watchlist_run_result`, esta tarea)
 
-Sin cambios respecto a las tareas anteriores: función pura que traduce
-la lista de tickers ya obtenida a texto plano para consola, indicando
-explícitamente si la watchlist quedó vacía. Reutilizada, sin
-modificarla, por `add`/`remove`/`list` (las tres devuelven `list[str]`).
+Función pura que traduce un `WatchlistRunResult` a texto plano para
+consola: si la watchlist está vacía, lo indica explícitamente (mismo
+criterio ya usado por `format_research_history`/`format_watchlist`);
+en caso contrario, reutiliza `format_research_result` (sin modificarla)
+para cada empresa, seguida —si se generaron reportes— de sus rutas, y
+un separador visual entre empresas para que el resultado de varias
+investigaciones no se confunda con una sola.
 
 ## Fuera de alcance de esta tarea (ver TASKS.md, "CLI")
 
-- El comando para re-investigar toda la watchlist de una sola vez:
-  tarea separada y posterior de esta misma fase.
-- La impresión en consola del resultado comparativo (`ComparisonResult`)
-  y el manejo de errores específicos de `compare`: no desglosadas
-  todavía como tareas explícitas en `TASKS.md` para esa sección.
+- Ninguna: con esta tarea se completa la sección "CLI" de la Fase 8.
 """
 
 from __future__ import annotations
@@ -150,9 +154,11 @@ from typing import Any, Sequence
 
 from investmentops.core.orchestrator import (
     ComparisonResult,
+    WatchlistRunResult,
     compare,
     investigate,
     investigate_and_generate_reports,
+    run_watchlist,
 )
 from investmentops.core.research_result import ResearchResult
 from investmentops.data_layer.history import (
@@ -264,10 +270,11 @@ def build_parser() -> argparse.ArgumentParser:
     - `history` (ver `HISTORY_CLI.md`): sin argumentos ni flags.
     - `detail` (ver `DETAIL_CLI.md`): un argumento posicional
       obligatorio `ticker`.
-    - `watchlist` (ver `WATCHLIST_CLI.md`): subcomando de dos niveles,
-      con su propio `add_subparsers(dest="watchlist_action",
-      required=True)`. Registra las acciones `add TICKER`, `remove
-      TICKER` y `list` (esta tarea, sin argumentos).
+    - `watchlist` (ver `WATCHLIST_CLI.md`/`WATCHLIST_RUN_CLI.md`):
+      subcomando de dos niveles, con su propio
+      `add_subparsers(dest="watchlist_action", required=True)`.
+      Registra las acciones `add TICKER`, `remove TICKER`, `list` y,
+      esta tarea, `run` (sin argumentos).
 
     Returns
     -------
@@ -374,6 +381,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="Lista los tickers actuales de la watchlist local.",
     )
 
+    watchlist_subparsers.add_parser(
+        "run",
+        help=(
+            "Re-investiga todas las empresas de la watchlist local y "
+            "genera sus reportes."
+        ),
+    )
+
     return parser
 
 
@@ -391,10 +406,10 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     argparse.Namespace
         El resultado del parseo. Para `watchlist add TICKER`/`watchlist
         remove TICKER`, expone `command == "watchlist"`,
-        `watchlist_action == "add"`/`"remove"` y `ticker` (valor tal cual
-        se recibió, sin normalizar). Para `watchlist list`, expone
-        `command == "watchlist"` y `watchlist_action == "list"`, sin
-        ningún atributo `ticker`.
+        `watchlist_action == "add"`/`"remove"` y `ticker`. Para
+        `watchlist list`/`watchlist run`, expone `command ==
+        "watchlist"` y `watchlist_action == "list"`/`"run"`, sin ningún
+        atributo `ticker`.
 
     Raises
     ------
@@ -419,23 +434,23 @@ def dispatch(
     | list[ResearchHistoryEntry]
     | ResearchDetail
     | list[str]
+    | WatchlistRunResult
     | None
 ):
     """Conecta el comando ya parseado con el orquestador/capa de datos.
 
     - **`"investigate"`**, **`"compare"`**, **`"history"`**,
       **`"detail"`**: sin cambios respecto a versiones anteriores de
-      este módulo (ver docstrings previos).
+      este módulo.
     - **`"watchlist"`**: para `args.watchlist_action == "add"`, invoca
-      `investmentops.data_layer.watchlist.add_to_watchlist(args.ticker,
-      config=config)`. Para `args.watchlist_action == "remove"`, invoca
-      `investmentops.data_layer.watchlist.remove_from_watchlist(args.ticker,
-      config=config)`. Para `args.watchlist_action == "list"` (esta
-      tarea), invoca
-      `investmentops.data_layer.watchlist.list_watchlist(config=config)`.
-      Las tres devuelven la lista completa de tickers resultante tal
-      cual. Ninguna usa `provider`: no disparan ninguna consulta a un
-      proveedor de datos externo.
+      `add_to_watchlist(args.ticker, config=config)`. Para `"remove"`,
+      invoca `remove_from_watchlist(args.ticker, config=config)`. Para
+      `"list"`, invoca `list_watchlist(config=config)`. Para `"run"`
+      (esta tarea), invoca
+      `investmentops.core.orchestrator.run_watchlist(config=config,
+      provider=provider, output_dir=output_dir)`, que reutiliza
+      `list_watchlist`/`investigate_and_generate_reports` para cada
+      ticker de la watchlist, devolviendo un `WatchlistRunResult`.
 
     Raises
     ------
@@ -474,6 +489,10 @@ def dispatch(
             return remove_from_watchlist(args.ticker, config=config)
         if args.watchlist_action == "list":
             return list_watchlist(config=config)
+        if args.watchlist_action == "run":
+            return run_watchlist(
+                config=config, provider=provider, output_dir=output_dir
+            )
         raise ValueError(
             f"Acción de watchlist desconocida: {args.watchlist_action!r}"
         )
@@ -634,11 +653,8 @@ def format_watchlist(tickers: Sequence[str]) -> str:
     en el caso de `list`), e indicar explícitamente si la watchlist
     está vacía. Compartida, sin cambios, por las tres acciones
     `add`/`remove`/`list` (todas devuelven la misma forma de dato:
-    `list[str]`).
-
-    Esta función solo produce el texto: no imprime nada por sí misma,
-    mismo criterio ya usado por `format_research_history`/
-    `format_research_detail`.
+    `list[str]`). No se usa para `run` (esta tarea usa
+    `format_watchlist_run_result`, que devuelve un resultado más rico).
 
     Parameters
     ----------
@@ -662,3 +678,54 @@ def format_watchlist(tickers: Sequence[str]) -> str:
         lines.append(f"  - {ticker}")
 
     return "\n".join(lines).rstrip("\n")
+
+
+def format_watchlist_run_result(result: WatchlistRunResult) -> str:
+    """Formatea un `WatchlistRunResult` como texto simple para consola.
+
+    Cubre la tarea "Implementar ese comando, reutilizando el orquestador
+    existente para cada ticker de la lista" (TASKS.md, Fase 8, "CLI"),
+    sobre la expectativa mínima ya fijada en
+    `investmentops/cli/WATCHLIST_RUN_CLI.md`: indicar explícitamente si
+    la watchlist está vacía (mismo criterio ya usado por
+    `format_research_history`/`format_watchlist`), y no impedir que se
+    muestre el resultado de las demás empresas si una falla parcialmente
+    (ya garantizado por `run_watchlist`/`investigate`, que reflejan los
+    fallos dentro de cada `ResearchResult.failures`, nunca deteniendo el
+    resto).
+
+    Reutiliza, sin modificarla, `format_research_result` para el
+    contenido de cada empresa (mismo formato ya usado por `investigate`
+    a secas), agregando a continuación las rutas de los reportes
+    generados para esa empresa (si las hay) y un separador visual entre
+    empresas, para que el resultado de varias investigaciones no se
+    confunda con una sola.
+
+    Parameters
+    ----------
+    result:
+        El `WatchlistRunResult` ya obtenido (típicamente la salida de
+        `investmentops.core.orchestrator.run_watchlist`).
+
+    Returns
+    -------
+    str
+        Texto plano, multilínea, listo para imprimirse en consola. Si la
+        watchlist estaba vacía, lo indica explícitamente en vez de
+        devolver una cadena vacía sin contexto.
+    """
+    if not result.tickers:
+        return "La watchlist está vacía; no hay ninguna empresa que re-investigar."
+
+    blocks: list[str] = []
+    for research_result, paths in zip(result.results, result.report_paths):
+        block_lines = [format_research_result(research_result)]
+        if paths:
+            block_lines.append("")
+            block_lines.append("Reportes generados:")
+            for path in paths:
+                block_lines.append(f"  - {path}")
+        blocks.append("\n".join(block_lines))
+
+    separator = "\n" + ("=" * 40) + "\n"
+    return separator.join(blocks).rstrip("\n")

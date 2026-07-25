@@ -462,6 +462,7 @@ Fuera de alcance de este módulo (aún):
   TASKS.md, Fase 3/Fase 4, "Reportes").
 """
 
+from investmentops.data_layer.watchlist import list_watchlist
 from __future__ import annotations
 # --- Import nuevo, junto a los demás imports de data_providers ---
 
@@ -2443,3 +2444,155 @@ def compare(
     ]
 
     return ComparisonResult(tickers=list(tickers), results=results)
+@dataclass(frozen=True)
+class WatchlistRunResult:
+    """Resultado de re-investigar todas las empresas de la watchlist local
+    de una sola vez (`investmentops.cli`, subcomando `watchlist run`, ver
+    `investmentops/cli/WATCHLIST_RUN_CLI.md`).
+
+    Cubre la tarea "Implementar ese comando, reutilizando el orquestador
+    existente para cada ticker de la lista" (TASKS.md, Fase 8, "CLI").
+
+    Reutiliza, sin modificarlas, `list_watchlist` (Fase 8, "Capa de
+    datos") para obtener los tickers actuales, e
+    `investigate_and_generate_reports` (Fase 2) para cada uno de ellos —
+    mismo patrón ya usado por `compare` (Fase 5) de "ejecutar el flujo de
+    investigación una vez por ticker de una lista y agrupar los
+    resultados", pero generando además los reportes de cada empresa
+    (`ROADMAP.md`, Fase 8: "re-investigar de una sola vez todas las
+    empresas de la watchlist y generar sus reportes").
+
+    Attributes
+    ----------
+    tickers:
+        Los tickers de la watchlist en el momento de la ejecución (ver
+        `investmentops.data_layer.watchlist.list_watchlist`), en su mismo
+        orden de inserción. Lista vacía si la watchlist no tiene ninguna
+        empresa.
+    results:
+        Un `ResearchResult` por cada ticker de `tickers`, en el mismo
+        orden, cada uno producido de forma independiente por
+        `investigate_and_generate_reports` (que internamente reutiliza
+        `investigate`, ya con manejo de fallos parciales sin detener el
+        resto del flujo). Un ticker con datos incompletos o sin datos no
+        detiene la re-investigación de los demás: su propio
+        `ResearchResult` refleja el fallo parcial correspondiente en su
+        campo `failures`.
+    report_paths:
+        Las rutas de los reportes generados para cada ticker (mismo
+        orden que `tickers`/`results`), una lista por empresa (ver
+        `investmentops.core.orchestrator.generate_reports`, parámetro
+        `formats`).
+    """
+
+    tickers: Sequence[str]
+    results: Sequence[ResearchResult]
+    report_paths: Sequence[list[Path]]
+
+
+def run_watchlist(
+    *,
+    config: dict[str, Any] | None = None,
+    provider: DataProvider | None = None,
+    news_provider: FMPNewsProvider | None = None,
+    output_dir: str | Path | None = None,
+    formats: Sequence[str] | None = None,
+    watchlist_path: str | Path | None = None,
+) -> WatchlistRunResult:
+    """Re-investiga todas las empresas de la watchlist local y genera sus reportes.
+
+    Cubre la tarea "Implementar ese comando, reutilizando el orquestador
+    existente para cada ticker de la lista" (TASKS.md, Fase 8, "CLI"),
+    sobre la sintaxis ya fijada en
+    `investmentops/cli/WATCHLIST_RUN_CLI.md` (subcomando `watchlist
+    run`, sin argumentos).
+
+    Obtiene los tickers actuales de la watchlist local (vía
+    `investmentops.data_layer.watchlist.list_watchlist`, ya implementada
+    en Fase 8, "Capa de datos") y, para cada uno, en el mismo orden,
+    invoca `investigate_and_generate_reports(ticker, ...)` (Fase 2, ya
+    implementada), que internamente reutiliza `investigate` — con su
+    propio manejo de fallos parciales, sin detener el resto del flujo —
+    y genera+guarda los reportes correspondientes.
+
+    Conforme a `ROADMAP.md`, Fase 8 ("re-investigar de una sola vez todas
+    las empresas de la watchlist y generar sus reportes"), esta función
+    siempre genera reportes para cada empresa: no introduce un flag para
+    omitirlos, ya que ese es precisamente el valor que aporta este
+    comando frente a ejecutar `investigate` manualmente por cada ticker.
+    `formats` se propaga tal cual a `investigate_and_generate_reports`
+    (por defecto, ambos formatos —Markdown y HTML—, mismo comportamiento
+    ya usado en el resto del proyecto cuando no se indica explícitamente).
+
+    Un ticker problemático (datos incompletos, fallo de un agente) no
+    detiene la re-investigación de los demás: mismo criterio ya aplicado
+    por `compare` (Fase 5), heredado de que `investigate` nunca deja
+    escapar `DataProviderError`/`NormalizationError`/`PromptError`/
+    `AgentProviderSelectionError`/`AIProviderError` (los traduce a
+    `ResearchFailure` dentro del propio `ResearchResult` de esa empresa).
+
+    Parameters
+    ----------
+    config:
+        Configuración ya cargada, propagada tal cual a `list_watchlist` y
+        a cada llamada de `investigate_and_generate_reports`. Útil para
+        pruebas, para no depender de un `config.local.toml` real en
+        disco.
+    provider:
+        Proveedor de datos ya construido, propagado tal cual a cada
+        llamada de `investigate_and_generate_reports`.
+    news_provider:
+        Proveedor de noticias ya construido, propagado tal cual a cada
+        llamada de `investigate_and_generate_reports` (ver
+        `investigate`, "Inclusión del motor de noticias relevantes").
+    output_dir:
+        Ruta al directorio donde guardar los reportes de cada empresa,
+        propagada tal cual a cada llamada de
+        `investigate_and_generate_reports`.
+    formats:
+        Qué formato(s) de reporte generar para cada empresa, propagado
+        tal cual a `investigate_and_generate_reports`. Si no se indica,
+        se generan ambos formatos (comportamiento por defecto ya usado
+        en el resto del proyecto).
+    watchlist_path:
+        Ruta al archivo de watchlist, propagada tal cual a
+        `list_watchlist`. Útil para pruebas, para no depender de un
+        `watchlist.json` real en disco.
+
+    Returns
+    -------
+    WatchlistRunResult
+        `tickers` (los de la watchlist en el momento de la ejecución),
+        `results` (un `ResearchResult` por ticker) y `report_paths` (las
+        rutas de reporte generadas por ticker), los tres en el mismo
+        orden. Si la watchlist está vacía, los tres campos son listas
+        vacías, sin lanzar ninguna excepción.
+
+    Raises
+    ------
+    ValueError, ReportError, ConfigError
+        Ver `investigate_and_generate_reports`/`generate_reports`.
+    WatchlistError
+        Ver `investmentops.data_layer.watchlist.list_watchlist`, si el
+        archivo de watchlist existe pero está corrupto.
+    """
+    tickers = list_watchlist(watchlist_path=watchlist_path, config=config)
+
+    results: list[ResearchResult] = []
+    report_paths: list[list[Path]] = []
+
+    for ticker in tickers:
+        result, paths = investigate_and_generate_reports(
+            ticker,
+            config=config,
+            provider=provider,
+            news_provider=news_provider,
+            output_dir=output_dir,
+            formats=formats,
+        )
+        results.append(result)
+        report_paths.append(paths)
+
+    return WatchlistRunResult(
+        tickers=tickers, results=results, report_paths=report_paths
+    )

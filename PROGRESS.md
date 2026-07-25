@@ -4,53 +4,67 @@
 
 ## Última tarea completada
 
-Fase 8, "CLI" → "Definir la sintaxis del comando para re-investigar
-todas las empresas de la watchlist de una sola vez." (TASKS.md).
+Fase 8, "CLI" → "Implementar ese comando, reutilizando el orquestador
+existente para cada ticker de la lista." (TASKS.md). Con esta tarea se
+completa la Fase 8 en su totalidad (Modelo, Capa de datos, CLI).
 
 ### Qué se implementó
 
-Tarea de diseño/documentación, análoga a `COMPARE_CLI.md`/
-`HISTORY_CLI.md`/`DETAIL_CLI.md`/`WATCHLIST_CLI.md`: se creó
-`investmentops/cli/WATCHLIST_RUN_CLI.md`, que decide la sintaxis del
-nuevo comando antes de implementarlo.
+Sobre la sintaxis ya fijada en `investmentops/cli/WATCHLIST_RUN_CLI.md`:
 
-Decisión: se agrega una cuarta acción, `run`, al mismo
-`watchlist_subparsers` ya usado por `add`/`remove`/`list`
-(`investmentops/cli/__init__.py`), sin modificar ninguna de las tres ya
-existentes — tal como ya anticipaba `WATCHLIST_CLI.md` al justificar la
-estructura anidada de dos niveles. Sintaxis:
+- **`WatchlistRunResult`/`run_watchlist`** en
+  `investmentops/core/orchestrator.py`: `run_watchlist(...)` reutiliza
+  `list_watchlist` (Fase 8, "Capa de datos", sin modificarla) para
+  obtener los tickers actuales de la watchlist, e
+  `investigate_and_generate_reports` (Fase 2, sin modificarla) para
+  cada uno, en el mismo orden, agregando los resultados en un
+  `WatchlistRunResult` (`tickers`, `results`, `report_paths`).
+  Conforme a `ROADMAP.md`, Fase 8 ("re-investigar de una sola vez todas
+  las empresas de la watchlist y generar sus reportes"), el comando
+  **siempre genera reportes** (ambos formatos por defecto, propagable
+  vía el parámetro `formats`, sin ningún flag para omitirlos). Un
+  ticker con fallos parciales no detiene la re-investigación de los
+  demás, mismo criterio ya aplicado por `compare` (Fase 5).
+- **Acción `run`** agregada al mismo `watchlist_subparsers` ya usado
+  por `add`/`remove`/`list` (`build_parser`, sin argumentos, mismo
+  criterio ya usado por `watchlist list`), sin modificar las tres
+  acciones existentes.
+- **`dispatch`** reconoce `args.watchlist_action == "run"` e invoca
+  `run_watchlist(config=config, provider=provider,
+  output_dir=output_dir)`, devolviendo el `WatchlistRunResult` tal cual.
+- **`format_watchlist_run_result`** en `investmentops/cli/__init__.py`:
+  indica explícitamente si la watchlist está vacía; en caso contrario,
+  reutiliza `format_research_result` (sin modificarla) para el
+  contenido de cada empresa, agregando las rutas de sus reportes
+  generados y un separador visual entre empresas.
+- **`investmentops/__main__.py`** (`main()`): dentro de
+  `args.command == "watchlist"`, ahora distingue
+  `args.watchlist_action == "run"` (imprime
+  `format_watchlist_run_result(...)`) de `"add"`/`"remove"`/`"list"`
+  (imprimen `format_watchlist(...)`, sin cambios).
 
-```bash
-python -m investmentops watchlist run
-```
-
-Sin argumentos ni flags en esta tarea (en particular, sin `--format`
-todavía): se deja explícitamente para la tarea de implementación
-siguiente decidir si el comando genera reportes por defecto, siempre, o
-solo con un flag explícito, así como el formato exacto de impresión en
-consola y el manejo de una watchlist vacía/fallos parciales (con
-expectativas mínimas ya anotadas en el documento, mismo criterio ya
-usado en las decisiones de sintaxis anteriores de esta fase).
-
-No se modificó ningún archivo de código
-(`investmentops/cli/__init__.py`, `investmentops/__main__.py`): esta
-tarea es puramente de diseño.
+No se modificó `list_watchlist`, `investigate`,
+`investigate_and_generate_reports`, `compare`, ni ninguna otra pieza ya
+existente del orquestador o de la capa de datos: cambio puramente
+aditivo.
 
 ## Archivos creados o modificados
 
-Creados:
-- `investmentops/cli/WATCHLIST_RUN_CLI.md`
-
 Modificados:
-- `TASKS.md` (una tarea marcada como completada)
+- `investmentops/core/orchestrator.py` (nuevo import
+  `list_watchlist`; nuevo dataclass `WatchlistRunResult` y función
+  `run_watchlist` al final del archivo)
+- `investmentops/cli/__init__.py` (nuevos imports `WatchlistRunResult`/
+  `run_watchlist`; acción `run` en `build_parser`; rama `"run"` en
+  `dispatch`; nueva función `format_watchlist_run_result`)
+- `investmentops/__main__.py` (import de `format_watchlist_run_result`;
+  `main()` distingue `args.watchlist_action` dentro de `"watchlist"`)
+- `TASKS.md` (una tarea marcada como completada; Fase 8 completa)
 - `PROGRESS.md` (este archivo)
 
 ## Próxima tarea recomendada
 
-Fase 8, "CLI" → "Implementar ese comando, reutilizando el orquestador
-existente para cada ticker de la lista." Implementará la acción
-`watchlist run` en `build_parser`/`dispatch`
-(`investmentops/cli/__init__.py`), conectándola con
-`list_watchlist(...)` e `investigate`/`investigate_and_generate_reports`
-(reutilizados sin modificarlos), sobre la sintaxis ya fijada en
-`investmentops/cli/WATCHLIST_RUN_CLI.md`.
+Fase 9, "Automatización diaria" → "Definir el mecanismo local a usar
+para programar la ejecución (scheduler del sistema operativo), sin
+introducir un servidor." (primera tarea pendiente de esa fase, de
+diseño/documentación).
