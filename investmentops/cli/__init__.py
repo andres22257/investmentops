@@ -4,13 +4,14 @@
 Responsabilidad (ver ARCHITECTURE.md, componente 1):
 - Parsear comandos y argumentos del usuario (ej. investigar una empresa por
   ticker, elegir formato de salida, comparar dos o más empresas, listar
-  investigaciones anteriores, ver el detalle de una investigación previa).
+  investigaciones anteriores, ver el detalle de una investigación previa,
+  administrar la watchlist local).
 - Validar argumentos básicos (ticker, formato, rango de fechas).
 - Invocar al orquestador (investmentops.core) y mostrar progreso/errores.
 - No contiene lógica financiera ni de formateo de reportes; todo eso se
   delega a las capas correspondientes.
 
-Cubre nueve tareas:
+Cubre diez tareas:
 
 Fase 1, "CLI" (TASKS.md):
 - "Implementar el parseo del argumento ticker." (`build_parser`,
@@ -25,57 +26,43 @@ Fase 1, "CLI" (TASKS.md):
 
 Fase 2, "Orquestador y CLI" (TASKS.md):
 - "Añadir al comando CLI la opción de formato de salida (markdown, html,
-  o ambos)." — flag `--format` sobre el subcomando `investigate`
-  (`build_parser`), consumido por `dispatch` para generar los reportes
-  solicitados vía `investmentops.core.orchestrator.investigate_and_generate_reports`.
+  o ambos)." — flag `--format` sobre el subcomando `investigate`.
 
 Fase 5, "Orquestador y CLI" (TASKS.md):
 - "Implementar el parseo de argumentos del comando de comparación (lista
-  de tickers)." — nuevo subcomando `compare`, sobre la sintaxis ya fijada
-  en `investmentops/cli/COMPARE_CLI.md`.
+  de tickers)." — nuevo subcomando `compare`.
 - "Conectar el comando CLI de comparación con esa función del
-  orquestador." — `dispatch` reconoce `args.command == "compare"`,
-  invocando `investmentops.core.orchestrator.compare(args.tickers,
-  config=config, provider=provider)` y devolviendo el `ComparisonResult`
-  obtenido, sin modificar el comportamiento ya existente para
-  `"investigate"`.
+  orquestador."
 
 Fase 7, "CLI" (TASKS.md):
 - "Definir la sintaxis del nuevo comando para listar investigaciones
-  anteriores." — decisión ya documentada en
-  `investmentops/cli/HISTORY_CLI.md`: nuevo subcomando `history`, sin
-  argumentos ni flags.
-- "Implementar el comando de listado (empresa, fecha de la última
-  investigación)." — `build_parser` agrega el tercer subparser,
-  `history`, sin ningún argumento; `dispatch` reconoce
-  `args.command == "history"`, invocando
-  `investmentops.data_layer.history.list_research_history(config=config)`
-  (ya implementada en Fase 7, "Capa de datos") y devolviendo la lista de
-  `ResearchHistoryEntry` obtenida tal cual, sin transformarla. Se agrega
-  `format_research_history`, que traduce esa lista a texto simple para
-  consola (ticker + fecha de la última investigación + tipos de datos
-  disponibles), indicando explícitamente si no hay ninguna investigación
-  previa guardada, mismo criterio ya usado por `format_research_result`
-  para "No se completó ningún análisis.".
-- "Definir la sintaxis del nuevo comando para ver el detalle de una
-  investigación anterior específica." — decisión ya documentada en
-  `investmentops/cli/DETAIL_CLI.md`: nuevo subcomando `detail TICKER`.
-- "Implementar el comando de detalle, reutilizando los generadores de
-  reporte existentes si aplica." (esta tarea) — `build_parser` agrega el
-  cuarto subparser, `detail`, con un único argumento posicional `ticker`
-  (validado con `_validate_ticker`, reutilizada sin cambios); `dispatch`
-  reconoce `args.command == "detail"`, invocando
-  `investmentops.data_layer.history.get_research_detail(args.ticker,
-  config=config)` (ya implementada en Fase 7, "Capa de datos") y
-  devolviendo el `ResearchDetail | None` obtenido tal cual. Se agrega
-  `format_research_detail`, que traduce ese resultado a texto simple para
-  consola. **No reutiliza `render_markdown`/`render_html`** (ver
-  justificación en el docstring de esa función): `ResearchDetail` es una
-  forma de dato distinta de `ResearchResult` (datos normalizados de
-  entrada, sin hallazgos de IA ni `AnalysisProvenance`), por lo que
-  forzarlo a través de esos generadores exigiría inventar una procedencia
-  de IA inexistente — mismo principio de "no inventar un dato que no
-  existe" ya aplicado repetidamente en el proyecto.
+  anteriores" / "Implementar el comando de listado..." — subcomando
+  `history`.
+- "Definir la sintaxis del nuevo comando para ver el detalle..." /
+  "Implementar el comando de detalle..." — subcomando `detail TICKER`.
+
+Fase 8, "CLI" (TASKS.md):
+- "Definir la sintaxis de los comandos de watchlist (agregar, quitar,
+  listar)." — decisión ya documentada en
+  `investmentops/cli/WATCHLIST_CLI.md`: subcomando anidado `watchlist
+  <acción>`.
+- "Implementar el comando para agregar una empresa a la watchlist."
+  (esta tarea) — `build_parser` agrega el quinto subparser de nivel
+  superior, `watchlist`, con su propio `add_subparsers(dest=
+  "watchlist_action", required=True)`; por ahora solo registra la acción
+  `add TICKER` (validado con `_validate_ticker`, reutilizada sin
+  cambios). `dispatch` reconoce `args.command == "watchlist"` y, para
+  `args.watchlist_action == "add"`, invoca
+  `investmentops.data_layer.watchlist.add_to_watchlist(args.ticker,
+  config=config)` (ya implementada en Fase 8, "Capa de datos"),
+  devolviendo la lista completa de tickers resultante tal cual. Se
+  agrega `format_watchlist`, que traduce esa lista a texto simple para
+  consola (mismo criterio ya usado por `format_research_history`:
+  indica explícitamente si la watchlist quedó vacía, en vez de imprimir
+  una salida vacía sin explicación). Las acciones `remove`/`list`
+  quedan como tareas separadas y siguientes de esta misma sección, que
+  añadirán sus propios sub-subparsers/ramas de `dispatch` sin modificar
+  la de `add`.
 
 python -m investmentops investigate TICKER
 python -m investmentops investigate TICKER --format markdown
@@ -84,6 +71,8 @@ python -m investmentops investigate TICKER --format both
 python -m investmentops compare TICKER1 TICKER2 [TICKER3 ...]
 python -m investmentops history
 python -m investmentops detail TICKER
+python -m investmentops watchlist add TICKER
+
 ## Parseo (`build_parser`/`parse_args`)
 
 Construye el `ArgumentParser` (con `add_subparsers`, tal como fija
@@ -91,167 +80,60 @@ Construye el `ArgumentParser` (con `add_subparsers`, tal como fija
 devuelve el resultado ya parseado.
 
 - **No normaliza** el ticker (ej. a mayúsculas): esa normalización ya
-  ocurre más abajo en el pipeline (ver
-  `investmentops.data_providers.fundamentals.FMPFundamentalsProvider.fetch`
-  y `investmentops.core.orchestrator.assemble_research_result`), conforme
-  a `CLI.md`: "no es responsabilidad de la capa CLI". Mismo criterio
-  aplicado a los tickers de `compare` (ver `COMPARE_CLI.md`, "Sin
-  normalización ni deduplicación de tickers en esta capa") y al ticker de
-  `detail` (ver `DETAIL_CLI.md`: "sin normalizar a mayúsculas en esta
-  capa... esa normalización ya ocurre dentro de `get_research_detail`").
-- **`--format`** es un flag opcional del subcomando `investigate`, con
-  `choices` restringidos a `"markdown"`, `"html"` y `"both"` (validados
-  nativamente por `argparse`: un valor fuera de esa lista termina el
-  proceso con `SystemExit`, mismo mecanismo ya usado para el resto de
-  errores de parseo de esta CLI). Su valor por defecto es `None`
-  (ausente): si el usuario no pide un formato, `args.format` es `None`
-  y `dispatch` se comporta exactamente igual que en la Fase 1 (sin
-  generar ningún archivo de reporte).
-- **`compare`** es un segundo subcomando, agregado junto a
-  `investigate` sin modificar su sintaxis ni su comportamiento (ver
-  `COMPARE_CLI.md`, "Decisión: subcomando `compare`..."). Su único
-  argumento posicional, `tickers`, es **variádico** (`nargs="+"`, cada
-  elemento validado individualmente con `_validate_ticker`, mismo
-  criterio ya usado por `investigate`) y exige un **mínimo de dos**
-  tickers mediante `_MinimumTwoTickersAction` (ver más abajo). Sin flags
-  adicionales todavía (ej. `--format`): su necesidad se decidirá, si
-  aplica, en la sección "Reportes" de esta misma fase (ver
-  `COMPARE_CLI.md`, "Sin flags adicionales en esta tarea").
-- **`history`** (ver `investmentops/cli/HISTORY_CLI.md`) es
-  un tercer subcomando, sin ningún argumento posicional ni flag: listar
-  el histórico no necesita identificar ninguna empresa concreta, ya que
-  `list_research_history` recorre todo el directorio de caché por su
-  cuenta.
-- **`detail`** (esta tarea, ver `investmentops/cli/DETAIL_CLI.md`) es un
-  cuarto subcomando, con un único argumento posicional obligatorio
-  `ticker` (validado con `_validate_ticker`, mismo criterio ya usado por
-  `investigate`). A diferencia de `history` (que lista todas las
-  empresas), muestra el contenido completo ya cacheado para una única
-  empresa concreta. Sin flags en esta tarea (ver `DETAIL_CLI.md`, "Sin
-  flags en esta tarea").
+  ocurre más abajo en el pipeline. Mismo criterio aplicado a los
+  tickers de `compare`, al de `detail`, y ahora al de `watchlist add`
+  (ver `WATCHLIST_CLI.md`: "sin normalizar a mayúsculas en esta capa...
+  esa normalización ya ocurre dentro de `add_to_watchlist`").
+- **`watchlist`** (ver `investmentops/cli/WATCHLIST_CLI.md`) es un
+  quinto subcomando de nivel superior, con su propio nivel anidado de
+  subcomandos (`add_subparsers(dest="watchlist_action",
+  required=True)`), siguiendo el patrón `git remote add|remove|list` ya
+  documentado en esa decisión. Esta tarea solo registra la acción `add
+  TICKER`; `remove`/`list` se agregarán en tareas siguientes al mismo
+  `watchlist_subparsers`, sin tocar `add`.
 
 ## Validación básica (`_validate_ticker`)
 
-Se implementa como una función `type=` de `argparse`, el mismo mecanismo
-nativo que ya usa `argparse` para exigir que un argumento posicional esté
-*presente*: si `_validate_ticker` levanta `argparse.ArgumentTypeError`,
-`argparse` lo traduce automáticamente a un mensaje de error en `stderr` y
-un `SystemExit`, igual comportamiento que ya tienen los demás errores de
-parseo de esta CLI. Se reutiliza sin cambios como `type=` de cada
-elemento de `tickers` en `compare` y como `type=` del argumento `ticker`
-en `detail` (`nargs="+"` aplica `type=` a cada valor individual antes de
-agruparlos en la lista, para `compare`).
-
-"Formato esperado", en el alcance de esta tarea, es deliberadamente
-mínimo: no vacío y no compuesto solo de espacios en blanco. No se aplica
-ninguna expresión regular ni se restringe la forma del ticker (longitud,
-mayúsculas, símbolos permitidos): el modelo de dominio `Company` (ver
-`investmentops/data_layer/domain.py`) ya documenta que no impone un
-formato fijo de ticker (soporta, por ejemplo, tickers con puntos del
-mercado colombiano como `"ECOPETROL.CL"`).
+Se implementa como una función `type=` de `argparse`. Reutilizada sin
+cambios como `type=` del argumento `ticker` de `investigate`, `detail`,
+cada elemento de `tickers` en `compare`, y ahora del argumento `ticker`
+de `watchlist add`.
 
 ## Mínimo de dos tickers en `compare` (`_MinimumTwoTickersAction`)
 
-`argparse` no ofrece nativamente un mecanismo para exigir un mínimo de
-elementos en un argumento `nargs="+"` (que ya garantiza "uno o más", no
-"dos o más"). Se implementa como una `argparse.Action` propia:
-`_MinimumTwoTickersAction.__call__` recibe la lista ya parseada y
-validada individualmente (`_validate_ticker` ya corrió sobre cada
-elemento antes de llegar aquí), y si tiene menos de dos elementos, llama
-a `parser.error(...)` — el mismo método interno que usa `argparse` para
-señalar cualquier otro error de parseo (imprime el mensaje de uso +
-error en `stderr` y termina el proceso con `SystemExit`, código 2). Si
-el mínimo se cumple, simplemente asigna la lista al namespace
-(`setattr(namespace, self.dest, values)`), comportamiento equivalente al
-de `argparse._StoreAction` por defecto.
+Sin cambios respecto a versiones anteriores de este módulo.
 
-## Conexión de `compare` con el orquestador (`dispatch`)
+## Conexión de `watchlist add` con la capa de datos (`dispatch`, esta tarea)
 
-`dispatch` reconoce `args.command == "compare"`: invoca
-`investmentops.core.orchestrator.compare(args.tickers, config=config,
-provider=provider)` (ya implementada) y devuelve el `ComparisonResult`
-obtenido tal cual, sin transformarlo. Sigue exactamente el mismo criterio
-ya usado para `"investigate"`: `provider`/`config` son los mismos
-parámetros ya aceptados por `dispatch`, propagados sin cambios.
+`dispatch` reconoce `args.command == "watchlist"`: para
+`args.watchlist_action == "add"`, invoca
+`investmentops.data_layer.watchlist.add_to_watchlist(args.ticker,
+config=config)` (ya implementada en Fase 8, "Capa de datos") y devuelve
+la lista completa de tickers resultante tal cual, sin transformarla. No
+usa `provider`: agregar un ticker a la watchlist no dispara ninguna
+consulta a un proveedor de datos externo (mismo criterio ya aplicado a
+`"history"`/`"detail"`).
 
-## Conexión de `history` con la capa de datos (`dispatch`)
+## Formateo en consola de la watchlist (`format_watchlist`, esta tarea)
 
-`dispatch` reconoce `args.command == "history"`: invoca
-`investmentops.data_layer.history.list_research_history(config=config)`
-(ya implementada en Fase 7, "Capa de datos") y devuelve la lista de
-`ResearchHistoryEntry` obtenida tal cual, sin transformarla ni ordenarla
-de nuevo (`list_research_history` ya devuelve las entradas ordenadas
-alfabéticamente por ticker). No recibe ni usa `provider`: listar el
-histórico no consulta ningún proveedor de datos externo, solo lee lo ya
-persistido en la caché local.
-
-## Formateo en consola del histórico (`format_research_history`)
-
-Mismo criterio ya usado por `format_research_result`: una función pura
-que traduce el resultado ya obtenido (aquí, `list[ResearchHistoryEntry]`)
-a texto plano para consola, sin imprimir nada por sí misma. Por cada
-entrada, muestra el ticker, la fecha de la última investigación
-(`last_updated`, ISO 8601) y los tipos de datos disponibles
-(`available_data`, ya como etiquetas legibles). Si la lista está vacía,
-indica explícitamente que no hay ninguna investigación previa guardada,
-en vez de imprimir una salida vacía sin explicación (mismo criterio ya
-usado por `format_research_result` para "No se completó ningún
-análisis.").
-
-## Conexión de `detail` con la capa de datos (`dispatch`, esta tarea)
-
-`dispatch` ahora también reconoce `args.command == "detail"`: invoca
-`investmentops.data_layer.history.get_research_detail(args.ticker,
-config=config)` (ya implementada en Fase 7, "Capa de datos") y devuelve
-el `ResearchDetail | None` obtenido tal cual, sin transformarlo. No usa
-`provider`: consultar el detalle ya cacheado no dispara ninguna consulta
-nueva a un proveedor de datos externo (mismo criterio ya aplicado a
-`"history"`).
-
-## Formateo en consola del detalle (`format_research_detail`, esta tarea)
-
-A diferencia de `format_research_result`/`format_research_history`, esta
-función **no reutiliza los generadores de reporte existentes**
-(`render_markdown`/`render_html`, `investmentops.reports`): esos
-generadores consumen un `ResearchResult` (con `AnalysisResult` —
-hallazgos ya interpretados por IA, métricas de soporte, limitaciones,
-`AnalysisProvenance`), mientras que `get_research_detail` devuelve un
-`ResearchDetail` — los datos **normalizados de entrada** ya cacheados
-(`FinancialStatement`, `MarketData`, `FinancialStatementSeries`, lista de
-`News`, `Comparables`), sin ningún hallazgo de IA (ver
-`investmentops/data_layer/history.py`, "Limitación importante: la caché
-no guarda resultados de análisis"). Forzar `ResearchDetail` a través de
-esos generadores exigiría inventar una `AnalysisProvenance`/
-`AnalysisResult` ficticios donde no los hay — el mismo principio de "no
-inventar un dato que no existe" ya aplicado repetidamente en el proyecto
-(`FINANCIAL_HEALTH_METRICS.md`, `VALUATION_METRICS.md`,
-`NEWS_RELEVANCE.md`).
-
-En su lugar, `format_research_detail(ticker, detail)` es una función pura
-de texto plano, mismo criterio que `format_research_history`: recorre
-cada una de las cinco secciones posibles de `ResearchDetail`, mostrando
-sus campos si la sección está presente (`is not None`), y omitiendo por
-completo las secciones ausentes (nunca inventando un valor). Si
-`detail` es `None` (el ticker no tiene ningún archivo de caché
-reconocido), lo indica explícitamente en vez de imprimir una salida
-vacía sin explicación (mismo criterio ya usado por
-`format_research_history` para "No hay investigaciones previas
-guardadas.", conforme a la expectativa mínima ya anotada en
-`DETAIL_CLI.md`).
+Mismo criterio ya usado por `format_research_history`: una función pura
+que traduce la lista de tickers ya obtenida a texto plano para consola,
+sin imprimir nada por sí misma. Si la lista está vacía, lo indica
+explícitamente ("La watchlist está vacía."), en vez de imprimir una
+salida vacía sin explicación (expectativa mínima ya anotada en
+`WATCHLIST_CLI.md`). Compartida, sin cambios previstos, por las acciones
+`add`/`remove`/`list` (todas devuelven la misma forma de dato:
+`list[str]`).
 
 ## Fuera de alcance de esta tarea (ver TASKS.md, "CLI")
 
-- Cualquier flag adicional para `detail` (ej. `--format` para reutilizar
-  los generadores de reporte): descartado explícitamente en
-  `DETAIL_CLI.md` y confirmado en esta tarea — `ResearchDetail` no es la
-  forma de dato que esos generadores consumen.
+- Las acciones `watchlist remove`/`watchlist list`: tareas separadas y
+  siguientes de esta misma sección.
+- El comando para re-investigar toda la watchlist de una sola vez:
+  tarea separada y posterior de esta misma fase.
 - La impresión en consola del resultado comparativo (`ComparisonResult`)
   y el manejo de errores específicos de `compare`: no desglosadas
   todavía como tareas explícitas en `TASKS.md` para esa sección.
-- Cualquier sección de reporte de comparación (Markdown/HTML): tareas
-  separadas y posteriores en la sección "Reportes" de la Fase 5.
-- Los subcomandos de fases posteriores (watchlist, ver `ROADMAP.md`,
-  Fase 8): no se anticipan aquí.
 """
 
 from __future__ import annotations
@@ -273,6 +155,7 @@ from investmentops.data_layer.history import (
     get_research_detail,
     list_research_history,
 )
+from investmentops.data_layer.watchlist import add_to_watchlist
 from investmentops.data_providers.contracts import DataProvider
 
 #: Nombre del programa mostrado en la ayuda de la CLI (`--help`), consistente
@@ -284,10 +167,7 @@ PROG_NAME = "investmentops"
 #: `choices` en `build_parser`) a los formatos concretos que debe generar
 #: `investmentops.core.orchestrator.generate_reports`/
 #: `investigate_and_generate_reports` (parámetro `formats`, ver ese
-#: módulo). `"both"` no es un formato de reporte en sí mismo — es un
-#: alias de conveniencia de la CLI para "ambos formatos existentes" — por
-#: lo que este mapeo, y no `ALL_REPORT_FORMATS` directamente, es lo que
-#: traduce el vocabulario de la CLI al vocabulario del orquestador.
+#: módulo).
 _FORMAT_TO_REPORT_FORMATS: dict[str, tuple[str, ...]] = {
     "markdown": ("markdown",),
     "html": ("html",),
@@ -300,9 +180,7 @@ _FORMAT_TO_REPORT_FORMATS: dict[str, tuple[str, ...]] = {
 _MIN_COMPARE_TICKERS = 2
 
 #: Etiquetas legibles de las secciones de `ResearchDetail`, en el orden en
-#: que se muestran (mismo orden en que `HISTORY_MODEL.md`/`CACHE.md` las
-#: enumeran: fundamentales, mercado, serie histórica, noticias,
-#: comparables). Usadas por `format_research_detail`.
+#: que se muestran. Usadas por `format_research_detail`.
 _DETAIL_SECTION_TITLES: dict[str, str] = {
     "financial_statement": "Estados financieros normalizados",
     "market_data": "Datos de mercado",
@@ -316,13 +194,8 @@ def _validate_ticker(value: str) -> str:
     """Valida que el ticker recibido no esté vacío ni sea solo espacios.
 
     Usada como `type=` del argumento posicional `ticker` en
-    `build_parser` (subcomandos `investigate` y `detail`) y de cada
-    elemento de `tickers` en el subcomando `compare`. `argparse` invoca
-    esta función con el valor crudo recibido en la línea de comandos; si
-    levanta `argparse.ArgumentTypeError`, `argparse` lo traduce
-    automáticamente a un mensaje de error en `stderr` y termina el
-    proceso con `SystemExit`, el mismo mecanismo ya usado para el resto
-    de errores de parseo de esta CLI (ver docstring del módulo).
+    `build_parser` (subcomandos `investigate`, `detail` y `watchlist
+    add`) y de cada elemento de `tickers` en el subcomando `compare`.
 
     Parameters
     ----------
@@ -333,9 +206,7 @@ def _validate_ticker(value: str) -> str:
     Returns
     -------
     str
-        El mismo `value` recibido, sin modificar (ni recortar espacios
-        externos ni normalizar a mayúsculas: ver "Validación básica" en
-        el docstring del módulo).
+        El mismo `value` recibido, sin modificar.
 
     Raises
     ------
@@ -350,21 +221,7 @@ def _validate_ticker(value: str) -> str:
 
 
 class _MinimumTwoTickersAction(argparse.Action):
-    """Exige un mínimo de dos tickers para el argumento `tickers` de `compare`.
-
-    `nargs="+"` ya garantiza "uno o más" elementos, pero
-    `investmentops/cli/COMPARE_CLI.md` exige explícitamente un mínimo de
-    **dos** (una comparación requiere al menos dos empresas; un único
-    ticker ya está cubierto por `investigate`). `argparse` no ofrece un
-    mecanismo nativo para ese mínimo, por lo que se implementa como una
-    `Action` propia: si `values` (ya validados individualmente por
-    `_validate_ticker`, que corre antes vía `type=`) tiene menos de
-    `_MIN_COMPARE_TICKERS` elementos, se levanta el mismo error que
-    `argparse` usaría para cualquier otro problema de parseo
-    (`parser.error(...)`: mensaje de uso + error en `stderr`, y
-    `SystemExit` con código 2), sin introducir un mecanismo de error
-    distinto al ya usado por el resto de esta CLI.
-    """
+    """Exige un mínimo de dos tickers para el argumento `tickers` de `compare`."""
 
     def __call__(
         self,
@@ -387,28 +244,21 @@ def build_parser() -> argparse.ArgumentParser:
 
     Implementa la estructura de subcomandos (`argparse` con
     `add_subparsers`) ya decidida en `investmentops/cli/CLI.md`. Expone
-    cuatro subcomandos:
+    cinco subcomandos:
 
-    - `investigate`: un argumento posicional obligatorio `ticker`
-      (validado mediante `_validate_ticker`: no vacío, no solo espacios)
-      y un flag opcional `--format` (valores admitidos: `markdown`,
-      `html`, `both`; por defecto ausente, sin generar ningún reporte).
-    - `compare` (ver `investmentops/cli/COMPARE_CLI.md`): un
-      argumento posicional variádico `tickers` (`nargs="+"`, cada
-      elemento validado con `_validate_ticker`), con un mínimo de dos
-      elementos exigido por `_MinimumTwoTickersAction`. Sin flags
-      adicionales todavía.
-    - `history` (ver `investmentops/cli/HISTORY_CLI.md`): sin ningún
-      argumento posicional ni flag. Lista todas las investigaciones
-      previas guardadas en caché/histórico.
-    - `detail` (ver `investmentops/cli/DETAIL_CLI.md`, esta tarea): un
-      argumento posicional obligatorio `ticker` (mismo validador que
-      `investigate`), sin ningún flag adicional. Muestra el detalle
-      completo ya cacheado para una única empresa.
-
-    Subcomandos futuros (watchlist) se añadirán aquí como subparsers
-    adicionales, sin modificar los existentes, cuando les corresponda su
-    propia tarea (ver `CLI.md`, "Decisión: subcomandos").
+    - `investigate`: un argumento posicional obligatorio `ticker` y un
+      flag opcional `--format`.
+    - `compare` (ver `COMPARE_CLI.md`): un argumento posicional
+      variádico `tickers`, mínimo dos elementos.
+    - `history` (ver `HISTORY_CLI.md`): sin argumentos ni flags.
+    - `detail` (ver `DETAIL_CLI.md`): un argumento posicional
+      obligatorio `ticker`.
+    - `watchlist` (ver `WATCHLIST_CLI.md`, esta tarea): subcomando de
+      dos niveles, con su propio `add_subparsers(dest=
+      "watchlist_action", required=True)`. Por ahora solo registra la
+      acción `add TICKER` (validada con `_validate_ticker`); `remove`/
+      `list` se agregarán en tareas siguientes al mismo
+      `watchlist_subparsers`.
 
     Returns
     -------
@@ -482,6 +332,24 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
 
+    watchlist_parser = subparsers.add_parser(
+        "watchlist",
+        help="Administra la watchlist local (empresas de interés).",
+    )
+    watchlist_subparsers = watchlist_parser.add_subparsers(
+        dest="watchlist_action", required=True
+    )
+
+    watchlist_add_parser = watchlist_subparsers.add_parser(
+        "add",
+        help="Agrega una empresa a la watchlist local.",
+    )
+    watchlist_add_parser.add_argument(
+        "ticker",
+        type=_validate_ticker,
+        help="Ticker de la empresa a agregar a la watchlist (ej. AAPL).",
+    )
+
     return parser
 
 
@@ -491,39 +359,21 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     Parameters
     ----------
     argv:
-        Lista de argumentos a parsear (sin el nombre del programa), tal
-        como los recibiría `sys.argv[1:]`. Si no se indica, `argparse`
-        toma `sys.argv[1:]` por defecto (comportamiento estándar).
+        Lista de argumentos a parsear (sin el nombre del programa). Si
+        no se indica, `argparse` toma `sys.argv[1:]` por defecto.
 
     Returns
     -------
     argparse.Namespace
-        El resultado del parseo. Para el subcomando `investigate`, expone
-        `command == "investigate"`, `ticker` (el valor tal cual se
-        recibió, ya validado como no vacío/no solo espacios por
-        `_validate_ticker`, pero sin normalizar, ver docstring del
-        módulo) y `format` (`"markdown"`, `"html"`, `"both"`, o `None`
-        si no se indicó `--format`). Para el subcomando `compare`, expone
-        `command == "compare"` y `tickers` (la lista de valores tal cual
-        se recibieron, cada uno ya validado individualmente, sin
-        normalizar; ya garantizada con al menos dos elementos). Para el
-        subcomando `history`, expone únicamente `command == "history"`
-        (sin ningún otro atributo adicional). Para el subcomando
-        `detail`, expone `command == "detail"` y `ticker` (mismo criterio
-        que `investigate`: valor tal cual se recibió, sin normalizar).
+        El resultado del parseo. Para `watchlist add TICKER`, expone
+        `command == "watchlist"`, `watchlist_action == "add"` y
+        `ticker` (valor tal cual se recibió, sin normalizar).
 
     Raises
     ------
     SystemExit
-        Comportamiento estándar de `argparse` si falta el subcomando, si
-        falta el argumento posicional `ticker` (`investigate`/`detail`) o
-        `tickers` (`compare`), si algún ticker está vacío o es solo
-        espacios (ver `_validate_ticker`), si `compare` recibe menos de
-        dos tickers (ver `_MinimumTwoTickersAction`), si `--format`
-        recibe un valor fuera de `{"markdown", "html", "both"}`, o si se
-        pasa `--help`/`-h` (imprime ayuda/error y termina el proceso).
-        Este módulo no atrapa ni traduce esa excepción: es el mecanismo
-        de error nativo de `argparse`, consistente con una CLI estándar.
+        Comportamiento estándar de `argparse` ante argumentos
+        inválidos o faltantes (ver docstring del módulo).
     """
     parser = build_parser()
     return parser.parse_args(argv)
@@ -541,74 +391,28 @@ def dispatch(
     | ComparisonResult
     | list[ResearchHistoryEntry]
     | ResearchDetail
+    | list[str]
     | None
 ):
     """Conecta el comando ya parseado con el orquestador/capa de datos.
 
-    Traduce el `argparse.Namespace` producido por `parse_args` en una
-    llamada real al orquestador (`investmentops.core.orchestrator`) o,
-    para `history`/`detail`, a la capa de datos
-    (`investmentops.data_layer.history`).
-
-    - **`"investigate"`**: sin `--format`, invoca
-      `investigate(args.ticker, config=config, provider=provider)` y
-      devuelve el `ResearchResult` obtenido. Con `--format`, invoca en
-      su lugar `investigate_and_generate_reports(...)`, devolviendo
-      `tuple[ResearchResult, list[Path]]`.
-    - **`"compare"`**: invoca
-      `investmentops.core.orchestrator.compare(args.tickers,
-      config=config, provider=provider)` y devuelve el `ComparisonResult`
-      obtenido tal cual.
-    - **`"history"`**: invoca
-      `investmentops.data_layer.history.list_research_history(config=config)`
-      y devuelve la lista de `ResearchHistoryEntry` obtenida tal cual,
-      sin transformarla. No usa `provider`: listar el histórico no
-      consulta ningún proveedor de datos externo.
-    - **`"detail"`** (esta tarea): invoca
-      `investmentops.data_layer.history.get_research_detail(args.ticker,
-      config=config)` y devuelve el `ResearchDetail | None` obtenido tal
-      cual. No usa `provider`: consultar el detalle ya cacheado no
-      dispara ninguna consulta a un proveedor de datos externo (mismo
-      criterio ya aplicado a `"history"`).
-
-    Parameters
-    ----------
-    args:
-        El `argparse.Namespace` ya parseado y validado (ver
-        `parse_args`).
-    config:
-        Configuración ya cargada, propagada tal cual a
-        `investigate(...)`/`investigate_and_generate_reports(...)`/
-        `compare(...)`/`list_research_history(...)`/
-        `get_research_detail(...)`.
-    provider:
-        Proveedor de datos ya construido, propagado tal cual al
-        orquestador (`"investigate"`/`"compare"`). No se usa para
-        `"history"` ni `"detail"`.
-    output_dir:
-        Ruta al directorio donde guardar los reportes generados, si
-        `args.format` no es `None` (solo aplica a `"investigate"`).
-
-    Returns
-    -------
-    ResearchResult | tuple[ResearchResult, list[Path]] | ComparisonResult | list[ResearchHistoryEntry] | ResearchDetail | None
-        Ver el detalle por comando arriba.
+    - **`"investigate"`**, **`"compare"`**, **`"history"`**,
+      **`"detail"`**: sin cambios respecto a versiones anteriores de
+      este módulo (ver docstrings previos).
+    - **`"watchlist"`** (esta tarea): para `args.watchlist_action ==
+      "add"`, invoca
+      `investmentops.data_layer.watchlist.add_to_watchlist(args.ticker,
+      config=config)` y devuelve la lista completa de tickers resultante
+      tal cual. No usa `provider`: no dispara ninguna consulta a un
+      proveedor de datos externo.
 
     Raises
     ------
     ValueError
-        Si `args.command` no es `"investigate"`, `"compare"`,
-        `"history"` ni `"detail"`.
-    ReportError, ConfigError
-        Ver `investmentops.core.orchestrator.generate_reports` (para
-        `"investigate"` con `--format`) y
-        `investmentops.data_layer.history.list_research_history`/
-        `get_research_detail` (`ConfigError` si no se puede cargar
-        `config.local.toml`).
-    CacheError
-        Ver `investmentops.data_layer.history.get_research_detail` (para
-        `"detail"`): si el archivo de caché del ticker existe pero está
-        corrupto o incompleto.
+        Si `args.command` no es reconocido, o si `args.command ==
+        "watchlist"` y `args.watchlist_action` no es una acción
+        soportada todavía (`"remove"`/`"list"` son tareas separadas y
+        siguientes).
     """
     if args.command == "investigate":
         requested_format = getattr(args, "format", None)
@@ -633,38 +437,18 @@ def dispatch(
     if args.command == "detail":
         return get_research_detail(args.ticker, config=config)
 
+    if args.command == "watchlist":
+        if args.watchlist_action == "add":
+            return add_to_watchlist(args.ticker, config=config)
+        raise ValueError(
+            f"Acción de watchlist desconocida: {args.watchlist_action!r}"
+        )
+
     raise ValueError(f"Comando desconocido: {args.command!r}")
 
 
 def format_research_result(result: ResearchResult) -> str:
-    """Formatea un `ResearchResult` como texto simple para consola.
-
-    Cubre la tarea "Implementar la impresión en consola del resultado
-    (texto simple, sin formato de reporte todavía)" (TASKS.md, Fase 1,
-    "CLI"). Espera un `ResearchResult`, no la tupla que `dispatch` puede
-    devolver cuando `args.format` no es `None`, ni el `ComparisonResult`
-    que `dispatch` devuelve para `"compare"`, ni la lista de
-    `ResearchHistoryEntry` que devuelve para `"history"`, ni el
-    `ResearchDetail | None` que devuelve para `"detail"` (ver docstring
-    de `dispatch`).
-
-    Esta función solo produce el texto: no imprime nada por sí misma
-    (`print(format_research_result(result))` es responsabilidad de quien
-    la invoque, ver `investmentops/__main__.py`).
-
-    Parameters
-    ----------
-    result:
-        El `ResearchResult` a formatear.
-
-    Returns
-    -------
-    str
-        Texto plano, multilínea, listo para imprimirse en consola. Nunca
-        está vacío: si no hay `analysis_results`, lo indica
-        explícitamente; si no hay `failures`, simplemente omite esa
-        sección (no imprime un encabezado vacío).
-    """
+    """Formatea un `ResearchResult` como texto simple para consola."""
     lines: list[str] = []
 
     lines.append(f"Investigación: {result.company.ticker}")
@@ -710,36 +494,7 @@ def format_research_result(result: ResearchResult) -> str:
 
 
 def format_research_history(entries: Sequence[ResearchHistoryEntry]) -> str:
-    """Formatea una lista de `ResearchHistoryEntry` como texto simple para consola.
-
-    Cubre la tarea "Implementar el comando de listado (empresa, fecha de
-    la última investigación)" (TASKS.md, Fase 7, "CLI"), sobre la
-    expectativa mínima de salida ya fijada en
-    `investmentops/cli/HISTORY_CLI.md`: mostrar, por cada entrada, al
-    menos `ticker` y `last_updated`. Se agrega también `available_data`
-    (ya como etiquetas legibles, ver
-    `investmentops.data_layer.history.ResearchHistoryEntry`), sin costo
-    adicional de diseño y coherente con lo que ya expone el modelo.
-
-    Esta función solo produce el texto: no imprime nada por sí misma,
-    mismo criterio ya usado por `format_research_result`.
-
-    Parameters
-    ----------
-    entries:
-        La lista de `ResearchHistoryEntry` a formatear (típicamente la
-        salida de `investmentops.data_layer.history.list_research_history`),
-        en el orden recibido (ya alfabético por ticker, ver esa función).
-
-    Returns
-    -------
-    str
-        Texto plano, multilínea, listo para imprimirse en consola. Nunca
-        está vacío: si `entries` está vacía, lo indica explícitamente en
-        vez de devolver una cadena vacía sin contexto (mismo criterio ya
-        usado por `format_research_result` para "No se completó ningún
-        análisis.").
-    """
+    """Formatea una lista de `ResearchHistoryEntry` como texto simple para consola."""
     if not entries:
         return "No hay investigaciones previas guardadas."
 
@@ -756,43 +511,7 @@ def format_research_history(entries: Sequence[ResearchHistoryEntry]) -> str:
 
 
 def format_research_detail(ticker: str, detail: ResearchDetail | None) -> str:
-    """Formatea un `ResearchDetail` como texto simple para consola.
-
-    Cubre la tarea "Implementar el comando de detalle, reutilizando los
-    generadores de reporte existentes si aplica" (TASKS.md, Fase 7,
-    "CLI"). Ver "Formateo en consola del detalle" en el docstring del
-    módulo para la justificación completa de por qué **no** reutiliza
-    `render_markdown`/`render_html`: `ResearchDetail` (datos normalizados
-    de entrada ya cacheados) no es la forma de dato que esos generadores
-    consumen (`ResearchResult`, con hallazgos de IA ya interpretados).
-
-    Esta función solo produce el texto: no imprime nada por sí misma,
-    mismo criterio ya usado por `format_research_result`/
-    `format_research_history`.
-
-    Parameters
-    ----------
-    ticker:
-        El ticker tal como se recibió en la línea de comandos (sin
-        normalizar), usado únicamente para el mensaje cuando `detail` es
-        `None`. `detail.ticker` (ya normalizado a mayúsculas por
-        `get_research_detail`) se usa para el encabezado cuando `detail`
-        sí está presente.
-    detail:
-        El `ResearchDetail` ya obtenido (típicamente la salida de
-        `investmentops.data_layer.history.get_research_detail`), o
-        `None` si el ticker no tiene ningún archivo de caché reconocido.
-
-    Returns
-    -------
-    str
-        Texto plano, multilínea, listo para imprimirse en consola. Nunca
-        está vacío: si `detail` es `None`, lo indica explícitamente
-        (mismo criterio ya usado por `format_research_history` para "No
-        hay investigaciones previas guardadas."). Cada sección ausente
-        (`None` en el campo correspondiente de `ResearchDetail`) se omite
-        por completo, sin inventar contenido.
-    """
+    """Formatea un `ResearchDetail` como texto simple para consola."""
     if detail is None:
         return f"No hay ninguna investigación previa guardada para '{ticker}'."
 
@@ -865,5 +584,44 @@ def format_research_detail(ticker: str, detail: ResearchDetail | None) -> str:
 
     if not any_section_present:
         lines.append("No hay ninguna sección cacheada para este ticker.")
+
+    return "\n".join(lines).rstrip("\n")
+
+
+def format_watchlist(tickers: Sequence[str]) -> str:
+    """Formatea la lista actual de tickers de la watchlist para consola.
+
+    Cubre la tarea "Implementar el comando para agregar una empresa a la
+    watchlist" (TASKS.md, Fase 8, "CLI"), sobre la expectativa mínima ya
+    fijada en `investmentops/cli/WATCHLIST_CLI.md`: confirmar el
+    resultado mostrando la lista completa ya actualizada, e indicar
+    explícitamente si la watchlist está vacía. Compartida, sin cambios
+    previstos, por las futuras acciones `remove`/`list` (todas devuelven
+    la misma forma de dato: `list[str]`).
+
+    Esta función solo produce el texto: no imprime nada por sí misma,
+    mismo criterio ya usado por `format_research_history`/
+    `format_research_detail`.
+
+    Parameters
+    ----------
+    tickers:
+        La lista de tickers actual de la watchlist (típicamente la
+        salida de `add_to_watchlist`/`remove_from_watchlist`/
+        `list_watchlist`), en el orden de inserción ya persistido.
+
+    Returns
+    -------
+    str
+        Texto plano, multilínea, listo para imprimirse en consola. Nunca
+        está vacío: si `tickers` está vacía, lo indica explícitamente en
+        vez de devolver una cadena vacía sin contexto.
+    """
+    if not tickers:
+        return "La watchlist está vacía."
+
+    lines: list[str] = ["Watchlist actual:"]
+    for ticker in tickers:
+        lines.append(f"  - {ticker}")
 
     return "\n".join(lines).rstrip("\n")

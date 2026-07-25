@@ -4,49 +4,53 @@
 
 ## Última tarea completada
 
-Fase 8, "CLI" → "Definir la sintaxis de los comandos de watchlist
-(agregar, quitar, listar)." (TASKS.md).
+Fase 8, "CLI" → "Implementar el comando para agregar una empresa a la
+watchlist." (TASKS.md).
 
 ### Qué se implementó
 
-`investmentops/cli/WATCHLIST_CLI.md` (nuevo), tarea de
-diseño/documentación, sin cambios de código. Decisión: un subcomando
-anidado `watchlist <acción>` sobre el mismo parser raíz ya fijado en
-`CLI.md` (`add_subparsers` anidados), con tres acciones:
+Sobre la sintaxis ya fijada en `investmentops/cli/WATCHLIST_CLI.md`:
 
-- `watchlist add TICKER` — agrega un ticker (idempotente, reutiliza
-  `_validate_ticker` ya existente).
-- `watchlist remove TICKER` — quita un ticker (idempotente, misma
-  validación).
-- `watchlist list` — lista los tickers actuales, sin argumentos (mismo
-  criterio ya usado por `history`).
-
-Se prefirió esta estructura anidada frente a tres verbos planos
-(`watchlist-add`/`watchlist-remove`/`watchlist-list`) porque agrupa un
-mismo recurso bajo un nombre común y deja espacio natural para el cuarto
-comando ya anticipado en esta misma fase (re-investigar toda la
-watchlist de una sola vez), que se documentará y conectará en tareas
-separadas y posteriores.
-
-No se implementó ningún parseo real con `argparse` ni ninguna conexión
-con `investmentops.data_layer.watchlist` (`add_to_watchlist`/
-`remove_from_watchlist`/`list_watchlist`, ya completadas): eso
-corresponde a las tres tareas de implementación siguientes de esta misma
-sección, una por acción.
+- `build_parser` (`investmentops/cli/__init__.py`) agrega un quinto
+  subcomando de nivel superior, `watchlist`, con su propio
+  `add_subparsers(dest="watchlist_action", required=True)`. Esta tarea
+  registra únicamente la acción `add TICKER` (reutilizando
+  `_validate_ticker` sin cambios); las acciones `remove`/`list` quedan
+  como tareas separadas y siguientes de la misma sección, que agregarán
+  sus propios sub-subparsers al mismo `watchlist_subparsers` sin tocar
+  `add`.
+- `dispatch` reconoce `args.command == "watchlist"` y, para
+  `args.watchlist_action == "add"`, invoca
+  `investmentops.data_layer.watchlist.add_to_watchlist(args.ticker,
+  config=config)` (ya implementada), devolviendo la lista completa de
+  tickers resultante tal cual. No usa `provider`.
+- `format_watchlist` (nueva función pura) traduce esa lista a texto
+  simple para consola, indicando explícitamente si la watchlist quedó
+  vacía, mismo criterio ya usado por `format_research_history`.
+- `investmentops/__main__.py` (`main()`) ahora distingue los resultados
+  de `dispatch` **por `args.command`** en vez de solo por `isinstance`:
+  tanto `"history"` como `"watchlist"` devuelven un `list` de Python
+  (`list[ResearchHistoryEntry]` y `list[str]` respectivamente), por lo
+  que un `isinstance(dispatch_result, list)` genérico ya no bastaba para
+  diferenciarlos. Se reordenó la lógica para comprobar
+  `args.command == "history"` / `"detail"` / `"watchlist"` de forma
+  explícita antes de asumir el caso por defecto (`investigate`).
 
 ## Archivos creados o modificados
 
 Creados:
-- `investmentops/cli/WATCHLIST_CLI.md`
+- `investmentops/tests/test_cli_watchlist_add.py`
 
 Modificados:
+- `investmentops/cli/__init__.py`
+- `investmentops/__main__.py`
 - `TASKS.md` (una tarea marcada como completada)
 - `PROGRESS.md` (este archivo)
 
 ## Próxima tarea recomendada
 
-Fase 8, "CLI" → "Implementar el comando para agregar una empresa a la
-watchlist." (sobre la sintaxis ya fijada en
-`investmentops/cli/WATCHLIST_CLI.md`: subcomando `watchlist add TICKER`,
-conectado a `investmentops.data_layer.watchlist.add_to_watchlist`, ya
-implementada).
+Fase 8, "CLI" → "Implementar el comando para quitar una empresa de la
+watchlist." (agregar la acción `watchlist remove TICKER` al mismo
+`watchlist_subparsers` ya creado, conectada a
+`investmentops.data_layer.watchlist.remove_from_watchlist`, ya
+implementada, reutilizando `format_watchlist` sin cambios).
