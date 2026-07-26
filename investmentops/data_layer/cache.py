@@ -204,7 +204,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from investmentops.config import load_config
+from investmentops.config import ConfigError, load_config
 from investmentops.data_layer.comparables import Comparables, PeerComparable
 from investmentops.data_layer.financial_statement_series import (
     FinancialStatementSeries,
@@ -1040,21 +1040,19 @@ def _load_section(
 def _resolve_cache_dir(
     cache_path: str | Path | None, config: dict[str, Any] | None
 ) -> Path:
-    """Resuelve el directorio de caché a usar.
-
-    Prioriza `cache_path` si se indica explícitamente (útil para
-    pruebas); en caso contrario, lee `[cache].path` desde la
-    configuración ya cargada (`config`) o, si tampoco se indica, desde
-    `investmentops.config.load_config()`. Si la configuración no define
-    una ruta, cae de vuelta a `DEFAULT_CACHE_PATH`.
-    """
     if cache_path is not None:
         return Path(cache_path)
 
-    cfg = config if config is not None else load_config()
+    if config is not None:
+        cfg = config
+    else:
+        try:
+            cfg = load_config()
+        except ConfigError:
+            cfg = {}
+
     configured_path = cfg.get("cache", {}).get("path")
     return Path(configured_path or DEFAULT_CACHE_PATH)
-
 
 def _ticker_file(cache_dir: Path, ticker: str) -> Path:
     """Ruta del archivo de caché de un ticker, con el ticker normalizado."""

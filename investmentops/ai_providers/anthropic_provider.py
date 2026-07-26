@@ -104,7 +104,7 @@ class AnthropicAIProvider:
         timeout:
             Tiempo máximo (segundos) de espera por solicitud HTTP.
         """
-        if api_key is None or base_url is None or model is None:
+        if api_key is None:
             cfg = config if config is not None else load_config()
             ai_providers_cfg = cfg.get("ai_providers", {})
             anthropic_cfg = ai_providers_cfg.get("anthropic", {})

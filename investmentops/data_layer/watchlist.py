@@ -76,7 +76,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from investmentops.config import load_config
+from investmentops.config import ConfigError, load_config
 
 #: Valor por defecto si no se indica una ruta de watchlist explícita ni
 #: se puede leer `[watchlist].path` desde `config.local.toml` (mismo
@@ -100,21 +100,19 @@ class WatchlistError(RuntimeError):
 def _resolve_watchlist_path(
     watchlist_path: str | Path | None, config: dict[str, Any] | None
 ) -> Path:
-    """Resuelve la ruta del archivo de watchlist a usar.
-
-    Prioriza `watchlist_path` si se indica explícitamente (útil sobre
-    todo para pruebas); en caso contrario, lee `[watchlist].path` desde
-    la configuración ya cargada (`config`) o, si tampoco se indica,
-    desde `investmentops.config.load_config()`. Si la configuración no
-    define una ruta, cae de vuelta a `DEFAULT_WATCHLIST_PATH`.
-    """
     if watchlist_path is not None:
         return Path(watchlist_path)
 
-    cfg = config if config is not None else load_config()
+    if config is not None:
+        cfg = config
+    else:
+        try:
+            cfg = load_config()
+        except ConfigError:
+            cfg = {}
+
     configured_path = cfg.get("watchlist", {}).get("path")
     return Path(configured_path or DEFAULT_WATCHLIST_PATH)
-
 
 def _read_watchlist(file_path: Path) -> list[str]:
     """Lee la lista de tickers ya guardada en `file_path`.

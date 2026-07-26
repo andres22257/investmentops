@@ -172,7 +172,7 @@ def test_save_overwrites_only_the_news_section_on_repeated_save(tmp_path: Path) 
     ]
     file_path = save_news("AAPL", newer_news, cache_path=tmp_path)
 
-    with file_path.open() as f:
+    with file_path.open(encoding="utf-8") as f:
         data = json.load(f)
 
     items = data["news"]["items"]

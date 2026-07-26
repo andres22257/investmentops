@@ -93,10 +93,12 @@ def test_render_keeps_empty_trend_section_when_agent_absent() -> None:
     output = render_html(result)
 
     section_start = output.index("<h2>Evolución de ingresos y beneficios</h2>")
-    remaining_body = output[section_start:].split("</body>")[0]
-    section_body = remaining_body.replace(
-        "<h2>Evolución de ingresos y beneficios</h2>", ""
-    ).strip()
+    section_end = output.index("<h2>Noticias recientes relevantes</h2>")
+    section_body = (
+        output[section_start:section_end]
+        .replace("<h2>Evolución de ingresos y beneficios</h2>", "")
+        .strip()
+    )
     assert section_body == ""
 
 

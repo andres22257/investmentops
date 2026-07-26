@@ -715,28 +715,6 @@ def _describe_trend(label: str, trend: SeriesTrend) -> str:
 
 
 def _detect_series_gaps(series: FinancialStatementSeries) -> list[str]:
-    """Detecta huecos irregulares en el calendario de una serie.
-
-    Ver "Detección de huecos en la serie" en el docstring del módulo para
-    el criterio completo: con al menos tres periodos, calcula la mediana
-    de los intervalos en días entre periodos consecutivos como estimación
-    de la periodicidad esperada, y marca como "hueco irregular" cualquier
-    intervalo fuera de ``[0.5, 1.5] × mediana``, o que sea cero o
-    negativo.
-
-    Parameters
-    ----------
-    series:
-        La `FinancialStatementSeries` a inspeccionar.
-
-    Returns
-    -------
-    list[str]
-        Una advertencia por cada par de periodos consecutivos cuyo
-        intervalo se considera irregular. Lista vacía si la serie tiene
-        menos de tres periodos (sin base para estimar periodicidad) o si
-        todos los intervalos son consistentes entre sí.
-    """
     statements = series.statements
 
     if len(statements) < 3:
@@ -747,13 +725,15 @@ def _detect_series_gaps(series: FinancialStatementSeries) -> list[str]:
         for current, previous in zip(statements, statements[1:])
     ]
 
-    median_gap = statistics.median(gaps_days)
+    positive_gaps = [gap for gap in gaps_days if gap > 0]
+    reference_gap = min(positive_gaps) if positive_gaps else None
 
     warnings: list[str] = []
     for (current, previous), gap_days in zip(zip(statements, statements[1:]), gaps_days):
         is_out_of_order = gap_days <= 0
-        is_irregular = median_gap > 0 and not (
-            _GAP_TOLERANCE_LOWER * median_gap <= gap_days <= _GAP_TOLERANCE_UPPER * median_gap
+        is_irregular = (
+            reference_gap is not None
+            and gap_days > _GAP_TOLERANCE_UPPER * reference_gap
         )
         if is_out_of_order or is_irregular:
             warnings.append(
@@ -761,11 +741,10 @@ def _detect_series_gaps(series: FinancialStatementSeries) -> list[str]:
                 f"{previous.period_end.isoformat()} y "
                 f"{current.period_end.isoformat()} (brecha de {gap_days} "
                 f"días; el resto de la serie sugiere una periodicidad de "
-                f"~{median_gap:.0f} días)."
+                f"~{reference_gap:.0f} días)."
             )
 
     return warnings
-
 
 def assemble_trend_analysis(series: FinancialStatementSeries) -> TrendAnalysisResult:
     """Ensambla el resultado estructurado del motor de evolución de

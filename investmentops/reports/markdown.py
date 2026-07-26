@@ -437,7 +437,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from investmentops.analysis_engines.contracts import AnalysisResult
-from investmentops.config import load_config
+from investmentops.config import ConfigError, load_config
 from investmentops.core.change_detection import ChangeSummary
 from investmentops.core.research_result import ResearchResult
 
@@ -1045,21 +1045,19 @@ def render_markdown_comparison(
 def _resolve_output_dir(
     output_dir: str | Path | None, config: dict[str, Any] | None
 ) -> Path:
-    """Resuelve el directorio de salida a usar para guardar reportes.
-
-    Prioriza `output_dir` si se indica explícitamente (útil para
-    pruebas); en caso contrario, lee `[output].output_dir` desde la
-    configuración ya cargada (`config`) o, si tampoco se indica, desde
-    `investmentops.config.load_config()`. Si la configuración no define
-    una ruta, cae de vuelta a `DEFAULT_OUTPUT_DIR`.
-    """
     if output_dir is not None:
         return Path(output_dir)
 
-    cfg = config if config is not None else load_config()
+    if config is not None:
+        cfg = config
+    else:
+        try:
+            cfg = load_config()
+        except ConfigError:
+            cfg = {}
+
     configured_path = cfg.get("output", {}).get("output_dir")
     return Path(configured_path or DEFAULT_OUTPUT_DIR)
-
 
 def save_markdown_report(
     ticker: str,

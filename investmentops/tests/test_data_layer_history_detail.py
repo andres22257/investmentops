@@ -165,9 +165,11 @@ def test_raises_when_ticker_is_empty(tmp_path: Path) -> None:
 
 def test_raises_when_a_section_is_corrupted(tmp_path: Path) -> None:
     file_path = tmp_path / "AAPL.json"
+    cached_at = datetime.now(timezone.utc).isoformat()
     file_path.write_text(
         '{"financial_statement": {"revenue": 1000000.0, '
-        f'"cached_at": "{datetime.now(timezone.utc).isoformat()}"}}'
+        '"cached_at": "' + cached_at + '"}}',
+        encoding="utf-8",
     )
 
     with pytest.raises(CacheError, match="corrupta o incompleta"):

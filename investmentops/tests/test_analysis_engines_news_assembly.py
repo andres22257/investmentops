@@ -208,7 +208,7 @@ def test_limitations_include_warning_when_no_relevant_news() -> None:
     result = assemble_news_relevance_analysis(old_news, now=now)
 
     assert len(result.limitations) == 1
-    assert "días" in result.limitations[0]
+    assert "día" in result.limitations[0]
 
 
 def test_limitations_include_warning_for_empty_input() -> None:

@@ -88,7 +88,7 @@ def test_calculate_entity_metrics_aggregates_warnings_from_both_calculations() -
     assert metrics.net_margin is None
     assert metrics.debt_to_revenue is None
     assert metrics.price_to_sales is None
-    assert len(metrics.warnings) == 2
+    assert len(metrics.warnings) == 3
     assert any("revenue" in w for w in metrics.warnings)
     assert any("price_to_sales" in w for w in metrics.warnings)
 

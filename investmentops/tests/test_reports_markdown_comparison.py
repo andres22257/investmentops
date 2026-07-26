@@ -80,11 +80,10 @@ def test_render_shifts_section_headings_by_one_level() -> None:
     result = assemble_research_result("AAPL", [])
 
     output = render_markdown_comparison(["AAPL"], [result])
-
-    assert "### Salud financiera" in output
-    assert "### Valoración" in output
-    assert "## Salud financiera" not in output
-    assert "## Valoración" not in output
+    assert "\n### Salud financiera" in output
+    assert "\n### Valoración" in output
+    assert "\n## Salud financiera" not in output
+    assert "\n## Valoración" not in output
 
 
 def test_render_includes_full_individual_report_content_for_each_company() -> None:
