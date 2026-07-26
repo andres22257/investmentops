@@ -279,3 +279,331 @@ Notas:
 - `config.local.toml` contiene credenciales reales: nunca lo compartas, lo
   subas a un repositorio, ni lo incluyas en capturas de pantalla o reportes
   de errores.
+
+## Cómo ejecutar la aplicación
+
+InvestmentOps se ejecuta como módulo de Python, con el entorno virtual
+activado y `config.local.toml` ya configurado:
+
+```bash
+python -m investmentops <subcomando> [argumentos]
+```
+
+Todos los ejemplos de esta sección asumen que estás parado en la raíz del
+proyecto (donde vive `config.local.toml`), ya que las rutas relativas de
+caché (`.investmentops_cache/`), watchlist (`watchlist.json`) y reportes
+(`reports/`, o lo que indique `[output].output_dir`) se resuelven contra el
+directorio de trabajo actual.
+
+## Comandos CLI disponibles
+
+| Comando | Qué hace |
+|---|---|
+| `investigate TICKER [--format ...]` | Investiga una única empresa (salud financiera, valoración, evolución, noticias, comparables, lecturas por estrategia). |
+| `compare TICKER1 TICKER2 [...]` | Investiga y compara dos o más empresas a la vez. |
+| `history` | Lista las investigaciones previas guardadas en caché (empresa, fecha, tipos de datos disponibles). |
+| `detail TICKER` | Muestra el detalle completo ya cacheado de una empresa, sin volver a consultar ningún proveedor. |
+| `watchlist add TICKER` | Agrega una empresa a la watchlist local. |
+| `watchlist remove TICKER` | Quita una empresa de la watchlist local. |
+| `watchlist list` | Lista las empresas actuales de la watchlist. |
+| `watchlist run` | Re-investiga todas las empresas de la watchlist de una sola vez, generando sus reportes y mostrando qué cambió desde la última ejecución. |
+
+A continuación, el detalle y un ejemplo completo de cada uno.
+
+### `investigate` — investigar una empresa
+
+```bash
+python -m investmentops investigate TICKER
+python -m investmentops investigate TICKER --format markdown
+python -m investmentops investigate TICKER --format html
+python -m investmentops investigate TICKER --format both
+```
+
+- `TICKER` (obligatorio): identificador bursátil de la empresa (ej. `AAPL`,
+  `ECOPETROL.CL`).
+- `--format` (opcional): si se indica, además de imprimir el resultado en
+  consola, genera y guarda el reporte en disco. Valores posibles:
+  `markdown`, `html` o `both` (ambos formatos). Si se omite, no se genera
+  ningún archivo de reporte, solo la salida en consola.
+
+Ejemplo completo:
+
+```bash
+python -m investmentops investigate AAPL --format both
+```
+
+Salida esperada (resumida):
+Investigación: AAPL
+Generado: 2026-07-25T10:00:00+00:00
+
+=== financial_health ===
+La empresa muestra un margen neto saludable...
+Métricas de soporte:
+
+net_margin: 0.15
+debt_to_revenue: 0.4
+(Proveedor de IA: anthropic, modelo: claude-sonnet-5)
+
+=== valuation ===
+...
+
+Reportes generados:
+
+- reports/AAPL.md
+- reports/AAPL.html
+### `compare` — comparar dos o más empresas
+
+```bash
+python -m investmentops compare TICKER1 TICKER2 [TICKER3 ...]
+```
+
+- Requiere **al menos dos** tickers, sin límite máximo.
+- Cada empresa se investiga de forma independiente (mismo flujo que
+  `investigate`); un ticker inválido no detiene la investigación de los
+  demás.
+- Este comando no genera archivos de reporte por sí mismo: solo imprime el
+  resultado de cada empresa en consola.
+
+Ejemplo completo:
+
+```bash
+python -m investmentops compare AAPL MSFT GOOGL
+```
+
+Salida esperada (resumida): el mismo bloque de texto que produce
+`investigate` para AAPL, seguido del de MSFT y del de GOOGL, cada uno con
+su propio encabezado, análisis y (si corresponde) fallos parciales.
+
+### `history` — listar investigaciones previas
+
+```bash
+python -m investmentops history
+```
+
+- Sin argumentos. Recorre la caché local (`.investmentops_cache/` por
+  defecto) y muestra, por cada empresa con algo cacheado, su ticker, la
+  fecha de la última vez que se obtuvo algún dato, y qué tipos de datos
+  están disponibles.
+
+Ejemplo completo:
+
+```bash
+python -m investmentops history
+```
+
+Salida esperada:
+AAPL — última investigación: 2026-07-24T09:15:00+00:00
+Datos disponibles: datos fundamentales, datos de mercado, serie histórica, noticias, comparables
+MSFT — última investigación: 2026-07-20T08:00:00+00:00
+Datos disponibles: datos fundamentales, datos de mercado
+Si no hay ninguna investigación guardada:
+No hay investigaciones previas guardadas.
+### `detail` — ver el detalle cacheado de una empresa
+
+```bash
+python -m investmentops detail TICKER
+```
+
+- `TICKER` (obligatorio): la empresa de la que se quiere ver el detalle.
+- Muestra los datos normalizados ya cacheados (estados financieros, datos
+  de mercado, serie histórica, noticias, comparables) **sin** volver a
+  consultar ningún proveedor externo. No incluye hallazgos de IA: esos
+  nunca se persisten en la caché (solo se generan al ejecutar
+  `investigate`).
+
+Ejemplo completo:
+
+```bash
+python -m investmentops detail AAPL
+```
+
+Salida esperada (resumida):
+
+Detalle de investigación: AAPL
+
+Estados financieros normalizados:
+
+- revenue: 1000000.0
+- net_income: 150000.0
+- debt: 400000.0
+- source: fmp
+- period_end: 2025-12-31
+
+Datos de mercado:
+
+- price: 185.5
+...
+Si el ticker no tiene nada cacheado:
+
+No hay ninguna investigación previa guardada para 'NOPE'.
+### `watchlist add` — agregar una empresa a la watchlist
+
+```bash
+python -m investmentops watchlist add TICKER
+```
+
+Ejemplo completo:
+
+```bash
+python -m investmentops watchlist add AAPL
+```
+
+Salida esperada:
+
+Watchlist actual:
+
+- AAPL
+
+Agregar un ticker ya presente no lo duplica (operación idempotente).
+
+### `watchlist remove` — quitar una empresa de la watchlist
+
+```bash
+python -m investmentops watchlist remove TICKER
+```
+
+Ejemplo completo:
+
+```bash
+python -m investmentops watchlist remove AAPL
+```
+
+Salida esperada:
+
+La watchlist está vacía.
+
+(o la lista restante, si quedan más tickers). Quitar un ticker que no está
+en la lista no es un error.
+
+### `watchlist list` — listar la watchlist actual
+
+```bash
+python -m investmentops watchlist list
+```
+
+Ejemplo completo:
+
+```bash
+python -m investmentops watchlist list
+```
+
+Salida esperada:
+
+Watchlist actual:
+
+- AAPL
+- MSFT
+
+o, si está vacía:
+
+La watchlist está vacía.
+### `watchlist run` — re-investigar toda la watchlist
+
+```bash
+python -m investmentops watchlist run
+```
+
+- Sin argumentos. Re-investiga, en el orden en que fueron agregadas, todas
+  las empresas de la watchlist local, generando siempre sus reportes
+  (Markdown y HTML) y mostrando qué cambió desde la última ejecución
+  (noticias nuevas, variación de valoración por encima de un 5%).
+- Un fallo en una empresa no detiene la re-investigación de las demás.
+- Es el comando pensado para invocarse tanto manualmente como desde un
+  scheduler del sistema operativo (`cron`, `launchd`, `systemd` timers,
+  Task Scheduler) para automatizar la investigación diaria — ver
+  `AUTOMATION.md`/`AUTOMATION_SETUP.md`.
+
+Ejemplo completo:
+
+```bash
+python -m investmentops watchlist run
+```
+
+Salida esperada (resumida, por cada empresa de la watchlist):
+
+Investigación: AAPL
+Generado: 2026-07-25T07:00:00+00:00
+
+=== financial_health ===
+...
+
+Cambios desde la última ejecución:
+
+- Se encontraron 2 noticias nuevas desde la última ejecución.
+- El precio subió un 6.3% desde la última ejecución (umbral: 5%).
+
+Reportes generados:
+
+- reports/AAPL.md
+- reports/AAPL.html
+
+========================================
+Investigación: MSFT
+...
+
+Si la watchlist está vacía:
+
+La watchlist está vacía; no hay ninguna empresa que re-investigar.
+
+## Dónde se generan los reportes
+
+Los reportes (`investigate --format ...` y `watchlist run`) se guardan en
+el directorio indicado por `[output].output_dir` en `config.local.toml`
+(por defecto, `reports/`, en la raíz del proyecto). El directorio se crea
+automáticamente si no existe.
+
+Cada empresa tiene su propio archivo, nombrado `<TICKER>.md`/`<TICKER>.html`
+(el ticker siempre normalizado a mayúsculas, ej. `reports/AAPL.md`,
+`reports/AAPL.html`). Una investigación nueva del mismo ticker
+**sobrescribe por completo** el reporte anterior: no hay versionado ni
+historial de reportes (el histórico de *datos* consultados sí se conserva
+por separado, en la caché local, consultable con `history`/`detail`).
+
+## Formatos de reporte
+
+InvestmentOps genera dos formatos de reporte, ambos con el mismo contenido
+y el mismo orden de secciones:
+
+- **Markdown (`.md`)** — formato principal, pensado para guardarse en notas
+  personales o en un repositorio propio. Legible en cualquier editor de
+  texto.
+- **HTML (`.html`)** — versión navegable de lo mismo, pensada para abrirse
+  directamente en un navegador (sin necesidad de conexión a internet: no
+  depende de ningún recurso externo).
+
+Ambos formatos incluyen, en este orden: identidad de la empresa y fecha de
+generación, salud financiera, valoración, evolución de ingresos y
+beneficios, noticias recientes relevantes, comparables del sector,
+lecturas por estrategia de inversión (value, growth, calidad) y, cuando
+aplica (`watchlist run`), una sección de cambios desde la última ejecución.
+Cada sección indica qué proveedor y modelo de IA generó su interpretación
+(o si fue un cálculo puramente determinístico, sin IA).
+
+## Cómo interpretar la salida de la aplicación
+
+- **Cada sección es una lectura independiente.** Salud financiera,
+  valoración, evolución en el tiempo, noticias, comparables y cada
+  estrategia de inversión (value, growth, calidad) se presentan por
+  separado, nunca fusionadas en una única conclusión o puntuación. El
+  sistema **nunca** dice "compra" o "vende": solo informa y contextualiza,
+  siendo el usuario quien decide.
+- **"Métricas de soporte"** son los números ya calculados de forma
+  determinística en código (nunca por el modelo de IA); el texto que las
+  acompaña es la interpretación del modelo de lenguaje sobre esos mismos
+  números.
+- **"Limitaciones"** señala honestamente qué no se pudo calcular o qué
+  dato no está disponible (ej. falta de datos de liquidez, un múltiplo no
+  calculable por pérdidas, ausencia de empresas pares), en vez de omitirlo
+  en silencio.
+- **"(Proveedor de IA: ..., modelo: ...)"** indica qué modelo generó esa
+  interpretación. Cuando aparece `none`/`deterministic`, esa sección se
+  calculó enteramente en código, sin invocar ningún modelo de lenguaje
+  (ej. evolución de ingresos/beneficios, noticias relevantes, comparables).
+- **"Fallos parciales"** (si aparece) lista qué fuente de datos o qué
+  agente no pudo completarse en esa investigación concreta, sin que eso
+  detenga el resto del resultado — las demás secciones siguen siendo
+  válidas.
+- **"Cambios desde la última ejecución"** (solo en `watchlist run`)
+  describe hechos ya calculados (cantidad de noticias nuevas, dirección y
+  magnitud de la variación de precio), nunca una sugerencia de qué hacer al
+  respecto.
