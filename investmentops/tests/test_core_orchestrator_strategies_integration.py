@@ -56,7 +56,10 @@ def _mock_anthropic_response(text: str = "hallazgo") -> Mock:
 
 def _full_config(**overrides: object) -> dict:
     config: dict = {
-        "data_providers": {"fundamentals": {"api_key": "fake-key"}},
+        "data_providers": {
+            "fundamentals": {"api_key": "fake-key"},
+            "news": {"api_key": "fake-key"},
+        },
         "agents": {
             "financial_health": "anthropic",
             "valuation": "anthropic",
@@ -71,7 +74,6 @@ def _full_config(**overrides: object) -> dict:
     }
     config.update(overrides)
     return config
-
 
 @patch("investmentops.data_providers.news.requests.get")
 @patch("investmentops.ai_providers.anthropic_provider.requests.post")

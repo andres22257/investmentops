@@ -121,16 +121,14 @@ def test_render_keeps_empty_comparables_section_when_agent_absent() -> None:
 
     output = render_html(result)
 
-    section_start = output.index("## Evolución de ingresos y beneficios")
-    section_end = output.index("## Noticias recientes relevantes")
+    section_start = output.index("<h2>Comparables del sector</h2>")
+    section_end = output.index("<h2>Lecturas por estrategia de inversión</h2>")
     section_body = (
         output[section_start:section_end]
-        .replace("## Evolución de ingresos y beneficios", "")
+        .replace("<h2>Comparables del sector</h2>", "")
         .strip()
     )
     assert section_body == ""
-
-
 # --- Hallazgos -----------------------------------------------------------------
 
 

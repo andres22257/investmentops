@@ -64,11 +64,13 @@ def test_fetch_returns_raw_provider_data_with_list_payload(mock_get: Mock) -> No
 
     assert isinstance(result, RawProviderData)
     assert result.ticker == "AAPL"
-    assert result.payload == _sample_news_items()
+    assert result.payload == [
+        {**item, "source": "fmp", "queried_at": result.metadata.queried_at.isoformat()}
+        for item in _sample_news_items()
+    ]
     assert result.metadata.source == "fmp"
     assert result.metadata.reliability == "alta"
     assert mock_get.call_count == 1
-
 
 @patch("investmentops.data_providers.news.requests.get")
 def test_fetch_sends_ticker_limit_and_api_key_as_query_params(mock_get: Mock) -> None:
