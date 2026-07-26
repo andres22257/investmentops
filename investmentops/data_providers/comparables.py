@@ -183,7 +183,7 @@ class FMPComparablesProvider:
         timeout:
             Tiempo máximo (segundos) de espera por solicitud HTTP.
         """
-        if api_key is None or base_url is None:
+        if api_key is None:
             cfg = config if config is not None else load_config()
             comparables_cfg = cfg.get("data_providers", {}).get("comparables", {})
             api_key = api_key or comparables_cfg.get("api_key")

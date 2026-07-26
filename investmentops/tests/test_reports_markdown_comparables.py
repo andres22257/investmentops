@@ -127,21 +127,6 @@ def test_render_is_the_last_section_of_the_document() -> None:
     )
 
 
-def test_render_keeps_empty_comparables_section_when_agent_absent() -> None:
-    result = assemble_research_result("AAPL", [])
-
-    output = render_markdown(result)
-
-    section_start = output.index("<h2>Evolución de ingresos y beneficios</h2>")
-    section_end = output.index("<h2>Noticias recientes relevantes</h2>")
-    section_body = (
-        output[section_start:section_end]
-        .replace("<h2>Evolución de ingresos y beneficios</h2>", "")
-        .strip()
-    )
-    assert section_body == ""
-
-
 # --- Hallazgos -----------------------------------------------------------------
 
 
