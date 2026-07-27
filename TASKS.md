@@ -384,7 +384,7 @@ Esta sección documenta los criterios aplicados en la revisión que dividió tar
 
 ### Proveedores de IA adicionales (extensión aditiva, sin tocar contratos)
 
-- [ ] Implementar la integración concreta con OpenAI (`OpenAIAIProvider`) en `investmentops/ai_providers/openai_provider.py`, cumpliendo el contrato `AIProvider` ya definido, siguiendo el procedimiento ya documentado en `investmentops/ai_providers/EXTENDING.md` (mismo patrón que `AnthropicAIProvider`: credenciales desde `[ai_providers.openai]`, traducción de cualquier fallo a `AIProviderError`).
+- [x] Implementar la integración concreta con OpenAI (`OpenAIAIProvider`) en `investmentops/ai_providers/openai_provider.py`, cumpliendo el contrato `AIProvider` ya definido, siguiendo el procedimiento ya documentado en `investmentops/ai_providers/EXTENDING.md` (mismo patrón que `AnthropicAIProvider`: credenciales desde `[ai_providers.openai]`, traducción de cualquier fallo a `AIProviderError`).
 - [ ] Registrar OpenAI en `investmentops/ai_providers/factory.py` (`_PROVIDER_FACTORIES["openai"] = OpenAIAIProvider`), sin modificar `contracts.py` ni `selection.py`.
 - [ ] Escribir pruebas para `OpenAIAIProvider` mockeando su llamada HTTP, siguiendo el mismo patrón de `investmentops/tests/test_ai_providers_anthropic.py`.
 - [ ] Implementar la integración concreta con Gemini (`GeminiAIProvider`) en `investmentops/ai_providers/gemini_provider.py`, mismo criterio que OpenAI.
