@@ -4,26 +4,34 @@
 
 ## Última tarea completada
 
-Fase 10, "Proveedores de IA adicionales": "Escribir pruebas para
-`OpenAIAIProvider` mockeando su llamada HTTP, siguiendo el mismo patrón
-de `investmentops/tests/test_ai_providers_anthropic.py`."
+Fase 10, "Proveedores de IA adicionales": "Implementar la integración
+concreta con Gemini (`GeminiAIProvider`) en
+`investmentops/ai_providers/gemini_provider.py`, mismo criterio que
+OpenAI."
 
-Se creó `investmentops/tests/test_ai_providers_openai.py`, siguiendo
-exactamente el mismo patrón ya usado por
-`test_ai_providers_anthropic.py` (mockeando `requests.post`, sin
-llamadas de red reales), adaptado al formato de respuesta de OpenAI
-(`choices[0].message.content`). Cubre: cumplimiento del protocolo
-`AIProvider`, envío correcto de API key/prompt/datos, manejo de prompt
-vacío, fallos de red, 401/403, 429, errores de servidor (≥400), JSON
-inválido, respuesta sin `choices`, contenido vacío o solo espacios, y
-resolución de credenciales/modelo/base_url desde `config.local.toml`
-(explícitas y por defecto). No se modificó `OpenAIAIProvider` ni ningún
-otro archivo de producción: tarea puramente de pruebas.
+Se creó `investmentops/ai_providers/gemini_provider.py`, siguiendo
+exactamente el mismo patrón ya usado por `AnthropicAIProvider`/
+`OpenAIAIProvider`, adaptado al formato de la API de Gemini
+(`POST /v1beta/models/{model}:generateContent`, con `contents[].parts[].text`
+como entrada y `candidates[0].content.parts[].text` como salida). A
+diferencia de Anthropic/OpenAI, la API key de Gemini se envía como
+parámetro de consulta (`?key=...`) en la URL, no como header de
+autenticación. Resuelve credenciales desde `config.local.toml`, sección
+`[ai_providers.gemini]` (`api_key`/`base_url`), y el modelo desde
+`[ai_providers.default].model` (por defecto `DEFAULT_MODEL =
+"gemini-pro"`). Traduce cualquier fallo (red, 401/403, límite de tasa
+429, otros errores ≥400, JSON inválido, respuesta sin `candidates`, sin
+contenido, o sin texto interpretable) a `AIProviderError`, nunca deja
+escapar una excepción específica de `requests` sin traducir. No se
+modificó `contracts.py`, `selection.py`, `factory.py`,
+`AnthropicAIProvider`, `OpenAIAIProvider` ni ningún agente de análisis
+existente: cambio puramente aditivo, conforme a
+`investmentops/ai_providers/EXTENDING.md`.
 
 ## Archivos creados o modificados
 
 Creados:
-- `investmentops/tests/test_ai_providers_openai.py`
+- `investmentops/ai_providers/gemini_provider.py`
 
 Modificados:
 - `TASKS.md`
@@ -31,7 +39,5 @@ Modificados:
 
 ## Próxima tarea recomendada
 
-Fase 10, "Proveedores de IA adicionales": "Implementar la integración
-concreta con Gemini (`GeminiAIProvider`) en
-`investmentops/ai_providers/gemini_provider.py`, mismo criterio que
-OpenAI."
+Fase 10, "Proveedores de IA adicionales": "Registrar Gemini en
+`investmentops/ai_providers/factory.py`."
