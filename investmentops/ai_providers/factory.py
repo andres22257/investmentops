@@ -30,10 +30,22 @@ agrega como una entrada más de `_PROVIDER_FACTORIES`, sin modificar
 aditivo, siguiendo el procedimiento ya documentado en
 `investmentops/ai_providers/EXTENDING.md`.
 
+## Registro de Gemini (Fase 10, esta tarea)
+
+Cubre la tarea "Registrar Gemini en
+`investmentops/ai_providers/factory.py`" (TASKS.md, Fase 10,
+"Proveedores de IA adicionales"). `GeminiAIProvider`
+(`investmentops/ai_providers/gemini_provider.py`, ya implementada) se
+agrega como una entrada más de `_PROVIDER_FACTORIES`
+(`"gemini": GeminiAIProvider`), sin modificar `AnthropicAIProvider`,
+`OpenAIAIProvider` ni ninguna entrada ya existente: mismo cambio
+puramente aditivo ya aplicado para OpenAI, sin tocar `contracts.py` ni
+`selection.py`.
+
 Fuera de alcance de este módulo:
-- Implementar integraciones nuevas (Gemini, Ollama): siguen documentadas
-  como pendientes en `EXTENDING.md`/`TASKS.md`. Sumar una implica añadir
-  una entrada a `_PROVIDER_FACTORIES` en este módulo, sin tocar
+- Implementar integraciones nuevas (Ollama): sigue documentada como
+  pendiente en `EXTENDING.md`/`TASKS.md`. Sumarla implica añadir una
+  entrada a `_PROVIDER_FACTORIES` en este módulo, sin tocar
   `contracts.py` ni `selection.py` (ver `EXTENDING.md`, paso 5).
 - Resolver *qué* proveedor le corresponde a un agente: eso ya lo hace
   `investmentops.ai_providers.selection.resolve_agent_provider`; este
@@ -46,6 +58,7 @@ from typing import Any, Callable, Mapping
 
 from investmentops.ai_providers.anthropic_provider import AnthropicAIProvider
 from investmentops.ai_providers.contracts import AIProvider, AIProviderError
+from investmentops.ai_providers.gemini_provider import GeminiAIProvider
 from investmentops.ai_providers.openai_provider import OpenAIAIProvider
 
 #: Mapeo de nombre de proveedor (tal como lo devuelve
@@ -57,6 +70,7 @@ from investmentops.ai_providers.openai_provider import OpenAIAIProvider
 _PROVIDER_FACTORIES: Mapping[str, Callable[..., AIProvider]] = {
     "anthropic": AnthropicAIProvider,
     "openai": OpenAIAIProvider,
+    "gemini": GeminiAIProvider,
 }
 
 
@@ -71,14 +85,15 @@ def build_ai_provider(
     ----------
     provider_name:
         Nombre del proveedor de IA a instanciar (ej. ``"anthropic"``,
-        ``"openai"``), típicamente el `provider` devuelto por
-        `investmentops.ai_providers.selection.resolve_agent_provider`.
+        ``"openai"``, ``"gemini"``), típicamente el `provider` devuelto
+        por `investmentops.ai_providers.selection.resolve_agent_provider`.
     config:
         Configuración ya cargada (como la que devuelve
         `investmentops.config.load_config`), que la implementación
         concreta usará para resolver sus propias credenciales (ej.
         `[ai_providers.anthropic].api_key`,
-        `[ai_providers.openai].api_key`). Si no se indica, cada
+        `[ai_providers.openai].api_key`,
+        `[ai_providers.gemini].api_key`). Si no se indica, cada
         implementación concreta decide cómo resolverlo (típicamente
         llamando a `load_config()` internamente).
 
