@@ -328,7 +328,6 @@ Convención de seguimiento: una tarea marcada con `- [x]` está completada. Las 
 - [x] Documentar los pasos para que el usuario configure la ejecución periódica en su propio entorno. — `AUTOMATION_SETUP.md` (nuevo, ver PROGRESS.md). Pasos concretos por sistema operativo (`cron`, `launchd`, `systemd` timers en Linux/macOS; Task Scheduler/`schtasks` en Windows) para invocar periódicamente `python -m investmentops watchlist run` (Fase 8, ya implementado), incluyendo ruta absoluta al Python del entorno virtual, directorio de trabajo (`cwd`) apuntando a la raíz del proyecto, y redirección de salida a un log. No modifica ningún código: es documentación pura de configuración externa al proyecto.
 
 ### Detección de cambios
-### Detección de cambios
 - [x] Definir qué se considera "cambio relevante" desde la última ejecución (ej. nuevas noticias, variación de valoración por encima de un umbral). — `investmentops/core/CHANGE_DETECTION.md` (nuevo, ver PROGRESS.md). Decisión: dos criterios, ambos sobre datos normalizados ya cacheados (`ResearchDetail`, Fase 7), no sobre hallazgos de IA (nunca persistidos, ver `HISTORY_MODEL.md`). (1) **Nuevas noticias**: cualquier `News.url` de la investigación actual ausente en `ResearchDetail.news` cacheado; sin base de comparación si `ResearchDetail.news is None` (no se asume "todo es nuevo"). (2) **Variación de valoración**: `(price_new - price_old) / abs(price_old)` sobre `MarketData.price` (no sobre P/E ni P/S, que pueden ser `None` según los datos), con umbral por defecto del 5%, sin base de comparación si `ResearchDetail.market_data is None`, y "no calculable" si `price_old == 0`. Quedan fuera del MVP los cambios en `FinancialStatement`/`FinancialStatementSeries`/`Comparables` y cualquier filtrado temático de noticias.
 - [x] Implementar la comparación entre el resultado de investigación actual y el guardado en el histórico de la ejecución anterior para el mismo ticker. — `detect_news_changes`/`detect_valuation_change`/`detect_changes` en `investmentops/core/change_detection.py` (nuevo, ver PROGRESS.md). Sobre los dos criterios ya fijados en `CHANGE_DETECTION.md`: `detect_news_changes` marca como nueva cada `News` cuyo `url` no aparece en el histórico cacheado (sin base de comparación si `ResearchDetail.news is None`); `detect_valuation_change` calcula la variación relativa de `MarketData.price` contra un umbral (5% por defecto), sin base de comparación si falta algún `MarketData`, y "no calculable" si `price_old == 0`. `detect_changes(ticker, ...)` obtiene el histórico cacheado vía `get_research_detail` (Fase 7, ya implementada, sin disparar ninguna consulta externa) y encadena ambas comparaciones en un `ChangeDetectionResult`. No implementa el marcado/presentación de estos cambios en una estructura más rica: tarea separada y siguiente de la misma sección.
 - [x] Implementar el marcado de qué elementos cambiaron respecto a la ejecución previa. — `ChangeSummary`/`mark_changes` en `investmentops/core/change_detection.py` (ver PROGRESS.md). Traduce el `ChangeDetectionResult` ya producido por `detect_changes` a un resumen legible (`ChangeSummary`: `has_changes`, `descriptions`), generado por plantilla determinista (no vía IA, mismo criterio ya aplicado por `_describe_trend`/`_describe_relevant_news_count`): una descripción por noticias nuevas (si hay base de comparación y `new_news` no está vacío) y otra por variación de valoración relevante (si `is_relevant` es `True`, indicando dirección y porcentaje). No marca ningún cambio cuando no hay base de comparación (primera ejecución para ese ticker), sin confundir "sin histórico" con "todo cambió". Se agregó `investmentops/tests/test_core_change_detection_marking.py`.
@@ -366,3 +365,60 @@ Esta sección documenta los criterios aplicados en la revisión que dividió tar
 5. **No tocar tareas ya completadas.** Ninguna tarea marcada `- [x]` se modificó, dividió ni reordenó: ya están implementadas y su registro histórico (con referencias a archivos concretos) se conserva tal cual.
 6. **No tocar tareas ya del tamaño adecuado.** Tareas pendientes de una sola responsabilidad clara y un solo archivo/módulo principal (ej. "Elegir el proveedor de noticias", "Definir la estructura de almacenamiento local de la watchlist") se dejaron sin cambios.
 7. **No se agregó alcance nuevo.** Ninguna subtarea introduce una funcionalidad, un archivo, o una capa que no estuviera ya implícita en la tarea original o en `ROADMAP.md`/`GOALS.md`. La división es puramente de granularidad, no de contenido.
+
+---
+
+## Fase 10 — Soporte multiproveedor (datos financieros e IA)
+
+> Contexto: esta fase NO es una refactorización. Es una extensión aditiva
+> sobre la arquitectura ya existente. El lado de IA (`investmentops.ai_providers`)
+> ya tiene el mecanismo de selección/factory necesario desde la Fase 1
+> (`selection.py`, `factory.py`, `EXTENDING.md`): solo faltan las
+> implementaciones concretas. El lado de datos
+> (`investmentops.data_providers`) no tiene ese mecanismo todavía: esta
+> fase lo construye, siguiendo exactamente el mismo patrón ya probado
+> para IA, sin modificar `FMPFundamentalsProvider`, `FMPNewsProvider`,
+> `FMPComparablesProvider` ni ningún nombre de clase/módulo existente.
+> El comportamiento por defecto (FMP + Anthropic, sin nada nuevo
+> configurado) no debe cambiar en ninguna tarea de esta fase.
+
+### Proveedores de IA adicionales (extensión aditiva, sin tocar contratos)
+
+- [ ] Implementar la integración concreta con OpenAI (`OpenAIAIProvider`) en `investmentops/ai_providers/openai_provider.py`, cumpliendo el contrato `AIProvider` ya definido, siguiendo el procedimiento ya documentado en `investmentops/ai_providers/EXTENDING.md` (mismo patrón que `AnthropicAIProvider`: credenciales desde `[ai_providers.openai]`, traducción de cualquier fallo a `AIProviderError`).
+- [ ] Registrar OpenAI en `investmentops/ai_providers/factory.py` (`_PROVIDER_FACTORIES["openai"] = OpenAIAIProvider`), sin modificar `contracts.py` ni `selection.py`.
+- [ ] Escribir pruebas para `OpenAIAIProvider` mockeando su llamada HTTP, siguiendo el mismo patrón de `investmentops/tests/test_ai_providers_anthropic.py`.
+- [ ] Implementar la integración concreta con Gemini (`GeminiAIProvider`) en `investmentops/ai_providers/gemini_provider.py`, mismo criterio que OpenAI.
+- [ ] Registrar Gemini en `investmentops/ai_providers/factory.py`.
+- [ ] Escribir pruebas para `GeminiAIProvider` mockeando su llamada HTTP.
+- [ ] Implementar la integración concreta con Ollama (`OllamaAIProvider`) en `investmentops/ai_providers/ollama_provider.py`, considerando que corre localmente y normalmente no requiere `api_key` (ya anticipado en `config.example.toml`, `[ai_providers.ollama]`, con `base_url` por defecto `http://localhost:11434`).
+- [ ] Registrar Ollama en `investmentops/ai_providers/factory.py`.
+- [ ] Escribir pruebas para `OllamaAIProvider` mockeando su llamada HTTP.
+- [ ] Revisar `investmentops/ai_providers/EXTENDING.md` y actualizarlo únicamente si algún paso documentado no coincidió con la implementación real de alguno de los tres proveedores nuevos (no reescribir el documento si no hace falta).
+
+### Diseño del mecanismo de selección/factory para proveedores de datos
+
+- [ ] Documentar la decisión de mecanismo de selección de proveedor de datos fundamentales vía configuración local, reutilizando el campo `provider` ya presente (hoy decorativo) en `[data_providers.fundamentals]` de `config.example.toml`/`config.local.toml`: si está vacío o ausente, se usa FMP (comportamiento actual, sin cambios); si tiene un valor reconocido (ej. `"finnhub"`), se usa el proveedor correspondiente. Documentar en un archivo nuevo, `investmentops/data_providers/PROVIDER_SELECTION.md`, siguiendo el mismo criterio ya aplicado en `investmentops/ai_providers/selection.py`/`CONFIGURATION.md`.
+- [ ] Implementar `investmentops/data_providers/factory.py` con `build_fundamentals_provider(provider_name, *, config=None) -> DataProvider`, mapeando nombre de proveedor a clase concreta (`{"fmp": FMPFundamentalsProvider}` inicialmente), levantando `DataProviderError` si el nombre no tiene una integración concreta implementada — mismo patrón exacto que `investmentops.ai_providers.factory.build_ai_provider`.
+- [ ] Implementar la función de resolución `resolve_fundamentals_provider(config) -> str` (o equivalente) que lea `[data_providers.fundamentals].provider` y devuelva `"fmp"` como valor por defecto si está vacío/ausente, sin necesidad de un mapeo por agente (a diferencia de `[agents]` en IA, aquí hay un único proveedor de fundamentales activo a la vez, no uno por agente).
+- [ ] Escribir pruebas para `build_fundamentals_provider`/`resolve_fundamentals_provider`, confirmando que el comportamiento por defecto (sin `provider` configurado) sigue siendo FMP.
+
+### Conexión del factory de datos con el orquestador (sin cambiar firmas públicas)
+
+- [ ] Modificar `fetch_raw_data` (`investmentops/core/orchestrator.py`) para que, cuando no se inyecta un `provider` explícito, construya el proveedor por defecto vía `build_fundamentals_provider(resolve_fundamentals_provider(config), config=config)` en vez de instanciar `FMPFundamentalsProvider(config=config)` directamente. La firma pública de `fetch_raw_data` no cambia; el comportamiento con FMP configurado (o sin configurar nada) no cambia.
+- [ ] Aplicar el mismo cambio mínimo a `fetch_raw_historical_data` (mismo criterio: solo el punto donde se construye el proveedor por defecto).
+- [ ] Confirmar (sin cambiar código, solo revisión) que todas las pruebas existentes de `investigate`/`fetch_and_normalize`/`fetch_and_normalize_historical`/`compare`/`run_watchlist` que inyectan un `DataProvider` de prueba siguen pasando sin modificación, ya que la inyección explícita sigue teniendo prioridad sobre el factory.
+
+### Primer proveedor de datos fundamentales alternativo (Finnhub)
+
+- [ ] Elegir y documentar el mapeo de endpoints de Finnhub a los tres tipos de datos crudos que ya combina `FMPFundamentalsProvider.fetch` (estado de resultados, balance general, cotización), en un documento nuevo `investmentops/data_providers/FINNHUB_MAPPING.md`, sin implementar código todavía.
+- [ ] Implementar `FinnhubFundamentalsProvider` en `investmentops/data_providers/finnhub.py`, cumpliendo el contrato `DataProvider` (`fetch(ticker) -> RawProviderData`), leyendo sus credenciales desde una sección nueva y separada `[data_providers.fundamentals_finnhub]` (o el nombre que se decida en la tarea de mapeo) para no mezclar credenciales con `[data_providers.fundamentals]` cuando el proveedor activo sea FMP.
+- [ ] Registrar `"finnhub"` en `investmentops/data_providers/factory.py` (`_PROVIDER_FACTORIES` de datos), sin modificar `FMPFundamentalsProvider` ni el resto del factory.
+- [ ] Escribir pruebas para `FinnhubFundamentalsProvider`, mockeando sus llamadas HTTP, siguiendo el mismo patrón de `investmentops/tests/test_data_providers_fundamentals.py`.
+- [ ] Confirmar (documentado, no necesariamente implementado en esta tarea) si `FinnhubFundamentalsProvider` soporta series históricas (`fetch_historical`); si no las soporta, dejar explícito que el orquestador ya maneja esa ausencia sin fallar (`hasattr(provider, "fetch_historical")`, ya implementado desde la Fase 3), sin necesidad de ningún cambio adicional.
+
+### Fuera de alcance de esta fase (explícitamente, para no sobre-diseñar)
+
+- Extender el mismo mecanismo de selección/factory a proveedores de noticias (`data_providers.news`) o comparables (`data_providers.comparables`): no hay un caso de uso concreto pedido todavía; si se necesita, sería una extensión posterior con el mismo patrón, no anticipada aquí.
+- Cualquier cambio a los contratos `DataProvider`/`AIProvider` ya definidos en Fase 1.
+- Cualquier cambio de nombre de clase, módulo o carpeta existente.
+- Migrar la configuración existente de usuarios que ya tienen `config.local.toml` con FMP/Anthropic: el comportamiento por defecto no cambia, por lo que no se requiere ninguna migración.
