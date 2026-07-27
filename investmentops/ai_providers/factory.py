@@ -1,3 +1,4 @@
+# investmentops/ai_providers/factory.py
 """Fábrica de instancias concretas de `AIProvider` a partir de su nombre.
 
 `investmentops.ai_providers.selection.resolve_agent_provider` resuelve
@@ -13,17 +14,26 @@ configurado (ver TASKS.md, "Agente de análisis: salud financiera" >
 métricas + el prompt").
 
 Se implementa como un mapeo explícito `{nombre: fábrica}` en vez de un
-registro dinámico o un mecanismo de plugins: hoy solo existe una
-integración concreta (`AnthropicAIProvider`, ver
-`investmentops/ai_providers/anthropic_provider.py`), y un registro más
-elaborado sería sobre-diseño antes de tener más de un proveedor real que
-lo justifique (mismo criterio ya aplicado en otros módulos del proyecto,
-ver por ejemplo `investmentops/data_layer/market_data.py`).
+registro dinámico o un mecanismo de plugins, mismo criterio ya aplicado
+en otros módulos del proyecto.
+
+## Registro de OpenAI (Fase 10)
+
+Cubre la tarea "Registrar OpenAI en
+`investmentops/ai_providers/factory.py`
+(`_PROVIDER_FACTORIES["openai"] = OpenAIAIProvider`), sin modificar
+`contracts.py` ni `selection.py`" (TASKS.md, Fase 10, "Proveedores de IA
+adicionales"). `OpenAIAIProvider`
+(`investmentops/ai_providers/openai_provider.py`, ya implementada) se
+agrega como una entrada más de `_PROVIDER_FACTORIES`, sin modificar
+`AnthropicAIProvider` ni ninguna entrada ya existente: cambio puramente
+aditivo, siguiendo el procedimiento ya documentado en
+`investmentops/ai_providers/EXTENDING.md`.
 
 Fuera de alcance de este módulo:
-- Implementar integraciones nuevas (Gemini, OpenAI, Ollama): siguen
-  documentadas como pendientes en `EXTENDING.md`. Sumar una implica
-  añadir una entrada a `_PROVIDER_FACTORIES` en este módulo, sin tocar
+- Implementar integraciones nuevas (Gemini, Ollama): siguen documentadas
+  como pendientes en `EXTENDING.md`/`TASKS.md`. Sumar una implica añadir
+  una entrada a `_PROVIDER_FACTORIES` en este módulo, sin tocar
   `contracts.py` ni `selection.py` (ver `EXTENDING.md`, paso 5).
 - Resolver *qué* proveedor le corresponde a un agente: eso ya lo hace
   `investmentops.ai_providers.selection.resolve_agent_provider`; este
@@ -36,6 +46,7 @@ from typing import Any, Callable, Mapping
 
 from investmentops.ai_providers.anthropic_provider import AnthropicAIProvider
 from investmentops.ai_providers.contracts import AIProvider, AIProviderError
+from investmentops.ai_providers.openai_provider import OpenAIAIProvider
 
 #: Mapeo de nombre de proveedor (tal como lo devuelve
 #: `resolve_agent_provider`, y tal como se configura en
@@ -45,6 +56,7 @@ from investmentops.ai_providers.contracts import AIProvider, AIProviderError
 #: añadir una entrada aquí, un cambio puramente aditivo.
 _PROVIDER_FACTORIES: Mapping[str, Callable[..., AIProvider]] = {
     "anthropic": AnthropicAIProvider,
+    "openai": OpenAIAIProvider,
 }
 
 
@@ -58,14 +70,15 @@ def build_ai_provider(
     Parameters
     ----------
     provider_name:
-        Nombre del proveedor de IA a instanciar (ej. ``"anthropic"``),
-        típicamente el `provider` devuelto por
+        Nombre del proveedor de IA a instanciar (ej. ``"anthropic"``,
+        ``"openai"``), típicamente el `provider` devuelto por
         `investmentops.ai_providers.selection.resolve_agent_provider`.
     config:
         Configuración ya cargada (como la que devuelve
         `investmentops.config.load_config`), que la implementación
         concreta usará para resolver sus propias credenciales (ej.
-        `[ai_providers.anthropic].api_key`). Si no se indica, cada
+        `[ai_providers.anthropic].api_key`,
+        `[ai_providers.openai].api_key`). Si no se indica, cada
         implementación concreta decide cómo resolverlo (típicamente
         llamando a `load_config()` internamente).
 
