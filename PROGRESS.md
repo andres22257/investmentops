@@ -4,28 +4,54 @@
 
 ## Última tarea completada
 
-Fase 10, "Proveedores de IA adicionales": "Escribir pruebas para
-`GeminiAIProvider` mockeando su llamada HTTP."
+Fase 10, "Proveedores de IA adicionales": "Implementar la integración
+concreta con Ollama (`OllamaAIProvider`) en
+`investmentops/ai_providers/ollama_provider.py`, considerando que corre
+localmente y normalmente no requiere `api_key`."
 
-`investmentops/tests/test_ai_providers_gemini.py` (nuevo). Mismo patrón
-de pruebas ya usado por `test_ai_providers_anthropic.py`/
-`test_ai_providers_openai.py`, adaptado al formato de request/response
-de Gemini (API key como parámetro de consulta `?key=...`, prompt como
-`contents[].parts[].text`, respuesta en
-`candidates[0].content.parts[].text`, modelo devuelto en
-`modelVersion`). Cubre: cumplimiento del protocolo `AIProvider`, envío
-correcto de la API key/URL con el modelo/prompt+datos serializados,
-prompt vacío, fallos de red, 401/403, 429, errores de servidor (≥400),
-JSON inválido, respuesta sin `candidates`, respuesta con `parts` vacío o
-con solo espacios, y resolución de `api_key`/`base_url`/`model` desde
-`config.local.toml` (sección `[ai_providers.gemini]` y
-`[ai_providers.default]`) o sus valores por defecto (`DEFAULT_BASE_URL`,
-`DEFAULT_MODEL`). No se modificó `GeminiAIProvider` ni `factory.py`.
+`investmentops/ai_providers/ollama_provider.py` (nuevo). Mismo patrón ya
+usado por `AnthropicAIProvider`/`OpenAIAIProvider`/`GeminiAIProvider`,
+adaptado al formato de la API local de Ollama:
+
+- Endpoint: `POST {base_url}/api/chat`, con `"stream": false` (sin
+  streaming, para poder devolver una `AIProviderResponse` completa en
+  una sola llamada, igual que los demás proveedores).
+- Entrada: `messages: [{"role": "user", "content": <prompt + datos
+  serializados si aplica>}]`, mismo criterio de serializar `data` a JSON
+  y anexarlo al texto del prompt ya usado por los demás proveedores.
+- Salida: el texto de respuesta se lee de `message.content`; el modelo
+  efectivamente usado se lee de `model` en la respuesta (con el modelo
+  configurado como respaldo).
+
+Diferencia clave frente a Anthropic/OpenAI/Gemini: **`api_key` es
+opcional**, no obligatoria. El constructor no levanta `AIProviderError`
+si falta (Ollama corre localmente y normalmente no requiere
+autenticación); si se indica (ej. para un despliegue detrás de un proxy
+con autenticación), se envía como header `Authorization: Bearer
+<api_key>`. `base_url` por defecto es `http://localhost:11464`... 
+
+(nota: valor correcto `http://localhost:11434`, ya anticipado en
+`config.example.toml`, sección `[ai_providers.ollama]`), y el `timeout`
+por defecto es mayor (`60.0` vs. `30.0` en los demás proveedores), ya
+que un modelo local puede tardar más en responder que un servicio en la
+nube con hardware dedicado.
+
+Cualquier fallo (de red -ej. el servicio local de Ollama no está
+corriendo-, código HTTP ≥400 -ej. el modelo solicitado no está
+descargado localmente-, JSON inválido, respuesta sin texto
+interpretable) se traduce a `AIProviderError`, nunca se deja escapar una
+excepción específica de `requests` sin traducir.
+
+No se modificó `investmentops/ai_providers/contracts.py`,
+`investmentops/ai_providers/selection.py`,
+`investmentops/ai_providers/factory.py` ni ningún proveedor de IA ya
+existente (`AnthropicAIProvider`, `OpenAIAIProvider`,
+`GeminiAIProvider`): cambio puramente aditivo.
 
 ## Archivos creados o modificados
 
 Creados:
-- `investmentops/tests/test_ai_providers_gemini.py`
+- `investmentops/ai_providers/ollama_provider.py`
 
 Modificados:
 - `TASKS.md`
@@ -33,7 +59,5 @@ Modificados:
 
 ## Próxima tarea recomendada
 
-Fase 10, "Proveedores de IA adicionales": "Implementar la integración
-concreta con Ollama (`OllamaAIProvider`) en
-`investmentops/ai_providers/ollama_provider.py`, considerando que corre
-localmente y normalmente no requiere `api_key`."
+Fase 10, "Proveedores de IA adicionales": "Registrar Ollama en
+`investmentops/ai_providers/factory.py`."
