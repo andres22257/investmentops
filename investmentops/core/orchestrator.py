@@ -734,7 +734,6 @@ def fetch_and_normalize(
         market_data=market_data,
     )
 
-
 def fetch_raw_historical_data(
     ticker: str,
     *,
@@ -751,6 +750,20 @@ def fetch_raw_historical_data(
     `investmentops.data_providers.fundamentals.FMPFundamentalsProvider.fetch_historical`),
     que conserva varios periodos históricos.
 
+    Cuando no se inyecta un `provider` explícito, el proveedor por
+    defecto ya no se instancia directamente
+    (`FMPFundamentalsProvider(config=config)`): se resuelve vía el mismo
+    mecanismo de selección/factory de la Fase 10 ya usado por
+    `fetch_raw_data`
+    (`investmentops.data_providers.selection.resolve_fundamentals_provider`
+    + `investmentops.data_providers.factory.build_fundamentals_provider`),
+    de forma que el proveedor de datos fundamentales activo pueda
+    configurarse desde `config.local.toml`
+    (`[data_providers.fundamentals].provider`) sin modificar este
+    módulo. El comportamiento por defecto no cambia: si esa clave está
+    vacía o ausente, se sigue resolviendo a FMP (ver
+    `investmentops/data_providers/PROVIDER_SELECTION.md`).
+
     Parameters
     ----------
     ticker:
@@ -758,17 +771,18 @@ def fetch_raw_historical_data(
         tal cual al proveedor, que es quien valida/normaliza su formato.
     config:
         Configuración ya cargada (como la que devuelve
-        `investmentops.config.load_config`), usada para construir el
-        proveedor por defecto si no se indica `provider` explícitamente.
-        Útil para pruebas, para no depender de un `config.local.toml`
-        real en disco. Se ignora si `provider` ya se indica.
+        `investmentops.config.load_config`), usada para resolver y
+        construir el proveedor por defecto si no se indica `provider`
+        explícitamente. Útil para pruebas, para no depender de un
+        `config.local.toml` real en disco. Se ignora si `provider` ya se
+        indica.
     provider:
         Proveedor de datos ya construido a usar en vez del proveedor por
-        defecto. A diferencia de `fetch_raw_data` (que acepta cualquier
-        `DataProvider`), aquí se requiere un objeto con un método
-        `fetch_historical(ticker, period=..., limit=...)` — hoy solo
-        `FMPFundamentalsProvider` lo implementa. Si no se indica, se
-        construye un `FMPFundamentalsProvider`.
+        defecto. Se requiere un objeto con un método `fetch_historical(
+        ticker, period=..., limit=...)` — hoy solo `FMPFundamentalsProvider`
+        lo implementa. Si no se indica, se resuelve el nombre del
+        proveedor configurado (por defecto, ``"fmp"``) y se construye la
+        instancia concreta correspondiente.
     period:
         Granularidad de los periodos a solicitar (``"annual"`` o
         ``"quarter"``), propagada tal cual a `fetch_historical`. Por
@@ -790,15 +804,25 @@ def fetch_raw_historical_data(
     DataProviderError
         Si el proveedor no responde, el ticker no existe, `period`/
         `limit` son inválidos, o la respuesta no se puede interpretar
-        (ver `FMPFundamentalsProvider.fetch_historical`). Esta función no
+        (ver `FMPFundamentalsProvider.fetch_historical`), o si el
+        proveedor configurado no tiene una integración concreta
+        implementada (ver `build_fundamentals_provider`). Esta función no
         captura ni traduce esa excepción.
     ConfigError
         Si `provider` no se indica, `config` tampoco, y no se puede
         cargar `config.local.toml`.
     """
-    data_provider = provider if provider is not None else FMPFundamentalsProvider(config=config)
-    return data_provider.fetch_historical(ticker, period=period, limit=limit)
+    if not ticker or not ticker.strip():
+        raise DataProviderError("El ticker no puede estar vacío.")
 
+    if provider is not None:
+        data_provider = provider
+    else:
+        cfg = config if config is not None else load_config()
+        provider_name = resolve_fundamentals_provider(cfg)
+        data_provider = build_fundamentals_provider(provider_name, config=cfg)
+
+    return data_provider.fetch_historical(ticker, period=period, limit=limit)
 
 def fetch_and_normalize_historical(
     ticker: str,
