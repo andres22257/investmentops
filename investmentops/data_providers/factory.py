@@ -15,29 +15,43 @@ Mismo patrón exacto que
 `investmentops.ai_providers.factory.build_ai_provider`: un mapeo
 explícito `{nombre: fábrica}` (`_PROVIDER_FACTORIES`), sin registro
 dinámico ni mecanismo de plugins. Este módulo solo traduce un nombre de
-proveedor de datos fundamentales (ej. ``"fmp"``) a la clase concreta que
-implementa el contrato `DataProvider`
+proveedor de datos fundamentales (ej. ``"fmp"``, ``"finnhub"``) a la
+clase concreta que implementa el contrato `DataProvider`
 (`investmentops.data_providers.contracts`), instanciándola con la
 configuración ya cargada.
 
 Este módulo **no** decide qué proveedor le corresponde al sistema: esa
 resolución es responsabilidad de
 `investmentops.data_providers.selection.resolve_fundamentals_provider`
-(tarea separada de esta misma sección, todavía pendiente), igual que
-`build_ai_provider` no decide qué proveedor le corresponde a cada agente
-de análisis (eso lo hace `investmentops.ai_providers.selection.resolve_agent_provider`).
+(ya implementada), igual que `build_ai_provider` no decide qué
+proveedor le corresponde a cada agente de análisis (eso lo hace
+`investmentops.ai_providers.selection.resolve_agent_provider`).
+
+## Registro de Finnhub (Fase 10, esta tarea)
+
+Cubre la tarea "Registrar 'finnhub' en
+`investmentops/data_providers/factory.py` (`_PROVIDER_FACTORIES` de
+datos), sin modificar `FMPFundamentalsProvider` ni el resto del
+factory" (TASKS.md, Fase 10, "Primer proveedor de datos fundamentales
+alternativo (Finnhub)"). `FinnhubFundamentalsProvider`
+(`investmentops/data_providers/finnhub.py`, ya implementada) se agrega
+como una entrada más de `_PROVIDER_FACTORIES` (`"finnhub":
+FinnhubFundamentalsProvider`), sin modificar `FMPFundamentalsProvider`
+ni la entrada `"fmp"` ya existente: cambio puramente aditivo, siguiendo
+el mismo patrón ya usado en
+`investmentops.ai_providers.factory._PROVIDER_FACTORIES` al registrar
+OpenAI/Gemini/Ollama.
 
 Fuera de alcance de este módulo:
 - Resolver *qué nombre* de proveedor corresponde usar según
-  `config.local.toml`: tarea separada y siguiente de esta misma sección
-  ("Implementar la función de resolución `resolve_fundamentals_provider`").
+  `config.local.toml`: ver
+  `investmentops.data_providers.selection.resolve_fundamentals_provider`
+  (ya implementada).
 - Conectar este factory con `investmentops/core/orchestrator.py`
-  (`fetch_raw_data`/`fetch_raw_historical_data`): tareas separadas y
-  posteriores de la sección "Conexión del factory de datos con el
-  orquestador".
-- Cualquier proveedor de datos fundamentales alternativo concreto (ej.
-  Finnhub): tarea separada y posterior de "Primer proveedor de datos
-  fundamentales alternativo (Finnhub)".
+  (`fetch_raw_data`/`fetch_raw_historical_data`): ya conectado (ver
+  "Conexión del factory de datos con el orquestador" en TASKS.md).
+- Escribir las pruebas de `FinnhubFundamentalsProvider`: tarea separada
+  y siguiente de esta misma sección.
 """
 
 from __future__ import annotations
@@ -45,11 +59,12 @@ from __future__ import annotations
 from typing import Any, Callable, Mapping
 
 from investmentops.data_providers.contracts import DataProvider, DataProviderError
+from investmentops.data_providers.finnhub import FinnhubFundamentalsProvider
 from investmentops.data_providers.fundamentals import FMPFundamentalsProvider
 
 #: Mapeo de nombre de proveedor de datos fundamentales (tal como se
 #: configura en `config.local.toml` bajo `[data_providers.fundamentals].
-#: provider`, y tal como lo devolverá
+#: provider`, y tal como lo devuelve
 #: `investmentops.data_providers.selection.resolve_fundamentals_provider`)
 #: a la clase concreta que implementa `DataProvider` para ese proveedor.
 #: Sumar un proveedor nuevo (ej. Finnhub, ver TASKS.md) es añadir una
@@ -57,6 +72,7 @@ from investmentops.data_providers.fundamentals import FMPFundamentalsProvider
 #: en `investmentops.ai_providers.factory._PROVIDER_FACTORIES`.
 _PROVIDER_FACTORIES: Mapping[str, Callable[..., DataProvider]] = {
     "fmp": FMPFundamentalsProvider,
+    "finnhub": FinnhubFundamentalsProvider,
 }
 
 
@@ -71,15 +87,16 @@ def build_fundamentals_provider(
     ----------
     provider_name:
         Nombre del proveedor de datos fundamentales a instanciar (ej.
-        ``"fmp"``), típicamente el valor devuelto por
+        ``"fmp"``, ``"finnhub"``), típicamente el valor devuelto por
         `investmentops.data_providers.selection.resolve_fundamentals_provider`.
     config:
         Configuración ya cargada (como la que devuelve
         `investmentops.config.load_config`), que la implementación
         concreta usará para resolver sus propias credenciales (ej.
-        `[data_providers.fundamentals].api_key`). Si no se indica, cada
-        implementación concreta decide cómo resolverlo (típicamente
-        llamando a `load_config()` internamente).
+        `[data_providers.fundamentals].api_key`,
+        `[data_providers.fundamentals_finnhub].api_key`). Si no se
+        indica, cada implementación concreta decide cómo resolverlo
+        (típicamente llamando a `load_config()` internamente).
 
     Returns
     -------
@@ -95,7 +112,7 @@ def build_fundamentals_provider(
         construcción de la instancia falla (ej. falta una credencial
         imprescindible; cada implementación concreta señala esto
         levantando `DataProviderError` en su propio constructor, ver
-        `FMPFundamentalsProvider.__init__`).
+        `FMPFundamentalsProvider.__init__`/`FinnhubFundamentalsProvider.__init__`).
     """
     factory = _PROVIDER_FACTORIES.get(provider_name)
     if factory is None:
