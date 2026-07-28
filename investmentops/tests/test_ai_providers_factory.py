@@ -1,45 +1,47 @@
-"""Pruebas para la fábrica de instancias concretas de `AIProvider`
-(investmentops.ai_providers.factory).
+# investmentops/tests/test_data_providers_factory.py
+"""Pruebas para la fábrica de instancias concretas de `DataProvider`
+(investmentops.data_providers.factory).
 
-Cubre la pieza faltante identificada en `investmentops/ai_providers/
-EXTENDING.md` ("Quién decide qué clase concreta instanciar") y necesaria
-para la tarea "Implementar la invocación al proveedor de IA configurado
-con esas métricas + el prompt" (TASKS.md, Fase 1, "Agente de análisis:
-salud financiera"). No prueba ninguna llamada de red real: usa
-`AnthropicAIProvider` solo para confirmar el tipo de instancia devuelta,
-sin invocar `.complete(...)`.
+Cubre la tarea "Implementar `investmentops/data_providers/factory.py`
+con `build_fundamentals_provider(provider_name, *, config=None) ->
+DataProvider`..." (TASKS.md, Fase 10, "Diseño del mecanismo de
+selección/factory para proveedores de datos"), sobre la decisión ya
+documentada en `investmentops/data_providers/PROVIDER_SELECTION.md`.
+Mismo patrón de pruebas ya usado en `test_ai_providers_factory.py`. No
+prueba ninguna llamada de red real: usa `FMPFundamentalsProvider` solo
+para confirmar el tipo de instancia devuelta, sin invocar `.fetch(...)`.
 """
 
 import pytest
 
-from investmentops.ai_providers.anthropic_provider import AnthropicAIProvider
-from investmentops.ai_providers.contracts import AIProvider, AIProviderError
-from investmentops.ai_providers.factory import build_ai_provider
+from investmentops.data_providers.contracts import DataProvider, DataProviderError
+from investmentops.data_providers.factory import build_fundamentals_provider
+from investmentops.data_providers.fundamentals import FMPFundamentalsProvider
 
 
-def test_build_ai_provider_returns_anthropic_instance_for_anthropic() -> None:
-    provider = build_ai_provider(
-        "anthropic",
-        config={"ai_providers": {"anthropic": {"api_key": "fake-key"}}},
+def test_build_fundamentals_provider_returns_fmp_instance_for_fmp() -> None:
+    provider = build_fundamentals_provider(
+        "fmp",
+        config={"data_providers": {"fundamentals": {"api_key": "fake-key"}}},
     )
 
-    assert isinstance(provider, AnthropicAIProvider)
-    assert isinstance(provider, AIProvider)
+    assert isinstance(provider, FMPFundamentalsProvider)
+    assert isinstance(provider, DataProvider)
 
 
-def test_build_ai_provider_raises_for_unsupported_provider() -> None:
-    with pytest.raises(AIProviderError, match="No hay una integración concreta"):
-        build_ai_provider("gemini", config={})
+def test_build_fundamentals_provider_raises_for_unsupported_provider() -> None:
+    with pytest.raises(DataProviderError, match="No hay una integración concreta"):
+        build_fundamentals_provider("finnhub", config={})
 
 
-def test_build_ai_provider_error_message_lists_supported_providers() -> None:
-    with pytest.raises(AIProviderError, match="anthropic"):
-        build_ai_provider("ollama", config={})
+def test_build_fundamentals_provider_error_message_lists_supported_providers() -> None:
+    with pytest.raises(DataProviderError, match="fmp"):
+        build_fundamentals_provider("finnhub", config={})
 
 
-def test_build_ai_provider_propagates_construction_errors() -> None:
+def test_build_fundamentals_provider_propagates_construction_errors() -> None:
     """Si falta la API key, el error debe venir de la propia clase concreta."""
-    with pytest.raises(AIProviderError, match="Falta la API key"):
-        build_ai_provider(
-            "anthropic", config={"ai_providers": {"anthropic": {}}}
+    with pytest.raises(DataProviderError, match="Falta la API key"):
+        build_fundamentals_provider(
+            "fmp", config={"data_providers": {"fundamentals": {}}}
         )
