@@ -30,7 +30,7 @@ agrega como una entrada más de `_PROVIDER_FACTORIES`, sin modificar
 aditivo, siguiendo el procedimiento ya documentado en
 `investmentops/ai_providers/EXTENDING.md`.
 
-## Registro de Gemini (Fase 10, esta tarea)
+## Registro de Gemini (Fase 10)
 
 Cubre la tarea "Registrar Gemini en
 `investmentops/ai_providers/factory.py`" (TASKS.md, Fase 10,
@@ -42,11 +42,22 @@ agrega como una entrada más de `_PROVIDER_FACTORIES`
 puramente aditivo ya aplicado para OpenAI, sin tocar `contracts.py` ni
 `selection.py`.
 
+## Registro de Ollama (Fase 10, esta tarea)
+
+Cubre la tarea "Registrar Ollama en
+`investmentops/ai_providers/factory.py`" (TASKS.md, Fase 10,
+"Proveedores de IA adicionales"). `OllamaAIProvider`
+(`investmentops/ai_providers/ollama_provider.py`, ya implementada) se
+agrega como una entrada más de `_PROVIDER_FACTORIES`
+(`"ollama": OllamaAIProvider`), sin modificar `AnthropicAIProvider`,
+`OpenAIAIProvider`, `GeminiAIProvider` ni ninguna entrada ya existente:
+mismo cambio puramente aditivo ya aplicado para OpenAI/Gemini, sin tocar
+`contracts.py` ni `selection.py`. A diferencia de los otros tres
+proveedores, `OllamaAIProvider` no exige `api_key` en su constructor
+(ver su propio docstring), pero eso no afecta a esta fábrica: simplemente
+instancia la clase pasándole `config`, igual que las demás entradas.
+
 Fuera de alcance de este módulo:
-- Implementar integraciones nuevas (Ollama): sigue documentada como
-  pendiente en `EXTENDING.md`/`TASKS.md`. Sumarla implica añadir una
-  entrada a `_PROVIDER_FACTORIES` en este módulo, sin tocar
-  `contracts.py` ni `selection.py` (ver `EXTENDING.md`, paso 5).
 - Resolver *qué* proveedor le corresponde a un agente: eso ya lo hace
   `investmentops.ai_providers.selection.resolve_agent_provider`; este
   módulo solo instancia la clase concreta a partir de ese resultado.
@@ -59,6 +70,7 @@ from typing import Any, Callable, Mapping
 from investmentops.ai_providers.anthropic_provider import AnthropicAIProvider
 from investmentops.ai_providers.contracts import AIProvider, AIProviderError
 from investmentops.ai_providers.gemini_provider import GeminiAIProvider
+from investmentops.ai_providers.ollama_provider import OllamaAIProvider
 from investmentops.ai_providers.openai_provider import OpenAIAIProvider
 
 #: Mapeo de nombre de proveedor (tal como lo devuelve
@@ -71,6 +83,7 @@ _PROVIDER_FACTORIES: Mapping[str, Callable[..., AIProvider]] = {
     "anthropic": AnthropicAIProvider,
     "openai": OpenAIAIProvider,
     "gemini": GeminiAIProvider,
+    "ollama": OllamaAIProvider,
 }
 
 
@@ -85,15 +98,17 @@ def build_ai_provider(
     ----------
     provider_name:
         Nombre del proveedor de IA a instanciar (ej. ``"anthropic"``,
-        ``"openai"``, ``"gemini"``), típicamente el `provider` devuelto
-        por `investmentops.ai_providers.selection.resolve_agent_provider`.
+        ``"openai"``, ``"gemini"``, ``"ollama"``), típicamente el
+        `provider` devuelto por
+        `investmentops.ai_providers.selection.resolve_agent_provider`.
     config:
         Configuración ya cargada (como la que devuelve
         `investmentops.config.load_config`), que la implementación
         concreta usará para resolver sus propias credenciales (ej.
         `[ai_providers.anthropic].api_key`,
         `[ai_providers.openai].api_key`,
-        `[ai_providers.gemini].api_key`). Si no se indica, cada
+        `[ai_providers.gemini].api_key`,
+        `[ai_providers.ollama].base_url`). Si no se indica, cada
         implementación concreta decide cómo resolverlo (típicamente
         llamando a `load_config()` internamente).
 
