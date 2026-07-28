@@ -1,4 +1,5 @@
 # investmentops/core/orchestrator.py
+# investmentops/core/orchestrator.py
 """Orquestador mínimo — disparo de la consulta al proveedor de datos, paso
 de esos datos crudos a la capa de normalización, invocación secuencial de
 los agentes de análisis, ensamblado del "Resultado de investigación"
@@ -84,8 +85,8 @@ Fase 4, "Orquestador" (TASKS.md):
   provider=news_provider)` en su propio `try`/`except` independiente,
   capturando `DataProviderError`/`NormalizationError` y traduciéndolas a
   `ResearchFailure(stage="data_provider",
-  identifier="news_relevance", ...)`, sin detener el resto del flujo. A
-  diferencia del motor de tendencia (que reutiliza el mismo `provider`
+  identifier="news_relevance", ...)`, sin detener el resto del flujo.
+  A diferencia del motor de tendencia (que reutiliza el mismo `provider`
   de datos fundamentales ya inyectado en `investigate`, verificando
   `hasattr(provider, "fetch_historical")`), el motor de noticias usa un
   proveedor de un tipo distinto (`FMPNewsProvider`, no
@@ -451,6 +452,37 @@ Un fallo de cualquiera de las tres estrategias (`DataProviderError`,
 `stage="analysis_engine"` para el resto, sin detener las demás
 estrategias ni el resto del flujo ya ensamblado.
 
+## Selección de proveedor de datos fundamentales (Fase 10)
+
+Cubre la tarea "Modificar `fetch_raw_data` (`investmentops/core/orchestrator.py`)
+para que, cuando no se inyecta un `provider` explícito, construya el
+proveedor por defecto vía `build_fundamentals_provider(resolve_fundamentals_provider(config),
+config=config)` en vez de instanciar `FMPFundamentalsProvider(config=config)`
+directamente" (TASKS.md, Fase 10, "Conexión del factory de datos con el
+orquestador"), sobre las piezas ya implementadas en
+`investmentops.data_providers.selection.resolve_fundamentals_provider` y
+`investmentops.data_providers.factory.build_fundamentals_provider`.
+
+`fetch_raw_data` ya no instancia `FMPFundamentalsProvider` directamente
+cuando no se inyecta un `provider`: en su lugar, resuelve la
+configuración (`config` recibido, o `load_config()` si no se indicó —
+mismo momento en que antes se resolvía implícitamente dentro del
+constructor de `FMPFundamentalsProvider`), resuelve el nombre del
+proveedor con `resolve_fundamentals_provider(cfg)` (por defecto `"fmp"`
+si `[data_providers.fundamentals].provider` está vacío/ausente, ver
+`PROVIDER_SELECTION.md`), y construye la instancia concreta con
+`build_fundamentals_provider(provider_name, config=cfg)`. El
+comportamiento por defecto (FMP, sin nada configurado) no cambia: sigue
+resolviendo a `FMPFundamentalsProvider`. La firma pública de
+`fetch_raw_data` no cambió, y un `provider` inyectado explícitamente
+sigue teniendo prioridad absoluta, sin pasar por esta rama nueva —
+preservando sin cambios el comportamiento de todas las pruebas
+existentes que inyectan un `DataProvider` de prueba.
+
+No se modificó `fetch_raw_historical_data`: ese cambio, con el mismo
+criterio, es la tarea siguiente y separada de esta misma sección de
+`TASKS.md`.
+
 Fuera de alcance de este módulo (aún):
 - Completar `Company.name`/`sector`/`market` con datos reales: no hay
   hoy una fuente de datos que los provea (ver docstring de
@@ -500,6 +532,7 @@ from investmentops.analysis_engines.valuation import (
     analyze_valuation,
 )
 from investmentops.analysis_engines.value import AGENT_ID as VALUE_AGENT_ID, analyze_value
+from investmentops.config import load_config
 from investmentops.core.change_detection import ChangeSummary, detect_changes, mark_changes
 from investmentops.core.research_result import ResearchFailure, ResearchResult
 from investmentops.data_layer.cache import (
@@ -530,8 +563,10 @@ from investmentops.data_providers.contracts import (
     DataProviderError,
     RawProviderData,
 )
+from investmentops.data_providers.factory import build_fundamentals_provider
 from investmentops.data_providers.fundamentals import FMPFundamentalsProvider
 from investmentops.data_providers.news import FMPNewsProvider
+from investmentops.data_providers.selection import resolve_fundamentals_provider
 from investmentops.reports import (
     render_html,
     render_markdown,
@@ -582,6 +617,19 @@ def fetch_raw_data(
 ) -> RawProviderData:
     """Consulta al proveedor de datos fundamentales de Fase 1 para `ticker`.
 
+    Cuando no se inyecta un `provider` explícito, el proveedor por
+    defecto ya no se instancia directamente
+    (`FMPFundamentalsProvider(config=config)`): se resuelve vía el
+    mecanismo de selección/factory de la Fase 10
+    (`investmentops.data_providers.selection.resolve_fundamentals_provider`
+    + `investmentops.data_providers.factory.build_fundamentals_provider`),
+    de forma que el proveedor de datos fundamentales activo pueda
+    configurarse desde `config.local.toml`
+    (`[data_providers.fundamentals].provider`) sin modificar este
+    módulo. El comportamiento por defecto no cambia: si esa clave está
+    vacía o ausente, se sigue resolviendo a FMP (ver
+    `investmentops/data_providers/PROVIDER_SELECTION.md`).
+
     Parameters
     ----------
     ticker:
@@ -590,16 +638,20 @@ def fetch_raw_data(
         (ver `FMPFundamentalsProvider.fetch`).
     config:
         Configuración ya cargada (como la que devuelve
-        `investmentops.config.load_config`), usada para construir el
-        proveedor por defecto si no se indica `provider` explícitamente.
-        Útil para pruebas, para no depender de un `config.local.toml`
-        real en disco. Se ignora si `provider` ya se indica.
+        `investmentops.config.load_config`), usada para resolver y
+        construir el proveedor por defecto si no se indica `provider`
+        explícitamente. Si no se indica ningún `config` y tampoco se
+        inyecta `provider`, se llama a `load_config()` para leer
+        `config.local.toml` (mismo momento en que antes se resolvía,
+        implícitamente, dentro del constructor de
+        `FMPFundamentalsProvider`). Se ignora por completo si `provider`
+        ya se indica.
     provider:
         Proveedor de datos ya construido a usar en vez del proveedor por
         defecto. Cumple el contrato `DataProvider`
-        (investmentops.data_providers.contracts). Si no se indica, se usa
-        `FMPFundamentalsProvider`, el proveedor concreto ya elegido para
-        el MVP.
+        (investmentops.data_providers.contracts). Si no se indica, se
+        resuelve el nombre del proveedor configurado (por defecto,
+        ``"fmp"``) y se construye la instancia concreta correspondiente.
 
     Returns
     -------
@@ -611,14 +663,22 @@ def fetch_raw_data(
     ------
     DataProviderError
         Si el proveedor no responde, el ticker no existe, o la respuesta
-        no se puede interpretar (ver `DataProvider.fetch`). Esta función
+        no se puede interpretar (ver `DataProvider.fetch`), o si el
+        proveedor configurado no tiene una integración concreta
+        implementada (ver `build_fundamentals_provider`). Esta función
         no captura ni traduce esa excepción; ver `investigate` para el
         manejo de fallos sin detener el resto del flujo.
     ConfigError
         Si `provider` no se indica, `config` tampoco, y no se puede
         cargar `config.local.toml`.
     """
-    data_provider = provider if provider is not None else FMPFundamentalsProvider(config=config)
+    if provider is not None:
+        data_provider = provider
+    else:
+        cfg = config if config is not None else load_config()
+        provider_name = resolve_fundamentals_provider(cfg)
+        data_provider = build_fundamentals_provider(provider_name, config=cfg)
+
     return data_provider.fetch(ticker)
 
 
