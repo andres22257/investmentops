@@ -28,10 +28,24 @@ path = "watchlist.json"
 # es el identificador que el proveedor usa en código.
 
 [data_providers.fundamentals]
-# Proveedor de datos financieros fundamentales (Fase 1).
-provider = ""          # ej. "example_provider"
+# Proveedor de datos financieros fundamentales (Fase 1). El campo
+# "provider" selecciona qué proveedor activo se usa (Fase 10, ver
+# investmentops/data_providers/PROVIDER_SELECTION.md): vacío/ausente
+# usa FMP por defecto; "finnhub" usaría el proveedor alternativo (sus
+# credenciales viven en [data_providers.fundamentals_finnhub], abajo,
+# no aquí).
+provider = ""          # ej. "fmp" | "finnhub"
 api_key = ""
 # base_url = ""         # opcional, solo si el proveedor lo requiere
+
+[data_providers.fundamentals_finnhub]
+# Credenciales del proveedor de datos fundamentales alternativo Finnhub
+# (Fase 10, ver investmentops/data_providers/FINNHUB_MAPPING.md).
+# Sección separada de [data_providers.fundamentals] (FMP) para no
+# mezclar credenciales entre proveedores, aunque [data_providers.
+# fundamentals].provider sea "finnhub".
+api_key = ""
+# base_url = ""         # opcional; por defecto usa https://finnhub.io/api/v1
 
 [data_providers.news]
 # Proveedor de noticias (Fase 4, ver
