@@ -565,7 +565,11 @@ from investmentops.data_providers.contracts import (
 )
 from investmentops.data_providers.factory import build_fundamentals_provider
 from investmentops.data_providers.fundamentals import FMPFundamentalsProvider
-from investmentops.data_providers.news import FMPNewsProvider
+from investmentops.data_providers.news import (
+    FMPNewsProvider,
+    build_news_provider,
+    resolve_news_provider,
+)
 from investmentops.data_providers.selection import resolve_fundamentals_provider
 from investmentops.reports import (
     render_html,
@@ -892,7 +896,7 @@ def fetch_raw_news_data(
     ticker: str,
     *,
     config: dict[str, Any] | None = None,
-    provider: FMPNewsProvider | None = None,
+    provider: DataProvider | None = None,
 ) -> RawProviderData:
     """Consulta al proveedor de noticias (Fase 4) para `ticker`.
 
@@ -918,9 +922,8 @@ def fetch_raw_news_data(
         disco. Se ignora si `provider` ya se indica.
     provider:
         Proveedor de noticias ya construido a usar en vez del proveedor
-        por defecto. Si no se indica, se construye un `FMPNewsProvider`
-        (el proveedor ya elegido para noticias, ver
-        `investmentops/data_providers/NEWS_PROVIDER.md`).
+        por defecto. Si no se indica, se construye el proveedor configurado
+        en `[data_providers.news]` (por defecto, `FinnhubNewsProvider`).
 
     Returns
     -------
@@ -939,7 +942,11 @@ def fetch_raw_news_data(
         Si `provider` no se indica, `config` tampoco, y no se puede
         cargar `config.local.toml`.
     """
-    news_provider = provider if provider is not None else FMPNewsProvider(config=config)
+    news_provider = (
+        provider
+        if provider is not None
+        else build_news_provider(resolve_news_provider(config), config=config)
+    )
     return news_provider.fetch(ticker)
 
 
@@ -947,7 +954,7 @@ def fetch_and_normalize_news(
     ticker: str,
     *,
     config: dict[str, Any] | None = None,
-    provider: FMPNewsProvider | None = None,
+    provider: DataProvider | None = None,
 ) -> list[News]:
     """Consulta al proveedor de noticias y normaliza el resultado para `ticker`.
 
@@ -2002,7 +2009,7 @@ def investigate(
     *,
     config: dict[str, Any] | None = None,
     provider: DataProvider | None = None,
-    news_provider: FMPNewsProvider | None = None,
+    news_provider: DataProvider | None = None,
 ) -> ResearchResult:
     """Ejecuta el flujo completo de investigación para `ticker`, sin que un
     fallo parcial (fuente de datos o proveedor de IA de un agente) detenga
@@ -2036,12 +2043,9 @@ def investigate(
         el motor de tendencia simplemente no se intenta para esta
         investigación.
     news_provider:
-        Proveedor de noticias ya construido (ver
-        `investmentops.data_providers.news.FMPNewsProvider`), propagado
-        al motor de noticias relevantes (ver "Inclusión del motor de
-        noticias relevantes en `investigate`" en el docstring del
-        módulo). El motor de noticias relevantes se intenta si
-        `news_provider` no es ``None``, o si `provider` (el de datos
+        Proveedor de noticias ya construido, propagado al motor de
+        noticias relevantes. El motor de noticias relevantes se intenta
+        si `news_provider` no es ``None``, o si `provider` (el de datos
         fundamentales) tampoco se indicó (uso real, sin proveedores de
         prueba); en cualquier otro caso, no se intenta.
 

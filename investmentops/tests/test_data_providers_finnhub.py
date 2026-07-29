@@ -100,6 +100,25 @@ def test_fetch_returns_raw_provider_data_for_valid_ticker(mock_get: Mock) -> Non
 
 
 @patch("investmentops.data_providers.finnhub.requests.get")
+def test_fetch_normalizes_end_date_with_time_to_date_only(mock_get: Mock) -> None:
+    mock_get.side_effect = [
+        _mock_response(_reports_response(end_date="2025-09-27 00:00:00")),
+        _mock_response(_quote_response()),
+        _mock_response(_profile_response()),
+    ]
+
+    provider = FinnhubFundamentalsProvider(api_key="fake-key")
+    result = provider.fetch("AAPL")
+
+    assert result.payload["income_statement"] == [
+        {"date": "2025-09-27", "revenue": 1_000_000.0, "netIncome": 150_000.0}
+    ]
+    assert result.payload["balance_sheet_statement"] == [
+        {"date": "2025-09-27", "totalDebt": 400_000.0}
+    ]
+
+
+@patch("investmentops.data_providers.finnhub.requests.get")
 def test_fetch_converts_market_cap_from_millions_to_absolute(mock_get: Mock) -> None:
     mock_get.side_effect = [
         _mock_response(_reports_response()),
@@ -147,6 +166,85 @@ def test_fetch_normalizes_ticker_to_uppercase(mock_get: Mock) -> None:
 
     assert result.ticker == "ECOPETROL.CL"
     assert mock_get.call_args_list[0].kwargs["params"]["symbol"] == "ECOPETROL.CL"
+
+
+@patch("investmentops.data_providers.finnhub.requests.get")
+def test_fetch_historical_returns_raw_provider_data_for_valid_ticker(
+    mock_get: Mock,
+) -> None:
+    reports = {
+        "data": [
+            {
+                "endDate": "2025-12-31",
+                "report": {
+                    "ic": [
+                        {"concept": "us-gaap_Revenues", "value": 1_000_000.0},
+                        {"concept": "us-gaap_NetIncomeLoss", "value": 150_000.0},
+                    ],
+                    "bs": [{"concept": "us-gaap_Liabilities", "value": 400_000.0}],
+                },
+            }
+        ]
+    }
+    mock_get.side_effect = [_mock_response(reports)]
+
+    provider = FinnhubFundamentalsProvider(api_key="fake-key")
+    result = provider.fetch_historical("aapl")
+
+    assert isinstance(result, RawProviderData)
+    assert result.ticker == "AAPL"
+    assert result.payload["income_statement"] == [
+        {"date": "2025-12-31", "revenue": 1_000_000.0, "netIncome": 150_000.0, "source": "finnhub", "queried_at": result.payload["income_statement"][0]["queried_at"]}
+    ]
+    assert result.payload["balance_sheet_statement"] == [
+        {"date": "2025-12-31", "totalDebt": 400_000.0, "source": "finnhub", "queried_at": result.payload["balance_sheet_statement"][0]["queried_at"]}
+    ]
+    assert result.metadata.source == "finnhub"
+    assert result.metadata.reliability == "alta"
+    assert mock_get.call_count == 1
+
+
+@patch("investmentops.data_providers.finnhub.requests.get")
+def test_fetch_historical_sends_freq_query_param(mock_get: Mock) -> None:
+    mock_get.side_effect = [
+        _mock_response(_reports_response()),
+    ]
+
+    provider = FinnhubFundamentalsProvider(api_key="my-secret-key")
+    provider.fetch_historical("AAPL", period="quarter", limit=3)
+
+    assert mock_get.call_args_list[0].kwargs["params"] == {
+        "symbol": "AAPL",
+        "freq": "quarterly",
+        "token": "my-secret-key",
+    }
+
+
+@patch("investmentops.data_providers.finnhub.requests.get")
+def test_fetch_historical_normalizes_end_date_with_time_to_date_only(
+    mock_get: Mock,
+) -> None:
+    reports = {
+        "data": [
+            {
+                "endDate": "2025-09-27 00:00:00",
+                "report": {
+                    "ic": [
+                        {"concept": "us-gaap_Revenues", "value": 1_000_000.0},
+                        {"concept": "us-gaap_NetIncomeLoss", "value": 150_000.0},
+                    ],
+                    "bs": [{"concept": "us-gaap_Liabilities", "value": 400_000.0}],
+                },
+            }
+        ]
+    }
+    mock_get.side_effect = [_mock_response(reports)]
+
+    provider = FinnhubFundamentalsProvider(api_key="fake-key")
+    result = provider.fetch_historical("AAPL")
+
+    assert result.payload["income_statement"][0]["date"] == "2025-09-27"
+    assert result.payload["balance_sheet_statement"][0]["date"] == "2025-09-27"
 
 
 @patch("investmentops.data_providers.finnhub.requests.get")

@@ -86,19 +86,52 @@ Fuera de alcance de este módulo:
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import requests
 
 from investmentops.config import load_config
 from investmentops.data_providers.contracts import (
+    DataProvider,
     DataProviderError,
     ProviderMetadata,
     RawProviderData,
 )
 
 DEFAULT_BASE_URL = "https://financialmodelingprep.com/api/v3"
+DEFAULT_NEWS_PROVIDER = "finnhub"
+
+DEFAULT_FINNHUB_BASE_URL = "https://finnhub.io/api/v1"
+
+
+def resolve_news_provider(config: dict[str, Any] | None = None) -> str:
+    """Resuelve el proveedor de noticias configurado, usando Finnhub por defecto."""
+    news_cfg = (config or {}).get("data_providers", {}).get("news", {}) or {}
+    provider = news_cfg.get("provider")
+    if not provider or not str(provider).strip():
+        return DEFAULT_NEWS_PROVIDER
+
+    return str(provider).strip()
+
+
+def build_news_provider(
+    provider_name: str,
+    *,
+    config: dict[str, Any] | None = None,
+) -> DataProvider:
+    """Construye la instancia concreta del proveedor de noticias configurado."""
+    if provider_name == "fmp":
+        return FMPNewsProvider(config=config)
+    if provider_name == "finnhub":
+        return FinnhubNewsProvider(config=config)
+
+    supported = ", ".join(sorted(("fmp", "finnhub")))
+    raise DataProviderError(
+        f"No hay una integración concreta implementada para el proveedor "
+        f"de noticias '{provider_name}'. Proveedores soportados actualmente: "
+        f"{supported}."
+    )
 
 #: Ruta del endpoint de noticias por ticker de FMP (ver NEWS_PROVIDER.md).
 NEWS_ENDPOINT = "/stock_news"
@@ -150,6 +183,146 @@ def _attach_news_provenance(
         {**item, "source": metadata.source, "queried_at": metadata.queried_at.isoformat()}
         for item in items
     ]
+
+
+def _format_finnhub_published_date(raw_date: Any) -> str | None:
+    if raw_date is None:
+        return None
+
+    if isinstance(raw_date, (int, float)):
+        return datetime.fromtimestamp(int(raw_date), timezone.utc).strftime(
+            "%Y-%m-%d %H:%M:%S"
+        )
+
+    if isinstance(raw_date, str) and raw_date.isdigit():
+        return datetime.fromtimestamp(int(raw_date), timezone.utc).strftime(
+            "%Y-%m-%d %H:%M:%S"
+        )
+
+    if isinstance(raw_date, str):
+        try:
+            return datetime.fromisoformat(raw_date).strftime("%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            return raw_date
+
+    return None
+
+
+class FinnhubNewsProvider:
+    """Cliente mínimo de Finnhub que cumple el contrato `DataProvider`.
+
+    Esta implementación es una alternativa a FMP para el proveedor de
+    noticias, seleccionable desde `[data_providers.news].provider`.
+    """
+
+    def __init__(
+        self,
+        api_key: str | None = None,
+        base_url: str | None = None,
+        *,
+        config: dict[str, Any] | None = None,
+        timeout: float = 10.0,
+    ) -> None:
+        if api_key is None:
+            cfg = config if config is not None else load_config()
+            news_cfg = cfg.get("data_providers", {}).get("news", {})
+            api_key = api_key or news_cfg.get("api_key")
+            base_url = base_url or news_cfg.get("base_url")
+
+        if not api_key:
+            raise DataProviderError(
+                "Falta la API key de Finnhub. Configúrala en "
+                "config.local.toml, sección [data_providers.news] "
+                "(ver CONFIGURATION.md)."
+            )
+
+        self._api_key = api_key
+        self._base_url = (base_url or DEFAULT_FINNHUB_BASE_URL).rstrip("/")
+        self._timeout = timeout
+
+    def fetch(self, ticker: str) -> RawProviderData:
+        if not ticker or not ticker.strip():
+            raise DataProviderError("El ticker no puede estar vacío.")
+
+        ticker = ticker.strip().upper()
+        to_date = datetime.now(timezone.utc).date().isoformat()
+        from_date = (datetime.now(timezone.utc).date() - timedelta(days=30)).isoformat()
+
+        url = f"{self._base_url}/company-news"
+        params = {
+            "symbol": ticker,
+            "from": from_date,
+            "to": to_date,
+            "token": self._api_key,
+        }
+
+        try:
+            response = requests.get(url, params=params, timeout=self._timeout)
+        except requests.RequestException as exc:
+            raise DataProviderError(
+                f"No se pudo contactar a Finnhub (noticias) para el ticker "
+                f"'{ticker}': {exc}"
+            ) from exc
+
+        if response.status_code in (401, 403):
+            raise DataProviderError(
+                "Finnhub rechazó la solicitud de noticias "
+                "(API key inválida o sin permisos para este recurso)."
+            )
+        if response.status_code == 404:
+            raw_items: Any = []
+        elif response.status_code >= 400:
+            raise DataProviderError(
+                f"Finnhub respondió con un error ({response.status_code}) "
+                f"al consultar noticias para el ticker '{ticker}'."
+            )
+        else:
+            try:
+                raw_items = response.json()
+            except ValueError as exc:
+                raise DataProviderError(
+                    "Finnhub devolvió una respuesta que no se pudo interpretar "
+                    f"como JSON al consultar noticias para el ticker "
+                    f"'{ticker}'."
+                ) from exc
+
+        if raw_items is None:
+            raw_items = []
+
+        if not isinstance(raw_items, list):
+            raise DataProviderError(
+                "Finnhub devolvió un formato inesperado (se esperaba una lista "
+                f"de noticias) al consultar noticias para el ticker '{ticker}'."
+            )
+
+        normalized_items: list[dict[str, Any]] = []
+        for item in raw_items:
+            if not isinstance(item, dict):
+                continue
+
+            normalized_items.append(
+                {
+                    **item,
+                    "symbol": ticker,
+                    "title": item.get("headline"),
+                    "text": item.get("summary"),
+                    "site": item.get("source"),
+                    "publishedDate": _format_finnhub_published_date(
+                        item.get("datetime")
+                    ),
+                    "url": item.get("url"),
+                }
+            )
+
+        metadata = ProviderMetadata(
+            source="finnhub",
+            queried_at=datetime.now(timezone.utc),
+            reliability="alta",
+        )
+
+        payload = _attach_news_provenance(normalized_items, metadata)
+
+        return RawProviderData(ticker=ticker, payload=payload, metadata=metadata)
 
 
 class FMPNewsProvider:

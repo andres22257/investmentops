@@ -158,6 +158,42 @@ def _find_concept_value(
     return None
 
 
+def _normalize_date(raw_date: Any) -> str | None:
+    """Normaliza el campo de fecha de Finnhub a YYYY-MM-DD.
+
+    Finnhub puede devolver fechas de corte como "YYYY-MM-DD HH:MM:SS".
+    Esta función conserva solo la fecha en formato ISO esperado por el
+    normalizador del proyecto.
+    """
+    if raw_date is None:
+        return None
+
+    if isinstance(raw_date, str):
+        try:
+            parsed = datetime.fromisoformat(raw_date)
+        except ValueError:
+            try:
+                parsed = datetime.strptime(raw_date, "%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                return None
+        return parsed.date().isoformat()
+
+    if isinstance(raw_date, datetime):
+        return raw_date.date().isoformat()
+
+    return None
+
+
+def _attach_point_provenance(
+    points: list[dict[str, Any]], metadata: ProviderMetadata
+) -> list[dict[str, Any]]:
+    """Adjunta procedencia a cada punto de una serie histórica."""
+    return [
+        {**point, "source": metadata.source, "queried_at": metadata.queried_at.isoformat()}
+        for point in points
+    ]
+
+
 class FinnhubFundamentalsProvider:
     """Cliente mínimo de Finnhub que cumple el contrato `DataProvider`.
 
@@ -274,7 +310,8 @@ class FinnhubFundamentalsProvider:
             if not isinstance(point, dict):
                 continue
             report = point.get("report") or {}
-            period_end = point.get("endDate") or point.get("year")
+            period_end_raw = point.get("endDate") or point.get("year")
+            period_end = _normalize_date(period_end_raw)
             if period_end is None:
                 continue
 
@@ -335,6 +372,94 @@ class FinnhubFundamentalsProvider:
             queried_at=datetime.now(timezone.utc),
             reliability="alta",
         )
+
+        return RawProviderData(ticker=ticker, payload=payload, metadata=metadata)
+
+    def fetch_historical(
+        self,
+        ticker: str,
+        *,
+        period: str = "annual",
+        limit: int = 5,
+    ) -> RawProviderData:
+        """Obtiene series históricas de ingresos y deuda desde Finnhub."""
+        if not ticker or not ticker.strip():
+            raise DataProviderError("El ticker no puede estar vacío.")
+
+        if period not in ("annual", "quarter"):
+            raise DataProviderError(
+                "El parámetro 'period' debe ser uno de ('annual', 'quarter'), "
+                f"no {period!r}."
+            )
+
+        if limit < 1:
+            raise DataProviderError(
+                "El parámetro 'limit' debe ser un entero mayor o igual a 1, "
+                f"no {limit!r}."
+            )
+
+        ticker = ticker.strip().upper()
+        freq = period if period == "annual" else "quarterly"
+
+        reports = self._get(
+            _REPORTS_ENDPOINT, ticker, {"symbol": ticker, "freq": freq}
+        )
+        data_points = reports.get("data") if isinstance(reports, dict) else None
+        data_points = data_points or []
+
+        income_statement: list[dict[str, Any]] = []
+        balance_sheet_statement: list[dict[str, Any]] = []
+
+        for point in data_points:
+            if not isinstance(point, dict):
+                continue
+            report = point.get("report") or {}
+            period_end_raw = point.get("endDate") or point.get("year")
+            period_end = _normalize_date(period_end_raw)
+            if period_end is None:
+                continue
+
+            ic_items = report.get("ic") or []
+            bs_items = report.get("bs") or []
+
+            revenue = _find_concept_value(ic_items, _REVENUE_CONCEPTS)
+            net_income = _find_concept_value(ic_items, _NET_INCOME_CONCEPTS)
+            total_debt = _find_concept_value(bs_items, _TOTAL_DEBT_CONCEPTS)
+
+            if revenue is not None and net_income is not None:
+                income_statement.append(
+                    {
+                        "date": period_end,
+                        "revenue": revenue,
+                        "netIncome": net_income,
+                    }
+                )
+            if total_debt is not None:
+                balance_sheet_statement.append(
+                    {"date": period_end, "totalDebt": total_debt}
+                )
+
+        income_statement = income_statement[:limit]
+        balance_sheet_statement = balance_sheet_statement[:limit]
+
+        if not income_statement:
+            raise DataProviderError(
+                f"El ticker '{ticker}' no existe o Finnhub no devolvió "
+                "datos históricos utilizables para él."
+            )
+
+        metadata = ProviderMetadata(
+            source="finnhub",
+            queried_at=datetime.now(timezone.utc),
+            reliability="alta",
+        )
+
+        payload: dict[str, Any] = {
+            "income_statement": _attach_point_provenance(income_statement, metadata),
+            "balance_sheet_statement": _attach_point_provenance(
+                balance_sheet_statement, metadata
+            ),
+        }
 
         return RawProviderData(ticker=ticker, payload=payload, metadata=metadata)
 

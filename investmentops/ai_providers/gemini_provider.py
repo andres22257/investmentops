@@ -47,6 +47,7 @@ misma sección de `TASKS.md`):
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 from typing import Any, Mapping
 
@@ -57,6 +58,158 @@ from investmentops.config import load_config
 
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 DEFAULT_MODEL = "gemini-pro"
+PREFERRED_GEMINI_MODELS = (
+    "gemini-flash-latest",
+    "gemini-pro-latest",
+    "gemini-3.6-flash",
+    "gemini-3.5-flash",
+    "gemini-3.1-flash",
+)
+
+
+def _normalize_gemini_model(model: str) -> str:
+    """Normalize Gemini model identifiers to API-compatible format."""
+    model = model.strip()
+    if model.startswith("models/"):
+        model = model[len("models/"):]
+    return re.sub(r"\s+", "-", model).lower()
+
+
+def _normalize_text_tokens(value: str) -> tuple[str, ...]:
+    """Normalize arbitrary text to a tuple of lowercase tokens."""
+    normalized = re.sub(r"[^a-z0-9]+", " ", value.lower()).strip()
+    return tuple(token for token in normalized.split() if token)
+
+
+def _fetch_available_gemini_models(api_key: str, base_url: str) -> list[dict[str, str]]:
+    url = f"{base_url.rstrip('/')}/models"
+    try:
+        response = requests.get(url, params={"key": api_key}, timeout=30)
+        response.raise_for_status()
+    except requests.RequestException as exc:
+        raise AIProviderError(
+            "No se pudo consultar la lista de modelos disponibles de Gemini: "
+            f"{exc}"
+        ) from exc
+
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        raise AIProviderError(
+            "La lista de modelos de Gemini no se pudo interpretar como JSON."
+        ) from exc
+
+    return payload.get("models", [])
+
+
+def _strip_gemini_model_prefix(model_name: str) -> str:
+    if model_name.startswith("models/"):
+        return model_name[len("models/"):]
+    return model_name
+
+
+def _select_fallback_gemini_model(
+    current_model: str,
+    api_key: str,
+    base_url: str,
+) -> str | None:
+    available_models = _fetch_available_gemini_models(api_key, base_url)
+    available_names = {
+        _strip_gemini_model_prefix(model.get("name", ""))
+        for model in available_models
+    }
+
+    for preferred_model in PREFERRED_GEMINI_MODELS:
+        if preferred_model in available_names and preferred_model != current_model:
+            return preferred_model
+
+    for model in available_models:
+        model_name = _strip_gemini_model_prefix(model.get("name", ""))
+        methods = model.get("supportedGenerationMethods") or []
+        if model_name != current_model and "generateContent" in methods:
+            if "preview" not in model_name and "image" not in model_name:
+                return model_name
+
+    for model in available_models:
+        model_name = _strip_gemini_model_prefix(model.get("name", ""))
+        methods = model.get("supportedGenerationMethods") or []
+        if model_name != current_model and "generateContent" in methods:
+            return model_name
+
+    return None
+
+
+def _resolve_gemini_model(
+    requested_model: str,
+    api_key: str,
+    base_url: str,
+) -> str:
+    """Resolve the actual Gemini model name used by the API."""
+    normalized_requested = _normalize_gemini_model(requested_model)
+
+    # Fast-path: if the requested name already looks like an API model name,
+    # use it directly.
+    if normalized_requested and not any(char.isupper() for char in requested_model):
+        return normalized_requested
+
+    available_models = _fetch_available_gemini_models(api_key, base_url)
+    available_names = {
+        _strip_gemini_model_prefix(model.get("name", ""))
+        for model in available_models
+    }
+    requested_tokens = set(_normalize_text_tokens(requested_model))
+
+    # Legacy display names such as "Gemini 2 Flash" should resolve to the
+    # latest production equivalent if available.
+    if {"gemini", "flash"}.issubset(requested_tokens):
+        if "gemini-flash-latest" in available_names:
+            return "gemini-flash-latest"
+    if {"gemini", "pro"}.issubset(requested_tokens):
+        if "gemini-pro-latest" in available_names:
+            return "gemini-pro-latest"
+
+    best_match = None
+    best_score = 0
+    best_preference = -1
+    for model in available_models:
+        model_name = model.get("name", "")
+        display_name = model.get("displayName", "")
+        candidate_names = [model_name, display_name]
+        for candidate in candidate_names:
+            candidate_tokens = set(_normalize_text_tokens(candidate))
+            score = len(requested_tokens & candidate_tokens)
+            if score == 0:
+                continue
+
+            preference = 0
+            if "preview" not in candidate_tokens:
+                preference += 1
+            if "latest" in candidate_tokens:
+                preference += 2
+            if candidate == model_name and model_name in PREFERRED_GEMINI_MODELS:
+                preference += 2
+
+            if score > best_score or (score == best_score and preference > best_preference):
+                best_score = score
+                best_preference = preference
+                best_match = model_name
+
+    if best_match and best_score >= max(1, len(requested_tokens) - 1):
+        if best_match.startswith("models/"):
+            return best_match[len("models/"):]
+        return best_match
+
+    if "flash" in requested_tokens:
+        for preferred_model in ("gemini-flash-latest", "gemini-pro-latest"):
+            if preferred_model in available_names:
+                return preferred_model
+
+    if "pro" in requested_tokens:
+        for preferred_model in ("gemini-pro-latest", "gemini-flash-latest"):
+            if preferred_model in available_names:
+                return preferred_model
+
+    return normalized_requested
 
 
 class GeminiAIProvider:
@@ -122,6 +275,9 @@ class GeminiAIProvider:
                 "(ver CONFIGURATION.md)."
             )
 
+        if model:
+            model = _resolve_gemini_model(model, api_key, base_url or DEFAULT_BASE_URL)
+
         self._api_key = api_key
         self._base_url = (base_url or DEFAULT_BASE_URL).rstrip("/")
         self._model = model or DEFAULT_MODEL
@@ -185,16 +341,27 @@ class GeminiAIProvider:
                 f"No se pudo contactar al proveedor de IA Gemini: {exc}"
             ) from exc
 
-        if response.status_code in (401, 403):
-            raise AIProviderError(
-                "Gemini rechazó la solicitud (API key inválida o sin "
-                "permisos)."
-            )
-        if response.status_code == 429:
-            raise AIProviderError(
-                "Gemini respondió con un límite de tasa excedido (429)."
-            )
         if response.status_code >= 400:
+            if response.status_code in (404, 429, 503):
+                fallback_model = _select_fallback_gemini_model(
+                    self._model,
+                    self._api_key,
+                    self._base_url,
+                )
+                if fallback_model:
+                    self._model = fallback_model
+                    return self.complete(prompt, data)
+
+            if response.status_code in (401, 403):
+                raise AIProviderError(
+                    "Gemini rechazó la solicitud (API key inválida o sin "
+                    "permisos)."
+                )
+            if response.status_code == 429:
+                raise AIProviderError(
+                    "Gemini respondió con un límite de tasa excedido (429)."
+                )
+
             raise AIProviderError(
                 f"Gemini respondió con un error ({response.status_code})."
             )
