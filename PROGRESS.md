@@ -4,46 +4,30 @@
 
 ## Última tarea completada
 
-Fase 10, "Primer proveedor de datos fundamentales alternativo
-(Finnhub)": "Confirmar (documentado, no necesariamente implementado en
-esta tarea) si `FinnhubFundamentalsProvider` soporta series históricas
-(`fetch_historical`); si no las soporta, dejar explícito que el
-orquestador ya maneja esa ausencia sin fallar (`hasattr(provider,
-"fetch_historical")`, ya implementado desde la Fase 3), sin necesidad de
-ningún cambio adicional."
-
-`investmentops/data_providers/FINNHUB_HISTORICAL_SUPPORT.md` (nuevo)
-confirma que `FinnhubFundamentalsProvider` (`investmentops/data_providers/finnhub.py`)
-no implementa `fetch_historical`: solo cumple el contrato `DataProvider`
-básico (`fetch(ticker)`). Aunque el endpoint `/stock/financials-reported`
-que ya usa `fetch()` en principio permitiría implementarlo (ya devuelve
-varios periodos y acepta `freq`), no hay hoy un caso de uso que lo
-requiera, por lo que no se implementa (criterio de no sobre-diseñar ya
-aplicado en el resto del proyecto). Se confirma que el orquestador
-(`investigate`, `investmentops/core/orchestrator.py`) ya maneja esta
-ausencia sin fallar, vía el chequeo genérico `provider is None or
-hasattr(provider, "fetch_historical")` ya implementado desde la Fase 3
-para el motor de tendencia y reutilizado sin cambios en la Fase 6 para
-el agente `growth`: si Finnhub está configurado como proveedor activo,
-ambos motores simplemente se omiten para esa investigación, sin
-registrar ningún `ResearchFailure`. No se modificó ningún código: es una
-tarea puramente de confirmación/documentación.
+Actualización de documentación (no listada como tarea de `TASKS.md`):
+alinear `README.md` con el soporte multiproveedor introducido en la Fase
+10 (`investmentops.data_providers.factory`/`selection`,
+`investmentops.ai_providers.factory` ya extendidos con Finnhub/OpenAI/
+Gemini/Ollama). Se actualizaron únicamente las secciones "Requisitos",
+"Arquitectura resumida", "Cómo obtener las API Keys" y "Cómo configurar
+las API Keys": ya no asumen FMP/Anthropic como únicos proveedores,
+explican el mecanismo de selección por configuración
+(`[data_providers.fundamentals].provider`,
+`[ai_providers.default].provider`), y los ejemplos de
+`config.local.toml` muestran tanto el par por defecto (FMP + Anthropic)
+como las alternativas (Finnhub para fundamentales; OpenAI, Gemini u
+Ollama para IA). El resto del README (comandos, formatos de reporte,
+flujo de reportes) no se modificó, ya que no hacía ningún supuesto de
+proveedor único.
 
 ## Archivos creados o modificados
 
-Creados:
-- `investmentops/data_providers/FINNHUB_HISTORICAL_SUPPORT.md`
-
 Modificados:
-- `TASKS.md`
+- `README.md`
 - `PROGRESS.md`
 
 ## Próxima tarea recomendada
 
-Con esta tarea se completa la sección "Primer proveedor de datos
-fundamentales alternativo (Finnhub)" y, con ella, toda la Fase 10
-("Soporte multiproveedor (datos financieros e IA)") de `TASKS.md`. No
-quedan tareas pendientes (`- [ ]`) en el documento: cualquier trabajo
+No quedan tareas pendientes (`- [ ]`) en `TASKS.md`. Cualquier trabajo
 siguiente requeriría primero definir una nueva fase o extender
-`ROADMAP.md`/`TASKS.md` con alcance nuevo, lo cual está fuera de lo que
-esta conversación puede decidir por sí sola.
+`ROADMAP.md`/`TASKS.md` con alcance nuevo.

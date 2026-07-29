@@ -69,7 +69,9 @@ en capas con responsabilidades claras:
   análisis correr y qué reportes generar para una solicitud dada.
 - **Fuentes de datos (data providers)** — módulos independientes que
   obtienen datos crudos de proveedores externos (financieros, noticias,
-  comparables).
+  comparables). El proveedor de datos financieros fundamentales activo se
+  selecciona por configuración, sin acoplar el resto del sistema a uno en
+  particular.
 - **Normalización y almacenamiento (data layer)** — transforma los datos
   crudos de cada proveedor a un modelo interno común y los persiste
   localmente en una caché de archivos.
@@ -80,7 +82,8 @@ en capas con responsabilidades claras:
   interpreta.
 - **Interfaz de proveedores de IA** — abstrae la llamada a cualquier modelo
   de lenguaje detrás de un contrato común, para no acoplar el proyecto a un
-  único proveedor de IA.
+  único proveedor de IA. El proveedor y modelo activos por defecto (y,
+  opcionalmente, por agente) se seleccionan por configuración.
 - **Reportes (report generators)** — traducen el resultado ensamblado de
   una investigación a Markdown y HTML.
 
@@ -95,11 +98,17 @@ del proyecto.
   mínima con 3.10 en `pyproject.toml`, pero se desarrolla y prueba sobre
   3.11).
 - Acceso a internet para consultar los proveedores de datos financieros y
-  de IA configurados.
-- Una API key de un proveedor de datos financieros fundamentales (ver
-  "Cómo obtener las API Keys" más abajo).
-- Una API key de al menos un proveedor de IA soportado (hoy, Anthropic es
-  el único con una integración concreta implementada).
+  de IA configurados (Ollama, si se usa, corre localmente y no requiere
+  acceso a internet).
+- Una API key de un proveedor de datos financieros fundamentales
+  soportado: **Financial Modeling Prep (FMP)** o **Finnhub** (ver "Cómo
+  obtener las API Keys" más abajo). El proveedor activo se selecciona por
+  configuración (`[data_providers.fundamentals].provider`); si no se
+  configura nada, se usa FMP por defecto.
+- Una API key de al menos un proveedor de IA soportado: **Anthropic**,
+  **OpenAI**, **Gemini**, u **Ollama** (que corre localmente y normalmente
+  no requiere API key). El proveedor activo por defecto se selecciona con
+  `[ai_providers.default].provider`.
 
 No se requiere ninguna base de datos externa ni ningún servidor: toda la
 persistencia local (caché de datos normalizados, watchlist) se guarda como
@@ -186,13 +195,22 @@ secciones relevantes de este archivo son:
   histórico de consultas (por defecto, `.investmentops_cache/`).
 - **`[watchlist]`** — ruta del archivo local que guarda la lista de
   tickers de interés (por defecto, `watchlist.json`).
-- **`[data_providers.fundamentals]`**, **`[data_providers.news]`**,
-  **`[data_providers.comparables]`** — credenciales del proveedor de datos
-  financieros fundamentales, de noticias y de comparables/empresas pares,
-  respectivamente. Cada sección es independiente, aunque hoy las tres
-  apunten al mismo proveedor externo.
-- **`[ai_providers.<nombre>]`** (ej. `[ai_providers.anthropic]`) —
-  credenciales del proveedor de IA correspondiente.
+- **`[data_providers.fundamentals]`** — credenciales y proveedor activo de
+  datos financieros fundamentales. El campo `provider` selecciona qué
+  proveedor se usa: `"fmp"` (por defecto, si se deja vacío) o
+  `"finnhub"`.
+- **`[data_providers.fundamentals_finnhub]`** — credenciales de Finnhub, en
+  una sección separada de `[data_providers.fundamentals]`, incluso cuando
+  Finnhub está activo como proveedor.
+- **`[data_providers.news]`**, **`[data_providers.comparables]`** —
+  credenciales del proveedor de noticias y de comparables/empresas pares,
+  respectivamente (hoy, ambos resuelven siempre contra FMP). Cada sección
+  es independiente, aunque hoy las tres de datos apunten al mismo
+  proveedor externo por defecto.
+- **`[ai_providers.<nombre>]`** (ej. `[ai_providers.anthropic]`,
+  `[ai_providers.openai]`, `[ai_providers.gemini]`, `[ai_providers.ollama]`) —
+  credenciales del proveedor de IA correspondiente. Solo es necesario
+  completar la sección del proveedor que efectivamente vayas a usar.
 - **`[ai_providers.default]`** — proveedor y modelo de IA usados por
   cualquier agente de análisis que no tenga una asignación específica en
   `[agents]`.
@@ -207,10 +225,18 @@ decisión de formato y ubicación, está documentado en `CONFIGURATION.md`.
 
 ## Cómo obtener las API Keys
 
-### Proveedor de datos financieros (Financial Modeling Prep)
+### Proveedor de datos financieros (FMP o Finnhub)
 
-InvestmentOps usa **Financial Modeling Prep (FMP)** como proveedor de datos
-financieros fundamentales, series históricas, noticias y comparables.
+InvestmentOps usa, por defecto, **Financial Modeling Prep (FMP)** como
+proveedor de datos financieros fundamentales, series históricas, noticias
+y comparables. También soporta **Finnhub** como proveedor alternativo de
+datos fundamentales (solo fundamentales: las series históricas de
+tendencia/growth no están soportadas por Finnhub, y noticias/comparables
+siguen resolviéndose siempre vía FMP). El proveedor activo se selecciona
+con `[data_providers.fundamentals].provider` en `config.local.toml`
+(vacío o ausente usa FMP; `"finnhub"` usa Finnhub).
+
+**FMP:**
 
 1. Ingresa a [financialmodelingprep.com](https://financialmodelingprep.com)
    y crea una cuenta.
@@ -222,30 +248,51 @@ financieros fundamentales, series históricas, noticias y comparables.
 FMP ofrece un nivel gratuito con límites de uso; si tu volumen de consultas
 lo supera, revisa los planes pagos disponibles en su propio sitio.
 
-### Proveedor de IA (Anthropic)
+**Finnhub (alternativo, solo datos fundamentales):**
+
+1. Ingresa a [finnhub.io](https://finnhub.io) y crea una cuenta.
+2. En tu panel, copia tu API key personal.
+3. Esa API key va en `[data_providers.fundamentals_finnhub]` (sección
+   separada de `[data_providers.fundamentals]`, incluso si activas
+   Finnhub como proveedor).
+
+### Proveedor de IA (Anthropic, OpenAI, Gemini u Ollama)
 
 Los agentes de análisis invocan un modelo de lenguaje a través de la
-interfaz común de proveedores de IA. Hoy, la única integración concreta
-implementada es **Anthropic**.
+interfaz común de proveedores de IA. InvestmentOps tiene cuatro
+integraciones concretas implementadas: **Anthropic**, **OpenAI**,
+**Gemini** y **Ollama** (modelos locales). El proveedor activo por
+defecto se selecciona con `[ai_providers.default].provider`; solo es
+necesario obtener y configurar la API key del proveedor que efectivamente
+vayas a usar.
 
-1. Ingresa a [console.anthropic.com](https://console.anthropic.com) y crea
-   una cuenta (o inicia sesión si ya tienes una).
-2. En la consola, ve a la sección de **API Keys** y genera una nueva clave.
-3. Copia esa clave de inmediato: por motivos de seguridad, la consola solo
-   la muestra una vez.
-4. Anthropic requiere que la cuenta tenga saldo/facturación configurada
-   para poder invocar la API; revisa la sección de facturación de la
-   consola si es tu primera vez usándola.
+1. **Anthropic:** ingresa a
+   [console.anthropic.com](https://console.anthropic.com), crea una
+   cuenta (o inicia sesión), ve a la sección de **API Keys** y genera una
+   nueva clave. Cópiala de inmediato: por motivos de seguridad, la
+   consola solo la muestra una vez. Anthropic requiere que la cuenta
+   tenga saldo/facturación configurada para poder invocar la API.
+2. **OpenAI:** ingresa a la [plataforma de OpenAI](https://platform.openai.com),
+   crea una cuenta (o inicia sesión) y genera una API key desde la
+   sección correspondiente de tu cuenta.
+3. **Gemini:** genera una API key para la API de Gemini desde la consola
+   de desarrollador de Google correspondiente a tu cuenta.
+4. **Ollama:** corre modelos de lenguaje localmente
+   (`http://localhost:11434` por defecto) y normalmente **no requiere
+   ninguna API key**. Solo necesitas tenerlo instalado y en ejecución en
+   tu equipo, con el modelo que quieras usar ya descargado (ej.
+   `ollama pull llama3`).
 
 ## Cómo configurar las API Keys
 
 Con `config.local.toml` ya creado (ver "Configuración de
 `config.local.toml`" más arriba), agrega las claves obtenidas en las
-secciones correspondientes:
+secciones correspondientes al/los proveedor(es) que vayas a usar. Ejemplo
+con FMP + Anthropic (el par por defecto):
 
 ```toml
 [data_providers.fundamentals]
-provider = "fmp"
+provider = "fmp"          # "fmp" (por defecto) | "finnhub"
 api_key = "tu-api-key-de-fmp"
 
 [data_providers.news]
@@ -260,19 +307,58 @@ api_key = "tu-api-key-de-fmp"
 api_key = "tu-api-key-de-anthropic"
 
 [ai_providers.default]
-provider = "anthropic"
+provider = "anthropic"   # anthropic | openai | gemini | ollama
 model = "claude-sonnet-5"
+```
+
+Si en cambio prefieres Finnhub para datos fundamentales y/u OpenAI,
+Gemini u Ollama para IA, agrega sus propias secciones (sin necesidad de
+completar las de los proveedores que no vayas a usar):
+
+```toml
+[data_providers.fundamentals]
+provider = "finnhub"
+
+[data_providers.fundamentals_finnhub]
+api_key = "tu-api-key-de-finnhub"
+
+[ai_providers.openai]
+api_key = "tu-api-key-de-openai"
+
+[ai_providers.gemini]
+api_key = "tu-api-key-de-gemini"
+
+[ai_providers.ollama]
+# Ollama corre localmente; normalmente no requiere api_key.
+base_url = "http://localhost:11434"
+
+[ai_providers.default]
+provider = "openai"      # o "gemini" | "ollama"
+model = "gpt-4o"
 ```
 
 Notas:
 
+- `[data_providers.fundamentals].provider` selecciona el proveedor de
+  datos fundamentales activo (`"fmp"` por defecto, o `"finnhub"`).
+  `[data_providers.fundamentals_finnhub]` guarda las credenciales de
+  Finnhub en una sección separada de `[data_providers.fundamentals]`
+  (FMP), aunque actives Finnhub como proveedor. Noticias y comparables
+  siguen resolviéndose siempre contra FMP: `[data_providers.news]`/
+  `[data_providers.comparables]` no tienen hoy un mecanismo de selección
+  de proveedor.
 - Aunque `[data_providers.fundamentals]`, `[data_providers.news]` y
-  `[data_providers.comparables]` apuntan hoy al mismo proveedor externo
-  (FMP), son secciones independientes: cada una necesita su propia
-  `api_key`, aunque en la práctica sea el mismo valor.
+  `[data_providers.comparables]` apuntan por defecto al mismo proveedor
+  externo (FMP), son secciones independientes: cada una necesita su
+  propia `api_key`, aunque en la práctica sea el mismo valor.
+- `[ai_providers.default].provider` selecciona el proveedor de IA activo
+  para cualquier agente que no tenga una asignación específica en
+  `[agents]`: `"anthropic"`, `"openai"`, `"gemini"` u `"ollama"`. Solo
+  hace falta completar la sección `[ai_providers.<proveedor>]`
+  correspondiente al que efectivamente vayas a usar.
 - `[ai_providers.default].model` acepta cualquier identificador de modelo
   válido para el proveedor configurado (ej. `"claude-sonnet-5"`,
-  `"claude-haiku-4-5"`).
+  `"gpt-4o"`, `"gemini-pro"`, `"llama3"`).
 - Si en el futuro quieres que un agente concreto use un proveedor de IA
   distinto al configurado en `[ai_providers.default]`, puedes anularlo por
   agente en la sección `[agents]` (ver `CONFIGURATION.md`).
@@ -596,9 +682,11 @@ Cada sección indica qué proveedor y modelo de IA generó su interpretación
   calculable por pérdidas, ausencia de empresas pares), en vez de omitirlo
   en silencio.
 - **"(Proveedor de IA: ..., modelo: ...)"** indica qué modelo generó esa
-  interpretación. Cuando aparece `none`/`deterministic`, esa sección se
-  calculó enteramente en código, sin invocar ningún modelo de lenguaje
-  (ej. evolución de ingresos/beneficios, noticias relevantes, comparables).
+  interpretación (el que hayas configurado en `[ai_providers.default]`, o
+  el asignado por agente en `[agents]`). Cuando aparece
+  `none`/`deterministic`, esa sección se calculó enteramente en código,
+  sin invocar ningún modelo de lenguaje (ej. evolución de ingresos/
+  beneficios, noticias relevantes, comparables).
 - **"Fallos parciales"** (si aparece) lista qué fuente de datos o qué
   agente no pudo completarse en esa investigación concreta, sin que eso
   detenga el resto del resultado — las demás secciones siguen siendo
