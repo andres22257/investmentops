@@ -162,6 +162,27 @@ def test_format_includes_market_data_fields(tmp_path: Path) -> None:
     assert "price: 185.5" in output
 
 
+def test_format_includes_dividend_date_for_market_data(tmp_path: Path) -> None:
+    config = {"cache": {"path": str(tmp_path)}}
+    save_market_data(
+        "AAPL",
+        MarketData(
+            price=185.5,
+            market_cap=2_900_000_000_000.0,
+            multiples={},
+            source="fmp",
+            as_of=date(2025, 12, 31),
+            dividend_date=date(2026, 1, 15),
+        ),
+        config=config,
+    )
+    detail = dispatch(parse_args(["detail", "AAPL"]), config=config)
+
+    output = format_research_detail("AAPL", detail)
+
+    assert "dividend_date: 2026-01-15" in output
+
+
 def test_format_omits_absent_sections(tmp_path: Path) -> None:
     config = {"cache": {"path": str(tmp_path)}}
     save_financial_statement("AAPL", _statement(), config=config)

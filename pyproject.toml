@@ -9,6 +9,7 @@ description = "Herramienta CLI local de apoyo a la investigacion previa a una de
 requires-python = ">=3.10"
 dependencies = [
     "requests>=2.31",
+    "yfinance>=0.2.54",
 ]
 
 [project.optional-dependencies]

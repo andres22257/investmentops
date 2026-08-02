@@ -55,6 +55,13 @@ def test_supports_negative_net_income() -> None:
     assert metrics.warnings == ()
 
 
+def test_calculates_additional_support_metrics() -> None:
+    metrics = calculate_financial_health_metrics(_statement())
+
+    assert metrics.net_income_to_debt == pytest.approx(0.375)
+    assert metrics.revenue_to_debt == pytest.approx(2.5)
+
+
 def test_zero_revenue_returns_none_ratios_with_warning() -> None:
     metrics = calculate_financial_health_metrics(
         _statement(revenue=0.0, net_income=0.0, debt=100_000.0)

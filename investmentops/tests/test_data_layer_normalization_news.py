@@ -123,6 +123,13 @@ def test_none_payload_returns_empty_list_without_error() -> None:
     assert news_list == []
 
 
+def test_raises_when_item_is_not_a_mapping() -> None:
+    raw = _raw_news_data(["not-a-dict"])
+
+    with pytest.raises(NormalizationError, match="formato esperado"):
+        news_from_raw(raw)
+
+
 def test_raises_when_title_is_missing() -> None:
     item = _news_item()
     del item["title"]

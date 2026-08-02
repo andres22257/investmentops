@@ -203,7 +203,10 @@ class ValuationMetrics:
 
     price_to_earnings: float | None
     price_to_sales: float | None
-    warnings: Sequence[str]
+    price_to_debt: float | None = None
+    earnings_yield: float | None = None
+    sales_yield: float | None = None
+    warnings: Sequence[str] = ()
 
 
 def calculate_valuation_metrics(
@@ -258,9 +261,16 @@ def calculate_valuation_metrics(
     else:
         price_to_sales = market_data.market_cap / statement.revenue
 
+    price_to_debt = None if statement.debt == 0 else market_data.market_cap / statement.debt
+    earnings_yield = None if market_data.market_cap == 0 else statement.net_income / market_data.market_cap
+    sales_yield = None if market_data.market_cap == 0 else statement.revenue / market_data.market_cap
+
     return ValuationMetrics(
         price_to_earnings=price_to_earnings,
         price_to_sales=price_to_sales,
+        price_to_debt=price_to_debt,
+        earnings_yield=earnings_yield,
+        sales_yield=sales_yield,
         warnings=tuple(warnings),
     )
 
@@ -355,6 +365,9 @@ def invoke_valuation_agent(
         "metrics": {
             "price_to_earnings": metrics.price_to_earnings,
             "price_to_sales": metrics.price_to_sales,
+            "price_to_debt": metrics.price_to_debt,
+            "earnings_yield": metrics.earnings_yield,
+            "sales_yield": metrics.sales_yield,
             "warnings": list(metrics.warnings),
         },
     }
@@ -407,6 +420,12 @@ def parse_valuation_response(
         "price_to_earnings": metrics.price_to_earnings,
         "price_to_sales": metrics.price_to_sales,
     }
+    if metrics.price_to_debt is not None:
+        supporting_metrics["price_to_debt"] = metrics.price_to_debt
+    if metrics.earnings_yield is not None:
+        supporting_metrics["earnings_yield"] = metrics.earnings_yield
+    if metrics.sales_yield is not None:
+        supporting_metrics["sales_yield"] = metrics.sales_yield
     limitations = [
         PRICE_TO_BOOK_LIMITATION,
         EV_EBITDA_LIMITATION,

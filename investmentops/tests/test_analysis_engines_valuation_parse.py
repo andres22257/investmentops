@@ -130,6 +130,9 @@ def test_parse_uses_calculated_metrics_as_supporting_metrics_not_model_text() ->
     assert result.supporting_metrics == {
         "price_to_earnings": pytest.approx(20.0),
         "price_to_sales": pytest.approx(3.0),
+        "price_to_debt": pytest.approx(7.5),
+        "earnings_yield": pytest.approx(0.05),
+        "sales_yield": pytest.approx(1 / 3),
     }
 
 
@@ -220,6 +223,9 @@ def test_analyze_returns_full_analysis_result_end_to_end(mock_post: Mock) -> Non
     assert result.supporting_metrics == {
         "price_to_earnings": pytest.approx(20.0),
         "price_to_sales": pytest.approx(3.0),
+        "price_to_debt": pytest.approx(7.5),
+        "earnings_yield": pytest.approx(0.05),
+        "sales_yield": pytest.approx(1 / 3),
     }
     assert PRICE_TO_BOOK_LIMITATION in result.limitations
     assert EV_EBITDA_LIMITATION in result.limitations
@@ -261,5 +267,8 @@ def test_analyze_propagates_zero_net_income_and_revenue_warnings_end_to_end(
     assert result.supporting_metrics == {
         "price_to_earnings": None,
         "price_to_sales": None,
+        "price_to_debt": pytest.approx(7.5),
+        "earnings_yield": pytest.approx(0.0),
+        "sales_yield": pytest.approx(0.0),
     }
     assert len(result.limitations) == 4

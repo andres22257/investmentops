@@ -259,8 +259,14 @@ def financial_statement_from_raw(raw: RawProviderData) -> FinancialStatement:
     latest_balance = balance_sheet[0] if balance_sheet else {}
 
     revenue = latest_income.get("revenue")
+    if revenue is None:
+        revenue = latest_income.get("totalRevenue")
     net_income = latest_income.get("netIncome")
+    if net_income is None:
+        net_income = latest_income.get("net_income")
     debt = latest_balance.get("totalDebt")
+    if debt is None:
+        debt = latest_balance.get("debt")
     period_end_raw = latest_income.get("date")
 
     missing = [
@@ -306,7 +312,10 @@ def market_data_from_raw(raw: RawProviderData) -> MarketData:
     `investmentops.data_providers.fundamentals.FMPFundamentalsProvider`),
     leyendo ``"price"`` y ``"marketCap"`` para precio y capitalización, y
     ``"timestamp"`` (timestamp Unix en segundos, tal como lo entrega el
-    endpoint `/quote` de FMP) para la fecha de corte (`as_of`).
+    endpoint `/quote` de FMP) para la fecha de corte (`as_of`). Si la
+    fuente expone explícitamente una fecha de dividendo (ej.
+    ``"exDividendDate"`` o ``"nextDividendDate"``), esa fecha también
+    se conserva en `MarketData.dividend_date`.
 
     `MarketData.multiples` se deja siempre vacío: el cálculo de múltiplos
     de valoración (P/E, P/B, etc.) es responsabilidad del agente de
@@ -336,17 +345,35 @@ def market_data_from_raw(raw: RawProviderData) -> MarketData:
         timestamp no tiene un formato reconocible (se espera un
         timestamp Unix en segundos).
     """
-    quote = raw.payload.get("quote") or []
-    if not quote:
+    quote = raw.payload.get("quote")
+    if isinstance(quote, dict):
+        latest_quote = quote
+    elif isinstance(quote, list):
+        if not quote:
+            raise NormalizationError(
+                "No se puede construir 'Datos de mercado' "
+                f"para '{raw.ticker}': el payload crudo no trae 'quote'."
+            )
+        latest_quote = quote[0]
+    else:
         raise NormalizationError(
             "No se puede construir 'Datos de mercado' "
             f"para '{raw.ticker}': el payload crudo no trae 'quote'."
         )
-    latest_quote = quote[0]
 
     price = latest_quote.get("price")
+    if price is None:
+        price = latest_quote.get("currentPrice")
     market_cap = latest_quote.get("marketCap")
     timestamp_raw = latest_quote.get("timestamp")
+    dividend_date_raw = (
+        latest_quote.get("exDividendDate")
+        or latest_quote.get("ex_dividend_date")
+        or latest_quote.get("nextDividendDate")
+        or latest_quote.get("next_dividend_date")
+        or latest_quote.get("dividendDate")
+        or latest_quote.get("dividend_date")
+    )
 
     missing = [
         field_name
@@ -374,12 +401,27 @@ def market_data_from_raw(raw: RawProviderData) -> MarketData:
             "espera un timestamp Unix en segundos)."
         ) from exc
 
+    dividend_date: date | None = None
+    if dividend_date_raw is not None:
+        try:
+            if isinstance(dividend_date_raw, (int, float)):
+                dividend_date = datetime.fromtimestamp(
+                    float(dividend_date_raw), tz=timezone.utc
+                ).date()
+            elif isinstance(dividend_date_raw, date):
+                dividend_date = dividend_date_raw
+            else:
+                dividend_date = date.fromisoformat(str(dividend_date_raw))
+        except (TypeError, ValueError, OSError):
+            dividend_date = None
+
     return MarketData(
         price=float(price),
         market_cap=float(market_cap),
         multiples={},
         source=raw.metadata.source,
         as_of=as_of,
+        dividend_date=dividend_date,
     )
 
 
@@ -448,10 +490,16 @@ def financial_statement_series_from_raw(
     for income_entry in income_statement:
         period_end_raw = income_entry.get("date")
         revenue = income_entry.get("revenue")
+        if revenue is None:
+            revenue = income_entry.get("totalRevenue")
         net_income = income_entry.get("netIncome")
+        if net_income is None:
+            net_income = income_entry.get("net_income")
 
         balance_entry = balance_by_date.get(period_end_raw) if period_end_raw is not None else None
         debt = balance_entry.get("totalDebt") if balance_entry is not None else None
+        if debt is None and balance_entry is not None:
+            debt = balance_entry.get("debt")
 
         missing = [
             field_name
@@ -544,6 +592,13 @@ def news_from_raw(raw: RawProviderData) -> list[News]:
     news_list: list[News] = []
 
     for index, item in enumerate(items, start=1):
+        if not isinstance(item, Mapping):
+            raise NormalizationError(
+                "No se puede construir 'Noticias' normalizadas para "
+                f"'{raw.ticker}': la noticia cruda #{index} no tiene el "
+                "formato esperado (se esperaba un objeto con campos)."
+            )
+
         title = item.get("title")
         summary = item.get("text")
         source = item.get("site")

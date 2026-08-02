@@ -59,6 +59,19 @@ def test_market_data_supports_empty_multiples() -> None:
     assert market_data.multiples == {}
 
 
+def test_market_data_holds_optional_dividend_date() -> None:
+    market_data = MarketData(
+        price=42.0,
+        market_cap=1_000_000.0,
+        multiples={},
+        source="example_provider",
+        as_of=date(2025, 6, 30),
+        dividend_date=date(2025, 7, 15),
+    )
+
+    assert market_data.dividend_date == date(2025, 7, 15)
+
+
 def test_market_data_does_not_restrict_multiple_names() -> None:
     """El modelo no impone una lista fija de múltiplos soportados."""
     market_data = MarketData(

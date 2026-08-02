@@ -714,6 +714,12 @@ def _describe_trend(label: str, trend: SeriesTrend) -> str:
     return descriptions[trend.trend]
 
 
+def _calculate_cagr(latest_value: float, oldest_value: float, periods: int) -> float | None:
+    if periods < 2 or oldest_value <= 0 or latest_value <= 0:
+        return None
+    return (latest_value / oldest_value) ** (1 / (periods - 1)) - 1
+
+
 def _detect_series_gaps(series: FinancialStatementSeries) -> list[str]:
     statements = series.statements
 
@@ -800,6 +806,20 @@ def assemble_trend_analysis(series: FinancialStatementSeries) -> TrendAnalysisRe
             for point in net_income_result.points
         },
     }
+    cagr_revenue = _calculate_cagr(
+        series.statements[0].revenue,
+        series.statements[-1].revenue,
+        len(series.statements),
+    )
+    cagr_net_income = _calculate_cagr(
+        series.statements[0].net_income,
+        series.statements[-1].net_income,
+        len(series.statements),
+    )
+    if cagr_revenue is not None:
+        supporting_metrics["cagr_revenue"] = cagr_revenue
+    if cagr_net_income is not None:
+        supporting_metrics["cagr_net_income"] = cagr_net_income
 
     limitations: list[str] = []
     limitations.extend(revenue_result.warnings)

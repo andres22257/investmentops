@@ -408,12 +408,18 @@ def load_market_data(
         return None
 
     try:
+        dividend_date_raw = section.get("dividend_date")
+        dividend_date = None
+        if dividend_date_raw is not None:
+            dividend_date = date.fromisoformat(str(dividend_date_raw))
+
         return MarketData(
             price=float(section["price"]),
             market_cap=float(section["market_cap"]),
             multiples=dict(section.get("multiples") or {}),
             source=section["source"],
             as_of=date.fromisoformat(section["as_of"]),
+            dividend_date=dividend_date,
         )
     except (KeyError, TypeError, ValueError) as exc:
         raise CacheError(

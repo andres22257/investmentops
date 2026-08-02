@@ -123,6 +123,14 @@ def test_supporting_metrics_include_growth_by_period_keyed_by_iso_date() -> None
     assert len(net_income_by_period) == 3
 
 
+def test_supporting_metrics_include_cagr_metrics() -> None:
+    result = assemble_trend_analysis(_annual_growing_series())
+
+    expected_cagr = (1_300_000.0 / 1_000_000.0) ** (1 / 3) - 1
+    assert result.supporting_metrics["cagr_revenue"] == pytest.approx(expected_cagr)
+    assert result.supporting_metrics["cagr_net_income"] == pytest.approx(expected_cagr)
+
+
 def test_supporting_metrics_growth_by_period_is_empty_for_single_period_series() -> None:
     series = FinancialStatementSeries(
         ticker="AAPL", statements=[_statement(date(2025, 12, 31), 1_000_000.0, 100_000.0)]

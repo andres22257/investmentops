@@ -321,6 +321,16 @@ def parse_value_response(
         "net_margin": health_metrics.net_margin,
         "debt_to_revenue": health_metrics.debt_to_revenue,
     }
+    if valuation_metrics.price_to_debt is not None:
+        supporting_metrics["price_to_debt"] = valuation_metrics.price_to_debt
+    if valuation_metrics.earnings_yield is not None:
+        supporting_metrics["earnings_yield"] = valuation_metrics.earnings_yield
+    if valuation_metrics.sales_yield is not None:
+        supporting_metrics["sales_yield"] = valuation_metrics.sales_yield
+    if health_metrics.net_income_to_debt is not None:
+        supporting_metrics["net_income_to_debt"] = health_metrics.net_income_to_debt
+    if health_metrics.revenue_to_debt is not None:
+        supporting_metrics["revenue_to_debt"] = health_metrics.revenue_to_debt
     limitations = [
         FRAMEWORK_LIMITATION,
         *valuation_metrics.warnings,

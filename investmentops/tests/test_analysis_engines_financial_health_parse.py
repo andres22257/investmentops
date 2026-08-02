@@ -111,6 +111,8 @@ def test_parse_uses_calculated_metrics_as_supporting_metrics_not_model_text() ->
     assert result.supporting_metrics == {
         "net_margin": pytest.approx(0.15),
         "debt_to_revenue": pytest.approx(0.4),
+        "net_income_to_debt": pytest.approx(0.375),
+        "revenue_to_debt": pytest.approx(2.5),
     }
 
 
@@ -189,6 +191,8 @@ def test_analyze_returns_full_analysis_result_end_to_end(mock_post: Mock) -> Non
     assert result.supporting_metrics == {
         "net_margin": pytest.approx(0.15),
         "debt_to_revenue": pytest.approx(0.4),
+        "net_income_to_debt": pytest.approx(0.375),
+        "revenue_to_debt": pytest.approx(2.5),
     }
     assert LIQUIDITY_LIMITATION in result.limitations
     assert result.provenance.ai_provider == "anthropic"

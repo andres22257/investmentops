@@ -87,6 +87,11 @@ class MarketData:
         metadatos de procedencia del proveedor,
         `ProviderMetadata.queried_at`): `as_of` es la fecha del propio
         dato de mercado, igual que `period_end` en `FinancialStatement`.
+    dividend_date:
+        Fecha ex-dividendo o de pago del dividendo, si la fuente de datos
+        la expone explícitamente (ej. ``"2025-07-15"`` para un pago
+        próximo). Es opcional porque no todas las fuentes ni todos los
+        tickers la reportan.
     """
 
     price: float
@@ -94,3 +99,4 @@ class MarketData:
     multiples: Mapping[str, float]
     source: str
     as_of: date
+    dividend_date: date | None = None

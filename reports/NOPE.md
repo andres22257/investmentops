@@ -1,6 +1,6 @@
 # Investigación: NOPE
 
-Generado: 2026-07-26T18:57:16.415707+00:00
+Generado: 2026-07-31T14:51:07.427228+00:00
 
 ## Salud financiera
 

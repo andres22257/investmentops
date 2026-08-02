@@ -34,7 +34,7 @@ path = "watchlist.json"
 # usa FMP por defecto; "finnhub" usaría el proveedor alternativo (sus
 # credenciales viven en [data_providers.fundamentals_finnhub], abajo,
 # no aquí).
-provider = ""          # ej. "fmp" | "finnhub"
+provider = ""          # ej. "fmp" | "finnhub" | "yfinance" | "yfinance"
 api_key = ""
 # base_url = ""         # opcional, solo si el proveedor lo requiere
 
@@ -50,9 +50,12 @@ api_key = ""
 [data_providers.news]
 # Proveedor de noticias (Fase 4, ver
 # investmentops/data_providers/NEWS_PROVIDER.md). Sección separada de
-# [data_providers.fundamentals], aunque hoy ambas apunten al mismo
-# proveedor externo (FMP).
-provider = ""          # ej. "fmp"
+# [data_providers.fundamentals], aunque hoy ambas pueden apuntar al
+# mismo proveedor externo o a un proveedor alternativo.
+# El flujo del proyecto está pensado para usar "yfinance" como
+# proveedor por defecto; "fmp" y "finnhub" siguen siendo admitidos
+# por compatibilidad.
+provider = "yfinance"          # ej. "yfinance" | "fmp" | "finnhub"
 api_key = ""
 # base_url = ""         # opcional, solo si el proveedor lo requiere
 

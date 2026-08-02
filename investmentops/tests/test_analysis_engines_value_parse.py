@@ -142,6 +142,11 @@ def test_parse_uses_calculated_metrics_as_supporting_metrics_not_model_text() ->
         "price_to_sales": pytest.approx(3.0),
         "net_margin": pytest.approx(0.15),
         "debt_to_revenue": pytest.approx(0.4),
+        "price_to_debt": pytest.approx(7.5),
+        "earnings_yield": pytest.approx(0.05),
+        "sales_yield": pytest.approx(1 / 3),
+        "net_income_to_debt": pytest.approx(0.375),
+        "revenue_to_debt": pytest.approx(2.5),
     }
 
 
@@ -239,6 +244,11 @@ def test_analyze_returns_full_analysis_result_end_to_end(mock_post: Mock) -> Non
         "price_to_sales": pytest.approx(3.0),
         "net_margin": pytest.approx(0.15),
         "debt_to_revenue": pytest.approx(0.4),
+        "price_to_debt": pytest.approx(7.5),
+        "earnings_yield": pytest.approx(0.05),
+        "sales_yield": pytest.approx(1 / 3),
+        "net_income_to_debt": pytest.approx(0.375),
+        "revenue_to_debt": pytest.approx(2.5),
     }
     assert FRAMEWORK_LIMITATION in result.limitations
     assert result.provenance.ai_provider == "anthropic"

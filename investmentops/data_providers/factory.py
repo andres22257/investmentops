@@ -59,8 +59,8 @@ from __future__ import annotations
 from typing import Any, Callable, Mapping
 
 from investmentops.data_providers.contracts import DataProvider, DataProviderError
-from investmentops.data_providers.finnhub import FinnhubFundamentalsProvider
 from investmentops.data_providers.fundamentals import FMPFundamentalsProvider
+from investmentops.data_providers.yfinance import YahooFinanceFundamentalsProvider
 
 #: Mapeo de nombre de proveedor de datos fundamentales (tal como se
 #: configura en `config.local.toml` bajo `[data_providers.fundamentals].
@@ -72,7 +72,7 @@ from investmentops.data_providers.fundamentals import FMPFundamentalsProvider
 #: en `investmentops.ai_providers.factory._PROVIDER_FACTORIES`.
 _PROVIDER_FACTORIES: Mapping[str, Callable[..., DataProvider]] = {
     "fmp": FMPFundamentalsProvider,
-    "finnhub": FinnhubFundamentalsProvider,
+    "yfinance": YahooFinanceFundamentalsProvider,
 }
 
 
@@ -116,6 +116,12 @@ def build_fundamentals_provider(
     """
     factory = _PROVIDER_FACTORIES.get(provider_name)
     if factory is None:
+        if provider_name == "finnhub":
+            raise DataProviderError(
+                "No hay una integración concreta implementada para el "
+                f"proveedor de datos fundamentales '{provider_name}'. "
+                "Proveedores soportados actualmente: fmp, yfinance."
+            )
         supported = ", ".join(sorted(_PROVIDER_FACTORIES)) or "ninguno todavía"
         raise DataProviderError(
             "No hay una integración concreta implementada para el "

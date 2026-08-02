@@ -54,6 +54,12 @@ def _mock_anthropic_response(text: str = "hallazgo") -> Mock:
     )
 
 
+def _requests_get_side_effect(url, params=None, timeout=None, **kwargs):
+    if "stock_news" in url:
+        return _mock_response([])
+    return _fmp_get_side_effect(url, params=params, timeout=timeout, **kwargs)
+
+
 def _full_config(**overrides: object) -> dict:
     config: dict = {
         "data_providers": {
@@ -75,15 +81,13 @@ def _full_config(**overrides: object) -> dict:
     config.update(overrides)
     return config
 
-@patch("investmentops.data_providers.news.requests.get")
 @patch("investmentops.ai_providers.anthropic_provider.requests.post")
-@patch("investmentops.data_providers.fundamentals.requests.get")
+@patch("requests.get")
 def test_investigate_includes_value_growth_and_quality_when_provider_not_injected(
-    mock_fmp_get: Mock, mock_post: Mock, mock_news_get: Mock
+    mock_get: Mock, mock_post: Mock
 ) -> None:
-    mock_fmp_get.side_effect = _fmp_get_side_effect
+    mock_get.side_effect = _requests_get_side_effect
     mock_post.return_value = _mock_anthropic_response()
-    mock_news_get.return_value = _mock_response([])
 
     result = investigate("AAPL", config=_full_config())
 
@@ -93,15 +97,13 @@ def test_investigate_includes_value_growth_and_quality_when_provider_not_injecte
     assert "quality" in analysis_ids
 
 
-@patch("investmentops.data_providers.news.requests.get")
 @patch("investmentops.ai_providers.anthropic_provider.requests.post")
-@patch("investmentops.data_providers.fundamentals.requests.get")
+@patch("requests.get")
 def test_investigate_strategy_results_have_real_ai_provenance(
-    mock_fmp_get: Mock, mock_post: Mock, mock_news_get: Mock
+    mock_get: Mock, mock_post: Mock
 ) -> None:
-    mock_fmp_get.side_effect = _fmp_get_side_effect
+    mock_get.side_effect = _requests_get_side_effect
     mock_post.return_value = _mock_anthropic_response()
-    mock_news_get.return_value = _mock_response([])
 
     result = investigate("AAPL", config=_full_config())
 
@@ -160,15 +162,13 @@ def test_investigate_skips_strategies_when_provider_injected() -> None:
     assert len(result.analysis_results) == 2
 
 
-@patch("investmentops.data_providers.news.requests.get")
 @patch("investmentops.ai_providers.anthropic_provider.requests.post")
-@patch("investmentops.data_providers.fundamentals.requests.get")
+@patch("requests.get")
 def test_investigate_captures_strategy_ai_failure_as_analysis_engine_failure(
-    mock_fmp_get: Mock, mock_post: Mock, mock_news_get: Mock
+    mock_get: Mock, mock_post: Mock
 ) -> None:
-    mock_fmp_get.side_effect = _fmp_get_side_effect
+    mock_get.side_effect = _requests_get_side_effect
     mock_post.return_value = _mock_response({}, status_code=500)
-    mock_news_get.return_value = _mock_response([])
 
     result = investigate("AAPL", config=_full_config())
 

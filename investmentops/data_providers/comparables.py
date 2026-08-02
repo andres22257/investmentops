@@ -287,3 +287,33 @@ class FMPComparablesProvider:
         payload = _attach_comparables_provenance(raw_payload, metadata)
 
         return RawProviderData(ticker=ticker, payload=payload, metadata=metadata)
+
+
+    class YahooFinanceComparablesProvider:
+        """Proveedor mínimo de comparables usando yfinance.
+
+        Esta implementación devuelve un payload con la misma forma que FMP
+        (`[{{"symbol": "TICKER", "peersList": [...]}}]`) pero usando
+        información disponible desde yfinance. En esta primera iteración
+        simplemente devuelve una lista vacía de pares si yfinance no
+        proporciona una fuente directa de comparables.
+        """
+
+        def __init__(self, *, config: dict[str, Any] | None = None) -> None:
+            self._config = config
+
+        def fetch(self, ticker: str) -> RawProviderData:
+            if not ticker or not ticker.strip():
+                raise DataProviderError("El ticker no puede estar vacío.")
+
+            ticker = ticker.strip().upper()
+
+            # yfinance no ofrece un endpoint explícito de 'peers' comparable
+            # al de FMP; devolver una lista vacía mantiene compatibilidad
+            # con quienes esperan `payload[0].get('peersList')`.
+            metadata = ProviderMetadata(source="yfinance", queried_at=datetime.now(timezone.utc))
+            payload = [{"symbol": ticker, "peersList": []}]
+
+            items_with_prov = _attach_comparables_provenance(payload, metadata)
+
+            return RawProviderData(payload=items_with_prov, metadata=metadata)

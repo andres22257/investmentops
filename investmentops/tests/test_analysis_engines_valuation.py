@@ -56,6 +56,14 @@ def test_calculates_price_to_earnings_and_price_to_sales() -> None:
     assert metrics.warnings == ()
 
 
+def test_calculates_additional_support_metrics() -> None:
+    metrics = calculate_valuation_metrics(_market_data(), _statement())
+
+    assert metrics.price_to_debt == pytest.approx(7.5)
+    assert metrics.earnings_yield == pytest.approx(0.05)
+    assert metrics.sales_yield == pytest.approx(1 / 3)
+
+
 def test_zero_net_income_returns_none_pe_with_warning() -> None:
     metrics = calculate_valuation_metrics(
         _market_data(), _statement(net_income=0.0)

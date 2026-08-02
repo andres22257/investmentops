@@ -179,7 +179,9 @@ class FinancialHealthMetrics:
 
     net_margin: float | None
     debt_to_revenue: float | None
-    warnings: Sequence[str]
+    net_income_to_debt: float | None = None
+    revenue_to_debt: float | None = None
+    warnings: Sequence[str] = ()
 
 
 def calculate_financial_health_metrics(
@@ -211,6 +213,8 @@ def calculate_financial_health_metrics(
         return FinancialHealthMetrics(
             net_margin=None,
             debt_to_revenue=None,
+            net_income_to_debt=None,
+            revenue_to_debt=None,
             warnings=(
                 "No se pudieron calcular 'net_margin' ni 'debt_to_revenue': "
                 "los ingresos (revenue) son 0, lo que produciría una "
@@ -220,10 +224,14 @@ def calculate_financial_health_metrics(
 
     net_margin = statement.net_income / statement.revenue
     debt_to_revenue = statement.debt / statement.revenue
+    net_income_to_debt = None if statement.debt == 0 else statement.net_income / statement.debt
+    revenue_to_debt = None if statement.debt == 0 else statement.revenue / statement.debt
 
     return FinancialHealthMetrics(
         net_margin=net_margin,
         debt_to_revenue=debt_to_revenue,
+        net_income_to_debt=net_income_to_debt,
+        revenue_to_debt=revenue_to_debt,
         warnings=(),
     )
 
@@ -307,6 +315,8 @@ def invoke_financial_health_agent(
         "metrics": {
             "net_margin": metrics.net_margin,
             "debt_to_revenue": metrics.debt_to_revenue,
+            "net_income_to_debt": metrics.net_income_to_debt,
+            "revenue_to_debt": metrics.revenue_to_debt,
             "warnings": list(metrics.warnings),
         },
     }
@@ -356,6 +366,10 @@ def parse_financial_health_response(
         "net_margin": metrics.net_margin,
         "debt_to_revenue": metrics.debt_to_revenue,
     }
+    if metrics.net_income_to_debt is not None:
+        supporting_metrics["net_income_to_debt"] = metrics.net_income_to_debt
+    if metrics.revenue_to_debt is not None:
+        supporting_metrics["revenue_to_debt"] = metrics.revenue_to_debt
     limitations = [LIQUIDITY_LIMITATION, *metrics.warnings]
     provenance = AnalysisProvenance(
         ai_provider=response.provider,

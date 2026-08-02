@@ -594,6 +594,8 @@ def format_research_detail(ticker: str, detail: ResearchDetail | None) -> str:
         lines.append(f"  - multiples: {dict(md.multiples)}")
         lines.append(f"  - source: {md.source}")
         lines.append(f"  - as_of: {md.as_of.isoformat()}")
+        if md.dividend_date is not None:
+            lines.append(f"  - dividend_date: {md.dividend_date.isoformat()}")
         lines.append("")
 
     if detail.financial_statement_series is not None:

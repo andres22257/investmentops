@@ -98,15 +98,16 @@ from investmentops.data_providers.contracts import (
     ProviderMetadata,
     RawProviderData,
 )
+import yfinance as yf
 
 DEFAULT_BASE_URL = "https://financialmodelingprep.com/api/v3"
-DEFAULT_NEWS_PROVIDER = "finnhub"
+DEFAULT_NEWS_PROVIDER = "yfinance"
 
 DEFAULT_FINNHUB_BASE_URL = "https://finnhub.io/api/v1"
 
 
 def resolve_news_provider(config: dict[str, Any] | None = None) -> str:
-    """Resuelve el proveedor de noticias configurado, usando Finnhub por defecto."""
+    """Resuelve el proveedor de noticias configurado, usando yfinance por defecto."""
     news_cfg = (config or {}).get("data_providers", {}).get("news", {}) or {}
     provider = news_cfg.get("provider")
     if not provider or not str(provider).strip():
@@ -123,10 +124,12 @@ def build_news_provider(
     """Construye la instancia concreta del proveedor de noticias configurado."""
     if provider_name == "fmp":
         return FMPNewsProvider(config=config)
+    if provider_name == "yfinance":
+        return YahooFinanceNewsProvider(config=config)
     if provider_name == "finnhub":
         return FinnhubNewsProvider(config=config)
 
-    supported = ", ".join(sorted(("fmp", "finnhub")))
+    supported = ", ".join(sorted(("fmp", "finnhub", "yfinance")))
     raise DataProviderError(
         f"No hay una integración concreta implementada para el proveedor "
         f"de noticias '{provider_name}'. Proveedores soportados actualmente: "
@@ -323,6 +326,49 @@ class FinnhubNewsProvider:
         payload = _attach_news_provenance(normalized_items, metadata)
 
         return RawProviderData(ticker=ticker, payload=payload, metadata=metadata)
+
+
+class YahooFinanceNewsProvider:
+    """Proveedor mínimo de noticias usando yfinance.
+
+    Usa `yf.Ticker(ticker).news` para obtener una lista de noticias tal como
+    las expone Yahoo Finance / yfinance, y adjunta procedencia a cada
+    noticia (clave `source` y `queried_at`). Devuelve `RawProviderData`.
+    """
+
+    def __init__(
+        self,
+        *,
+        config: dict[str, Any] | None = None,
+    ) -> None:
+        self._config = config
+
+    def fetch(self, ticker: str) -> RawProviderData:
+        if not ticker or not ticker.strip():
+            raise DataProviderError("El ticker no puede estar vacío.")
+
+        normalized = ticker.strip().upper()
+        try:
+            t = yf.Ticker(normalized)
+            raw_items = getattr(t, "news", None)
+        except Exception as exc:
+            raise DataProviderError(
+                f"No se pudo consultar yfinance (news) para '{normalized}': {exc}"
+            ) from exc
+
+        if raw_items is None:
+            raw_items = []
+
+        metadata = ProviderMetadata(
+            source="yfinance",
+            queried_at=datetime.now(timezone.utc),
+            reliability="media",
+        )
+
+        # yfinance already returns a list of dict-like news items; attach provenance
+        items_with_prov = _attach_news_provenance(list(raw_items), metadata)
+
+        return RawProviderData(ticker=normalized, payload=items_with_prov, metadata=metadata)
 
 
 class FMPNewsProvider:

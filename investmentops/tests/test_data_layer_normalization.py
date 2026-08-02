@@ -188,6 +188,25 @@ def test_market_data_from_raw_leaves_multiples_empty() -> None:
     assert market_data.multiples == {}
 
 
+def test_market_data_from_raw_preserves_dividend_date_when_present() -> None:
+    raw = _raw_data(
+        {
+            "quote": [
+                {
+                    "price": 42.0,
+                    "marketCap": 1_000_000.0,
+                    "timestamp": 1735689600,
+                    "exDividendDate": "2025-07-15",
+                }
+            ]
+        }
+    )
+
+    market_data = market_data_from_raw(raw)
+
+    assert market_data.dividend_date == date(2025, 7, 15)
+
+
 def test_market_data_from_raw_raises_when_quote_missing() -> None:
     raw = _raw_data({"quote": []})
 

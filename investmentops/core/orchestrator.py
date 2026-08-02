@@ -1094,9 +1094,17 @@ def fetch_peer_tickers(
         Si `provider` no se indica, `config` tampoco, y no se puede
         cargar `config.local.toml`.
     """
-    comparables_provider = (
-        provider if provider is not None else FMPComparablesProvider(config=config)
-    )
+    if provider is not None:
+        comparables_provider = provider
+    else:
+        comparables_cfg = (config or {}).get("data_providers", {}).get("comparables", {}) or {}
+        provider_name = comparables_cfg.get("provider") or "fmp"
+        if str(provider_name).strip() == "yfinance":
+            from investmentops.data_providers.comparables import YahooFinanceComparablesProvider
+
+            comparables_provider = YahooFinanceComparablesProvider(config=config)
+        else:
+            comparables_provider = FMPComparablesProvider(config=config)
     raw = comparables_provider.fetch(ticker)
 
     payload = raw.payload or []
