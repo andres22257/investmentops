@@ -523,6 +523,38 @@ def _format_growth_percentage_html(value: Any) -> str:
     return f"{value * 100:+.1f}%"
 
 
+def _format_optional_ratio_html(value: Any) -> str:
+    """Formatea un ratio (ej. ``0.083``) como porcentaje sin signo forzado.
+
+    Equivalente HTML de
+    `investmentops.reports.markdown._format_optional_ratio` (misma
+    lógica, duplicada aquí por independencia entre generadores, ver
+    docstring del módulo). Devuelve ``"—"`` si `value` es ``None``
+    (estadística no calculable).
+    """
+    if value is None:
+        return "—"
+    return f"{value * 100:.1f}%"
+
+
+#: Equivalente HTML de
+#: `investmentops.reports.markdown._TREND_STATISTICS_LABELS`: etiquetas
+#: legibles de las estadísticas agregadas de la serie, en el orden en que
+#: se muestran en la tabla resumen.
+_TREND_STATISTICS_LABELS_HTML: tuple[tuple[str, str], ...] = (
+    ("cagr_revenue", "CAGR de ingresos"),
+    ("cagr_net_income", "CAGR de beneficios"),
+    ("revenue_growth_volatility", "Volatilidad de la variación de ingresos"),
+    ("net_income_growth_volatility", "Volatilidad de la variación de beneficios"),
+    ("revenue_growth_consistency", "Periodos con ingresos al alza"),
+    ("net_income_growth_consistency", "Periodos con beneficios al alza"),
+    ("net_margin_latest", "Margen neto (último periodo)"),
+    ("revenue_max_drawdown", "Peor caída acumulada de ingresos"),
+    ("net_income_max_drawdown", "Peor caída acumulada de beneficios"),
+    ("profitable_period_ratio", "Periodos con beneficio positivo"),
+)
+
+
 def _render_trend_analysis_body_html(analysis: AnalysisResult) -> list[str]:
     """Construye las líneas HTML de la sección "Evolución de ingresos y beneficios".
 
@@ -563,6 +595,22 @@ def _render_trend_analysis_body_html(analysis: AnalysisResult) -> list[str]:
                 f"<tr><td>{escape(str(period_end))}</td>"
                 f"<td>{escape(_format_growth_percentage_html(revenue_growth))}</td>"
                 f"<td>{escape(_format_growth_percentage_html(net_income_growth))}</td></tr>"
+            )
+        lines.append("</table>")
+
+    statistics_items = [
+        (label, analysis.supporting_metrics[key])
+        for key, label in _TREND_STATISTICS_LABELS_HTML
+        if analysis.supporting_metrics.get(key) is not None
+    ]
+    if statistics_items:
+        lines.append("<h3>Resumen estadístico de la serie</h3>")
+        lines.append("<table>")
+        lines.append("<tr><th>Estadística</th><th>Valor</th></tr>")
+        for label, value in statistics_items:
+            lines.append(
+                f"<tr><td>{escape(label)}</td>"
+                f"<td>{escape(_format_optional_ratio_html(value))}</td></tr>"
             )
         lines.append("</table>")
 
@@ -726,6 +774,38 @@ def _render_comparables_body_html(analysis: AnalysisResult) -> list[str]:
                     f"{escape(_format_comparable_position_html(entry.get('position')))}"
                     "</td></tr>"
                 )
+        lines.append("</table>")
+
+    peer_statistics: dict[str, dict[str, Any]] = analysis.supporting_metrics.get(
+        "peer_statistics", {}
+    )
+    statistics_rows = [
+        (name, stats)
+        for name, stats in peer_statistics.items()
+        if stats.get("median") is not None
+    ]
+    if statistics_rows:
+        lines.append("<h3>Posición frente a la distribución del grupo</h3>")
+        lines.append("<table>")
+        lines.append(
+            "<tr><th>Métrica</th><th>Empresa</th><th>Mediana pares</th>"
+            "<th>Mín.</th><th>Máx.</th><th>Percentil</th>"
+            "<th>vs. mediana</th></tr>"
+        )
+        for name, stats in statistics_rows:
+            lines.append(
+                f"<tr><td>{escape(str(name))}</td>"
+                "<td>"
+                f"{escape(_format_comparable_value_html(stats.get('company_value')))}"
+                "</td>"
+                f"<td>{escape(_format_comparable_value_html(stats.get('median')))}</td>"
+                f"<td>{escape(_format_comparable_value_html(stats.get('minimum')))}</td>"
+                f"<td>{escape(_format_comparable_value_html(stats.get('maximum')))}</td>"
+                f"<td>{escape(_format_optional_ratio_html(stats.get('percentile')))}</td>"
+                "<td>"
+                f"{escape(_format_growth_percentage_html(stats.get('vs_median')))}"
+                "</td></tr>"
+            )
         lines.append("</table>")
 
     if analysis.limitations:

@@ -11,6 +11,60 @@ import yfinance as yf
 from investmentops.data_providers.contracts import DataProviderError, ProviderMetadata, RawProviderData
 
 
+def _describe_yfinance_failure(ticker: str, exc: Exception) -> str:
+    """Traduce un fallo de yfinance a un mensaje accionable en español.
+
+    yfinance no expone excepciones propias para los fallos de red: deja
+    escapar las de `curl_cffi`/`requests`, cuyo texto es críptico para
+    quien usa la CLI (ej. ``curl: (60) SSL certificate ... self signed
+    certificate in certificate chain``). Ese caso concreto es habitual en
+    redes corporativas que interceptan TLS y **no** es un problema del
+    ticker ni de los datos, así que merece una explicación distinta a la
+    de un fallo genérico.
+
+    Se conserva siempre el texto original del error: el objetivo es
+    agregar contexto accionable, no ocultar el diagnóstico real.
+    """
+    detail = str(exc)
+    lowered = detail.lower()
+
+    if "certificate" in lowered or "ssl" in lowered:
+        return (
+            f"No se pudo consultar yfinance para '{ticker}': la conexión TLS "
+            f"con Yahoo Finance fue rechazada por verificación de "
+            f"certificado ({detail}). Suele ocurrir en redes corporativas "
+            "que interceptan TLS: exporta el certificado raíz de tu "
+            "organización y apunta las variables de entorno "
+            "CURL_CA_BUNDLE, REQUESTS_CA_BUNDLE y SSL_CERT_FILE a ese "
+            "archivo .pem (ver CONFIGURATION.md)."
+        )
+
+    return f"No se pudo consultar yfinance para '{ticker}': {detail}"
+
+
+def _resolve_quote_timestamp(info: dict[str, Any]) -> int:
+    """Devuelve el momento al que corresponde la cotización, en epoch UTC.
+
+    Yahoo entrega en `regularMarketTime` la marca de tiempo real del
+    último precio. Usar en su lugar la hora actual haría creer que el
+    precio es de este instante cuando puede ser el cierre de la sesión
+    anterior (o de hace días, en mercados poco líquidos), lo que distorsiona
+    cualquier métrica que dependa del precio. Se prefiere siempre el dato
+    del proveedor y solo se cae a la hora actual si Yahoo no lo entrega.
+    """
+    for key in ("regularMarketTime", "postMarketTime", "preMarketTime"):
+        raw = info.get(key)
+        if isinstance(raw, bool) or raw is None:
+            continue
+        if isinstance(raw, datetime):
+            moment = raw if raw.tzinfo else raw.replace(tzinfo=timezone.utc)
+            return int(moment.timestamp())
+        if isinstance(raw, (int, float)) and raw > 0:
+            return int(raw)
+
+    return int(datetime.now(timezone.utc).timestamp())
+
+
 def _normalize_key(key: str) -> str:
     return str(key).strip().lower().replace(" ", "").replace("_", "")
 
@@ -312,7 +366,7 @@ class YahooFinanceFundamentalsProvider:
             cashflow = getattr(asset, "cashflow", None)
             income_stmt = getattr(asset, "income_stmt", None)
         except Exception as exc:  # pragma: no cover - defensivo
-            raise DataProviderError(f"No se pudo consultar yfinance para '{ticker}': {exc}") from exc
+            raise DataProviderError(_describe_yfinance_failure(ticker, exc)) from exc
 
         quote_fallbacks = _extract_quote_fallbacks(asset, info)
         quote_currency = info.get("currency") or info.get("financialCurrency") or quote_fallbacks.get("currency")
@@ -327,7 +381,7 @@ class YahooFinanceFundamentalsProvider:
             "currency": quote_currency,
             "price": _safe_float(info.get("currentPrice")) if info.get("currentPrice") is not None else _safe_float(quote_fallbacks.get("currentPrice")),
             "marketCap": _safe_float(info.get("marketCap")) if info.get("marketCap") is not None else _safe_float(quote_fallbacks.get("marketCap")),
-            "timestamp": int(datetime.now(timezone.utc).timestamp()),
+            "timestamp": _resolve_quote_timestamp(info),
             "sector": info.get("sector"),
             "industry": info.get("industry"),
             "recommendationKey": info.get("recommendationKey"),
@@ -412,7 +466,7 @@ class YahooFinanceFundamentalsProvider:
             balance_sheet = getattr(asset, "balance_sheet", None)
             income_stmt = getattr(asset, "income_stmt", None)
         except Exception as exc:  # pragma: no cover - defensivo
-            raise DataProviderError(f"No se pudo consultar yfinance para '{ticker}': {exc}") from exc
+            raise DataProviderError(_describe_yfinance_failure(ticker, exc)) from exc
 
         income_rows = _normalize_statement_rows(
             income_stmt,

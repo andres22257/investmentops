@@ -47,6 +47,9 @@ def test_load_config_invalid_toml_raises_config_error(tmp_path: Path) -> None:
 
 
 def test_default_config_path_points_to_project_root() -> None:
-    project_root = Path(__file__).resolve().parent.parent
+    # Este archivo vive en `<raíz>/investmentops/tests/`, es decir tres
+    # niveles por debajo de la raíz del proyecto (donde vive
+    # `config.local.toml`), no dos.
+    project_root = Path(__file__).resolve().parent.parent.parent
 
     assert _default_config_path() == project_root / "config.local.toml"

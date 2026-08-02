@@ -261,6 +261,64 @@ NO_NET_INCOME_TREND_WARNING = (
 _GAP_TOLERANCE_LOWER = 0.5
 _GAP_TOLERANCE_UPPER = 1.5
 
+#: Advertencia usada por `calculate_series_statistics` cuando la serie no
+#: tiene ningún periodo del que derivar estadística alguna.
+EMPTY_SERIES_STATISTICS_WARNING = (
+    "La serie no tiene ningún periodo: no se pudo calcular ninguna "
+    "estadística agregada."
+)
+
+#: Advertencia usada cuando la CAGR de ingresos no es calculable (serie
+#: de un único periodo, o alguno de los extremos no positivo: una tasa
+#: compuesta sobre valores no positivos no es interpretable).
+REVENUE_CAGR_WARNING = (
+    "No se pudo calcular la tasa de crecimiento compuesta (CAGR) de "
+    "ingresos: la serie tiene menos de dos periodos o alguno de sus "
+    "extremos no es positivo."
+)
+
+#: Misma advertencia que `REVENUE_CAGR_WARNING`, para beneficios. Es un
+#: caso frecuente y esperable: basta un periodo con pérdidas en un
+#: extremo de la serie para que la CAGR deje de ser interpretable.
+NET_INCOME_CAGR_WARNING = (
+    "No se pudo calcular la tasa de crecimiento compuesta (CAGR) de "
+    "beneficios: la serie tiene menos de dos periodos o alguno de sus "
+    "extremos no es positivo (ej. un periodo con pérdidas)."
+)
+
+#: Advertencia usada cuando no hay al menos dos variaciones de ingresos
+#: calculables de las que derivar una desviación típica.
+REVENUE_VOLATILITY_WARNING = (
+    "No se pudo calcular la volatilidad de la variación de ingresos: se "
+    "necesitan al menos dos variaciones calculables en la serie."
+)
+
+#: Misma advertencia que `REVENUE_VOLATILITY_WARNING`, para beneficios.
+NET_INCOME_VOLATILITY_WARNING = (
+    "No se pudo calcular la volatilidad de la variación de beneficios: se "
+    "necesitan al menos dos variaciones calculables en la serie."
+)
+
+#: Advertencia usada cuando no hay al menos dos periodos con margen neto
+#: calculable (`revenue != 0`) de los que derivar su evolución.
+NET_MARGIN_TREND_WARNING = (
+    "No se pudo determinar la evolución del margen neto: se necesitan al "
+    "menos dos periodos con ingresos distintos de cero."
+)
+
+#: Advertencia usada cuando la serie de ingresos nunca alcanza un máximo
+#: positivo desde el que medir una caída acumulada.
+REVENUE_DRAWDOWN_WARNING = (
+    "No se pudo calcular la peor caída acumulada de ingresos: la serie no "
+    "alcanza ningún máximo positivo desde el que medirla."
+)
+
+#: Misma advertencia que `REVENUE_DRAWDOWN_WARNING`, para beneficios.
+NET_INCOME_DRAWDOWN_WARNING = (
+    "No se pudo calcular la peor caída acumulada de beneficios: la serie "
+    "no alcanza ningún máximo positivo desde el que medirla."
+)
+
 
 @dataclass(frozen=True)
 class RevenueGrowthPoint:
@@ -404,6 +462,108 @@ class SeriesTrend:
 
     trend: str | None
     warning: str | None
+
+
+@dataclass(frozen=True)
+class SeriesStatistics:
+    """Estadísticas agregadas de una serie de estados financieros.
+
+    Complementan la clasificación cualitativa de `SeriesTrend` (que solo
+    dice "creciente"/"decreciente"/"estable"/"mixta") con magnitudes que
+    sí discriminan entre negocios: a qué ritmo compuesto crece la serie,
+    con cuánta irregularidad, cuántos periodos son rentables, cómo se
+    mueve el margen neto y cuál fue la peor caída acumulada.
+
+    Todas se calculan de forma puramente determinística (sin IA) a partir
+    de `FinancialStatementSeries`, sin requerir ningún campo adicional en
+    el modelo de dominio. Cualquier estadística no calculable con los
+    datos disponibles es ``None`` con una advertencia explícita en
+    `warnings`, nunca un valor inventado.
+
+    Attributes
+    ----------
+    revenue_cagr, net_income_cagr:
+        Tasa de crecimiento anual compuesta entre el periodo más antiguo
+        y el más reciente de la serie (expresada por periodo de la
+        serie: anual si la serie es anual, trimestral si es trimestral).
+        Es más representativa que la variación del último salto, que
+        puede estar distorsionada por un periodo atípico. ``None`` si la
+        serie tiene menos de dos periodos o si alguno de los extremos no
+        es positivo (una CAGR sobre valores negativos no es
+        interpretable).
+    revenue_growth_volatility, net_income_growth_volatility:
+        Desviación típica (poblacional) de las variaciones periodo a
+        periodo. Distingue un negocio que crece 15% de forma constante
+        de otro que promedia 15% dando saltos de ±60%: a igual
+        crecimiento medio, mayor volatilidad implica menor previsibilidad
+        y mayor riesgo. ``None`` con menos de dos variaciones
+        calculables.
+    revenue_growth_consistency, net_income_growth_consistency:
+        Proporción (0..1) de variaciones calculables que fueron
+        positivas. 1.0 significa que la serie creció en todos los saltos.
+        ``None`` si no hay ninguna variación calculable.
+    net_margin_by_period:
+        Margen neto (`net_income / revenue`) de cada periodo, indexado
+        por fecha de corte en ISO 8601, en el mismo orden de la serie
+        (del más reciente al más antiguo). ``None`` en los periodos con
+        ``revenue == 0``.
+    net_margin_latest:
+        Margen neto del periodo más reciente, o ``None`` si no fue
+        calculable.
+    net_margin_change:
+        Diferencia en puntos de margen entre el periodo más reciente y el
+        más antiguo con margen calculable (positiva = expansión de
+        margen, negativa = compresión). La compresión sostenida de
+        márgenes es una de las señales tempranas más relevantes de
+        deterioro competitivo. ``None`` si hay menos de dos periodos con
+        margen calculable.
+    net_margin_trend:
+        ``"expansion"``, ``"compresion"`` o ``"estable"`` según el signo
+        de la pendiente de una regresión lineal simple del margen neto
+        contra el orden cronológico del periodo. Usa todos los periodos
+        con margen calculable, no solo los extremos, por lo que es más
+        robusto que `net_margin_change` ante un periodo atípico.
+        ``None`` si hay menos de dos periodos con margen calculable.
+    net_margin_slope:
+        Pendiente de esa regresión (variación de margen por periodo).
+        ``None`` en el mismo caso que `net_margin_trend`.
+    revenue_max_drawdown, net_income_max_drawdown:
+        Peor caída acumulada desde un máximo previo de la serie, en
+        proporción (0..1) sobre ese máximo, recorriendo la serie en
+        orden cronológico. Mide la profundidad del peor tramo adverso
+        vivido por el negocio, información que la tendencia agregada
+        oculta por completo. ``None`` si no hay ningún máximo positivo
+        previo del que medir la caída.
+    profitable_period_ratio:
+        Proporción (0..1) de periodos de la serie con ``net_income > 0``.
+        Un negocio que gana dinero en 5 de 5 periodos no es comparable a
+        uno que lo hace en 2 de 5, aunque ambos tengan la misma
+        tendencia. ``None`` si la serie está vacía.
+    period_count:
+        Número de periodos de la serie sobre los que se calcularon estas
+        estadísticas. Permite a quien las consuma juzgar cuánta
+        confianza merecen (dos periodos no son una serie).
+    warnings:
+        Advertencias explícitas por cada estadística que no se pudo
+        calcular. Vacío si todas se calcularon sin problema.
+    """
+
+    revenue_cagr: float | None
+    net_income_cagr: float | None
+    revenue_growth_volatility: float | None
+    net_income_growth_volatility: float | None
+    revenue_growth_consistency: float | None
+    net_income_growth_consistency: float | None
+    net_margin_by_period: Mapping[str, float | None]
+    net_margin_latest: float | None
+    net_margin_change: float | None
+    net_margin_trend: str | None
+    net_margin_slope: float | None
+    revenue_max_drawdown: float | None
+    net_income_max_drawdown: float | None
+    profitable_period_ratio: float | None
+    period_count: int
+    warnings: Sequence[str]
 
 
 @dataclass(frozen=True)
@@ -720,6 +880,290 @@ def _calculate_cagr(latest_value: float, oldest_value: float, periods: int) -> f
     return (latest_value / oldest_value) ** (1 / (periods - 1)) - 1
 
 
+def _volatility(values: Sequence[float]) -> float | None:
+    """Desviación típica poblacional de una lista de variaciones.
+
+    Poblacional (`statistics.pstdev`) y no muestral: la serie disponible
+    *es* el conjunto completo de periodos observados, no una muestra
+    tomada de un universo mayor. Devuelve ``None`` con menos de dos
+    valores, en vez de 0.0, para no confundir "sin volatilidad" con "no
+    calculable".
+    """
+    if len(values) < 2:
+        return None
+    return statistics.pstdev(values)
+
+
+def _positive_ratio(values: Sequence[float]) -> float | None:
+    """Proporción (0..1) de valores estrictamente positivos."""
+    if not values:
+        return None
+    return sum(1 for value in values if value > 0) / len(values)
+
+
+def _max_drawdown(chronological_values: Sequence[float]) -> float | None:
+    """Peor caída acumulada desde un máximo previo, en proporción (0..1).
+
+    Recorre los valores en orden cronológico (del más antiguo al más
+    reciente) manteniendo el máximo visto hasta el momento, y devuelve la
+    mayor caída relativa respecto de ese máximo. Solo considera máximos
+    positivos: una caída "desde" un valor negativo (ej. pérdidas que se
+    agravan) no es una proporción interpretable, por lo que esos tramos
+    se ignoran en vez de producir un porcentaje engañoso.
+
+    Devuelve ``None`` con menos de dos valores (un único periodo no tiene
+    un máximo *previo* del que caer, y reportar 0% daría a entender que
+    el negocio nunca sufrió un retroceso) o si nunca hubo un máximo
+    positivo del que medir.
+    """
+    if len(chronological_values) < 2:
+        return None
+
+    peak: float | None = None
+    max_drawdown: float | None = None
+
+    for value in chronological_values:
+        if peak is None or value > peak:
+            if value > 0:
+                peak = value
+            continue
+        if peak is None or peak <= 0:
+            continue
+        drawdown = (peak - value) / peak
+        if max_drawdown is None or drawdown > max_drawdown:
+            max_drawdown = drawdown
+
+    if peak is None:
+        return None
+    return max_drawdown if max_drawdown is not None else 0.0
+
+
+def _linear_slope(values: Sequence[float]) -> float | None:
+    """Pendiente de una regresión lineal simple de `values` contra su índice.
+
+    `values` debe venir en orden cronológico (del periodo más antiguo al
+    más reciente), de forma que una pendiente positiva signifique
+    "mejora con el tiempo". Devuelve ``None`` con menos de dos valores, o
+    si todos los índices coinciden (varianza nula, imposible ajustar una
+    recta).
+    """
+    if len(values) < 2:
+        return None
+    indices = list(range(len(values)))
+    mean_x = sum(indices) / len(indices)
+    mean_y = sum(values) / len(values)
+    denominator = sum((x - mean_x) ** 2 for x in indices)
+    if denominator == 0:
+        return None
+    numerator = sum(
+        (x - mean_x) * (y - mean_y) for x, y in zip(indices, values)
+    )
+    return numerator / denominator
+
+
+def calculate_series_statistics(
+    series: FinancialStatementSeries,
+) -> SeriesStatistics:
+    """Calcula las estadísticas agregadas de una serie de estados financieros.
+
+    Cálculo puramente determinístico (sin IA) a partir de los mismos
+    `revenue`/`net_income`/`period_end` que ya consumen
+    `calculate_revenue_growth` y `calculate_net_income_growth`: no
+    requiere ningún campo adicional en el modelo de dominio ni ninguna
+    consulta extra a un proveedor de datos.
+
+    Ver `SeriesStatistics` para la definición y la utilidad de cada
+    estadística.
+
+    Parameters
+    ----------
+    series:
+        La `FinancialStatementSeries` a analizar, ordenada del periodo
+        más reciente al más antiguo (mismo orden que ya asumen el resto
+        de funciones de este módulo).
+
+    Returns
+    -------
+    SeriesStatistics
+        Las estadísticas calculadas. Cualquiera que no sea calculable con
+        los datos disponibles es ``None`` con una advertencia explícita
+        en `warnings`; nunca se lanza una excepción ni se inventa un
+        valor sustituto.
+    """
+    statements = series.statements
+    warnings: list[str] = []
+
+    if not statements:
+        return SeriesStatistics(
+            revenue_cagr=None,
+            net_income_cagr=None,
+            revenue_growth_volatility=None,
+            net_income_growth_volatility=None,
+            revenue_growth_consistency=None,
+            net_income_growth_consistency=None,
+            net_margin_by_period={},
+            net_margin_latest=None,
+            net_margin_change=None,
+            net_margin_trend=None,
+            net_margin_slope=None,
+            revenue_max_drawdown=None,
+            net_income_max_drawdown=None,
+            profitable_period_ratio=None,
+            period_count=0,
+            warnings=(EMPTY_SERIES_STATISTICS_WARNING,),
+        )
+
+    revenue_cagr = _calculate_cagr(
+        statements[0].revenue, statements[-1].revenue, len(statements)
+    )
+    net_income_cagr = _calculate_cagr(
+        statements[0].net_income, statements[-1].net_income, len(statements)
+    )
+    if revenue_cagr is None:
+        warnings.append(REVENUE_CAGR_WARNING)
+    if net_income_cagr is None:
+        warnings.append(NET_INCOME_CAGR_WARNING)
+
+    revenue_growths = [
+        point.revenue_growth
+        for point in calculate_revenue_growth(series).points
+        if point.revenue_growth is not None
+    ]
+    net_income_growths = [
+        point.net_income_growth
+        for point in calculate_net_income_growth(series).points
+        if point.net_income_growth is not None
+    ]
+
+    revenue_growth_volatility = _volatility(revenue_growths)
+    net_income_growth_volatility = _volatility(net_income_growths)
+    if revenue_growth_volatility is None:
+        warnings.append(REVENUE_VOLATILITY_WARNING)
+    if net_income_growth_volatility is None:
+        warnings.append(NET_INCOME_VOLATILITY_WARNING)
+
+    net_margin_by_period: dict[str, float | None] = {}
+    for statement in statements:
+        key = statement.period_end.isoformat()
+        if statement.revenue == 0:
+            net_margin_by_period[key] = None
+        else:
+            net_margin_by_period[key] = statement.net_income / statement.revenue
+
+    calculable_margins = [
+        margin for margin in net_margin_by_period.values() if margin is not None
+    ]
+    net_margin_latest = net_margin_by_period[statements[0].period_end.isoformat()]
+
+    if len(calculable_margins) < 2:
+        net_margin_change = None
+        net_margin_slope = None
+        net_margin_trend = None
+        warnings.append(NET_MARGIN_TREND_WARNING)
+    else:
+        # `calculable_margins` sigue el orden de la serie (reciente ->
+        # antiguo); el cambio se mide del más antiguo al más reciente.
+        net_margin_change = calculable_margins[0] - calculable_margins[-1]
+        chronological_margins = list(reversed(calculable_margins))
+        net_margin_slope = _linear_slope(chronological_margins)
+        if net_margin_slope is None:
+            net_margin_trend = None
+        elif net_margin_slope > 0:
+            net_margin_trend = "expansion"
+        elif net_margin_slope < 0:
+            net_margin_trend = "compresion"
+        else:
+            net_margin_trend = "estable"
+
+    chronological = list(reversed(statements))
+    revenue_max_drawdown = _max_drawdown([s.revenue for s in chronological])
+    net_income_max_drawdown = _max_drawdown([s.net_income for s in chronological])
+    if revenue_max_drawdown is None:
+        warnings.append(REVENUE_DRAWDOWN_WARNING)
+    if net_income_max_drawdown is None:
+        warnings.append(NET_INCOME_DRAWDOWN_WARNING)
+
+    profitable_period_ratio = _positive_ratio(
+        [statement.net_income for statement in statements]
+    )
+
+    return SeriesStatistics(
+        revenue_cagr=revenue_cagr,
+        net_income_cagr=net_income_cagr,
+        revenue_growth_volatility=revenue_growth_volatility,
+        net_income_growth_volatility=net_income_growth_volatility,
+        revenue_growth_consistency=_positive_ratio(revenue_growths),
+        net_income_growth_consistency=_positive_ratio(net_income_growths),
+        net_margin_by_period=net_margin_by_period,
+        net_margin_latest=net_margin_latest,
+        net_margin_change=net_margin_change,
+        net_margin_trend=net_margin_trend,
+        net_margin_slope=net_margin_slope,
+        revenue_max_drawdown=revenue_max_drawdown,
+        net_income_max_drawdown=net_income_max_drawdown,
+        profitable_period_ratio=profitable_period_ratio,
+        period_count=len(statements),
+        warnings=tuple(warnings),
+    )
+
+
+def _describe_series_statistics(stats: SeriesStatistics) -> list[str]:
+    """Genera hallazgos en lenguaje natural a partir de un `SeriesStatistics`.
+
+    Plantillas deterministas, no generadas por un modelo de lenguaje
+    (mismo criterio que `_describe_trend`). Solo se emite un hallazgo por
+    cada estadística efectivamente calculable: una estadística ``None``
+    ya queda declarada en `limitations` vía `SeriesStatistics.warnings`,
+    y repetirla como hallazgo vacío no aporta nada.
+    """
+    findings: list[str] = []
+
+    if stats.revenue_cagr is not None:
+        findings.append(
+            "Los ingresos crecen a una tasa compuesta de "
+            f"{stats.revenue_cagr:.1%} por periodo en el tramo analizado."
+        )
+    if stats.net_income_cagr is not None:
+        findings.append(
+            "Los beneficios crecen a una tasa compuesta de "
+            f"{stats.net_income_cagr:.1%} por periodo en el tramo analizado."
+        )
+    if (
+        stats.revenue_growth_volatility is not None
+        and stats.revenue_growth_consistency is not None
+    ):
+        findings.append(
+            "La variación de ingresos tiene una volatilidad de "
+            f"{stats.revenue_growth_volatility:.1%} y fue positiva en el "
+            f"{stats.revenue_growth_consistency:.0%} de los periodos "
+            "comparables."
+        )
+    if stats.net_margin_trend is not None and stats.net_margin_change is not None:
+        direction = {
+            "expansion": "en expansión",
+            "compresion": "en compresión",
+            "estable": "estable",
+        }[stats.net_margin_trend]
+        findings.append(
+            f"El margen neto está {direction}: varió "
+            f"{stats.net_margin_change * 100:+.1f} puntos porcentuales entre "
+            "el periodo más antiguo y el más reciente de la serie."
+        )
+    if stats.revenue_max_drawdown is not None:
+        findings.append(
+            "La peor caída acumulada de ingresos desde un máximo previo de "
+            f"la serie fue del {stats.revenue_max_drawdown:.1%}."
+        )
+    if stats.profitable_period_ratio is not None and stats.period_count >= 2:
+        findings.append(
+            "La empresa reportó beneficio neto positivo en el "
+            f"{stats.profitable_period_ratio:.0%} de los {stats.period_count} "
+            "periodos de la serie."
+        )
+
+    return findings
+
+
 def _detect_series_gaps(series: FinancialStatementSeries) -> list[str]:
     statements = series.statements
 
@@ -788,10 +1232,12 @@ def assemble_trend_analysis(series: FinancialStatementSeries) -> TrendAnalysisRe
     revenue_trend = detect_revenue_trend(revenue_result)
     net_income_trend = detect_net_income_trend(net_income_result)
     gap_warnings = _detect_series_gaps(series)
+    series_statistics = calculate_series_statistics(series)
 
     findings = [
         _describe_trend("ingresos", revenue_trend),
         _describe_trend("beneficios", net_income_trend),
+        *_describe_series_statistics(series_statistics),
     ]
 
     supporting_metrics: dict[str, Any] = {
@@ -805,17 +1251,22 @@ def assemble_trend_analysis(series: FinancialStatementSeries) -> TrendAnalysisRe
             point.period_end.isoformat(): point.net_income_growth
             for point in net_income_result.points
         },
+        "revenue_growth_volatility": series_statistics.revenue_growth_volatility,
+        "net_income_growth_volatility": series_statistics.net_income_growth_volatility,
+        "revenue_growth_consistency": series_statistics.revenue_growth_consistency,
+        "net_income_growth_consistency": series_statistics.net_income_growth_consistency,
+        "net_margin_by_period": dict(series_statistics.net_margin_by_period),
+        "net_margin_latest": series_statistics.net_margin_latest,
+        "net_margin_change": series_statistics.net_margin_change,
+        "net_margin_trend": series_statistics.net_margin_trend,
+        "net_margin_slope": series_statistics.net_margin_slope,
+        "revenue_max_drawdown": series_statistics.revenue_max_drawdown,
+        "net_income_max_drawdown": series_statistics.net_income_max_drawdown,
+        "profitable_period_ratio": series_statistics.profitable_period_ratio,
+        "period_count": series_statistics.period_count,
     }
-    cagr_revenue = _calculate_cagr(
-        series.statements[0].revenue,
-        series.statements[-1].revenue,
-        len(series.statements),
-    )
-    cagr_net_income = _calculate_cagr(
-        series.statements[0].net_income,
-        series.statements[-1].net_income,
-        len(series.statements),
-    )
+    cagr_revenue = series_statistics.revenue_cagr
+    cagr_net_income = series_statistics.net_income_cagr
     if cagr_revenue is not None:
         supporting_metrics["cagr_revenue"] = cagr_revenue
     if cagr_net_income is not None:
@@ -835,6 +1286,7 @@ def assemble_trend_analysis(series: FinancialStatementSeries) -> TrendAnalysisRe
     if net_income_trend.warning is not None:
         limitations.append(net_income_trend.warning)
     limitations.extend(gap_warnings)
+    limitations.extend(series_statistics.warnings)
 
     return TrendAnalysisResult(
         analysis_id=AGENT_ID,

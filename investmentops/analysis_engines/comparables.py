@@ -122,7 +122,8 @@ Fuera de alcance de este módulo:
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import statistics as statistics_module
+from dataclasses import dataclass, field
 from typing import Any, Mapping, Sequence
 
 from investmentops.analysis_engines.financial_health import (
@@ -182,6 +183,17 @@ NO_PEERS_LIMITATION = (
     "posicionamiento relativo."
 )
 
+#: Métricas en las que un valor **menor** es la posición más favorable
+#: para el inversor (múltiplos de valoración: pagar menos por la misma
+#: cifra; endeudamiento: deber menos por los mismos ingresos). El resto
+#: de `METRIC_NAMES` se interpreta al revés (mayor es mejor). Se usa
+#: únicamente para redactar el hallazgo de prima/descuento en los
+#: términos correctos, nunca para emitir un juicio de compra/venta (ver
+#: GOALS.md: la herramienta informa y contextualiza, no decide).
+_LOWER_IS_CHEAPER: frozenset[str] = frozenset(
+    {"debt_to_revenue", "price_to_earnings", "price_to_sales"}
+)
+
 
 @dataclass(frozen=True)
 class EntityMetrics:
@@ -220,6 +232,73 @@ class EntityMetrics:
     price_to_earnings: float | None
     price_to_sales: float | None
     warnings: Sequence[str]
+
+
+@dataclass(frozen=True)
+class PeerStatistics:
+    """Estadísticas de una métrica sobre el conjunto de empresas pares.
+
+    Complementan las comparaciones uno-a-uno de `MetricComparison` (que
+    solo dicen "por encima"/"por debajo" de cada par por separado) con la
+    posición de la empresa dentro de la **distribución** del grupo. Es la
+    diferencia entre saber "el P/E es 25" y saber "el P/E es 25 frente a
+    una mediana sectorial de 40, un 37,5% por debajo, en el percentil 20
+    del grupo": lo primero es un dato suelto, lo segundo es contexto
+    accionable.
+
+    Todas se calculan de forma determinística a partir de las
+    `EntityMetrics` ya calculadas para los pares, ignorando los pares
+    cuyo valor de esa métrica no fue calculable (``None``) en vez de
+    tratarlos como cero.
+
+    Attributes
+    ----------
+    metric:
+        Nombre de la métrica a la que corresponden estas estadísticas
+        (uno de `METRIC_NAMES`).
+    company_value:
+        Valor de la métrica para la empresa investigada, o ``None`` si no
+        fue calculable.
+    peer_count:
+        Número de pares con un valor calculable de esta métrica (los
+        efectivamente usados para calcular el resto de campos).
+    median:
+        Mediana de los pares. Se prefiere a la media como referencia
+        central porque no la distorsiona un único par con un múltiplo
+        extremo, algo habitual cuando un par tiene beneficios cercanos a
+        cero. ``None`` si no hay ningún par con valor calculable.
+    mean:
+        Media aritmética de los pares, o ``None`` en el mismo caso.
+    minimum, maximum:
+        Valores extremos del grupo de pares, o ``None`` en el mismo caso.
+    percentile:
+        Posición (0..1) de la empresa investigada dentro del grupo de
+        pares: proporción de pares con un valor estrictamente menor que
+        el de la empresa. 0.0 significa que la empresa tiene el valor más
+        bajo del grupo; 1.0, el más alto. ``None`` si falta el valor de
+        la empresa o no hay pares con valor calculable.
+    vs_median:
+        Diferencia relativa de la empresa frente a la mediana del grupo
+        (``(company - median) / abs(median)``): positivo = prima sobre el
+        grupo, negativo = descuento. ``None`` si falta el valor de la
+        empresa, no hay mediana, o la mediana es 0 (lo que produciría una
+        división por cero).
+    warning:
+        Advertencia explícita si las estadísticas no se pudieron calcular
+        (sin pares con valor calculable, o sin valor de la empresa), o
+        ``None`` si se calcularon sin problema.
+    """
+
+    metric: str
+    company_value: float | None
+    peer_count: int
+    median: float | None
+    mean: float | None
+    minimum: float | None
+    maximum: float | None
+    percentile: float | None
+    vs_median: float | None
+    warning: str | None
 
 
 @dataclass(frozen=True)
@@ -263,11 +342,17 @@ class RelativePositioning:
         Mapeo de nombre de métrica (ver `METRIC_NAMES`) a la lista de
         `MetricComparison` de esa métrica contra cada par, en el mismo
         orden que `peers`.
+    statistics:
+        Mapeo de nombre de métrica a las `PeerStatistics` de esa métrica
+        sobre el conjunto de pares (mediana, extremos, percentil de la
+        empresa, prima/descuento). Vacío si el `RelativePositioning` se
+        construyó sin estadísticas.
     """
 
     company: EntityMetrics
     peers: Sequence[EntityMetrics]
     comparisons: Mapping[str, Sequence[MetricComparison]]
+    statistics: Mapping[str, PeerStatistics] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -386,6 +471,141 @@ def compare_metric(
     return "igual"
 
 
+def calculate_peer_statistics(
+    company: EntityMetrics, peers: Sequence[EntityMetrics], metric: str
+) -> PeerStatistics:
+    """Calcula las estadísticas de una métrica sobre el conjunto de pares.
+
+    Cálculo puramente determinístico (sin IA). Ignora los pares cuyo
+    valor de `metric` no fue calculable (``None``) en vez de tratarlos
+    como cero: un par sin P/E calculable (porque tiene pérdidas) no debe
+    arrastrar la mediana del grupo hacia abajo.
+
+    Parameters
+    ----------
+    company:
+        Las `EntityMetrics` de la empresa investigada.
+    peers:
+        Las `EntityMetrics` de cada empresa par.
+    metric:
+        Nombre de la métrica a resumir (uno de `METRIC_NAMES`).
+
+    Returns
+    -------
+    PeerStatistics
+        Las estadísticas del grupo y la posición de la empresa dentro de
+        él. Si no hay ningún par con valor calculable, o si la empresa no
+        tiene valor para esa métrica, los campos afectados son ``None``
+        con una advertencia explícita en `warning`; nunca se lanza una
+        excepción ni se inventa un valor.
+    """
+    company_value = getattr(company, metric)
+    peer_values = [
+        value
+        for value in (getattr(peer, metric) for peer in peers)
+        if value is not None
+    ]
+
+    if not peer_values:
+        return PeerStatistics(
+            metric=metric,
+            company_value=company_value,
+            peer_count=0,
+            median=None,
+            mean=None,
+            minimum=None,
+            maximum=None,
+            percentile=None,
+            vs_median=None,
+            warning=(
+                f"No se pudieron calcular estadísticas de grupo para "
+                f"'{metric}': ningún par tiene un valor calculable de esta "
+                "métrica."
+            ),
+        )
+
+    median = statistics_module.median(peer_values)
+
+    if company_value is None:
+        return PeerStatistics(
+            metric=metric,
+            company_value=None,
+            peer_count=len(peer_values),
+            median=median,
+            mean=statistics_module.fmean(peer_values),
+            minimum=min(peer_values),
+            maximum=max(peer_values),
+            percentile=None,
+            vs_median=None,
+            warning=(
+                f"No se pudo situar a la empresa dentro del grupo para "
+                f"'{metric}': la métrica no es calculable para la empresa "
+                "investigada."
+            ),
+        )
+
+    percentile = sum(1 for value in peer_values if value < company_value) / len(
+        peer_values
+    )
+    vs_median = None if median == 0 else (company_value - median) / abs(median)
+
+    return PeerStatistics(
+        metric=metric,
+        company_value=company_value,
+        peer_count=len(peer_values),
+        median=median,
+        mean=statistics_module.fmean(peer_values),
+        minimum=min(peer_values),
+        maximum=max(peer_values),
+        percentile=percentile,
+        vs_median=vs_median,
+        warning=(
+            None
+            if vs_median is not None
+            else (
+                f"No se pudo calcular la prima/descuento frente al grupo "
+                f"para '{metric}': la mediana de los pares es 0, lo que "
+                "produciría una división por cero."
+            )
+        ),
+    )
+
+
+def _describe_peer_statistics(stats: PeerStatistics) -> str | None:
+    """Genera un hallazgo en lenguaje natural para unas `PeerStatistics`.
+
+    Plantilla determinista, no generada por un modelo de lenguaje (mismo
+    criterio que `_describe_metric_positioning`). Devuelve ``None`` si no
+    hay nada que describir (estadísticas no calculables): esa ausencia ya
+    queda declarada en `limitations` vía `PeerStatistics.warning`.
+    """
+    if stats.median is None or stats.company_value is None or stats.vs_median is None:
+        return None
+
+    label = _METRIC_LABELS[stats.metric]
+    if stats.vs_median > 0:
+        direction = f"un {abs(stats.vs_median):.0%} por encima"
+    elif stats.vs_median < 0:
+        direction = f"un {abs(stats.vs_median):.0%} por debajo"
+    else:
+        direction = "en línea con"
+
+    text = (
+        f"En {label}, la empresa está {direction} de la mediana del grupo "
+        f"({stats.median:.2f} sobre {stats.peer_count} par(es) con dato "
+        f"calculable; rango {stats.minimum:.2f} a {stats.maximum:.2f})."
+    )
+    if stats.percentile is not None:
+        text += f" Se sitúa en el percentil {stats.percentile:.0%} del grupo."
+    if stats.vs_median != 0 and stats.metric in _LOWER_IS_CHEAPER:
+        reading = "descuento" if stats.vs_median < 0 else "prima"
+        text += (
+            " En esta métrica un valor menor es el más favorable para el "
+            f"inversor, por lo que la lectura es de {reading} frente al grupo."
+        )
+    return text
+
+
 def calculate_relative_positioning(
     company_ticker: str,
     company_financial_statement: FinancialStatement,
@@ -449,6 +669,10 @@ def calculate_relative_positioning(
         company=company_metrics,
         peers=peer_metrics,
         comparisons=comparisons,
+        statistics={
+            name: calculate_peer_statistics(company_metrics, peer_metrics, name)
+            for name in METRIC_NAMES
+        },
     )
 
 
@@ -540,6 +764,15 @@ def assemble_comparables_analysis(
         _describe_metric_positioning(name, positioning.comparisons[name])
         for name in METRIC_NAMES
     ]
+    findings.extend(
+        finding
+        for finding in (
+            _describe_peer_statistics(positioning.statistics[name])
+            for name in METRIC_NAMES
+            if name in positioning.statistics
+        )
+        if finding is not None
+    )
 
     supporting_metrics: dict[str, Any] = {
         "company": {
@@ -558,6 +791,23 @@ def assemble_comparables_analysis(
             ]
             for name in METRIC_NAMES
         },
+        "peer_statistics": {
+            name: {
+                "peer_count": stats.peer_count,
+                "median": stats.median,
+                "mean": stats.mean,
+                "minimum": stats.minimum,
+                "maximum": stats.maximum,
+                "company_value": stats.company_value,
+                "percentile": stats.percentile,
+                "vs_median": stats.vs_median,
+            }
+            for name, stats in (
+                (name, positioning.statistics[name])
+                for name in METRIC_NAMES
+                if name in positioning.statistics
+            )
+        },
     }
 
     limitations: list[str] = [GROWTH_LIMITATION]
@@ -565,6 +815,15 @@ def assemble_comparables_analysis(
     for peer in positioning.peers:
         for warning in peer.warnings:
             limitations.append(f"{peer.ticker}: {warning}")
+    limitations.extend(
+        stats.warning
+        for stats in (
+            positioning.statistics[name]
+            for name in METRIC_NAMES
+            if name in positioning.statistics
+        )
+        if stats.warning is not None
+    )
 
     return ComparablesAnalysisResult(
         analysis_id=AGENT_ID,

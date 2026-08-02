@@ -50,6 +50,7 @@ from typing import Any, Mapping
 import requests
 
 from investmentops.ai_providers.contracts import AIProviderError, AIProviderResponse
+from investmentops.ai_providers.selection import resolve_provider_model
 from investmentops.config import load_config
 
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
@@ -107,10 +108,9 @@ class OpenAIAIProvider:
             cfg = config if config is not None else load_config()
             ai_providers_cfg = cfg.get("ai_providers", {})
             openai_cfg = ai_providers_cfg.get("openai", {})
-            default_cfg = ai_providers_cfg.get("default", {})
             api_key = api_key or openai_cfg.get("api_key")
             base_url = base_url or openai_cfg.get("base_url")
-            model = model or default_cfg.get("model")
+            model = model or resolve_provider_model("openai", cfg)
 
         if not api_key:
             raise AIProviderError(

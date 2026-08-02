@@ -72,10 +72,38 @@ from typing import Any, Mapping
 import requests
 
 from investmentops.ai_providers.contracts import AIProviderError, AIProviderResponse
+from investmentops.ai_providers.selection import resolve_provider_model
 from investmentops.config import load_config
 
 DEFAULT_BASE_URL = "http://localhost:11434"
 DEFAULT_MODEL = "llama3"
+
+
+def _extract_error_detail(response: Any) -> str | None:
+    """Devuelve el mensaje de error que Ollama incluye en el cuerpo, si existe.
+
+    Ollama responde a los errores con un JSON del estilo
+    ``{"error": "model 'llama3' not found, try pulling it first"}``. Ese
+    texto es la única fuente confiable del motivo real del fallo, así que
+    se propaga tal cual al `AIProviderError`. Si el cuerpo no es JSON, no
+    es un diccionario o no trae `error`, se devuelve `None` en vez de
+    inventar un motivo (mismo criterio de "nunca inventar valores" del
+    resto del proyecto, ver ARCHITECTURE.md).
+    """
+    try:
+        payload = response.json()
+    except ValueError:
+        return None
+
+    if not isinstance(payload, Mapping):
+        return None
+
+    detail = payload.get("error")
+    if not isinstance(detail, str):
+        return None
+
+    detail = detail.strip()
+    return detail or None
 
 
 class OllamaAIProvider:
@@ -137,10 +165,9 @@ class OllamaAIProvider:
             cfg = config if config is not None else load_config()
             ai_providers_cfg = cfg.get("ai_providers", {})
             ollama_cfg = ai_providers_cfg.get("ollama", {})
-            default_cfg = ai_providers_cfg.get("default", {})
             api_key = api_key or ollama_cfg.get("api_key")
             base_url = base_url or ollama_cfg.get("base_url")
-            model = model or default_cfg.get("model")
+            model = model or resolve_provider_model("ollama", cfg)
 
         # A diferencia de Anthropic/OpenAI/Gemini, no se levanta
         # AIProviderError si falta api_key: Ollama corre localmente y
@@ -208,7 +235,10 @@ class OllamaAIProvider:
         except requests.RequestException as exc:
             raise AIProviderError(
                 f"No se pudo contactar al proveedor de IA Ollama en "
-                f"'{self._base_url}': {exc}"
+                f"'{self._base_url}': {exc}. Confirma que el servicio local "
+                "está corriendo (ej. 'ollama serve') y que "
+                "[ai_providers.ollama].base_url en config.local.toml apunta "
+                "a la dirección correcta (ver CONFIGURATION.md)."
             ) from exc
 
         if response.status_code in (401, 403):
@@ -221,10 +251,18 @@ class OllamaAIProvider:
                 "Ollama respondió con un límite de tasa excedido (429)."
             )
         if response.status_code >= 400:
+            # Ollama devuelve el motivo real en el campo `error` del cuerpo
+            # (ej. "model 'llama3' not found, try pulling it first").
+            # Propagarlo convierte un error opaco en uno accionable, sin
+            # inventar información: si el cuerpo no es JSON o no trae
+            # `error`, se omite el detalle.
+            detail = _extract_error_detail(response)
+            detail_suffix = f" Detalle del servicio: {detail}." if detail else ""
             raise AIProviderError(
-                f"Ollama respondió con un error ({response.status_code}). "
-                "Confirma que el modelo solicitado está descargado "
-                "localmente (ej. 'ollama pull <modelo>')."
+                f"Ollama respondió con un error ({response.status_code})."
+                f"{detail_suffix} Confirma que el modelo solicitado "
+                f"('{self._model}') está descargado localmente "
+                f"(ej. 'ollama pull {self._model}')."
             )
 
         try:

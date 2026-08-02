@@ -152,6 +152,49 @@ def resolve_agent_provider(
             f"[ai_providers.default].provider (ver CONFIGURATION.md)."
         )
 
-    model = default_cfg.get("model")
+    model = resolve_provider_model(provider, config)
 
     return AgentProviderSelection(agent_id=agent_id, provider=provider, model=model)
+
+
+def resolve_provider_model(
+    provider: str,
+    config: Mapping[str, Any],
+) -> str | None:
+    """Resuelve qué modelo le corresponde a `provider` según la configuración.
+
+    Un identificador de modelo solo tiene sentido dentro de su propio
+    proveedor: ``"llama3"`` no existe en Gemini y ``"gemini-flash-latest"``
+    no existe en Ollama. Por eso, en cuanto se mezclan proveedores vía
+    `[agents]` (ej. algunos agentes en Ollama local y otros en Gemini),
+    un único `[ai_providers.default].model` compartido es inservible: el
+    proveedor no-predeterminado recibiría el modelo del otro y fallaría
+    con "modelo no encontrado".
+
+    Orden de precedencia:
+
+    1. `[ai_providers.<provider>].model` — el modelo propio del proveedor.
+    2. `[ai_providers.default].model` — solo si
+       `[ai_providers.default].provider` no está definido o coincide con
+       `provider`. Es decir, el modelo del bloque `default` pertenece al
+       proveedor predeterminado y no se le impone a los demás.
+    3. `None` — para que cada implementación concreta aplique su propio
+       `DEFAULT_MODEL`.
+
+    La condición del punto 2 preserva el comportamiento previo (cuando
+    solo existía `[ai_providers.default].model`) para cualquier
+    configuración de un único proveedor.
+    """
+    ai_providers_cfg = config.get("ai_providers", {}) or {}
+
+    provider_cfg = ai_providers_cfg.get(provider, {}) or {}
+    provider_model = provider_cfg.get("model")
+    if provider_model:
+        return provider_model
+
+    default_cfg = ai_providers_cfg.get(DEFAULT_PROVIDER_KEY, {}) or {}
+    default_provider = default_cfg.get("provider")
+    if not default_provider or default_provider == provider:
+        return default_cfg.get("model")
+
+    return None

@@ -36,8 +36,12 @@ def test_build_ai_provider_propagates_construction_errors_for_openai() -> None:
 
 
 def test_build_ai_provider_error_message_lists_openai_as_supported() -> None:
+    # "cohere" no está registrado en `_PROVIDER_FACTORIES`; el mensaje de
+    # error debe enumerar los que sí lo están, incluido "openai". No se
+    # usa aquí "gemini"/"ollama" como ejemplo de proveedor no soportado:
+    # ambos ya tienen integración concreta.
     with pytest.raises(AIProviderError, match="openai"):
-        build_ai_provider("ollama", config={})
+        build_ai_provider("cohere", config={})
 
 
 def test_anthropic_registration_still_intact_alongside_openai() -> None:

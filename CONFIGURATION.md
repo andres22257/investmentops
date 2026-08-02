@@ -98,6 +98,121 @@ exige `ARCHITECTURE.md`:
 
 La estructura completa y comentada vive en `config.example.toml`.
 
+## Stack recomendado: Ollama + Gemini + yfinance
+
+Combinación que no requiere ninguna suscripción de pago:
+
+- **yfinance** como fuente de datos fundamentales, de mercado, de
+  noticias y de comparables. No necesita API key.
+- **Ollama** como proveedor de IA local (privado, sin costo por token,
+  funciona sin conexión una vez descargado el modelo).
+- **Gemini** como proveedor de IA en la nube, para los agentes donde se
+  prefiera un modelo más capaz que el local.
+
+```toml
+[data_providers.fundamentals]
+provider = "yfinance"
+
+[data_providers.news]
+provider = "yfinance"
+
+[data_providers.comparables]
+provider = "yfinance"
+
+[ai_providers.ollama]
+base_url = "http://localhost:11434"
+model = "llama3"
+
+[ai_providers.gemini]
+api_key = "tu-api-key-aqui"
+model = "gemini-flash-latest"
+
+[ai_providers.default]
+provider = "gemini"
+
+[agents]
+# Se puede mezclar: los agentes más exigentes van a Gemini y el resto se
+# resuelve en local, sin costo ni límite de cuota.
+financial_health = "ollama"
+growth = "ollama"
+valuation = "gemini"
+```
+
+### El modelo se configura por proveedor
+
+Un identificador de modelo solo es válido dentro de su proveedor:
+`"llama3"` no existe en Gemini y `"gemini-flash-latest"` no existe en
+Ollama. Por eso cada `[ai_providers.<nombre>]` admite su propio campo
+`model`, y la resolución sigue este orden:
+
+1. `[ai_providers.<proveedor>].model`.
+2. `[ai_providers.default].model`, **solo** si
+   `[ai_providers.default].provider` coincide con ese proveedor (o no
+   está definido). El modelo del bloque `default` pertenece al proveedor
+   predeterminado y no se le impone a los demás.
+3. El valor por defecto de la propia integración.
+
+Con un único proveedor configurado basta con `[ai_providers.default]`,
+como antes. En cuanto se mezclan proveedores en `[agents]`, cada uno
+necesita el `model` de su propia sección.
+
+Conviene usar el identificador de la API (`gemini-flash-latest`) y no el
+nombre para mostrar (`Gemini 2 Flash`): con un nombre para mostrar el
+proveedor tiene que consultar el catálogo de modelos para traducirlo,
+lo que añade una consulta HTTP. El sufijo `-latest` evita tener que
+actualizar la configuración cuando Google publica una versión nueva.
+
+### Requisitos y fallos frecuentes
+
+**Ollama** debe estar corriendo *y* tener el modelo descargado. Son dos
+cosas distintas: el servicio puede responder y aun así rechazar la
+solicitud con un 404 porque el modelo no está en disco.
+
+```powershell
+ollama serve                      # inicia el servicio
+ollama list                       # modelos ya descargados
+ollama pull llama3                # descarga el modelo configurado
+```
+
+Si el modelo falta, `OllamaAIProvider` propaga el motivo real que
+devuelve el servicio (`model '<modelo>' not found, try pulling it
+first`) junto con el comando exacto a ejecutar.
+
+**Gemini** requiere API key. Si el modelo configurado no existe para esa
+key, el proveedor busca automáticamente un modelo alternativo compatible
+(solo ante un 404, y sin reintentar un modelo ya fallido). Un 429 es
+límite de cuota, no un problema del modelo: se reporta tal cual, sin
+cambiar de modelo, porque hacerlo no resolvería nada.
+
+**yfinance** consulta Yahoo Finance por HTTPS. En redes corporativas que
+interceptan TLS, la conexión falla con un error de certificado
+autofirmado. No es un problema del proyecto: hay que exportar el
+certificado raíz de la organización a un archivo `.pem` y apuntar estas
+variables de entorno a él.
+
+```powershell
+$env:CURL_CA_BUNDLE     = "C:\ruta\ca-corporativo.pem"
+$env:REQUESTS_CA_BUNDLE = "C:\ruta\ca-corporativo.pem"
+$env:SSL_CERT_FILE      = "C:\ruta\ca-corporativo.pem"
+```
+
+Las tres son necesarias: `yfinance` usa `curl_cffi` para algunas
+llamadas y `requests` para otras.
+
+### Limitaciones conocidas de yfinance
+
+- **Comparables**: Yahoo no publica una lista curada de pares como la de
+  FMP. El proveedor los deriva de la industria del emisor
+  (`Ticker.info["industryKey"]` → `Industry.top_companies`), cayendo al
+  sector solo si la industria no está disponible. Son empresas del mismo
+  negocio, pero no una selección de comparables verificada, por lo que la
+  procedencia se marca con confiabilidad `"media"`. Si no hay
+  clasificación, la lista queda vacía y el análisis lo declara como
+  limitación explícita en vez de inventar pares.
+- **Cobertura**: los estados financieros suelen llegar hasta 4 periodos
+  anuales, menos que los 5 que ofrecen otros proveedores. Los
+  estadísticos de serie lo reflejan en `period_count`.
+
 ## Seguridad
 
 - `config.local.toml` nunca debe compartirse ni subirse a un repositorio

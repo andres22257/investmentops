@@ -158,8 +158,8 @@ def test_invoke_raises_when_resolved_provider_is_not_supported() -> None:
     statement = _statement()
     metrics = calculate_valuation_metrics(market_data, statement)
     config = _config(
-        agents={"valuation": "gemini"},
-        ai_providers={"default": {"provider": "gemini"}},
+        agents={"valuation": "cohere"},
+        ai_providers={"default": {"provider": "cohere"}},
     )
 
     with pytest.raises(AIProviderError, match="No hay una integración concreta"):

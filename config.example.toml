@@ -34,7 +34,7 @@ path = "watchlist.json"
 # usa FMP por defecto; "finnhub" usaría el proveedor alternativo (sus
 # credenciales viven en [data_providers.fundamentals_finnhub], abajo,
 # no aquí).
-provider = ""          # ej. "fmp" | "finnhub" | "yfinance" | "yfinance"
+provider = ""          # ej. "fmp" | "finnhub" | "yfinance"
 api_key = ""
 # base_url = ""         # opcional, solo si el proveedor lo requiere
 
@@ -71,25 +71,37 @@ api_key = ""
 # --- Proveedores de IA (investmentops.ai_providers) ------------------------
 # Una sección por proveedor soportado por la interfaz común. No es
 # necesario completar todos: solo los que efectivamente se vayan a usar.
+#
+# Cada sección admite un campo `model` propio. Es lo que permite mezclar
+# proveedores en [agents]: un identificador de modelo solo es válido
+# dentro de su proveedor ("llama3" no existe en Gemini y
+# "gemini-flash-latest" no existe en Ollama).
 
 [ai_providers.anthropic]
 api_key = ""
+# model = ""            # ej. "claude-sonnet-5"
 # base_url = ""         # opcional
 
 [ai_providers.gemini]
 api_key = ""
+# model = ""            # ej. "gemini-flash-latest"
 
 [ai_providers.openai]
 api_key = ""
+# model = ""            # ej. "gpt-4o-mini"
 
 [ai_providers.ollama]
 # Ollama corre localmente; normalmente no requiere api_key.
 base_url = "http://localhost:11434"
+# model = ""            # ej. "llama3" (debe estar descargado)
 
 [ai_providers.default]
-# Proveedor y modelo usados por cualquier agente que no tenga una
-# asignación específica en [agents].
+# Proveedor usado por cualquier agente que no tenga una asignación
+# específica en [agents].
 provider = ""          # anthropic | gemini | openai | ollama
+# Modelo del proveedor indicado arriba. Solo se aplica a ese proveedor:
+# los demás usan el `model` de su propia sección (o su valor por
+# defecto). Con un único proveedor configurado, basta con este campo.
 model = ""
 
 # --- Selección de proveedor de IA por agente (investmentops.analysis_engines) ---

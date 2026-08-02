@@ -135,8 +135,8 @@ def test_invoke_raises_when_resolved_provider_is_not_supported() -> None:
     statement = _statement()
     metrics = calculate_financial_health_metrics(statement)
     config = _config(
-        agents={"financial_health": "gemini"},
-        ai_providers={"default": {"provider": "gemini"}},
+        agents={"financial_health": "cohere"},
+        ai_providers={"default": {"provider": "cohere"}},
     )
 
     with pytest.raises(AIProviderError, match="No hay una integración concreta"):

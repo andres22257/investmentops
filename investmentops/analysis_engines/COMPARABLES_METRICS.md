@@ -146,3 +146,57 @@ corresponden.
   sección; se definirán si el diseño concreto lo requiere, mismo
   criterio ya aplicado por los motores de tendencia y noticias
   relevantes (Fases 3 y 4), que no invocan IA.
+
+## Estadísticas de grupo (ampliación)
+
+Las comparaciones uno-a-uno anteriores (`MetricComparison`) responden
+"la empresa está por encima/por debajo de tal par". Eso es un conteo, no
+un contexto: no dice **cuánto** ni **dónde** se sitúa la empresa dentro
+del sector. `calculate_peer_statistics`
+(`investmentops/analysis_engines/comparables.py`) añade, para cada una
+de las cuatro métricas de `METRIC_NAMES`, la posición de la empresa
+dentro de la **distribución** del grupo de pares.
+
+| Estadística | Definición | Por qué importa al invertir |
+|---|---|---|
+| `median` | Mediana de los pares con valor calculable | Referencia central del sector. Se prefiere a la media porque no la distorsiona un único par con un múltiplo extremo, algo habitual cuando un par tiene beneficios cercanos a cero. |
+| `mean` | Media aritmética de los mismos pares | Se expone junto a la mediana precisamente para que la divergencia entre ambas revele la presencia de valores extremos en el grupo. |
+| `minimum` / `maximum` | Extremos del grupo | Delimitan el rango real del sector: un P/E de 25 significa algo distinto si el grupo va de 20 a 30 que si va de 5 a 200. |
+| `percentile` | Proporción (0..1) de pares con valor estrictamente menor que el de la empresa | Sitúa a la empresa dentro del grupo con un único número. 0.0 = el valor más bajo del grupo; 1.0 = el más alto. |
+| `vs_median` | `(valor_empresa - mediana) / abs(mediana)` | Prima (positivo) o descuento (negativo) frente al sector. Es lo que convierte un dato suelto ("el P/E es 25") en contexto accionable ("un 37% por debajo de la mediana del sector"). |
+| `peer_count` | Número de pares con valor calculable de esa métrica | Permite juzgar cuánta confianza merecen las estadísticas anteriores: una mediana sobre dos pares no es una referencia sectorial. |
+
+### Lectura del signo según la métrica
+
+`vs_median` se reporta siempre como diferencia relativa con signo, sin
+interpretarlo. La lectura de si esa diferencia es favorable depende de
+la métrica, y se refleja únicamente en el texto del hallazgo (constante
+`_LOWER_IS_CHEAPER`):
+
+- `price_to_earnings`, `price_to_sales`, `debt_to_revenue`: un valor
+  **menor** es el más favorable para el inversor (pagar menos por la
+  misma cifra; deber menos por los mismos ingresos). Un `vs_median`
+  negativo se lee como **descuento**.
+- `net_margin`: un valor **mayor** es el más favorable. Un `vs_median`
+  positivo se lee como **prima**.
+
+Esto nunca constituye una recomendación de compra/venta (ver
+`GOALS.md`: la herramienta informa y contextualiza, no decide); solo
+redacta la comparación en los términos correctos.
+
+### Criterio de casos no calculables
+
+Mismo criterio ya aplicado en el resto del módulo: ninguna estadística
+no calculable produce un valor inventado ni una excepción.
+
+- Los pares **sin valor calculable** de una métrica se **ignoran**, no
+  se tratan como cero. Un par sin P/E calculable (porque tiene pérdidas)
+  no debe arrastrar la mediana del grupo hacia abajo.
+- Si ningún par tiene valor calculable, todas las estadísticas de esa
+  métrica son `None` con una advertencia explícita.
+- Si la empresa investigada no tiene valor calculable, el grupo sí se
+  resume (mediana, extremos), pero `percentile` y `vs_median` son
+  `None`: no se puede situar a la empresa en una distribución sin
+  conocer su valor.
+- Si la mediana del grupo es exactamente 0, `vs_median` es `None`
+  (division por cero), con su propia advertencia.

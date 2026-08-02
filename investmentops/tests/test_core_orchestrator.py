@@ -372,6 +372,8 @@ def test_run_analysis_engines_results_carry_expected_findings(mock_post: Mock) -
     assert financial_health_result.supporting_metrics == {
         "net_margin": pytest.approx(0.15),
         "debt_to_revenue": pytest.approx(0.4),
+        "revenue_to_debt": pytest.approx(2.5),
+        "net_income_to_debt": pytest.approx(0.375),
     }
     assert valuation_result.supporting_metrics["price_to_earnings"] is not None
     assert valuation_result.supporting_metrics["price_to_sales"] is not None

@@ -620,6 +620,37 @@ def _format_growth_percentage(value: Any) -> str:
     return f"{value * 100:+.1f}%"
 
 
+def _format_optional_ratio(value: Any) -> str:
+    """Formatea un ratio (ej. ``0.083``) como porcentaje sin signo forzado.
+
+    Devuelve ``"—"`` si `value` es ``None`` (estadística no calculable),
+    mismo símbolo ya usado por `_format_growth_percentage` y
+    `_format_comparable_value`.
+    """
+    if value is None:
+        return "—"
+    return f"{value * 100:.1f}%"
+
+
+#: Etiquetas legibles de las estadísticas agregadas de la serie que se
+#: vuelcan como tabla resumen en la sección "Evolución de ingresos y
+#: beneficios", en el orden en que se muestran. Solo incluye las
+#: expresables como porcentaje; el resto (`net_margin_trend`,
+#: `period_count`) ya aparecen en el texto de `findings`.
+_TREND_STATISTICS_LABELS: tuple[tuple[str, str], ...] = (
+    ("cagr_revenue", "CAGR de ingresos"),
+    ("cagr_net_income", "CAGR de beneficios"),
+    ("revenue_growth_volatility", "Volatilidad de la variación de ingresos"),
+    ("net_income_growth_volatility", "Volatilidad de la variación de beneficios"),
+    ("revenue_growth_consistency", "Periodos con ingresos al alza"),
+    ("net_income_growth_consistency", "Periodos con beneficios al alza"),
+    ("net_margin_latest", "Margen neto (último periodo)"),
+    ("revenue_max_drawdown", "Peor caída acumulada de ingresos"),
+    ("net_income_max_drawdown", "Peor caída acumulada de beneficios"),
+    ("profitable_period_ratio", "Periodos con beneficio positivo"),
+)
+
+
 def _render_trend_analysis_body(analysis: AnalysisResult) -> list[str]:
     """Construye las líneas de la sección "Evolución de ingresos y beneficios".
 
@@ -657,6 +688,20 @@ def _render_trend_analysis_body(analysis: AnalysisResult) -> list[str]:
                 f"| {period_end} | {_format_growth_percentage(revenue_growth)} "
                 f"| {_format_growth_percentage(net_income_growth)} |"
             )
+        lines.append("")
+
+    statistics_items = [
+        (label, analysis.supporting_metrics[key])
+        for key, label in _TREND_STATISTICS_LABELS
+        if analysis.supporting_metrics.get(key) is not None
+    ]
+    if statistics_items:
+        lines.append("**Resumen estadístico de la serie:**")
+        lines.append("")
+        lines.append("| Estadística | Valor |")
+        lines.append("|---|---|")
+        for label, value in statistics_items:
+            lines.append(f"| {label} | {_format_optional_ratio(value)} |")
         lines.append("")
 
     if analysis.limitations:
@@ -801,6 +846,33 @@ def _render_comparables_body(analysis: AnalysisResult) -> list[str]:
                     f"{_format_comparable_value(entry.get('peer_value'))} | "
                     f"{_format_comparable_position(entry.get('position'))} |"
                 )
+        lines.append("")
+
+    peer_statistics: dict[str, dict[str, Any]] = analysis.supporting_metrics.get(
+        "peer_statistics", {}
+    )
+    statistics_rows = [
+        (name, stats)
+        for name, stats in peer_statistics.items()
+        if stats.get("median") is not None
+    ]
+    if statistics_rows:
+        lines.append("**Posición frente a la distribución del grupo:**")
+        lines.append("")
+        lines.append(
+            "| Métrica | Empresa | Mediana pares | Mín. | Máx. | Percentil | "
+            "vs. mediana |"
+        )
+        lines.append("|---|---|---|---|---|---|---|")
+        for name, stats in statistics_rows:
+            lines.append(
+                f"| {name} | {_format_comparable_value(stats.get('company_value'))} "
+                f"| {_format_comparable_value(stats.get('median'))} "
+                f"| {_format_comparable_value(stats.get('minimum'))} "
+                f"| {_format_comparable_value(stats.get('maximum'))} "
+                f"| {_format_optional_ratio(stats.get('percentile'))} "
+                f"| {_format_growth_percentage(stats.get('vs_median'))} |"
+            )
         lines.append("")
 
     if analysis.limitations:

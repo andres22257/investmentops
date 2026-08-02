@@ -289,31 +289,132 @@ class FMPComparablesProvider:
         return RawProviderData(ticker=ticker, payload=payload, metadata=metadata)
 
 
-    class YahooFinanceComparablesProvider:
-        """Proveedor mínimo de comparables usando yfinance.
+#: Cantidad de empresas pares que se devuelven por defecto. FMP entrega
+#: del orden de 10 comparables por ticker; se usa el mismo orden de
+#: magnitud para que los estadísticos del motor de comparables
+#: (`investmentops.analysis_engines.comparables`) sean equivalentes entre
+#: proveedores.
+DEFAULT_YFINANCE_PEER_LIMIT = 10
 
-        Esta implementación devuelve un payload con la misma forma que FMP
-        (`[{{"symbol": "TICKER", "peersList": [...]}}]`) pero usando
-        información disponible desde yfinance. En esta primera iteración
-        simplemente devuelve una lista vacía de pares si yfinance no
-        proporciona una fuente directa de comparables.
-        """
 
-        def __init__(self, *, config: dict[str, Any] | None = None) -> None:
-            self._config = config
+class YahooFinanceComparablesProvider:
+    """Proveedor de comparables usando yfinance.
 
-        def fetch(self, ticker: str) -> RawProviderData:
-            if not ticker or not ticker.strip():
-                raise DataProviderError("El ticker no puede estar vacío.")
+    Devuelve un payload con la misma forma que FMP
+    (``[{"symbol": "TICKER", "peersList": [...]}]``) para que
+    `investmentops.core.orchestrator.fetch_peer_tickers` funcione sin
+    cambios con cualquiera de los dos proveedores.
 
-            ticker = ticker.strip().upper()
+    Yahoo Finance no expone un endpoint de "peers" equivalente al
+    `/v4/stock_peers` de FMP. Sí expone, en cambio, la clasificación
+    sectorial del emisor (`industryKey`/`sectorKey` en `Ticker.info`) y el
+    listado de empresas más representativas de esa clasificación
+    (`yfinance.Industry(...).top_companies`). Ese listado es la
+    aproximación más cercana disponible: son empresas del mismo negocio,
+    que es exactamente el criterio con el que el motor de comparables
+    interpreta los pares.
 
-            # yfinance no ofrece un endpoint explícito de 'peers' comparable
-            # al de FMP; devolver una lista vacía mantiene compatibilidad
-            # con quienes esperan `payload[0].get('peersList')`.
-            metadata = ProviderMetadata(source="yfinance", queried_at=datetime.now(timezone.utc))
-            payload = [{"symbol": ticker, "peersList": []}]
+    Se prefiere la **industria** sobre el **sector** porque el sector es
+    demasiado amplio para comparar múltiplos (ej. "Technology" agrupa
+    fabricantes de chips con empresas de software, cuyos márgenes y
+    valoraciones no son comparables). Solo si la industria no está
+    disponible se cae al sector, y si ninguna lo está se devuelve una
+    lista vacía de pares: **nunca** se inventan comparables, mismo
+    criterio que el resto del proyecto (ver ARCHITECTURE.md).
+    """
 
-            items_with_prov = _attach_comparables_provenance(payload, metadata)
+    def __init__(
+        self,
+        *,
+        config: dict[str, Any] | None = None,
+        peer_limit: int = DEFAULT_YFINANCE_PEER_LIMIT,
+    ) -> None:
+        self._config = config
+        self._peer_limit = max(0, int(peer_limit))
 
-            return RawProviderData(payload=items_with_prov, metadata=metadata)
+    def fetch(self, ticker: str) -> RawProviderData:
+        if not ticker or not ticker.strip():
+            raise DataProviderError("El ticker no puede estar vacío.")
+
+        ticker = ticker.strip().upper()
+        peers = _fetch_yfinance_peers(ticker, limit=self._peer_limit)
+
+        metadata = ProviderMetadata(
+            source="yfinance",
+            queried_at=datetime.now(timezone.utc),
+            # Menor que la de FMP: los pares no vienen de una lista curada
+            # de comparables, sino de la clasificación por industria del
+            # propio emisor.
+            reliability="media",
+        )
+        payload = [{"symbol": ticker, "peersList": peers}]
+
+        items_with_prov = _attach_comparables_provenance(payload, metadata)
+
+        return RawProviderData(
+            ticker=ticker, payload=items_with_prov, metadata=metadata
+        )
+
+
+def _fetch_yfinance_peers(ticker: str, *, limit: int) -> list[str]:
+    """Devuelve hasta `limit` pares de la misma industria que `ticker`.
+
+    Ante cualquier fallo o dato ausente devuelve una lista vacía en vez de
+    propagar la excepción: la falta de comparables es una limitación
+    conocida y ya manejada del análisis (el motor de comparables emite
+    `NO_PEERS_LIMITATION`), no un error que deba abortar toda la
+    investigación del ticker.
+    """
+    if limit <= 0:
+        return []
+
+    import yfinance as yf
+
+    try:
+        info = yf.Ticker(ticker).info or {}
+    except Exception:
+        return []
+
+    for key_field, resolver in (
+        ("industryKey", getattr(yf, "Industry", None)),
+        ("sectorKey", getattr(yf, "Sector", None)),
+    ):
+        classification_key = info.get(key_field)
+        if not classification_key or resolver is None:
+            continue
+
+        try:
+            top_companies = resolver(str(classification_key)).top_companies
+        except Exception:
+            continue
+
+        symbols = _extract_peer_symbols(top_companies)
+        peers = [symbol for symbol in symbols if symbol != ticker]
+        if peers:
+            return peers[:limit]
+
+    return []
+
+
+def _extract_peer_symbols(top_companies: Any) -> list[str]:
+    """Extrae los símbolos del `DataFrame` que devuelve yfinance.
+
+    `Industry.top_companies` es un `DataFrame` indexado por símbolo, pero
+    puede ser `None` si Yahoo no tiene datos para esa clasificación. Se
+    evita depender de pandas en la firma para no acoplar este módulo a una
+    forma concreta del resultado.
+    """
+    if top_companies is None:
+        return []
+
+    index = getattr(top_companies, "index", None)
+    if index is None:
+        return []
+
+    symbols = []
+    for raw_symbol in index:
+        symbol = str(raw_symbol).strip().upper()
+        if symbol:
+            symbols.append(symbol)
+
+    return symbols

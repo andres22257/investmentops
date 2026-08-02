@@ -48,12 +48,14 @@ from __future__ import annotations
 
 import json
 import re
+from functools import lru_cache
 from datetime import datetime, timezone
 from typing import Any, Mapping
 
 import requests
 
 from investmentops.ai_providers.contracts import AIProviderError, AIProviderResponse
+from investmentops.ai_providers.selection import resolve_provider_model
 from investmentops.config import load_config
 
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
@@ -82,6 +84,26 @@ def _normalize_text_tokens(value: str) -> tuple[str, ...]:
 
 
 def _fetch_available_gemini_models(api_key: str, base_url: str) -> list[dict[str, str]]:
+    """Devuelve el catálogo de modelos de Gemini, cacheado por credencial.
+
+    El catálogo se consulta al resolver un nombre de modelo "para mostrar"
+    (ej. ``"Gemini 2 Flash"``) y al buscar un modelo alternativo tras un
+    404. Sin caché, cada agente de análisis construye su propio proveedor
+    y repite la misma consulta, lo que suma una ida y vuelta HTTP por
+    agente en cada ejecución. El catálogo cambia con muy poca frecuencia
+    comparado con la duración de un proceso de la CLI, así que se cachea
+    en memoria durante la vida del proceso.
+
+    El resultado se copia antes de devolverlo para que nadie pueda mutar
+    la entrada cacheada.
+    """
+    return [dict(model) for model in _fetch_available_gemini_models_cached(api_key, base_url)]
+
+
+@lru_cache(maxsize=8)
+def _fetch_available_gemini_models_cached(
+    api_key: str, base_url: str
+) -> tuple[dict[str, str], ...]:
     url = f"{base_url.rstrip('/')}/models"
     try:
         response = requests.get(url, params={"key": api_key}, timeout=30)
@@ -99,7 +121,7 @@ def _fetch_available_gemini_models(api_key: str, base_url: str) -> list[dict[str
             "La lista de modelos de Gemini no se pudo interpretar como JSON."
         ) from exc
 
-    return payload.get("models", [])
+    return tuple(payload.get("models", []))
 
 
 def _strip_gemini_model_prefix(model_name: str) -> str:
@@ -112,6 +134,8 @@ def _select_fallback_gemini_model(
     current_model: str,
     api_key: str,
     base_url: str,
+    *,
+    excluded_models: frozenset[str] = frozenset(),
 ) -> str | None:
     available_models = _fetch_available_gemini_models(api_key, base_url)
     available_names = {
@@ -120,20 +144,32 @@ def _select_fallback_gemini_model(
     }
 
     for preferred_model in PREFERRED_GEMINI_MODELS:
-        if preferred_model in available_names and preferred_model != current_model:
+        if (
+            preferred_model in available_names
+            and preferred_model != current_model
+            and preferred_model not in excluded_models
+        ):
             return preferred_model
 
     for model in available_models:
         model_name = _strip_gemini_model_prefix(model.get("name", ""))
         methods = model.get("supportedGenerationMethods") or []
-        if model_name != current_model and "generateContent" in methods:
+        if (
+            model_name != current_model
+            and model_name not in excluded_models
+            and "generateContent" in methods
+        ):
             if "preview" not in model_name and "image" not in model_name:
                 return model_name
 
     for model in available_models:
         model_name = _strip_gemini_model_prefix(model.get("name", ""))
         methods = model.get("supportedGenerationMethods") or []
-        if model_name != current_model and "generateContent" in methods:
+        if (
+            model_name != current_model
+            and model_name not in excluded_models
+            and "generateContent" in methods
+        ):
             return model_name
 
     return None
@@ -263,10 +299,9 @@ class GeminiAIProvider:
             cfg = config if config is not None else load_config()
             ai_providers_cfg = cfg.get("ai_providers", {})
             gemini_cfg = ai_providers_cfg.get("gemini", {})
-            default_cfg = ai_providers_cfg.get("default", {})
             api_key = api_key or gemini_cfg.get("api_key")
             base_url = base_url or gemini_cfg.get("base_url")
-            model = model or default_cfg.get("model")
+            model = model or resolve_provider_model("gemini", cfg)
 
         if not api_key:
             raise AIProviderError(
@@ -282,6 +317,10 @@ class GeminiAIProvider:
         self._base_url = (base_url or DEFAULT_BASE_URL).rstrip("/")
         self._model = model or DEFAULT_MODEL
         self._timeout = timeout
+        #: Modelos ya intentados por `complete` en este proveedor. Evita
+        #: que el fallback por 404 entre en un ciclo infinito volviendo a
+        #: un modelo que ya falló.
+        self._attempted_models: frozenset[str] = frozenset()
 
     def complete(
         self,
@@ -342,13 +381,27 @@ class GeminiAIProvider:
             ) from exc
 
         if response.status_code >= 400:
-            if response.status_code in (404, 429, 503):
+            # Un 404 significa que *este modelo concreto* no existe o no
+            # soporta `generateContent` en esta API key: cambiar de modelo
+            # sí puede resolverlo. Un 429 (límite de tasa) y un 503
+            # (servicio saturado) son condiciones de *cuota/carga de la
+            # cuenta*, no del modelo: reintentar con otro modelo no las
+            # arregla, consume una llamada HTTP extra a `/models` y
+            # enmascara el error real ante quien invoca. Por eso solo el
+            # 404 dispara el fallback (ver también el test
+            # `test_complete_raises_on_rate_limit`).
+            if response.status_code == 404:
                 fallback_model = _select_fallback_gemini_model(
                     self._model,
                     self._api_key,
                     self._base_url,
+                    excluded_models=self._attempted_models,
                 )
                 if fallback_model:
+                    self._attempted_models = self._attempted_models | {
+                        self._model,
+                        fallback_model,
+                    }
                     self._model = fallback_model
                     return self.complete(prompt, data)
 
@@ -359,7 +412,22 @@ class GeminiAIProvider:
                 )
             if response.status_code == 429:
                 raise AIProviderError(
-                    "Gemini respondió con un límite de tasa excedido (429)."
+                    "Gemini respondió con un límite de tasa excedido (429). "
+                    "Espera unos segundos y reintenta, o configura otro "
+                    "proveedor para este agente en config.local.toml, "
+                    "sección [agents] (ver CONFIGURATION.md)."
+                )
+            if response.status_code == 503:
+                raise AIProviderError(
+                    "Gemini respondió que el servicio no está disponible "
+                    "temporalmente (503). Reintenta más tarde."
+                )
+            if response.status_code == 404:
+                raise AIProviderError(
+                    f"Gemini no reconoce el modelo '{self._model}' (404) y no "
+                    "hay ningún modelo alternativo disponible con esta API "
+                    "key. Revisa [ai_providers.default].model en "
+                    "config.local.toml (ver CONFIGURATION.md)."
                 )
 
             raise AIProviderError(

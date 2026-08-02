@@ -78,9 +78,12 @@ def test_result_is_immutable() -> None:
 def test_findings_include_one_entry_for_revenue_and_one_for_net_income() -> None:
     result = assemble_trend_analysis(_annual_growing_series())
 
-    assert len(result.findings) == 2
-    assert any("ingresos" in finding for finding in result.findings)
-    assert any("beneficios" in finding for finding in result.findings)
+    # Los dos primeros hallazgos son siempre la tendencia agregada de
+    # ingresos y de beneficios; a continuación van los hallazgos de
+    # estadísticas agregadas (CAGR, volatilidad, margen, etc.).
+    assert len(result.findings) >= 2
+    assert "ingresos" in result.findings[0]
+    assert "beneficios" in result.findings[1]
 
 
 def test_findings_describe_growing_trend_for_consistently_growing_series() -> None:
@@ -96,6 +99,9 @@ def test_findings_indicate_missing_data_for_single_period_series() -> None:
 
     result = assemble_trend_analysis(series)
 
+    # Con un único periodo no hay ningún salto del que derivar tendencia,
+    # y tampoco estadísticas de serie: los únicos hallazgos posibles son
+    # los de datos insuficientes.
     assert all("No hay suficientes datos" in finding for finding in result.findings)
 
 

@@ -159,4 +159,52 @@ la Fase 3.
   requiere, siguiendo el patrón ya establecido en Fase 1.
 - Cualquier umbral de tolerancia para "estable", CAGR, proyecciones o
   suavizado estadístico: descartados explícitamente para el MVP (ver
-  arriba), no anticipados aquí.
+  arriba), no anticipados aquí. **Nota posterior:** la CAGR y otras
+  estadísticas agregadas sí se incorporaron después del MVP; ver
+  "Estadísticas agregadas de la serie (ampliación)" más abajo. Lo que
+  sigue descartado es cualquier *proyección* a futuro y cualquier umbral
+  de tolerancia para la etiqueta "estable" (que sigue basándose en signo
+  puro).
+
+## Estadísticas agregadas de la serie (ampliación)
+
+La clasificación cualitativa anterior (creciente/decreciente/estable/
+mixta) responde a la *dirección* de la serie, pero no a su *magnitud*,
+su *regularidad* ni su *calidad*. Dos empresas clasificadas ambas como
+"creciente" pueden ser negocios radicalmente distintos. Por eso
+`calculate_series_statistics`
+(`investmentops/analysis_engines/trends.py`) añade las siguientes
+estadísticas, calculadas de forma determinística a partir de los mismos
+campos que ya expone `FinancialStatementSeries` (`revenue`,
+`net_income`, `period_end`), sin requerir ningún dato adicional de
+ningún proveedor.
+
+| Estadística | Definición | Por qué importa al invertir |
+|---|---|---|
+| `revenue_cagr` / `net_income_cagr` | `(valor_reciente / valor_antiguo) ** (1 / (n_periodos - 1)) - 1` | Ritmo compuesto de todo el tramo. No lo distorsiona un único periodo atípico, a diferencia de la variación del último salto. |
+| `revenue_growth_volatility` / `net_income_growth_volatility` | Desviación típica poblacional de las variaciones periodo a periodo | A igual crecimiento medio, más volatilidad = menos previsibilidad = más riesgo. Distingue "crece 15% constante" de "promedia 15% con saltos de ±60%". |
+| `revenue_growth_consistency` / `net_income_growth_consistency` | Proporción (0..1) de variaciones calculables que fueron positivas | Mide cuántas veces la serie creció, no cuánto. Un 100% indica crecimiento ininterrumpido. |
+| `net_margin_by_period` / `net_margin_latest` | `net_income / revenue` por periodo | Permite ver la rentabilidad del negocio a lo largo del tiempo, no solo en el último corte. |
+| `net_margin_change` | Diferencia en puntos de margen entre el periodo más reciente y el más antiguo calculable | La compresión de márgenes es una de las señales tempranas más relevantes de deterioro competitivo, y queda invisible mirando solo ingresos. |
+| `net_margin_slope` / `net_margin_trend` | Pendiente de una regresión lineal simple del margen contra el orden cronológico; etiqueta `expansion`/`compresion`/`estable` | Usa todos los periodos, no solo los extremos: más robusto que `net_margin_change` ante un periodo atípico. |
+| `revenue_max_drawdown` / `net_income_max_drawdown` | Peor caída acumulada desde un máximo previo, en proporción sobre ese máximo | Mide la profundidad del peor tramo adverso vivido por el negocio, información que la tendencia agregada oculta. |
+| `profitable_period_ratio` | Proporción (0..1) de periodos con `net_income > 0` | Un negocio rentable en 5 de 5 periodos no es comparable a uno rentable en 2 de 5, aunque compartan tendencia. |
+| `period_count` | Número de periodos de la serie | Permite juzgar cuánta confianza merecen las estadísticas anteriores: dos periodos no son una serie. |
+
+### Criterio común de casos no calculables
+
+Se mantiene sin cambios el criterio ya aplicado en el resto del módulo:
+ninguna estadística no calculable produce un valor inventado ni una
+excepción. Es siempre `None`, acompañada de una advertencia explícita
+en `SeriesStatistics.warnings` que acaba en
+`TrendAnalysisResult.limitations`. En particular:
+
+- Las CAGR requieren dos periodos y **ambos extremos positivos**: una
+  tasa compuesta sobre pérdidas no es interpretable. Es un caso
+  frecuente y esperable en beneficios.
+- Las volatilidades requieren al menos dos variaciones calculables.
+- La evolución del margen requiere al menos dos periodos con
+  `revenue != 0`.
+- La caída acumulada requiere al menos dos periodos: con un único
+  periodo no hay un máximo *previo* del que caer, y reportar 0% daría a
+  entender que el negocio nunca sufrió un retroceso.

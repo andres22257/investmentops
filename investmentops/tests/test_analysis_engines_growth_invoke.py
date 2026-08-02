@@ -155,8 +155,8 @@ def test_invoke_uses_configured_model(mock_post: Mock) -> None:
 def test_invoke_raises_when_resolved_provider_is_not_supported() -> None:
     trend_result = assemble_trend_analysis(_series())
     config = _config(
-        agents={"growth": "gemini"},
-        ai_providers={"default": {"provider": "gemini"}},
+        agents={"growth": "cohere"},
+        ai_providers={"default": {"provider": "cohere"}},
     )
 
     with pytest.raises(AIProviderError, match="No hay una integración concreta"):
