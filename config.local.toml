@@ -37,9 +37,9 @@ provider = "yfinance"   # "yfinance" | "fmp"
 # vacías no aporta nada y una api_key vacía se trata igual que ausente.
 
 [ai_providers.ollama]
-base_url = "http://localhost:11434"
-# Modelo propio de Ollama. Debe estar descargado ('ollama pull llama3').
-model = "llama3"
+base_url = "http://192.168.0.102:11434"
+# Modelo propio de Ollama. Debe estar descargado localmente.
+model = "gemma3:12b"
 
 [ai_providers.gemini]
 api_key = "AQ.Ab8RN6KFRL2Y6tK5QQNg0hFKDYckxrYPo92cu51t_J3J1y9Whg"
@@ -52,7 +52,8 @@ model = "gemini-flash-latest"
 
 [ai_providers.default]
 # Proveedor usado por cualquier agente que no aparezca en [agents].
-provider = "gemini"     # ollama | gemini | anthropic | openai
+provider = "ollama"     # ollama | gemini | anthropic | openai
+model = "gemma3:12b"
 
 # --- Selección de proveedor de IA por agente ------------------------------
 # Cada agente puede ir a un proveedor distinto. El modelo se toma de la
@@ -66,8 +67,8 @@ provider = "gemini"     # ollama | gemini | anthropic | openai
 # financial_health = "ollama"
 # growth = "ollama"
 # quality = "ollama"
-# value = "gemini"
-# valuation = "gemini"
+# value = "ollama"
+# valuation = "ollama"
 # news_relevance = "ollama"
 
 # --- Preferencias de salida (investmentops.reports) ------------------------

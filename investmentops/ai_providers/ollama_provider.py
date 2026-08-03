@@ -125,7 +125,7 @@ class OllamaAIProvider:
         base_url: str | None = None,
         *,
         config: dict[str, Any] | None = None,
-        timeout: float = 60.0,
+        timeout: float | None = None,
     ) -> None:
         """Crea el proveedor, resolviendo configuración desde argumentos o config.
 
@@ -155,11 +155,10 @@ class OllamaAIProvider:
             no depender de un `config.local.toml` real en disco. Si no se
             indica y falta algún dato, se llama a `load_config()`.
         timeout:
-            Tiempo máximo (segundos) de espera por solicitud HTTP. Se usa
-            un valor por defecto mayor que en los demás proveedores
-            (``60.0`` vs. ``30.0``), ya que modelos locales pueden tardar
-            más en generar una respuesta que un servicio alojado en la
-            nube con hardware dedicado.
+            Tiempo máximo (segundos) de espera por solicitud HTTP. Si se
+            indica ``None`` (valor por defecto), no hay límite de espera
+            y la petición esperará indefinidamente. Si se desea limitar
+            el tiempo, pasar un número en segundos.
         """
         if api_key is None or model is None or base_url is None:
             cfg = config if config is not None else load_config()

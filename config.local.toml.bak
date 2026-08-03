@@ -83,13 +83,13 @@ api_key = "sk-proj-kuipDbPMlLeN8zrvbOhU_1SioRirfxE3z1UbxKadMHOUpcatYqhDYxtg7rwwH
  
 [ai_providers.ollama]
 # Ollama corre localmente; normalmente no requiere api_key.
-base_url = "http://localhost:11434"
+base_url = "http://192.168.0.102:11434"
  
 [ai_providers.default]
 # Proveedor y modelo usados por cualquier agente que no tenga una
 # asignación específica en [agents].
-provider = "gemini"          # anthropic | gemini | openai | ollama
-model = "Gemini 2 Flash"
+provider = "ollama"          # anthropic | gemini | openai | ollama
+model = "gemma3:12b"
  
 # --- Selección de proveedor de IA por agente (investmentops.analysis_engines) ---
 # Mapea el identificador de cada agente (el mismo usado para su prompt en
@@ -97,8 +97,8 @@ model = "Gemini 2 Flash"
 # debe usar. Si un agente no aparece aquí, usa [ai_providers.default].
  
 [agents]
-# financial_health = "default"
-# valuation = "default"
+# financial_health = "ollama"
+# valuation = "ollama"
  
 # --- Preferencias de salida (investmentops.reports, desde la Fase 2) -------
  

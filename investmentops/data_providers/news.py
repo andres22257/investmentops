@@ -365,8 +365,101 @@ class YahooFinanceNewsProvider:
             reliability="media",
         )
 
-        # yfinance already returns a list of dict-like news items; attach provenance
-        items_with_prov = _attach_news_provenance(list(raw_items), metadata)
+        # yfinance returns items with keys that vary by version/source.
+        # Normalize each item to the shape expected by the downstream
+        # normalizer: {title, text, site, publishedDate, url}.
+        normalized_items: list[dict[str, Any]] = []
+
+        for item in list(raw_items):
+            if not isinstance(item, dict):
+                continue
+
+            # yfinance may return a flat dict or a nested shape {'id', 'content': {...}}
+            content = None
+            if isinstance(item.get("content"), dict):
+                content = item.get("content")
+
+            if content is not None:
+                title = (
+                    content.get("title")
+                    or content.get("summary")
+                    or content.get("description")
+                    or content.get("headline")
+                    or None
+                )
+                text = content.get("summary") or content.get("description") or None
+                # provider can be nested
+                provider_info = content.get("provider") or {}
+                site = (
+                    provider_info.get("displayName")
+                    or provider_info.get("name")
+                    or content.get("site")
+                    or content.get("source")
+                    or None
+                )
+                # canonical or clickThrough urls
+                canon = content.get("canonicalUrl") or {}
+                click = content.get("clickThroughUrl") or {}
+                url = canon.get("url") or click.get("url") or content.get("previewUrl") or None
+                pub = content.get("pubDate") or content.get("displayTime") or content.get("publishedDate")
+            else:
+                title = item.get("title") or item.get("headline") or item.get("summary") or None
+                text = item.get("summary") or item.get("text") or item.get("short") or None
+                site = item.get("publisher") or item.get("provider") or item.get("source") or item.get("site")
+                url = item.get("link") or item.get("url") or item.get("news_url") or None
+                pub = item.get("providerPublishTime") or item.get("pubDate") or item.get("publishedDate") or item.get("date")
+
+            publishedDate: str | None = None
+            if pub is None:
+                publishedDate = None
+            else:
+                try:
+                    if isinstance(pub, (int, float)):
+                        publishedDate = datetime.fromtimestamp(int(pub), timezone.utc).strftime(
+                            "%Y-%m-%d %H:%M:%S"
+                        )
+                    else:
+                        # handle ISO strings with trailing 'Z' (UTC)
+                        pub_str = str(pub)
+                        if pub_str.endswith("Z"):
+                            try:
+                                publishedDate = datetime.fromisoformat(pub_str.replace("Z", "+00:00")).strftime(
+                                    "%Y-%m-%d %H:%M:%S"
+                                )
+                            except Exception:
+                                publishedDate = pub_str
+                        else:
+                            try:
+                                publishedDate = datetime.fromisoformat(pub_str).strftime("%Y-%m-%d %H:%M:%S")
+                            except Exception:
+                                publishedDate = pub_str
+                except Exception:
+                    publishedDate = None
+
+            # Provide fallbacks so downstream normalization doesn't fail
+            if title is None:
+                title = url or "(sin título)"
+            if text is None:
+                text = title
+            if site is None:
+                site = "Yahoo Finance"
+            if publishedDate is None:
+                publishedDate = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+            if url is None:
+                url = ""
+
+            normalized_items.append(
+                {
+                    "symbol": normalized,
+                    "title": title,
+                    "text": text,
+                    "site": site,
+                    "publishedDate": publishedDate,
+                    "url": url,
+                }
+            )
+
+        items_with_prov = _attach_news_provenance(normalized_items, metadata)
 
         return RawProviderData(ticker=normalized, payload=items_with_prov, metadata=metadata)
 
