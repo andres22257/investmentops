@@ -1,0 +1,107 @@
+# config.example.toml
+#
+# Plantilla de configuración local de InvestmentOps.
+# Ver CONFIGURATION.md para la explicación de cada sección.
+#
+# Uso:
+#   1. Copiar este archivo a `config.local.toml` (raíz del proyecto).
+#   2. Completar las API keys y rutas reales en `config.local.toml`.
+#   3. `config.local.toml` NUNCA se versiona (ver .gitignore: config.local.*).
+#
+# Este archivo (config.example.toml) sí se versiona, pero solo debe
+# contener valores vacíos o de ejemplo, nunca credenciales reales.
+ 
+[cache]
+# Ruta local (relativa a la raíz del proyecto o absoluta) donde se
+# persisten los datos normalizados y el histórico de consultas.
+path = ".investmentops_cache/"
+ 
+[watchlist]
+# Watchlist local (Fase 8, ver
+# investmentops/data_layer/WATCHLIST_MODEL.md): lista de tickers de
+# interés del usuario, sin datos de portafolio. Un único archivo JSON
+# compartido (no uno por ticker como [cache]).
+path = "watchlist.json"
+ 
+# --- Proveedores de datos (investmentops.data_providers) ------------------
+# Una sección por proveedor. El nombre de la subsección (ej. "fundamentals")
+# es el identificador que el proveedor usa en código.
+ 
+[data_providers.fundamentals]
+# Proveedor de datos financieros fundamentales (Fase 1). El campo
+# "provider" selecciona qué proveedor activo se usa (Fase 10, ver
+# investmentops/data_providers/PROVIDER_SELECTION.md): vacío/ausente
+# usa FMP por defecto; "finnhub" usaría el proveedor alternativo (sus
+# credenciales viven en [data_providers.fundamentals_finnhub], abajo,
+# no aquí).
+provider = "yfinance"          # ej. "fmp" | "finnhub" | "yfinance" | "yfinance"
+api_key = ""
+# base_url = ""         # opcional, solo si el proveedor lo requiere
+ 
+[data_providers.fundamentals_finnhub]
+# Credenciales del proveedor de datos fundamentales alternativo Finnhub
+# (Fase 10, ver investmentops/data_providers/FINNHUB_MAPPING.md).
+# Sección separada de [data_providers.fundamentals] (FMP) para no
+# mezclar credenciales entre proveedores, aunque [data_providers.
+# fundamentals].provider sea "finnhub".
+api_key = ""
+# base_url = ""         # opcional; por defecto usa https://finnhub.io/api/v1
+ 
+[data_providers.news]
+# Proveedor de noticias (Fase 4, ver
+# investmentops/data_providers/NEWS_PROVIDER.md). Sección separada de
+# [data_providers.fundamentals], aunque hoy ambas pueden apuntar al
+# mismo proveedor externo o a un proveedor alternativo.
+# El flujo del proyecto usa "yfinance" como proveedor por defecto;
+# "fmp" y "finnhub" siguen siendo admitidos por compatibilidad.
+provider = "yfinance"          # ej. "yfinance" | "fmp" | "finnhub"
+api_key = "sisoilaapi"
+# base_url = ""         # opcional, solo si el proveedor lo requiere
+ 
+[data_providers.comparables]
+# Proveedor de comparables/empresas pares (Fase 5, ver
+# investmentops/data_providers/COMPARABLES_PROVIDER.md). Sección separada
+# de [data_providers.fundamentals]/[data_providers.news], aunque hoy las
+# tres apunten al mismo proveedor externo (FMP).
+provider = "yfinance"          # ej. "fmp"
+api_key = ""
+# base_url = ""         # opcional; por defecto usa la API v4 de FMP
+ 
+# --- Proveedores de IA (investmentops.ai_providers) ------------------------
+# Una sección por proveedor soportado por la interfaz común. No es
+# necesario completar todos: solo los que efectivamente se vayan a usar.
+ 
+[ai_providers.anthropic]
+api_key = ""
+# base_url = ""         # opcional
+ 
+[ai_providers.gemini]
+api_key = "AQ.Ab8RN6KFRL2Y6tK5QQNg0hFKDYckxrYPo92cu51t_J3J1y9Whg"
+ 
+[ai_providers.openai]
+api_key = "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"
+ 
+[ai_providers.ollama]
+# Ollama corre localmente; normalmente no requiere api_key.
+base_url = "http://localhost:11434"
+ 
+[ai_providers.default]
+# Proveedor y modelo usados por cualquier agente que no tenga una
+# asignación específica en [agents].
+provider = "gemini"          # anthropic | gemini | openai | ollama
+model = "Gemini 2 Flash"
+ 
+# --- Selección de proveedor de IA por agente (investmentops.analysis_engines) ---
+# Mapea el identificador de cada agente (el mismo usado para su prompt en
+# prompts/, ver prompts/README.md) al proveedor de [ai_providers.*] que
+# debe usar. Si un agente no aparece aquí, usa [ai_providers.default].
+ 
+[agents]
+# financial_health = "default"
+# valuation = "default"
+ 
+# --- Preferencias de salida (investmentops.reports, desde la Fase 2) -------
+ 
+[output]
+default_format = "markdown"   # markdown | html | json
+output_dir = "reports/"

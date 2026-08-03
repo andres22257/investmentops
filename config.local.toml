@@ -1,0 +1,77 @@
+# config.local.toml
+#
+# Configuración local de InvestmentOps. Ver CONFIGURATION.md.
+#
+# NUNCA se versiona (.gitignore: config.local.*). Contiene credenciales
+# reales; la plantilla sin credenciales vive en config.example.toml.
+
+[cache]
+# Ruta local (relativa a la raíz del proyecto o absoluta) donde se
+# persisten los datos normalizados y el histórico de consultas.
+path = ".investmentops_cache/"
+
+[watchlist]
+# Watchlist local (ver investmentops/data_layer/WATCHLIST_MODEL.md):
+# tickers de interés, sin datos de portafolio. Un único archivo JSON.
+path = "watchlist.json"
+
+# --- Proveedores de datos (investmentops.data_providers) ------------------
+# Todo el estudio de datos se hace con yfinance: no requiere API key ni
+# suscripción. FMP y Finnhub siguen soportados pero no se usan aquí.
+
+[data_providers.fundamentals]
+provider = "yfinance"   # "yfinance" | "fmp" | "finnhub"
+
+[data_providers.news]
+provider = "yfinance"   # "yfinance" | "fmp" | "finnhub"
+
+[data_providers.comparables]
+# Yahoo no publica una lista curada de pares: se derivan de la industria
+# del emisor (ver "Limitaciones conocidas de yfinance" en
+# CONFIGURATION.md).
+provider = "yfinance"   # "yfinance" | "fmp"
+
+# --- Proveedores de IA (investmentops.ai_providers) ------------------------
+# Solo se completan los que se van a usar: Ollama (local) y Gemini (nube).
+# Las secciones de Anthropic y OpenAI se omiten a propósito; agregarlas
+# vacías no aporta nada y una api_key vacía se trata igual que ausente.
+
+[ai_providers.ollama]
+base_url = "http://localhost:11434"
+# Modelo propio de Ollama. Debe estar descargado ('ollama pull llama3').
+model = "llama3"
+
+[ai_providers.gemini]
+api_key = "AQ.Ab8RN6KFRL2Y6tK5QQNg0hFKDYckxrYPo92cu51t_J3J1y9Whg"
+# Se usa el identificador de la API, no el nombre para mostrar
+# ("Gemini 2 Flash"): un nombre para mostrar obliga al proveedor a
+# consultar el catálogo de modelos para traducirlo. "-latest" evita
+# tener que actualizar esta línea cuando Google publica una versión
+# nueva.
+model = "gemini-flash-latest"
+
+[ai_providers.default]
+# Proveedor usado por cualquier agente que no aparezca en [agents].
+provider = "gemini"     # ollama | gemini | anthropic | openai
+
+# --- Selección de proveedor de IA por agente ------------------------------
+# Cada agente puede ir a un proveedor distinto. El modelo se toma de la
+# sección del proveedor correspondiente ([ai_providers.ollama].model o
+# [ai_providers.gemini].model), no de uno compartido.
+#
+# Descomentar para repartir la carga: los agentes de interpretación más
+# exigente en Gemini, el resto en local sin costo ni límite de cuota.
+
+[agents]
+# financial_health = "ollama"
+# growth = "ollama"
+# quality = "ollama"
+# value = "gemini"
+# valuation = "gemini"
+# news_relevance = "ollama"
+
+# --- Preferencias de salida (investmentops.reports) ------------------------
+
+[output]
+default_format = "markdown"   # markdown | html | json
+output_dir = "reports/"

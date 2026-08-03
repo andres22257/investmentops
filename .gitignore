@@ -20,7 +20,7 @@ htmlcov/
 
 # Configuración local con credenciales (definida en tareas posteriores,
 # ver TASKS.md > "Setup del proyecto" > archivo de configuración local)
-config.local.*
+
 .env
 
 # Caché de datos local de la aplicación (ver ARCHITECTURE.md > Data Layer)
