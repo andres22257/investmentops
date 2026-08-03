@@ -32,6 +32,44 @@ def _financial_health_result(findings: list[str]) -> AnalysisResult:
     )
 
 
+def _valuation_result(findings: list[str], pe: float | None = None) -> AnalysisResult:
+    return AnalysisResult(
+        analysis_id="valuation",
+        findings=findings,
+        supporting_metrics={
+            "price_to_earnings": pe,
+            "price_to_sales": 3.0,
+            "earnings_yield": 0.05,
+            "sales_yield": 0.33,
+        },
+        limitations=[],
+        provenance=AnalysisProvenance(
+            ai_provider="anthropic",
+            ai_model="claude-sonnet-5",
+            generated_at=datetime.now(timezone.utc),
+        ),
+    )
+
+
+def _growth_result(findings: list[str], revenue_trend: str | None = None) -> AnalysisResult:
+    return AnalysisResult(
+        analysis_id="growth",
+        findings=findings,
+        supporting_metrics={
+            "revenue_trend": revenue_trend,
+            "net_income_trend": "positive",
+            "revenue_growth_by_period": {"2025": 0.12},
+            "net_income_growth_by_period": {"2025": 0.18},
+        },
+        limitations=[],
+        provenance=AnalysisProvenance(
+            ai_provider="anthropic",
+            ai_model="claude-sonnet-5",
+            generated_at=datetime.now(timezone.utc),
+        ),
+    )
+
+
 # --- Título y estructura general ---------------------------------------------
 
 
@@ -134,6 +172,63 @@ def test_render_keeps_findings_under_their_own_company_section() -> None:
     msft_start = output.index("## Investigación: MSFT")
     assert "hallazgo exclusivo de AAPL" in output[aapl_start:msft_start]
     assert "hallazgo exclusivo de AAPL" not in output[msft_start:]
+
+
+def test_render_includes_investment_opportunity_summary_for_comparison() -> None:
+    result_aapl = assemble_research_result(
+        "AAPL",
+        [
+            _financial_health_result(["AAPL salud"]),
+            _valuation_result(["AAPL valoración"], pe=15.0),
+            _growth_result(["AAPL crecimiento"], revenue_trend="positive"),
+        ],
+    )
+    result_msft = assemble_research_result(
+        "MSFT",
+        [
+            _financial_health_result(["MSFT salud"]),
+            _valuation_result(["MSFT valoración"], pe=22.0),
+            _growth_result(["MSFT crecimiento"], revenue_trend="positive"),
+        ],
+    )
+
+    output = render_markdown_comparison(["AAPL", "MSFT"], [result_aapl, result_msft])
+
+    assert "## Oportunidades de inversión" in output
+    assert "Score cuantitativo" in output
+    assert "AAPL" in output
+    assert "MSFT" in output
+    assert "Valoración" in output
+    assert "Crecimiento" in output
+    assert "Calidad" in output
+
+
+def test_render_includes_cash_flow_signal_in_comparison_summary() -> None:
+    result_aapl = assemble_research_result(
+        "AAPL",
+        [
+            AnalysisResult(
+                analysis_id="financial_health",
+                findings=["AAPL salud"],
+                supporting_metrics={
+                    "net_margin": 0.18,
+                    "debt_to_revenue": 0.35,
+                    "free_cash_flow": 150.0,
+                    "operating_cash_flow": 200.0,
+                },
+                limitations=[],
+                provenance=AnalysisProvenance(
+                    ai_provider="ollama",
+                    ai_model="qwen2.5",
+                    generated_at=datetime.now(timezone.utc),
+                ),
+            )
+        ],
+    )
+
+    output = render_markdown_comparison(["AAPL"], [result_aapl])
+
+    assert "Flujo de caja" in output
 
 
 def test_render_matches_shifted_render_markdown_output_for_single_company() -> None:

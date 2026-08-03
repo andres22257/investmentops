@@ -267,6 +267,14 @@ def financial_statement_from_raw(raw: RawProviderData) -> FinancialStatement:
     debt = latest_balance.get("totalDebt")
     if debt is None:
         debt = latest_balance.get("debt")
+    cashflow_statement = raw.payload.get("cashflow_statement") or []
+    latest_cashflow = cashflow_statement[0] if cashflow_statement else {}
+    free_cash_flow = latest_cashflow.get("freeCashFlow")
+    if free_cash_flow is None:
+        free_cash_flow = latest_cashflow.get("free_cash_flow")
+    operating_cash_flow = latest_cashflow.get("operatingCashFlow")
+    if operating_cash_flow is None:
+        operating_cash_flow = latest_cashflow.get("operating_cash_flow")
     period_end_raw = latest_income.get("date")
 
     missing = [
@@ -301,6 +309,10 @@ def financial_statement_from_raw(raw: RawProviderData) -> FinancialStatement:
         debt=float(debt),
         source=raw.metadata.source,
         period_end=period_end,
+        free_cash_flow=float(free_cash_flow) if free_cash_flow is not None else None,
+        operating_cash_flow=float(operating_cash_flow)
+        if operating_cash_flow is not None
+        else None,
     )
 
 
@@ -375,6 +387,29 @@ def market_data_from_raw(raw: RawProviderData) -> MarketData:
         or latest_quote.get("dividend_date")
     )
 
+    multiple_aliases = {
+        "trailing_pe": ("trailingPE", "trailing_pe"),
+        "forward_pe": ("forwardPE", "forward_pe"),
+        "price_to_book": ("priceToBook", "price_to_book", "pb"),
+        "dividend_yield": (
+            "dividendYield",
+            "dividend_yield",
+            "trailingAnnualDividendYield",
+            "trailing_annual_dividend_yield",
+        ),
+    }
+    multiples: dict[str, float] = {}
+    for key, aliases in multiple_aliases.items():
+        for alias in aliases:
+            value = latest_quote.get(alias)
+            if value is None:
+                continue
+            try:
+                multiples[key] = float(value)
+            except (TypeError, ValueError):
+                pass
+            break
+
     missing = [
         field_name
         for field_name, value in (
@@ -418,7 +453,7 @@ def market_data_from_raw(raw: RawProviderData) -> MarketData:
     return MarketData(
         price=float(price),
         market_cap=float(market_cap),
-        multiples={},
+        multiples=multiples,
         source=raw.metadata.source,
         as_of=as_of,
         dividend_date=dividend_date,

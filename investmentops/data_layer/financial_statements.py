@@ -89,3 +89,5 @@ class FinancialStatement:
     debt: float
     source: str
     period_end: date
+    free_cash_flow: float | None = None
+    operating_cash_flow: float | None = None

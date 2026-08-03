@@ -1016,6 +1016,124 @@ def _shift_html_headings(html_fragment: str) -> str:
     return shifted
 
 
+def _comparison_quality_label(result: ResearchResult) -> str:
+    """Devuelve una etiqueta legible de calidad para la comparación HTML."""
+    financial_health = _find_analysis(result, FINANCIAL_HEALTH_AGENT_ID)
+    quality = _find_analysis(result, QUALITY_AGENT_ID)
+
+    net_margin = None
+    if quality is not None and isinstance(quality.supporting_metrics, dict):
+        net_margin = quality.supporting_metrics.get("net_margin")
+    elif financial_health is not None and isinstance(financial_health.supporting_metrics, dict):
+        net_margin = financial_health.supporting_metrics.get("net_margin")
+
+    debt_to_revenue = None
+    if quality is not None and isinstance(quality.supporting_metrics, dict):
+        debt_to_revenue = quality.supporting_metrics.get("debt_to_revenue")
+    elif financial_health is not None and isinstance(financial_health.supporting_metrics, dict):
+        debt_to_revenue = financial_health.supporting_metrics.get("debt_to_revenue")
+
+    if isinstance(net_margin, (int, float)) and net_margin is not None and net_margin >= 0.15:
+        if isinstance(debt_to_revenue, (int, float)) and debt_to_revenue is not None and debt_to_revenue <= 0.5:
+            return "buena"
+        return "aceptable"
+    return "débil"
+
+
+def _comparison_growth_label(result: ResearchResult) -> str:
+    """Devuelve una etiqueta legible de crecimiento para la comparación HTML."""
+    growth = _find_analysis(result, GROWTH_AGENT_ID)
+    revenue_trend = None
+    if growth is not None and isinstance(growth.supporting_metrics, dict):
+        revenue_trend = growth.supporting_metrics.get("revenue_trend")
+
+    if isinstance(revenue_trend, str):
+        trend = revenue_trend.lower()
+        if trend == "positive":
+            return "positivo"
+        if trend == "negative":
+            return "débil"
+    return "sin tendencia clara"
+
+
+def _comparison_valuation_label(result: ResearchResult) -> str:
+    """Devuelve una etiqueta legible de valoración para la comparación HTML."""
+    valuation = _find_analysis(result, VALUATION_AGENT_ID)
+    pe = None
+    if valuation is not None and isinstance(valuation.supporting_metrics, dict):
+        pe = valuation.supporting_metrics.get("price_to_earnings")
+
+    if isinstance(pe, (int, float)) and pe is not None:
+        if pe <= 20:
+            return "atractivo"
+        if pe <= 30:
+            return "equilibrado"
+        return "caro"
+    return "sin P/E"
+
+
+def _comparison_cash_flow_label(result: ResearchResult) -> str:
+    """Devuelve una etiqueta legible de flujo de caja para la comparación HTML."""
+    financial_health = _find_analysis(result, FINANCIAL_HEALTH_AGENT_ID)
+    free_cash_flow = None
+    operating_cash_flow = None
+    if financial_health is not None and isinstance(financial_health.supporting_metrics, dict):
+        free_cash_flow = financial_health.supporting_metrics.get("free_cash_flow")
+        operating_cash_flow = financial_health.supporting_metrics.get("operating_cash_flow")
+
+    if isinstance(free_cash_flow, (int, float)) and free_cash_flow is not None and free_cash_flow > 0:
+        if isinstance(operating_cash_flow, (int, float)) and operating_cash_flow is not None and operating_cash_flow > 0:
+            return "fuerte"
+        return "positivo"
+    if isinstance(operating_cash_flow, (int, float)) and operating_cash_flow is not None and operating_cash_flow > 0:
+        return "aceptable"
+    if isinstance(free_cash_flow, (int, float)) and free_cash_flow is not None and free_cash_flow < 0:
+        return "débil"
+    return "sin flujo claro"
+
+
+def _comparison_score_label(result: ResearchResult) -> str:
+    """Calcula una etiqueta legible de atractivo cuantitativo para HTML."""
+    valuation = _find_analysis(result, VALUATION_AGENT_ID)
+    financial_health = _find_analysis(result, FINANCIAL_HEALTH_AGENT_ID)
+    growth = _find_analysis(result, GROWTH_AGENT_ID)
+    quality = _find_analysis(result, QUALITY_AGENT_ID)
+
+    pe = None
+    if valuation is not None and isinstance(valuation.supporting_metrics, dict):
+        pe = valuation.supporting_metrics.get("price_to_earnings")
+
+    net_margin = None
+    if financial_health is not None and isinstance(financial_health.supporting_metrics, dict):
+        net_margin = financial_health.supporting_metrics.get("net_margin")
+    elif quality is not None and isinstance(quality.supporting_metrics, dict):
+        net_margin = quality.supporting_metrics.get("net_margin")
+
+    debt_to_revenue = None
+    if quality is not None and isinstance(quality.supporting_metrics, dict):
+        debt_to_revenue = quality.supporting_metrics.get("debt_to_revenue")
+    elif financial_health is not None and isinstance(financial_health.supporting_metrics, dict):
+        debt_to_revenue = financial_health.supporting_metrics.get("debt_to_revenue")
+
+    revenue_trend = None
+    if growth is not None and isinstance(growth.supporting_metrics, dict):
+        revenue_trend = growth.supporting_metrics.get("revenue_trend")
+
+    positives = 0
+    if isinstance(pe, (int, float)) and pe is not None and pe <= 20:
+        positives += 1
+    if isinstance(net_margin, (int, float)) and net_margin is not None and net_margin >= 0.15:
+        positives += 1
+    if isinstance(revenue_trend, str) and revenue_trend.lower() == "positive":
+        positives += 1
+
+    if positives >= 2:
+        return "alto"
+    if positives == 1:
+        return "medio"
+    return "bajo"
+
+
 def render_html_comparison(
     tickers: Sequence[str], results: Sequence[ResearchResult]
 ) -> str:
@@ -1064,6 +1182,27 @@ def render_html_comparison(
     title = escape(", ".join(tickers))
 
     body_lines: list[str] = [f"<h1>Comparación: {title}</h1>"]
+
+    if results:
+        body_lines.append("<h2>Oportunidades de inversión</h2>")
+        body_lines.append("<ul>")
+        for result in results:
+            ticker = result.company.ticker
+            score_label = _comparison_score_label(result)
+            body_lines.append(f"<li><strong>{escape(ticker)}</strong>: {score_label}</li>")
+        body_lines.append("</ul>")
+        body_lines.append("<p><strong>Pistas de comparación</strong></p>")
+        body_lines.append("<ul>")
+        for result in results:
+            ticker = result.company.ticker
+            valuation_label = _comparison_valuation_label(result)
+            growth_label = _comparison_growth_label(result)
+            quality_label = _comparison_quality_label(result)
+            cash_flow_label = _comparison_cash_flow_label(result)
+            body_lines.append(
+                f"<li><strong>{escape(ticker)}</strong>: Valoración {valuation_label}, Crecimiento {growth_label}, Calidad {quality_label}, Flujo de caja {cash_flow_label}</li>"
+            )
+        body_lines.append("</ul>")
 
     for result in results:
         individual_fragment = "\n  ".join(_render_result_body_lines(result))

@@ -33,6 +33,25 @@ def _financial_health_result(findings: list[str]) -> AnalysisResult:
     )
 
 
+def _valuation_result(findings: list[str], pe: float | None = None) -> AnalysisResult:
+    return AnalysisResult(
+        analysis_id="valuation",
+        findings=findings,
+        supporting_metrics={
+            "price_to_earnings": pe,
+            "price_to_sales": 3.0,
+            "earnings_yield": 0.05,
+            "sales_yield": 0.33,
+        },
+        limitations=[],
+        provenance=AnalysisProvenance(
+            ai_provider="anthropic",
+            ai_model="claude-sonnet-5",
+            generated_at=datetime.now(timezone.utc),
+        ),
+    )
+
+
 # --- Título y estructura general ---------------------------------------------
 
 
@@ -142,6 +161,59 @@ def test_render_keeps_findings_under_their_own_company_section() -> None:
     msft_start = output.index("<h2>Investigación: MSFT</h2>")
     assert "hallazgo exclusivo de AAPL" in output[aapl_start:msft_start]
     assert "hallazgo exclusivo de AAPL" not in output[msft_start:]
+
+def test_render_includes_richer_comparison_summary_signals() -> None:
+    result_aapl = assemble_research_result(
+        "AAPL",
+        [
+            _financial_health_result(["AAPL salud"]),
+            _valuation_result(["AAPL valoración"], pe=15.0),
+        ],
+    )
+    result_msft = assemble_research_result(
+        "MSFT",
+        [
+            _financial_health_result(["MSFT salud"]),
+            _valuation_result(["MSFT valoración"], pe=22.0),
+        ],
+    )
+
+    output = render_html_comparison(["AAPL", "MSFT"], [result_aapl, result_msft])
+
+    assert "<h2>Oportunidades de inversión</h2>" in output
+    assert "Valoración" in output
+    assert "Crecimiento" in output
+    assert "Calidad" in output
+    assert "AAPL" in output
+    assert "MSFT" in output
+
+
+def test_render_includes_cash_flow_signal_in_comparison_summary() -> None:
+    result_aapl = assemble_research_result(
+        "AAPL",
+        [
+            AnalysisResult(
+                analysis_id="financial_health",
+                findings=["AAPL salud"],
+                supporting_metrics={
+                    "net_margin": 0.18,
+                    "debt_to_revenue": 0.35,
+                    "free_cash_flow": 150.0,
+                    "operating_cash_flow": 200.0,
+                },
+                limitations=[],
+                provenance=AnalysisProvenance(
+                    ai_provider="ollama",
+                    ai_model="qwen2.5",
+                    generated_at=datetime.now(timezone.utc),
+                ),
+            )
+        ],
+    )
+
+    output = render_html_comparison(["AAPL"], [result_aapl])
+
+    assert "Flujo de caja" in output
 
 
 def test_render_matches_individual_report_content_for_single_company() -> None:
