@@ -16,7 +16,7 @@
 
 ## Investigación: AAPL
 
-Generado: 2026-08-04T18:58:03.575830+00:00
+Generado: 2026-08-04T23:50:27.494563+00:00
 
 ### Salud financiera
 
@@ -33,7 +33,7 @@ hallazgo
 
 - No se dispone de datos de liquidez (activos/pasivos corrientes) en el modelo de dominio normalizado actual; este análisis no incluye un ratio de liquidez.
 
-**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T18:58:03.573554+00:00
+**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T23:50:27.491603+00:00
 
 ### Valoración
 
@@ -52,7 +52,7 @@ hallazgo
 - No se dispone de datos de patrimonio (equity/book_value) en el modelo de dominio normalizado actual; este análisis no incluye el múltiplo Price/Book (P/B).
 - No se dispone de datos de EBITDA ni de efectivo (cash) en el modelo de dominio normalizado actual; este análisis no incluye el múltiplo EV/EBITDA.
 
-**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T18:58:03.575778+00:00
+**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T23:50:27.494501+00:00
 
 ### Evolución de ingresos y beneficios
 
@@ -71,7 +71,7 @@ hallazgo
 
 ## Investigación: MSFT
 
-Generado: 2026-08-04T18:58:03.579696+00:00
+Generado: 2026-08-04T23:50:27.498735+00:00
 
 ### Salud financiera
 
@@ -88,7 +88,7 @@ hallazgo
 
 - No se dispone de datos de liquidez (activos/pasivos corrientes) en el modelo de dominio normalizado actual; este análisis no incluye un ratio de liquidez.
 
-**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T18:58:03.577778+00:00
+**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T23:50:27.496838+00:00
 
 ### Valoración
 
@@ -107,7 +107,7 @@ hallazgo
 - No se dispone de datos de patrimonio (equity/book_value) en el modelo de dominio normalizado actual; este análisis no incluye el múltiplo Price/Book (P/B).
 - No se dispone de datos de EBITDA ni de efectivo (cash) en el modelo de dominio normalizado actual; este análisis no incluye el múltiplo EV/EBITDA.
 
-**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T18:58:03.579647+00:00
+**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T23:50:27.498688+00:00
 
 ### Evolución de ingresos y beneficios
 
@@ -126,7 +126,7 @@ hallazgo
 
 ## Investigación: GOOGL
 
-Generado: 2026-08-04T18:58:03.583598+00:00
+Generado: 2026-08-04T23:50:27.502401+00:00
 
 ### Salud financiera
 
@@ -143,7 +143,7 @@ hallazgo
 
 - No se dispone de datos de liquidez (activos/pasivos corrientes) en el modelo de dominio normalizado actual; este análisis no incluye un ratio de liquidez.
 
-**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T18:58:03.581665+00:00
+**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T23:50:27.500544+00:00
 
 ### Valoración
 
@@ -162,7 +162,7 @@ hallazgo
 - No se dispone de datos de patrimonio (equity/book_value) en el modelo de dominio normalizado actual; este análisis no incluye el múltiplo Price/Book (P/B).
 - No se dispone de datos de EBITDA ni de efectivo (cash) en el modelo de dominio normalizado actual; este análisis no incluye el múltiplo EV/EBITDA.
 
-**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T18:58:03.583542+00:00
+**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T23:50:27.502355+00:00
 
 ### Evolución de ingresos y beneficios
 

@@ -119,6 +119,7 @@ from investmentops.ai_providers import (
     resolve_agent_provider,
 )
 from investmentops.analysis_engines.contracts import AnalysisProvenance, AnalysisResult
+from investmentops.analysis_engines.data_context import build_analysis_context
 from investmentops.analysis_engines.financial_health import (
     FinancialHealthMetrics,
     calculate_financial_health_metrics,
@@ -259,6 +260,16 @@ def invoke_value_agent(
             "debt_to_revenue": health_metrics.debt_to_revenue,
             "warnings": list(health_metrics.warnings),
         },
+        "analysis_context": build_analysis_context(
+            available_sections=(
+                "market_data",
+                "financial_statement",
+                "valuation_metrics",
+                "financial_health_metrics",
+            ),
+            missing_sections=("price_to_book", "ev_to_ebitda", "liquidity data"),
+            notes=[*valuation_metrics.warnings, *health_metrics.warnings],
+        ),
     }
 
     return provider.complete(prompt, data=data)

@@ -70,6 +70,7 @@ from typing import Sequence
 
 from investmentops.cli import (
     dispatch,
+    format_portfolio_recommendation,
     format_research_detail,
     format_research_history,
     format_research_result,
@@ -127,6 +128,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "discover":
         # `dispatch` returns a simple string summary for discover
         print(dispatch_result)
+        return 0
+
+    if args.command == "portfolio":
+        print(format_portfolio_recommendation(dispatch_result))
         return 0
 
     # `compare` returns a ComparisonResult (multiple ResearchResult).

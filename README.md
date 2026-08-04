@@ -394,6 +394,7 @@ directorio de trabajo actual.
 | `watchlist list` | Lista las empresas actuales de la watchlist. |
 | `watchlist run` | Re-investiga todas las empresas de la watchlist de una sola vez, generando sus reportes y mostrando qué cambió desde la última ejecución. |
 | `discover` | Escanea una lista de tickers con precios y volumen de yfinance, devuelve los top picks y puede ejecutar un backtest histórico. |
+| `portfolio` | Analiza un universo de tickers y devuelve una recomendación final resumida (`buy`/`hold`/`sell`) con un ranking de candidatos. |
 
 A continuación, el detalle y un ejemplo completo de cada uno.
 
@@ -411,6 +412,44 @@ python -m investmentops discover --universe file --file tickers.txt --top 5 --ba
 - `--ollama-summary`: si se indica, genera un breve resumen de los top picks usando Ollama.
 
 > Nota: el descubrimiento usa exclusivamente precios y volumen de yfinance. Ollama se usa solo para redactar el resumen cuando `--ollama-summary` está habilitado.
+
+### `portfolio` — recomendar sobre un universo y tu cartera real
+
+```bash
+python -m investmentops portfolio
+python -m investmentops portfolio --universe file --file tickers_potential.txt
+python -m investmentops portfolio --portfolio-file portfolio.toml
+```
+
+- `--universe file`: usa un archivo de texto con las empresas que quieres vigilar. Si no se pasa `--file`, usa `tickers_potential.txt`.
+- `--universe watchlist`: usa la watchlist local como universo alternativo.
+- `--portfolio-file`: archivo TOML con tu cartera real, efectivo disponible, perfil de riesgo y posiciones con cantidad y costo promedio. Si no existe, se asume una cartera vacía.
+- `--top N`: limita la cantidad de candidatos a rankear en la recomendación final.
+- `--backtest-days N`: si se indica, ejecuta un backtest simple sobre los últimos N días para estabilizar el ranking.
+
+La salida devuelve una recomendación resumida (`BUY`/`HOLD`/`SELL`/`WAIT`), una lista ordenada de candidatos prioritarios, tu efectivo disponible, el perfil de riesgo, y acciones sugeridas por ticker con cantidades aproximadas cuando hay datos suficientes.
+
+Ejemplo de archivo `portfolio.toml`:
+
+```toml
+[portfolio]
+cash = 5000
+risk_profile = "balanced"
+max_position_pct = 0.12
+cash_buffer = 500
+
+[[portfolio.positions]]
+ticker = "AAPL"
+shares = 10
+average_cost = 150
+
+[[portfolio.positions]]
+ticker = "MSFT"
+shares = 5
+average_cost = 250
+```
+
+Si quieres partir del ejemplo, copia `portfolio.example.toml` a `portfolio.toml` y edítalo con tus datos reales.
 
 ### `investigate` — investigar una empresa
 

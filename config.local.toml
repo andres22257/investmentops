@@ -36,24 +36,14 @@ provider = "yfinance"   # "yfinance" | "fmp"
 # Las secciones de Anthropic y OpenAI se omiten a propósito; agregarlas
 # vacías no aporta nada y una api_key vacía se trata igual que ausente.
 
-[ai_providers.ollama]
-base_url = "http://192.168.0.102:11434"
-# Modelo propio de Ollama. Debe estar descargado localmente.
-model = "gemma3:12b"
-
-[ai_providers.gemini]
-api_key = "AQ.Ab8RN6KFRL2Y6tK5QQNg0hFKDYckxrYPo92cu51t_J3J1y9Whg"
-# Se usa el identificador de la API, no el nombre para mostrar
-# ("Gemini 2 Flash"): un nombre para mostrar obliga al proveedor a
-# consultar el catálogo de modelos para traducirlo. "-latest" evita
-# tener que actualizar esta línea cuando Google publica una versión
-# nueva.
-model = "gemini-flash-latest"
+[ai_providers.deepseek]
+api_key = "sk-0e9cc5723a544f58af21b25769dd4e37"
+model = "deepseek-v4-flash"
 
 [ai_providers.default]
 # Proveedor usado por cualquier agente que no aparezca en [agents].
-provider = "ollama"     # ollama | gemini | anthropic | openai
-model = "gemma3:12b"
+provider = "deepseek"     # ollama | gemini | anthropic | openai | deepseek
+model = "deepseek-v4-flash"
 
 # --- Selección de proveedor de IA por agente ------------------------------
 # Cada agente puede ir a un proveedor distinto. El modelo se toma de la
@@ -64,12 +54,12 @@ model = "gemma3:12b"
 # exigente en Gemini, el resto en local sin costo ni límite de cuota.
 
 [agents]
-# financial_health = "ollama"
-# growth = "ollama"
-# quality = "ollama"
-# value = "ollama"
-# valuation = "ollama"
-# news_relevance = "ollama"
+# financial_health = "deepseek"
+# growth = "deepseek"
+# quality = "deepseek"
+# value = "deepseek"
+# valuation = "deepseek"
+# news_relevance = "deepseek"
 
 # --- Preferencias de salida (investmentops.reports) ------------------------
 

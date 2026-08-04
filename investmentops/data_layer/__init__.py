@@ -65,6 +65,7 @@ from investmentops.data_layer.financial_statement_series import (
 from investmentops.data_layer.financial_statements import FinancialStatement
 from investmentops.data_layer.history import ResearchHistoryEntry, list_research_history
 from investmentops.data_layer.market_data import MarketData
+from investmentops.data_layer.portfolio import PortfolioPosition, PortfolioProfile, load_portfolio_profile
 from investmentops.data_layer.news import News
 
 __all__ = [
@@ -74,7 +75,10 @@ __all__ = [
     "FinancialStatementSeries",
     "MarketData",
     "News",
+    "PortfolioPosition",
+    "PortfolioProfile",
     "PeerComparable",
     "ResearchHistoryEntry",
     "list_research_history",
+    "load_portfolio_profile",
 ]

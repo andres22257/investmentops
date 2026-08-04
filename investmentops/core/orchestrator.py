@@ -497,6 +497,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from math import isfinite
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -547,6 +548,7 @@ from investmentops.data_layer.financial_statement_series import (
 )
 from investmentops.data_layer.financial_statements import FinancialStatement
 from investmentops.data_layer.market_data import MarketData
+from investmentops.data_layer.portfolio import PortfolioPosition, PortfolioProfile
 from investmentops.data_layer.news import News
 from investmentops.data_layer.normalization import (
     NormalizationError,
@@ -2782,6 +2784,294 @@ class WatchlistRunResult:
     results: Sequence[ResearchResult]
     report_paths: Sequence[list[Path]]
     change_summaries: Sequence[ChangeSummary]
+
+
+@dataclass(frozen=True)
+class PortfolioRecommendation:
+    """Conclusión sintetizada de un universo de empresas.
+
+    El resultado conserva una recomendación agregada (buy/hold/sell), un
+    ranking de los candidatos más atractivos y un resumen final que el
+    usuario puede consultar directamente desde la CLI o reutilizar para
+    otro canal de salida.
+    """
+
+    portfolio_tickers: Sequence[str]
+    ranked_candidates: Sequence[tuple[str, float]]
+    recommendation: str
+    rationale: str
+    cash: float = 0.0
+    risk_profile: str = "balanced"
+    holdings_tickers: Sequence[str] = ()
+    ai_summary: str | None = None
+    actions: Sequence[PortfolioAction] = ()
+
+
+@dataclass(frozen=True)
+class PortfolioAction:
+    """Acción sugerida para un ticker dentro del portafolio o universo."""
+
+    ticker: str
+    held_shares: float
+    average_cost: float | None
+    market_value: float | None
+    unrealized_pnl: float | None
+    unrealized_pnl_pct: float | None
+    action: str
+    current_price: float | None
+    target_price: float | None
+    buy_price: float | None
+    sell_price: float | None
+    suggested_shares: int | None
+    reason: str
+
+
+def _risk_defaults(risk_profile: str) -> tuple[float, float]:
+    profile = risk_profile.strip().lower()
+    if profile == "conservative":
+        return 0.08, 0.25
+    if profile == "aggressive":
+        return 0.18, 0.05
+    return 0.12, 0.15
+
+
+def recommend_portfolio(
+    tickers: Sequence[str],
+    *,
+    config: dict[str, Any] | None = None,
+    top_n: int = 5,
+    backtest_days: int | None = 90,
+    portfolio: PortfolioProfile | None = None,
+    holdings: Sequence[str] | None = None,
+    use_ai_summary: bool = False,
+) -> PortfolioRecommendation:
+    """Genera una recomendación sintética sobre un universo de tickers.
+
+    Reutiliza `discover()` para rankear el universo y luego convierte el
+    resultado en una conclusión accionable. El objetivo es mantener la
+    lógica simple, determinista y compatible con el comportamiento ya
+    existente del proyecto: sin introducir un nuevo motor de IA, sino
+    usando el `discover()` y la información de backtest ya presentes.
+
+    Si se proporcionan `holdings`, la recomendación se contextualiza con
+    un portafolio ya existente y se sugieren acciones por ticker (comprar,
+    vender o esperar) a partir del puntaje y de los precios objetivos de
+    yfinance cuando están disponibles.
+    """
+    if not tickers:
+        return PortfolioRecommendation(
+            portfolio_tickers=(),
+            ranked_candidates=(),
+            recommendation="hold",
+            rationale="No hay tickers disponibles para recomendar.",
+            cash=portfolio.cash if portfolio is not None else 0.0,
+            risk_profile=portfolio.risk_profile if portfolio is not None else "balanced",
+            holdings_tickers=tuple(holdings or ()),
+        )
+
+    from investmentops.discovery import discover
+
+    if portfolio is None:
+        holdings_list = list(
+            dict.fromkeys(h.strip().upper() for h in (holdings or ()) if h and h.strip())
+        )
+        portfolio_cash = 0.0
+        risk_profile = "balanced"
+        positions: dict[str, PortfolioPosition] = {}
+    else:
+        holdings_list = [position.ticker for position in portfolio.positions]
+        portfolio_cash = float(portfolio.cash)
+        risk_profile = portfolio.risk_profile
+        positions = {position.ticker: position for position in portfolio.positions}
+
+    max_position_pct, sell_pressure_pct = _risk_defaults(risk_profile)
+    if portfolio is not None and portfolio.max_position_pct is not None:
+        max_position_pct = portfolio.max_position_pct
+    cash_buffer = portfolio.cash_buffer if portfolio is not None else 0.0
+
+    selected = discover(
+        tickers,
+        config=config,
+        top_n=top_n,
+        backtest_days=backtest_days,
+    )
+
+    ranked_candidates = []
+    for entry in selected:
+        score = entry.score
+        if score is None or not isinstance(score, (int, float)):
+            continue
+        if not isfinite(score):
+            continue
+        ranked_candidates.append((entry.ticker, score))
+
+    selected_by_ticker = {entry.ticker: entry for entry in selected}
+    actions: list[PortfolioAction] = []
+    current_positions_value = 0.0
+    for ticker, position in positions.items():
+        entry = selected_by_ticker.get(ticker)
+        if entry is None:
+            continue
+        candidate_price = entry.metrics.get("current_price")
+        if isinstance(candidate_price, (int, float)):
+            current_positions_value += float(candidate_price) * float(position.shares)
+
+    portfolio_value = portfolio_cash + current_positions_value
+
+    for ticker, score in ranked_candidates:
+        entry = selected_by_ticker.get(ticker)
+        metrics = entry.metrics if entry is not None else {}
+        current_price = metrics.get("current_price")
+        target_price = metrics.get("target_mean_price")
+        if not isinstance(current_price, (int, float)):
+            current_price = None
+        if not isinstance(target_price, (int, float)):
+            target_price = None
+
+        position = positions.get(ticker)
+        held_shares = float(position.shares) if position is not None else 0.0
+        average_cost = position.average_cost if position is not None else None
+        market_value = current_price * held_shares if current_price is not None else None
+        unrealized_pnl = None
+        unrealized_pnl_pct = None
+        if market_value is not None and average_cost is not None and held_shares > 0:
+            cost_basis = average_cost * held_shares
+            unrealized_pnl = market_value - cost_basis
+            if cost_basis > 0:
+                unrealized_pnl_pct = unrealized_pnl / cost_basis
+
+        target_position_value = portfolio_value * max_position_pct if portfolio_value > 0 else None
+        buy_price = None
+        sell_price = None
+        if target_price is not None:
+            buy_price = target_price * 0.95
+            sell_price = target_price * 1.05
+        elif current_price is not None:
+            buy_price = current_price * 0.95
+            sell_price = current_price * 1.05
+
+        is_held = ticker in holdings_list
+        available_cash = max(0.0, portfolio_cash - cash_buffer)
+        suggested_shares = None
+        if current_price is not None and current_price > 0:
+            if target_position_value is not None:
+                headroom = max(0.0, target_position_value - (market_value or 0.0))
+                suggested_shares = int(min(available_cash, headroom) / current_price)
+            elif available_cash > 0:
+                suggested_shares = int((available_cash * 0.25) / current_price)
+
+        if is_held and (
+            score < 0.0
+            or (
+                current_price is not None
+                and target_price is not None
+                and current_price > target_price * (1.0 + sell_pressure_pct)
+            )
+        ):
+            action = "sell"
+            reason = "Está en tu portafolio y el sesgo actual es débil o el precio ya supera demasiado el objetivo."
+            if suggested_shares is None and held_shares > 0:
+                suggested_shares = max(1, int(max(1.0, held_shares * 0.5)))
+        elif not is_held and score >= 0.05 and available_cash > 0 and (
+            current_price is None or target_price is None or current_price <= target_price * 0.95
+        ):
+            action = "buy"
+            reason = "Aparece bien rankeado y el precio actual no luce exigente frente al objetivo."
+            if suggested_shares is None and current_price is not None and current_price > 0:
+                budget = target_position_value if target_position_value is not None else available_cash * 0.25
+                suggested_shares = int(min(available_cash, budget) / current_price)
+        elif is_held:
+            action = "hold"
+            reason = "Está en tu portafolio y no hay una señal fuerte para salir ahora."
+        else:
+            action = "wait"
+            reason = "Está bien posicionado, pero todavía no cruza un umbral claro de compra."
+
+        actions.append(
+            PortfolioAction(
+                ticker=ticker,
+                held_shares=held_shares,
+                average_cost=average_cost,
+                market_value=market_value,
+                unrealized_pnl=unrealized_pnl,
+                unrealized_pnl_pct=unrealized_pnl_pct,
+                action=action,
+                current_price=current_price,
+                target_price=target_price,
+                buy_price=buy_price,
+                sell_price=sell_price,
+                suggested_shares=suggested_shares,
+                reason=reason,
+            )
+        )
+
+    if not ranked_candidates:
+        return PortfolioRecommendation(
+            portfolio_tickers=tuple(tickers),
+            ranked_candidates=(),
+            recommendation="hold",
+            rationale="No se pudo obtener un ranking útil con los tickers recibidos.",
+            cash=portfolio_cash,
+            risk_profile=risk_profile,
+            holdings_tickers=tuple(holdings_list),
+            ai_summary=None,
+        )
+
+    positive_count = sum(1 for _, score in ranked_candidates if score >= 0.0)
+    negative_count = sum(1 for _, score in ranked_candidates if score < 0.0)
+    top_ticker, top_score = ranked_candidates[0]
+
+    sell_count = sum(1 for action in actions if action.action == "sell")
+    buy_count = sum(1 for action in actions if action.action == "buy")
+
+    if sell_count > buy_count and sell_count >= max(1, len(actions) // 3):
+        recommendation = "sell"
+    elif positive_count >= max(2, len(ranked_candidates) // 2) and top_score >= 0.05:
+        recommendation = "buy"
+    elif negative_count >= max(2, len(ranked_candidates) // 2) and top_score <= -0.05:
+        recommendation = "sell"
+    else:
+        recommendation = "wait" if buy_count == 0 and sell_count == 0 else "hold"
+
+    rationale_lines = [
+        f"El universo analizado tiene {len(tickers)} ticker(s).",
+        f"El mejor candidato fue {top_ticker} con score {top_score:.4f}.",
+        f"Entre los {len(ranked_candidates)} candidatos altos, "
+        f"hay {positive_count} con impulso positivo y {negative_count} con impulso negativo.",
+        "Se prioriza el ranking de momentum/volumen y el backtest simple "
+        "para construir la recomendación final.",
+    ]
+
+    if holdings_list:
+        rationale_lines.append(
+            f"El portafolio actual aporta contexto adicional con {len(holdings_list)} ticker(s) en cartera."
+        )
+    if portfolio_cash > 0:
+        rationale_lines.append(f"Efectivo disponible para operar: {portfolio_cash:.2f}.")
+    rationale_lines.append(f"Perfil de riesgo: {risk_profile}.")
+
+    ai_summary = None
+    if use_ai_summary:
+        try:
+            from investmentops.discovery import summarize_with_ollama
+
+            ai_summary = summarize_with_ollama(selected, config=config)
+        except Exception:
+            ai_summary = None
+
+    rationale = " ".join(rationale_lines)
+
+    return PortfolioRecommendation(
+        portfolio_tickers=tuple(tickers),
+        ranked_candidates=tuple(ranked_candidates),
+        recommendation=recommendation,
+        rationale=rationale,
+        cash=portfolio_cash,
+        risk_profile=risk_profile,
+        holdings_tickers=tuple(holdings_list),
+        ai_summary=ai_summary,
+        actions=tuple(actions),
+    )
 
 
 def run_watchlist(

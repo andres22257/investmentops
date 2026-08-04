@@ -23,6 +23,10 @@ texto independiente, tal como lo exige `ARCHITECTURE.md`:
 - Ningún prompt debe pedirle al modelo que emita una recomendación de
   compra/venta ni un veredicto final, conforme al principio rector de
   `GOALS.md` y a la restricción arquitectónica de `ARCHITECTURE.md`.
+- Los prompts de los agentes de análisis actuales incluyen un bloque
+  común `analysis_context` con secciones disponibles/faltantes. La
+  ausencia de datos o secciones no debe tratarse como error: el modelo
+  debe continuar con lo disponible y explicitar las limitaciones.
 
 ## Estado actual
 

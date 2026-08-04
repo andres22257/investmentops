@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from math import isfinite
 from typing import Any, Dict, Iterable, List, Optional
 
 import statistics
@@ -95,28 +96,40 @@ def score_ticker(ticker: str, *, config=None) -> DiscoveryEntry:
     m90 = _momentum(df_180, 90)
     vs = _volume_spike(df_60)
 
-    metrics['momentum_7d'] = m7
-    metrics['momentum_30d'] = m30
-    metrics['momentum_90d'] = m90
-    metrics['volume_spike'] = vs
+    # Normaliza métricas inválidas para que el ranking no termine con `nan`.
+    for name, value in [('momentum_7d', m7), ('momentum_30d', m30), ('momentum_90d', m90), ('volume_spike', vs)]:
+        if value is None or not isfinite(float(value)):
+            metrics[name] = None
+        else:
+            metrics[name] = float(value)
+    current_price = _safe_float(info.get("currentPrice")) if info.get("currentPrice") is not None else _safe_float(quote_fallbacks.get("currentPrice"))
+    target_mean_price = _safe_float(info.get("targetMeanPrice"))
+    recommendation_key = info.get("recommendationKey")
+    metrics['current_price'] = current_price
+    metrics['target_mean_price'] = target_mean_price
+    metrics['recommendation_key'] = recommendation_key
     metrics['revenue_growth_annual'] = None
 
     # combine with weights (tunable)
     score_components = []
-    if m30 is not None:
-        score_components.append(('m30', m30, 0.45))
-    if m90 is not None:
-        score_components.append(('m90', m90, 0.35))
-    if vs is not None:
-        score_components.append(('vol_spike', (vs - 1.0), 0.2))
+    if metrics['momentum_30d'] is not None:
+        score_components.append(('m30', metrics['momentum_30d'], 0.45))
+    if metrics['momentum_90d'] is not None:
+        score_components.append(('m90', metrics['momentum_90d'], 0.35))
+    if metrics['volume_spike'] is not None:
+        score_components.append(('vol_spike', (metrics['volume_spike'] - 1.0), 0.2))
 
     score = 0.0
     weight_sum = 0.0
     for name, val, w in score_components:
-        score += (val or 0.0) * w
+        if not isfinite(float(val)):
+            continue
+        score += float(val) * w
         weight_sum += w
     if weight_sum > 0:
         score = score / weight_sum
+    else:
+        score = 0.0
 
     return DiscoveryEntry(ticker=ticker, score=score, metrics=metrics)
 
@@ -255,6 +268,8 @@ def realistic_backtest(
         else:
             daily_returns.append((cur / prev) - 1.0)
 
+    daily_returns = [r for r in daily_returns if isfinite(r)]
+
     # annualize
     days_per_year = 252.0
     avg_daily = statistics.mean(daily_returns) if daily_returns else 0.0
@@ -335,6 +350,8 @@ def discover(
     for t in tickers:
         try:
             entry = score_ticker(t, config=cfg)
+            if entry.score is None or not isfinite(float(entry.score)):
+                continue
             entries.append(entry)
         except Exception:
             continue

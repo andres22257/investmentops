@@ -24,6 +24,11 @@ Junto con este prompt se te entregarán:
   - Si alguna métrica viene acompañada de una advertencia (por ejemplo,
     porque `revenue` es 0), esa advertencia se te entregará junto con los
     datos.
+- **`analysis_context`**: un bloque adicional con `available_sections`,
+  `missing_sections` y notas. Si faltan secciones o métricas, eso es
+  normal: no lo trates como un fallo. Describe explícitamente lo que sí
+  está disponible, menciona lo que falta como limitación y sigue con el
+  análisis normalmente.
 
 ## Qué debes hacer
 

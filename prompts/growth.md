@@ -34,6 +34,11 @@ motor de evolución de ingresos y beneficios, con los siguientes campos
   variación calculable), periodos base en cero, o huecos irregulares
   detectados en el calendario de la serie (periodos faltantes o fuera
   de orden). Estas advertencias se te entregarán junto con los datos.
+- **`analysis_context`**: un bloque adicional con `available_sections`,
+  `missing_sections` y notas. Si faltan secciones o métricas, eso es
+  normal: no lo trates como un fallo. Describe explícitamente lo que sí
+  está disponible, menciona lo que falta como limitación y sigue con el
+  análisis normalmente.
 
 ## Qué debes hacer
 

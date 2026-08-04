@@ -69,6 +69,7 @@ from typing import Any, Callable, Mapping
 
 from investmentops.ai_providers.anthropic_provider import AnthropicAIProvider
 from investmentops.ai_providers.contracts import AIProvider, AIProviderError
+from investmentops.ai_providers.deepseek_provider import DeepSeekAIProvider
 from investmentops.ai_providers.gemini_provider import GeminiAIProvider
 from investmentops.ai_providers.ollama_provider import OllamaAIProvider
 from investmentops.ai_providers.openai_provider import OpenAIAIProvider
@@ -84,6 +85,7 @@ _PROVIDER_FACTORIES: Mapping[str, Callable[..., AIProvider]] = {
     "openai": OpenAIAIProvider,
     "gemini": GeminiAIProvider,
     "ollama": OllamaAIProvider,
+    "deepseek": DeepSeekAIProvider,
 }
 
 

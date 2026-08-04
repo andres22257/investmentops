@@ -1,0 +1,25 @@
+# Ejemplo de cartera real para InvestmentOps.
+# Copia este archivo a `portfolio.toml` y ajusta tus datos.
+
+[portfolio]
+# Efectivo disponible para invertir.
+cash = 5000
+
+# Perfil de riesgo: conservative | balanced | aggressive
+risk_profile = "balanced"
+
+# Límite sugerido de exposición por posición.
+max_position_pct = 0.12
+
+# Efectivo que prefieres mantener como reserva.
+cash_buffer = 500
+
+[[portfolio.positions]]
+ticker = "AAPL"
+shares = 10
+average_cost = 150
+
+[[portfolio.positions]]
+ticker = "MSFT"
+shares = 5
+average_cost = 250

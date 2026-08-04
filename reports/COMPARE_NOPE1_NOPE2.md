@@ -14,7 +14,7 @@
 
 ## Investigación: NOPE1
 
-Generado: 2026-08-04T18:58:03.657662+00:00
+Generado: 2026-08-04T23:50:27.619770+00:00
 
 ### Salud financiera
 
@@ -37,7 +37,7 @@ Generado: 2026-08-04T18:58:03.657662+00:00
 
 ## Investigación: NOPE2
 
-Generado: 2026-08-04T18:58:03.657691+00:00
+Generado: 2026-08-04T23:50:27.619809+00:00
 
 ### Salud financiera
 

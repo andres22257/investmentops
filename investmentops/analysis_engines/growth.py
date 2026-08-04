@@ -67,6 +67,7 @@ from investmentops.ai_providers import (
     resolve_agent_provider,
 )
 from investmentops.analysis_engines.contracts import AnalysisProvenance, AnalysisResult
+from investmentops.analysis_engines.data_context import build_analysis_context
 from investmentops.analysis_engines.prompts import load_prompt
 from investmentops.analysis_engines.trends import TrendAnalysisResult, assemble_trend_analysis
 from investmentops.config import load_config
@@ -156,6 +157,15 @@ def invoke_growth_agent(
             "net_income_growth_by_period"
         ),
         "warnings": list(trend_result.limitations),
+        "analysis_context": build_analysis_context(
+            available_sections=(
+                "financial_statement_series",
+                "revenue_growth_by_period",
+                "net_income_growth_by_period",
+            ),
+            missing_sections=("irregular_series_or_sparse_history",),
+            notes=trend_result.limitations,
+        ),
     }
 
     return provider.complete(prompt, data=data)

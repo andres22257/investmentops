@@ -14,7 +14,7 @@
 
 ## Investigación: NOPE
 
-Generado: 2026-08-04T18:58:03.633300+00:00
+Generado: 2026-08-04T23:50:27.576580+00:00
 
 ### Salud financiera
 
@@ -37,7 +37,7 @@ Generado: 2026-08-04T18:58:03.633300+00:00
 
 ## Investigación: AAPL
 
-Generado: 2026-08-04T18:58:03.637287+00:00
+Generado: 2026-08-04T23:50:27.582397+00:00
 
 ### Salud financiera
 
@@ -54,7 +54,7 @@ hallazgo
 
 - No se dispone de datos de liquidez (activos/pasivos corrientes) en el modelo de dominio normalizado actual; este análisis no incluye un ratio de liquidez.
 
-**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T18:58:03.635081+00:00
+**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T23:50:27.579460+00:00
 
 ### Valoración
 
@@ -73,7 +73,7 @@ hallazgo
 - No se dispone de datos de patrimonio (equity/book_value) en el modelo de dominio normalizado actual; este análisis no incluye el múltiplo Price/Book (P/B).
 - No se dispone de datos de EBITDA ni de efectivo (cash) en el modelo de dominio normalizado actual; este análisis no incluye el múltiplo EV/EBITDA.
 
-**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T18:58:03.637235+00:00
+**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T23:50:27.582326+00:00
 
 ### Evolución de ingresos y beneficios
 

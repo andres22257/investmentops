@@ -154,16 +154,19 @@ from typing import Any, Sequence
 
 from investmentops.core.orchestrator import (
     ComparisonResult,
+    PortfolioRecommendation,
     WatchlistRunResult,
     compare,
     compare_and_generate_reports,
     load_config,
+    recommend_portfolio,
     resolve_fundamentals_provider,
     investigate,
     investigate_and_generate_reports,
     run_watchlist,
 )
 from investmentops.core.research_result import ResearchResult
+from investmentops.data_layer import load_portfolio_profile
 from investmentops.data_layer.history import (
     ResearchDetail,
     ResearchHistoryEntry,
@@ -197,6 +200,14 @@ _FORMAT_TO_REPORT_FORMATS: dict[str, tuple[str, ...]] = {
 #: `investmentops/cli/COMPARE_CLI.md`: "una comparación requiere al
 #: menos dos empresas").
 _MIN_COMPARE_TICKERS = 2
+
+#: Universo por defecto para el comando `portfolio` cuando se usa la
+#: fuente `file` y el usuario no pasa `--file` explícitamente.
+_DEFAULT_PORTFOLIO_UNIVERSE_PATH = "tickers_potential.txt"
+
+#: Archivo de cartera local que se intenta leer por defecto para el
+#: comando `portfolio`. Si no existe, se asume un portafolio vacío.
+_DEFAULT_PORTFOLIO_FILE_PATH = "portfolio.toml"
 
 #: Etiquetas legibles de las secciones de `ResearchDetail`, en el orden en
 #: que se muestran. Usadas por `format_research_detail`.
@@ -238,6 +249,27 @@ def _validate_ticker(value: str) -> str:
             "el ticker no puede estar vacío ni contener solo espacios."
         )
     return value
+
+
+def _read_ticker_file(path: str | Path | None) -> list[str]:
+    """Lee un archivo de texto con un ticker por línea.
+
+    Devuelve una lista vacía si el archivo no existe o no se indicó una
+    ruta. Cada ticker se normaliza a mayúsculas para mantener el mismo
+    criterio usado en la watchlist.
+    """
+    if path is None:
+        return []
+
+    file_path = Path(path)
+    if not file_path.is_file():
+        return []
+
+    return [
+        line.strip().upper()
+        for line in file_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
 
 
 class _MinimumTwoTickersAction(argparse.Action):
@@ -435,6 +467,47 @@ def build_parser() -> argparse.ArgumentParser:
         help="Si se indica, genera un resumen corto de los top picks usando Ollama.",
     )
 
+    portfolio_parser = subparsers.add_parser(
+        "portfolio",
+        help="Analiza un universo y devuelve recomendaciones accionables sobre tu cartera.",
+    )
+    portfolio_parser.add_argument(
+        "--universe",
+        choices=["watchlist", "file"],
+        default="file",
+        help=(
+            "Fuente de tickers: 'file' (por defecto) o 'watchlist'. "
+            f"Si se usa 'file' y no se indica --file, se usa {_DEFAULT_PORTFOLIO_UNIVERSE_PATH}."
+        ),
+    )
+    portfolio_parser.add_argument(
+        "--file",
+        help=(
+            "Ruta a un archivo con tickers (si --universe=file). Si se "
+            f"omite, se usa {_DEFAULT_PORTFOLIO_UNIVERSE_PATH}."
+        ),
+    )
+    portfolio_parser.add_argument(
+        "--portfolio-file",
+        default=_DEFAULT_PORTFOLIO_FILE_PATH,
+        help=(
+            "Ruta a un archivo TOML con tu cartera actual (por defecto 'portfolio.toml'). "
+            "Si no existe, se asume un portafolio vacío."
+        ),
+    )
+    portfolio_parser.add_argument(
+        "--top",
+        type=int,
+        default=5,
+        help="Número máximo de candidatos a rankear en la recomendación final.",
+    )
+    portfolio_parser.add_argument(
+        "--backtest-days",
+        type=int,
+        default=90,
+        help="Si se indica (>0), ejecuta un backtest histórico sobre los X días anteriores.",
+    )
+
     return parser
 
 
@@ -481,6 +554,7 @@ def dispatch(
     | ResearchDetail
     | list[str]
     | WatchlistRunResult
+    | PortfolioRecommendation
     | None
 ):
     """Conecta el comando ya parseado con el orquestador/capa de datos.
@@ -580,6 +654,32 @@ def dispatch(
 
     if args.command == "history":
         return list_research_history(config=config)
+
+    if args.command == "portfolio":
+        universe_source = getattr(args, "universe", "watchlist")
+        tickers: list[str] = []
+        if universe_source == "watchlist":
+            tickers = list_watchlist(config=config)
+        else:
+            path = getattr(args, "file", None) or _DEFAULT_PORTFOLIO_UNIVERSE_PATH
+            p = Path(path)
+            if not p.exists():
+                raise ValueError(f"Archivo no encontrado: {path}")
+            tickers = _read_ticker_file(path)
+
+        portfolio = load_portfolio_profile(getattr(args, "portfolio_file", None), config=config)
+        combined_tickers = list(
+            dict.fromkeys([*[position.ticker for position in portfolio.positions], *tickers])
+        )
+
+        return recommend_portfolio(
+            combined_tickers,
+            config=config,
+            top_n=getattr(args, "top", 5),
+            backtest_days=getattr(args, "backtest_days", 0) or None,
+            portfolio=portfolio,
+            use_ai_summary=True,
+        )
 
     if args.command == "detail":
         return get_research_detail(args.ticker, config=config)
@@ -782,6 +882,88 @@ def format_watchlist(tickers: Sequence[str]) -> str:
         lines.append(f"  - {ticker}")
 
     return "\n".join(lines).rstrip("\n")
+def format_portfolio_recommendation(result: PortfolioRecommendation) -> str:
+    """Formatea la recomendación final para consola.
+
+    El texto intenta ser legible y accionable: explica la
+    recomendación final, el porqué corto y el ranking derivado del
+    universo recibido.
+    """
+    if not result.portfolio_tickers:
+        return "No hay tickers disponibles para analizar."
+
+    lines = [
+        f"Recomendación final: {result.recommendation.upper()}",
+        result.rationale,
+        "",
+        f"Universo analizado ({len(result.portfolio_tickers)} ticker(s)):",
+    ]
+    for ticker in result.portfolio_tickers:
+        lines.append(f"  - {ticker}")
+
+    if result.holdings_tickers:
+        lines.append("")
+        lines.append(
+            f"Portafolio actual ({len(result.holdings_tickers)} ticker(s)):"
+        )
+        for ticker in result.holdings_tickers:
+            lines.append(f"  - {ticker}")
+
+    lines.append("")
+    lines.append(f"Efectivo disponible: {result.cash:.2f}")
+    lines.append(f"Perfil de riesgo: {result.risk_profile}")
+
+    lines.append("")
+    lines.append("Ranking de candidatos:")
+    if result.ranked_candidates:
+        for idx, (ticker, score) in enumerate(result.ranked_candidates, start=1):
+            lines.append(f"  {idx}. {ticker}: score={score:.4f}")
+    else:
+        lines.append("  (sin candidatos disponibles)")
+
+    if result.ai_summary:
+        lines.append("")
+        lines.append("Resumen de IA:")
+        lines.append(result.ai_summary)
+
+    if result.actions:
+        lines.append("")
+        lines.append("Acciones sugeridas:")
+        for action in result.actions:
+            buy_price = (
+                f"{action.buy_price:.2f}" if action.buy_price is not None else "n/d"
+            )
+            sell_price = (
+                f"{action.sell_price:.2f}" if action.sell_price is not None else "n/d"
+            )
+            current_price = (
+                f"{action.current_price:.2f}"
+                if action.current_price is not None
+                else "n/d"
+            )
+            target_price = (
+                f"{action.target_price:.2f}"
+                if action.target_price is not None
+                else "n/d"
+            )
+            pnl_text = (
+                f", pnl={action.unrealized_pnl_pct:.1%}"
+                if action.unrealized_pnl_pct is not None
+                else ""
+            )
+            shares_text = (
+                f", acciones sugeridas={action.suggested_shares}"
+                if action.suggested_shares is not None
+                else ""
+            )
+            lines.append(
+                f"  - {action.ticker}: {action.action.upper()} | acciones actuales: {action.held_shares:g} | precio actual: {current_price} | objetivo: {target_price} | comprar <= {buy_price} | vender >= {sell_price}{pnl_text}{shares_text}"
+            )
+            lines.append(f"    {action.reason}")
+
+    return "\n".join(lines).rstrip("\n")
+
+
 def format_watchlist_run_result(result: WatchlistRunResult) -> str:
     """Formatea un `WatchlistRunResult` como texto simple para consola.
 

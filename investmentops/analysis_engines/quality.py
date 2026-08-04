@@ -119,6 +119,7 @@ from investmentops.ai_providers import (
     resolve_agent_provider,
 )
 from investmentops.analysis_engines.contracts import AnalysisProvenance, AnalysisResult
+from investmentops.analysis_engines.data_context import build_analysis_context
 from investmentops.analysis_engines.financial_health import (
     FinancialHealthMetrics,
     calculate_financial_health_metrics,
@@ -233,6 +234,11 @@ def invoke_quality_agent(
             "debt_to_revenue": health_metrics.debt_to_revenue,
             "warnings": list(health_metrics.warnings),
         },
+        "analysis_context": build_analysis_context(
+            available_sections=("financial_statement", "financial_health_metrics"),
+            missing_sections=("liquidity data",),
+            notes=health_metrics.warnings,
+        ),
     }
 
     return provider.complete(prompt, data=data)

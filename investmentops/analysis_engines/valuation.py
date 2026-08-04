@@ -138,6 +138,7 @@ from investmentops.ai_providers import (
     resolve_agent_provider,
 )
 from investmentops.analysis_engines.contracts import AnalysisProvenance, AnalysisResult
+from investmentops.analysis_engines.data_context import build_analysis_context
 from investmentops.analysis_engines.prompts import load_prompt
 from investmentops.config import load_config
 from investmentops.data_layer.financial_statements import FinancialStatement
@@ -370,6 +371,15 @@ def invoke_valuation_agent(
             "sales_yield": metrics.sales_yield,
             "warnings": list(metrics.warnings),
         },
+        "analysis_context": build_analysis_context(
+            available_sections=(
+                "market_data",
+                "financial_statement",
+                "valuation_metrics",
+            ),
+            missing_sections=("price_to_book", "ev_to_ebitda"),
+            notes=metrics.warnings,
+        ),
     }
 
     return provider.complete(prompt, data=data)

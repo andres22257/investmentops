@@ -14,7 +14,7 @@
 
 ## Investigación: ECOPETROL.CL
 
-Generado: 2026-08-04T18:58:03.609436+00:00
+Generado: 2026-08-04T23:50:27.539116+00:00
 
 ### Salud financiera
 
@@ -31,7 +31,7 @@ hallazgo
 
 - No se dispone de datos de liquidez (activos/pasivos corrientes) en el modelo de dominio normalizado actual; este análisis no incluye un ratio de liquidez.
 
-**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T18:58:03.607884+00:00
+**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T23:50:27.537268+00:00
 
 ### Valoración
 
@@ -50,7 +50,7 @@ hallazgo
 - No se dispone de datos de patrimonio (equity/book_value) en el modelo de dominio normalizado actual; este análisis no incluye el múltiplo Price/Book (P/B).
 - No se dispone de datos de EBITDA ni de efectivo (cash) en el modelo de dominio normalizado actual; este análisis no incluye el múltiplo EV/EBITDA.
 
-**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T18:58:03.609397+00:00
+**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T23:50:27.539072+00:00
 
 ### Evolución de ingresos y beneficios
 
@@ -69,7 +69,7 @@ hallazgo
 
 ## Investigación: PFBCOLOM.CL
 
-Generado: 2026-08-04T18:58:03.612491+00:00
+Generado: 2026-08-04T23:50:27.543880+00:00
 
 ### Salud financiera
 
@@ -86,7 +86,7 @@ hallazgo
 
 - No se dispone de datos de liquidez (activos/pasivos corrientes) en el modelo de dominio normalizado actual; este análisis no incluye un ratio de liquidez.
 
-**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T18:58:03.610949+00:00
+**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T23:50:27.540997+00:00
 
 ### Valoración
 
@@ -105,7 +105,7 @@ hallazgo
 - No se dispone de datos de patrimonio (equity/book_value) en el modelo de dominio normalizado actual; este análisis no incluye el múltiplo Price/Book (P/B).
 - No se dispone de datos de EBITDA ni de efectivo (cash) en el modelo de dominio normalizado actual; este análisis no incluye el múltiplo EV/EBITDA.
 
-**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T18:58:03.612452+00:00
+**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T23:50:27.543828+00:00
 
 ### Evolución de ingresos y beneficios
 

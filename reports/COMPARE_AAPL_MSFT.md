@@ -14,7 +14,7 @@
 
 ## Investigación: AAPL
 
-Generado: 2026-08-04T18:58:03.541035+00:00
+Generado: 2026-08-04T23:50:27.443868+00:00
 
 ### Salud financiera
 
@@ -31,7 +31,7 @@ hallazgo salud financiera AAPL
 
 - No se dispone de datos de liquidez (activos/pasivos corrientes) en el modelo de dominio normalizado actual; este análisis no incluye un ratio de liquidez.
 
-**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T18:58:03.539277+00:00
+**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T23:50:27.439795+00:00
 
 ### Valoración
 
@@ -50,7 +50,7 @@ hallazgo valoración AAPL
 - No se dispone de datos de patrimonio (equity/book_value) en el modelo de dominio normalizado actual; este análisis no incluye el múltiplo Price/Book (P/B).
 - No se dispone de datos de EBITDA ni de efectivo (cash) en el modelo de dominio normalizado actual; este análisis no incluye el múltiplo EV/EBITDA.
 
-**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T18:58:03.540988+00:00
+**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T23:50:27.443801+00:00
 
 ### Evolución de ingresos y beneficios
 
@@ -69,7 +69,7 @@ hallazgo valoración AAPL
 
 ## Investigación: MSFT
 
-Generado: 2026-08-04T18:58:03.544850+00:00
+Generado: 2026-08-04T23:50:27.449956+00:00
 
 ### Salud financiera
 
@@ -86,7 +86,7 @@ hallazgo salud financiera MSFT
 
 - No se dispone de datos de liquidez (activos/pasivos corrientes) en el modelo de dominio normalizado actual; este análisis no incluye un ratio de liquidez.
 
-**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T18:58:03.542824+00:00
+**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T23:50:27.447120+00:00
 
 ### Valoración
 
@@ -105,7 +105,7 @@ hallazgo valoración MSFT
 - No se dispone de datos de patrimonio (equity/book_value) en el modelo de dominio normalizado actual; este análisis no incluye el múltiplo Price/Book (P/B).
 - No se dispone de datos de EBITDA ni de efectivo (cash) en el modelo de dominio normalizado actual; este análisis no incluye el múltiplo EV/EBITDA.
 
-**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T18:58:03.544799+00:00
+**Generado por:** anthropic (claude-sonnet-5) el 2026-08-04T23:50:27.449787+00:00
 
 ### Evolución de ingresos y beneficios
 
