@@ -573,7 +573,9 @@ from investmentops.data_providers.news import (
 from investmentops.data_providers.selection import resolve_fundamentals_provider
 from investmentops.reports import (
     render_html,
+    render_html_comparison,
     render_markdown,
+    render_markdown_comparison,
     save_html_report,
     save_markdown_report,
 )
@@ -2625,6 +2627,94 @@ def compare(
     ]
 
     return ComparisonResult(tickers=list(tickers), results=results)
+
+
+def generate_comparison_reports(
+    comparison_result: ComparisonResult,
+    *,
+    output_dir: str | Path | None = None,
+    config: dict[str, Any] | None = None,
+    formats: Sequence[str] | None = None,
+) -> list[Path]:
+    """Genera y guarda reportes de comparación para un `ComparisonResult`.
+
+    Reutiliza los renderers de comparación ya implementados en
+    `investmentops.reports` y guarda cada archivo con un nombre derivado
+    de los tickers comparados, manteniendo la convención de salida ya
+    usada por la CLI (`markdown`/`html` cuando se solicita ambos).
+    """
+    selected_formats = tuple(formats) if formats is not None else ALL_REPORT_FORMATS
+
+    if not selected_formats:
+        raise ValueError(
+            "Debe indicarse al menos un formato de reporte "
+            f"(valores admitidos: {', '.join(ALL_REPORT_FORMATS)})."
+        )
+
+    unknown_formats = sorted(set(selected_formats) - set(ALL_REPORT_FORMATS))
+    if unknown_formats:
+        raise ValueError(
+            f"Formato(s) de reporte desconocido(s): {unknown_formats}. "
+            f"Valores admitidos: {', '.join(ALL_REPORT_FORMATS)}."
+        )
+
+    filename_stem = "COMPARE_" + "_".join(c.strip().upper() for c in comparison_result.tickers)
+    paths: list[Path] = []
+
+    if "markdown" in selected_formats:
+        markdown_content = render_markdown_comparison(
+            comparison_result.tickers, comparison_result.results
+        )
+        paths.append(
+            save_markdown_report(
+                filename_stem,
+                markdown_content,
+                output_dir=output_dir,
+                config=config,
+            )
+        )
+
+    if "html" in selected_formats:
+        html_content = render_html_comparison(
+            comparison_result.tickers, comparison_result.results
+        )
+        paths.append(
+            save_html_report(
+                filename_stem,
+                html_content,
+                output_dir=output_dir,
+                config=config,
+            )
+        )
+
+    return paths
+
+
+def compare_and_generate_reports(
+    tickers: Sequence[str],
+    *,
+    config: dict[str, Any] | None = None,
+    provider: DataProvider | None = None,
+    news_provider: FMPNewsProvider | None = None,
+    output_dir: str | Path | None = None,
+    formats: Sequence[str] | None = None,
+) -> tuple[ComparisonResult, list[Path]]:
+    """Ejecuta `compare(...)` y genera+guarda sus reportes de comparación."""
+    comparison_result = compare(
+        tickers,
+        config=config,
+        provider=provider,
+        news_provider=news_provider,
+    )
+    report_paths = generate_comparison_reports(
+        comparison_result,
+        output_dir=output_dir,
+        config=config,
+        formats=formats,
+    )
+    return comparison_result, report_paths
+
+
 @dataclass(frozen=True)
 class WatchlistRunResult:
     """Resultado de re-investigar todas las empresas de la watchlist local

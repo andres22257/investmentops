@@ -106,12 +106,12 @@ def test_investigate_subparser_declares_format_option() -> None:
     assert set(format_action.choices) == {"markdown", "html", "both"}
 
 
-# --- dispatch sin --format (regresión: comportamiento sin cambios) ------------
+# --- dispatch sin --format (comportamiento por defecto: Markdown) ----------
 
 
 @patch("investmentops.ai_providers.anthropic_provider.requests.post")
-def test_dispatch_without_format_still_returns_plain_research_result(
-    mock_post: Mock,
+def test_dispatch_without_format_generates_markdown_report_by_default(
+    mock_post: Mock, tmp_path: Path
 ) -> None:
     mock_post.side_effect = [
         _mock_anthropic_response("La empresa muestra un margen saludable."),
@@ -120,9 +120,16 @@ def test_dispatch_without_format_still_returns_plain_research_result(
     args = parse_args(["investigate", "AAPL"])
     provider = _DummyProvider(_complete_payload())
 
-    result = dispatch(args, config=_analysis_config(), provider=provider)
+    result, paths = dispatch(
+        args,
+        config=_analysis_config(),
+        provider=provider,
+        output_dir=tmp_path,
+    )
 
     assert isinstance(result, ResearchResult)
+    assert paths == [tmp_path / "AAPL.md"]
+    assert paths[0].is_file()
 
 
 # --- dispatch con --format -----------------------------------------------------

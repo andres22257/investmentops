@@ -99,12 +99,15 @@ def test_dispatch_returns_comparison_result_for_compare_command() -> None:
         ]
         result = dispatch(args, config=_analysis_config(), provider=provider)
 
-    assert isinstance(result, ComparisonResult)
-    assert result.tickers == ["AAPL", "MSFT"]
-    assert len(result.results) == 2
-    assert all(isinstance(r, ResearchResult) for r in result.results)
-    assert result.results[0].company.ticker == "AAPL"
-    assert result.results[1].company.ticker == "MSFT"
+    comparison_result, report_paths = result
+    assert isinstance(comparison_result, ComparisonResult)
+    assert comparison_result.tickers == ["AAPL", "MSFT"]
+    assert len(comparison_result.results) == 2
+    assert all(isinstance(r, ResearchResult) for r in comparison_result.results)
+    assert comparison_result.results[0].company.ticker == "AAPL"
+    assert comparison_result.results[1].company.ticker == "MSFT"
+    assert len(report_paths) == 1
+    assert report_paths[0].suffix == ".md"
 
 
 def test_dispatch_passes_each_ticker_to_the_provider_in_order() -> None:
@@ -156,12 +159,15 @@ def test_dispatch_compare_captures_data_provider_failure_for_one_ticker_without_
         ]
         result = dispatch(args, config=_analysis_config(), provider=_MixedProvider())
 
-    assert isinstance(result, ComparisonResult)
-    assert result.results[0].analysis_results == []
-    assert len(result.results[0].failures) == 1
-    assert result.results[0].failures[0].stage == "data_provider"
-    assert len(result.results[1].analysis_results) == 2
-    assert result.results[1].failures == []
+    comparison_result, report_paths = result
+    assert isinstance(comparison_result, ComparisonResult)
+    assert comparison_result.results[0].analysis_results == []
+    assert len(comparison_result.results[0].failures) == 1
+    assert comparison_result.results[0].failures[0].stage == "data_provider"
+    assert len(comparison_result.results[1].analysis_results) == 2
+    assert comparison_result.results[1].failures == []
+    assert len(report_paths) == 1
+    assert report_paths[0].suffix == ".md"
 
 
 def test_dispatch_compare_returns_result_per_ticker_when_all_fail() -> None:
@@ -169,7 +175,64 @@ def test_dispatch_compare_returns_result_per_ticker_when_all_fail() -> None:
 
     result = dispatch(args, provider=_FailingProvider())
 
-    assert isinstance(result, ComparisonResult)
-    assert len(result.results) == 2
-    assert all(r.analysis_results == [] for r in result.results)
-    assert all(len(r.failures) == 1 for r in result.results)
+    comparison_result, report_paths = result
+    assert isinstance(comparison_result, ComparisonResult)
+    assert len(comparison_result.results) == 2
+    assert all(r.analysis_results == [] for r in comparison_result.results)
+    assert all(len(r.failures) == 1 for r in comparison_result.results)
+    assert len(report_paths) == 1
+    assert report_paths[0].suffix == ".md"
+
+
+def test_dispatch_compare_generates_markdown_report_by_default(
+    tmp_path,
+) -> None:
+    args = parse_args(["compare", "AAPL", "MSFT"])
+    provider = _DummyProvider(_complete_payload())
+
+    with patch(
+        "investmentops.ai_providers.anthropic_provider.requests.post"
+    ) as mock_post:
+        mock_post.side_effect = [
+            _mock_anthropic_response("hallazgo") for _ in range(4)
+        ]
+        result = dispatch(
+            args,
+            config=_analysis_config(),
+            provider=provider,
+            output_dir=tmp_path,
+        )
+
+    comparison_result, report_paths = result
+    assert isinstance(comparison_result, ComparisonResult)
+    assert len(report_paths) == 1
+    assert report_paths == [tmp_path / "COMPARE_AAPL_MSFT.md"]
+    assert report_paths[0].exists()
+    assert report_paths[0].suffix == ".md"
+
+
+def test_dispatch_compare_generates_report_files_when_format_is_requested(
+    tmp_path,
+) -> None:
+    args = parse_args(["compare", "AAPL", "MSFT", "--format", "both"])
+    provider = _DummyProvider(_complete_payload())
+
+    with patch(
+        "investmentops.ai_providers.anthropic_provider.requests.post"
+    ) as mock_post:
+        mock_post.side_effect = [
+            _mock_anthropic_response("hallazgo") for _ in range(4)
+        ]
+        result = dispatch(
+            args,
+            config=_analysis_config(),
+            provider=provider,
+            output_dir=tmp_path,
+        )
+
+    comparison_result, report_paths = result
+    assert isinstance(comparison_result, ComparisonResult)
+    assert len(report_paths) == 2
+    assert all(path.exists() for path in report_paths)
+    assert any(path.suffix == ".md" for path in report_paths)
+    assert any(path.suffix == ".html" for path in report_paths)

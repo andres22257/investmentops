@@ -156,6 +156,7 @@ from investmentops.core.orchestrator import (
     ComparisonResult,
     WatchlistRunResult,
     compare,
+    compare_and_generate_reports,
     load_config,
     resolve_fundamentals_provider,
     investigate,
@@ -328,6 +329,17 @@ def build_parser() -> argparse.ArgumentParser:
             "MSFT GOOGL)."
         ),
     )
+    compare_parser.add_argument(
+        "--format",
+        choices=sorted(_FORMAT_TO_REPORT_FORMATS),
+        default=None,
+        help=(
+            "Genera y guarda en disco el reporte de comparación en el "
+            "formato indicado ('markdown', 'html', o 'both' para ambos), "
+            "además de la salida en consola. Si se omite, no se genera "
+            "ningún archivo de reporte."
+        ),
+    )
 
     subparsers.add_parser(
         "history",
@@ -495,9 +507,8 @@ def dispatch(
     """
     if args.command == "investigate":
         requested_format = getattr(args, "format", None)
-
         if requested_format is None:
-            return investigate(args.ticker, config=config, provider=provider)
+            requested_format = "markdown"
 
         return investigate_and_generate_reports(
             args.ticker,
@@ -508,7 +519,17 @@ def dispatch(
         )
 
     if args.command == "compare":
-        return compare(args.tickers, config=config, provider=provider)
+        requested_format = getattr(args, "format", None)
+        if requested_format is None:
+            requested_format = "markdown"
+
+        return compare_and_generate_reports(
+            args.tickers,
+            config=config,
+            provider=provider,
+            output_dir=output_dir,
+            formats=_FORMAT_TO_REPORT_FORMATS[requested_format],
+        )
 
     if args.command == "discover":
         # collect universe

@@ -133,20 +133,30 @@ def main(argv: Sequence[str] | None = None) -> int:
     # Handle it explicitly so the CLI doesn't assume a single ResearchResult.
     from investmentops.core.orchestrator import ComparisonResult
 
-    if isinstance(dispatch_result, ComparisonResult):
-        # Print each ResearchResult separately, separated by a visual line.
+    if isinstance(dispatch_result, tuple):
+        first_item = dispatch_result[0]
+        if isinstance(first_item, ComparisonResult):
+            comparison_result, report_paths = dispatch_result
+            if args.format is not None:
+                for idx, res in enumerate(comparison_result.results):
+                    if idx:
+                        print("\n" + ("=" * 40) + "\n")
+                    print(format_research_result(res))
+        else:
+            result, report_paths = dispatch_result
+            if args.format is not None:
+                print(format_research_result(result))
+    elif isinstance(dispatch_result, ComparisonResult):
+        # Compatibilidad con invocaciones directas del orquestador.
+        report_paths = []
         for idx, res in enumerate(dispatch_result.results):
             if idx:
                 print("\n" + ("=" * 40) + "\n")
             print(format_research_result(res))
-        report_paths = []
     else:
-        if isinstance(dispatch_result, tuple):
-            result, report_paths = dispatch_result
-        else:
-            result, report_paths = dispatch_result, []
-
-        print(format_research_result(result))
+        result, report_paths = dispatch_result, []
+        if args.format is not None:
+            print(format_research_result(result))
 
     if report_paths:
         print()

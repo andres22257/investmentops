@@ -25,6 +25,7 @@ import pytest
 
 import investmentops.__main__ as main_module
 from investmentops.config import ConfigError
+from investmentops.core.orchestrator import ComparisonResult
 from investmentops.core.research_result import ResearchResult
 from investmentops.data_layer import Company
 
@@ -38,18 +39,29 @@ def _empty_research_result(ticker: str = "AAPL") -> ResearchResult:
     )
 
 
-def test_main_returns_zero_and_prints_result_on_success(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def _comparison_result() -> ComparisonResult:
+    return ComparisonResult(
+        tickers=["AAPL", "MSFT"],
+        results=[_empty_research_result("AAPL"), _empty_research_result("MSFT")],
+    )
+
+
+def test_main_returns_zero_and_prints_report_path_on_default_success(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
+    report_paths = [tmp_path / "AAPL.md"]
     monkeypatch.setattr(
-        main_module, "dispatch", lambda args, **kwargs: _empty_research_result("AAPL")
+        main_module,
+        "dispatch",
+        lambda args, **kwargs: (_empty_research_result("AAPL"), report_paths),
     )
 
     exit_code = main_module.main(["investigate", "AAPL"])
 
     captured = capsys.readouterr()
     assert exit_code == 0
-    assert "AAPL" in captured.out
+    assert "Reportes generados:" in captured.out
+    assert str(report_paths[0]) in captured.out
     assert captured.err == ""
 
 
@@ -102,13 +114,14 @@ def test_main_propagates_system_exit_for_unknown_command() -> None:
 
 
 def test_main_accepts_explicit_argv_without_touching_sys_argv(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
     """`main(argv=[...])` no debe depender de `sys.argv` real."""
+    report_paths = [tmp_path / "ECOPETROL.CL.md"]
     monkeypatch.setattr(
         main_module,
         "dispatch",
-        lambda args, **kwargs: _empty_research_result("ECOPETROL.CL"),
+        lambda args, **kwargs: (_empty_research_result("ECOPETROL.CL"), report_paths),
     )
     monkeypatch.setattr("sys.argv", ["investmentops"])  # sin argumentos reales
 
@@ -116,7 +129,8 @@ def test_main_accepts_explicit_argv_without_touching_sys_argv(
 
     captured = capsys.readouterr()
     assert exit_code == 0
-    assert "ECOPETROL.CL" in captured.out
+    assert "Reportes generados:" in captured.out
+    assert str(report_paths[0]) in captured.out
 
 
 # --- Mensaje final con las rutas de los reportes generados (--format) --------
@@ -180,6 +194,30 @@ def test_main_prints_single_report_path_for_single_format(
     assert "Reportes generados:" in captured.out
     assert str(report_paths[0]) in captured.out
     assert captured.out.count("  - ") == 1
+
+
+def test_main_prints_compare_report_paths_when_dispatch_returns_comparison_tuple(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    comparison_result = _comparison_result()
+    report_paths = [tmp_path / "COMPARE_AAPL_MSFT.md", tmp_path / "COMPARE_AAPL_MSFT.html"]
+    monkeypatch.setattr(
+        main_module,
+        "dispatch",
+        lambda args, **kwargs: (comparison_result, report_paths),
+    )
+
+    exit_code = main_module.main(["compare", "AAPL", "MSFT", "--format", "both"])
+
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert "AAPL" in captured.out
+    assert "MSFT" in captured.out
+    assert "Reportes generados:" in captured.out
+    assert str(report_paths[0]) in captured.out
+    assert str(report_paths[1]) in captured.out
 
 
 def test_main_does_not_print_reports_section_when_dispatch_returns_plain_result(
