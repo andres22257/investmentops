@@ -124,12 +124,29 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(format_watchlist(dispatch_result))
         return 0
 
-    if isinstance(dispatch_result, tuple):
-        result, report_paths = dispatch_result
-    else:
-        result, report_paths = dispatch_result, []
+    if args.command == "discover":
+        # `dispatch` returns a simple string summary for discover
+        print(dispatch_result)
+        return 0
 
-    print(format_research_result(result))
+    # `compare` returns a ComparisonResult (multiple ResearchResult).
+    # Handle it explicitly so the CLI doesn't assume a single ResearchResult.
+    from investmentops.core.orchestrator import ComparisonResult
+
+    if isinstance(dispatch_result, ComparisonResult):
+        # Print each ResearchResult separately, separated by a visual line.
+        for idx, res in enumerate(dispatch_result.results):
+            if idx:
+                print("\n" + ("=" * 40) + "\n")
+            print(format_research_result(res))
+        report_paths = []
+    else:
+        if isinstance(dispatch_result, tuple):
+            result, report_paths = dispatch_result
+        else:
+            result, report_paths = dispatch_result, []
+
+        print(format_research_result(result))
 
     if report_paths:
         print()

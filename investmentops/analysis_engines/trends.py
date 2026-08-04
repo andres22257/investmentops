@@ -209,6 +209,7 @@ Fuera de alcance de este módulo:
 from __future__ import annotations
 
 import statistics
+import math
 from dataclasses import dataclass
 from datetime import date
 from typing import Any, Mapping, Sequence
@@ -889,9 +890,12 @@ def _volatility(values: Sequence[float]) -> float | None:
     valores, en vez de 0.0, para no confundir "sin volatilidad" con "no
     calculable".
     """
-    if len(values) < 2:
+    # Filter out non-finite values (NaN, inf) which break
+    # statistics.pstdev in Python's stdlib.
+    finite_values = [v for v in values if isinstance(v, (int, float)) and math.isfinite(v)]
+    if len(finite_values) < 2:
         return None
-    return statistics.pstdev(values)
+    return statistics.pstdev(finite_values)
 
 
 def _positive_ratio(values: Sequence[float]) -> float | None:

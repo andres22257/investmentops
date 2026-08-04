@@ -393,8 +393,24 @@ directorio de trabajo actual.
 | `watchlist remove TICKER` | Quita una empresa de la watchlist local. |
 | `watchlist list` | Lista las empresas actuales de la watchlist. |
 | `watchlist run` | Re-investiga todas las empresas de la watchlist de una sola vez, generando sus reportes y mostrando qué cambió desde la última ejecución. |
+| `discover` | Escanea una lista de tickers con precios y volumen de yfinance, devuelve los top picks y puede ejecutar un backtest histórico. |
 
 A continuación, el detalle y un ejemplo completo de cada uno.
+
+### `discover` — escanear y rankear tickers
+
+```bash
+python -m investmentops discover --universe watchlist --top 10 --backtest-days 90
+python -m investmentops discover --universe file --file tickers.txt --top 5 --backtest-days 180 --ollama-summary
+```
+
+- `--universe watchlist`: usa los tickers almacenados en la watchlist local.
+- `--universe file`: lee un archivo de texto con un ticker por línea.
+- `--top N`: devuelve los N mejores resultados.
+- `--backtest-days N`: si se indica, calcula un backtest histórico sobre los últimos N días usando yfinance.
+- `--ollama-summary`: si se indica, genera un breve resumen de los top picks usando Ollama.
+
+> Nota: el descubrimiento usa exclusivamente precios y volumen de yfinance. Ollama se usa solo para redactar el resumen cuando `--ollama-summary` está habilitado.
 
 ### `investigate` — investigar una empresa
 

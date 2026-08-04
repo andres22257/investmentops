@@ -156,6 +156,8 @@ from investmentops.core.orchestrator import (
     ComparisonResult,
     WatchlistRunResult,
     compare,
+    load_config,
+    resolve_fundamentals_provider,
     investigate,
     investigate_and_generate_reports,
     run_watchlist,
@@ -389,6 +391,38 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
 
+    discover_parser = subparsers.add_parser(
+        "discover",
+        help="Escanea una lista de tickers y devuelve los más interesantes.",
+    )
+    discover_parser.add_argument(
+        "--universe",
+        choices=["watchlist", "file"],
+        default="watchlist",
+        help="Fuente de tickers: 'watchlist' (por defecto) o 'file' (archivo de texto con un ticker por línea).",
+    )
+    discover_parser.add_argument(
+        "--file",
+        help="Ruta a un archivo con tickers (si --universe=file).",
+    )
+    discover_parser.add_argument(
+        "--top",
+        type=int,
+        default=10,
+        help="Número máximo de resultados a devolver (por defecto 10).",
+    )
+    discover_parser.add_argument(
+        "--backtest-days",
+        type=int,
+        default=90,
+        help="Si se indica (>0), ejecuta un backtest histórico sobre los X días anteriores.",
+    )
+    discover_parser.add_argument(
+        "--ollama-summary",
+        action="store_true",
+        help="Si se indica, genera un resumen corto de los top picks usando Ollama.",
+    )
+
     return parser
 
 
@@ -475,6 +509,53 @@ def dispatch(
 
     if args.command == "compare":
         return compare(args.tickers, config=config, provider=provider)
+
+    if args.command == "discover":
+        # collect universe
+        universe_source = getattr(args, "universe", "watchlist")
+        tickers: list[str] = []
+        if universe_source == "watchlist":
+            tickers = list_watchlist(config=config)
+        else:
+            path = getattr(args, "file", None)
+            if not path:
+                raise ValueError("--file debe indicarse cuando --universe=file")
+            p = Path(path)
+            if not p.exists():
+                raise ValueError(f"Archivo no encontrado: {path}")
+            tickers = [line.strip() for line in p.read_text().splitlines() if line.strip()]
+
+        from investmentops.discovery import discover
+
+        results = discover(
+            tickers,
+            config=config,
+            top_n=getattr(args, "top", 10),
+            backtest_days=getattr(args, "backtest_days", 0) or None,
+        )
+        # imprimir resumen simple en consola
+        lines: list[str] = []
+        if not results:
+            return "No se encontró ningún ticker candidato."
+        for e in results:
+            bt = f" (backtest: {e.backtest_return:.2%})" if e.backtest_return is not None else ""
+            lines.append(f"{e.ticker}: score={e.score:.4f}{bt}")
+            for k, v in e.metrics.items():
+                lines.append(f"  - {k}: {v}")
+            lines.append("")
+        if getattr(args, "ollama_summary", False):
+            try:
+                from investmentops.discovery import summarize_with_ollama
+
+                summary = summarize_with_ollama(results, config=config)
+                if summary:
+                    lines.append("=== Ollama summary ===")
+                    lines.append(summary)
+            except Exception:
+                # ignore summarization errors
+                pass
+
+        return "\n".join(lines)
 
     if args.command == "history":
         return list_research_history(config=config)

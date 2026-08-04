@@ -683,7 +683,17 @@ def fetch_raw_data(
         provider_name = resolve_fundamentals_provider(cfg)
         data_provider = build_fundamentals_provider(provider_name, config=cfg)
 
-    return data_provider.fetch(ticker)
+    try:
+        return data_provider.fetch(ticker)
+    except DataProviderError:
+        # Preserve explicit DataProviderError from providers.
+        raise
+    except Exception as exc:
+        # Wrap any unexpected exception from a provider (e.g. third-party
+        # library crashes or KeyError) into DataProviderError so the
+        # orchestrator can handle it as a data-provider failure instead
+        # of crashing the whole process.
+        raise DataProviderError(str(exc)) from exc
 
 
 @dataclass(frozen=True)
@@ -700,8 +710,8 @@ class NormalizedCompanyData:
         `investmentops.data_layer.MarketData`).
     """
 
-    financial_statement: FinancialStatement
-    market_data: MarketData
+    financial_statement: FinancialStatement | None
+    market_data: MarketData | None
 
 
 def fetch_and_normalize(
@@ -730,8 +740,23 @@ def fetch_and_normalize(
         cargar `config.local.toml`.
     """
     raw = fetch_raw_data(ticker, config=config, provider=provider)
-    financial_statement = financial_statement_from_raw(raw)
-    market_data = market_data_from_raw(raw)
+    financial_statement = None
+    market_data = None
+
+    # Attempt to normalize each section independently. If one of the
+    # normalizations fails due to missing fields, continue and return
+    # the other section(s) when available. This allows investigations to
+    # proceed partially (e.g. market data available but no income
+    # statement), instead of aborting the whole flow.
+    try:
+        financial_statement = financial_statement_from_raw(raw)
+    except NormalizationError:
+        financial_statement = None
+
+    try:
+        market_data = market_data_from_raw(raw)
+    except NormalizationError:
+        market_data = None
 
     return NormalizedCompanyData(
         financial_statement=financial_statement,
@@ -1557,6 +1582,13 @@ def run_value_engine(
         cargar `config.local.toml`.
     """
     company_data = fetch_and_normalize(ticker, config=config, provider=provider)
+    if company_data.market_data is None or company_data.financial_statement is None:
+        raise NormalizationError(
+            "No se puede ejecutar 'value' porque faltan datos normalizados "
+            f"(market_data={'present' if company_data.market_data is not None else 'missing'}, "
+            f"financial_statement={'present' if company_data.financial_statement is not None else 'missing'}) "
+            f"para '{ticker}'."
+        )
     return analyze_value(
         company_data.market_data,
         company_data.financial_statement,
@@ -2101,35 +2133,53 @@ def investigate(
     analysis_results: list[AnalysisResult] = []
     failures: list[ResearchFailure] = []
 
-    try:
-        analysis_results.append(
-            analyze_financial_health(company_data.financial_statement, config=config)
+    # If neither financial statement nor market data could be
+    # normalized, treat it as a data-provider level failure for this
+    # ticker (no analysis can run without any data).
+    if company_data.financial_statement is None and company_data.market_data is None:
+        failure = ResearchFailure(
+            stage="data_provider",
+            identifier=ticker.strip().upper() if ticker else ticker,
+            reason=(
+                "No se pudo normalizar ningún dato imprescindible para "
+                f"{ticker.strip().upper() if ticker else ticker}."
+            ),
         )
-    except (PromptError, AgentProviderSelectionError, AIProviderError) as exc:
-        failures.append(
-            ResearchFailure(
-                stage="analysis_engine",
-                identifier=FINANCIAL_HEALTH_AGENT_ID,
-                reason=str(exc),
-            )
-        )
+        return assemble_research_result(ticker, [], failures=[failure])
 
-    try:
-        analysis_results.append(
-            analyze_valuation(
-                company_data.market_data,
-                company_data.financial_statement,
-                config=config,
+    # Run financial health only if we have a normalized financial statement.
+    if company_data.financial_statement is not None:
+        try:
+            analysis_results.append(
+                analyze_financial_health(company_data.financial_statement, config=config)
             )
-        )
-    except (PromptError, AgentProviderSelectionError, AIProviderError) as exc:
-        failures.append(
-            ResearchFailure(
-                stage="analysis_engine",
-                identifier=VALUATION_AGENT_ID,
-                reason=str(exc),
+        except (PromptError, AgentProviderSelectionError, AIProviderError) as exc:
+            failures.append(
+                ResearchFailure(
+                    stage="analysis_engine",
+                    identifier=FINANCIAL_HEALTH_AGENT_ID,
+                    reason=str(exc),
+                )
             )
-        )
+
+    # Run valuation only if we have both market data and financial statement.
+    if company_data.market_data is not None and company_data.financial_statement is not None:
+        try:
+            analysis_results.append(
+                analyze_valuation(
+                    company_data.market_data,
+                    company_data.financial_statement,
+                    config=config,
+                )
+            )
+        except (PromptError, AgentProviderSelectionError, AIProviderError) as exc:
+            failures.append(
+                ResearchFailure(
+                    stage="analysis_engine",
+                    identifier=VALUATION_AGENT_ID,
+                    reason=str(exc),
+                )
+            )
 
     # Motor de evolución de ingresos y beneficios (Fase 3): solo se intenta
     # si el proveedor inyectado expone `fetch_historical` (o si no se
