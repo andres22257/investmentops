@@ -140,9 +140,9 @@ def test_model_falls_back_to_default_when_ollama_has_no_model() -> None:
     assert provider._model == DEFAULT_MODEL
 
 
-def test_default_timeout_is_larger_than_cloud_providers() -> None:
-    """Un modelo local puede tardar bastante más que un servicio en la nube."""
-    assert _provider()._timeout == 60.0
+def test_default_timeout_is_unbounded_for_local_llm_calls() -> None:
+    """Ollama corre localmente y, por defecto, no debe cerrar la llamada por tiempo."""
+    assert _provider()._timeout is None
 
 
 # ---------------------------------------------------------------------------
@@ -187,7 +187,7 @@ def test_complete_posts_to_chat_endpoint_with_expected_body(
     assert body["messages"] == [
         {"role": "user", "content": "interpreta estos ratios"}
     ]
-    assert kwargs["timeout"] == 60.0
+    assert kwargs["timeout"] is None
 
 
 @patch("investmentops.ai_providers.ollama_provider.requests.post")

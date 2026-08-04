@@ -714,6 +714,45 @@ class NormalizedCompanyData:
     market_data: MarketData | None
 
 
+def fetch_and_normalize_partial(
+    ticker: str,
+    *,
+    config: dict[str, Any] | None = None,
+    provider: DataProvider | None = None,
+) -> tuple[NormalizedCompanyData, list[tuple[str, str]]]:
+    """Consulta al proveedor y normaliza cada sección por separado.
+
+    A diferencia de `fetch_and_normalize`, esta variante es tolerante a
+    payloads parciales: intenta convertir cada sección (`financial_statement`
+    y `market_data`) de forma independiente y devuelve lo que sí se pudo
+    normalizar, junto con la lista de fallos de normalización por sección.
+    Lo usa `investigate` para continuar con las secciones disponibles
+    cuando el proveedor de datos entrega un payload incompleto.
+    """
+    raw = fetch_raw_data(ticker, config=config, provider=provider)
+    financial_statement = None
+    market_data = None
+    failures: list[tuple[str, str]] = []
+
+    try:
+        financial_statement = financial_statement_from_raw(raw)
+    except NormalizationError as exc:
+        failures.append(("financial_statement", str(exc)))
+
+    try:
+        market_data = market_data_from_raw(raw)
+    except NormalizationError as exc:
+        failures.append(("market_data", str(exc)))
+
+    return (
+        NormalizedCompanyData(
+            financial_statement=financial_statement,
+            market_data=market_data,
+        ),
+        failures,
+    )
+
+
 def fetch_and_normalize(
     ticker: str,
     *,
@@ -740,23 +779,9 @@ def fetch_and_normalize(
         cargar `config.local.toml`.
     """
     raw = fetch_raw_data(ticker, config=config, provider=provider)
-    financial_statement = None
-    market_data = None
 
-    # Attempt to normalize each section independently. If one of the
-    # normalizations fails due to missing fields, continue and return
-    # the other section(s) when available. This allows investigations to
-    # proceed partially (e.g. market data available but no income
-    # statement), instead of aborting the whole flow.
-    try:
-        financial_statement = financial_statement_from_raw(raw)
-    except NormalizationError:
-        financial_statement = None
-
-    try:
-        market_data = market_data_from_raw(raw)
-    except NormalizationError:
-        market_data = None
+    financial_statement = financial_statement_from_raw(raw)
+    market_data = market_data_from_raw(raw)
 
     return NormalizedCompanyData(
         financial_statement=financial_statement,
@@ -2121,7 +2146,9 @@ def investigate(
     parcial de una fuente o un agente concretos.
     """
     try:
-        company_data = fetch_and_normalize(ticker, config=config, provider=provider)
+        company_data, partial_normalization_failures = fetch_and_normalize_partial(
+            ticker, config=config, provider=provider
+        )
     except (DataProviderError, NormalizationError) as exc:
         failure = ResearchFailure(
             stage="data_provider",
@@ -2131,7 +2158,18 @@ def investigate(
         return assemble_research_result(ticker, [], failures=[failure])
 
     analysis_results: list[AnalysisResult] = []
-    failures: list[ResearchFailure] = []
+    failures: list[ResearchFailure] = [
+        ResearchFailure(
+            stage="data_provider",
+            identifier=(
+                f"{section.strip().upper()}_NORMALIZATION"
+                if section
+                else ticker.strip().upper() if ticker else ticker
+            ),
+            reason=reason,
+        )
+        for section, reason in partial_normalization_failures
+    ]
 
     # If neither financial statement nor market data could be
     # normalized, treat it as a data-provider level failure for this
@@ -2145,7 +2183,11 @@ def investigate(
                 f"{ticker.strip().upper() if ticker else ticker}."
             ),
         )
-        return assemble_research_result(ticker, [], failures=[failure])
+        return assemble_research_result(
+            ticker,
+            [],
+            failures=[failure, *failures],
+        )
 
     # Run financial health only if we have a normalized financial statement.
     if company_data.financial_statement is not None:
