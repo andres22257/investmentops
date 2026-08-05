@@ -417,15 +417,20 @@ python -m investmentops discover --universe file --file tickers.txt --top 5 --ba
 
 ```bash
 python -m investmentops portfolio
-python -m investmentops portfolio --universe file --file tickers_potential.txt
+python -m investmentops portfolio --universe market --market world
+python -m investmentops portfolio --universe market --market usa --top 10
 python -m investmentops portfolio --portfolio-file portfolio.toml
 ```
 
-- `--universe file`: usa un archivo de texto con las empresas que quieres vigilar. Si no se pasa `--file`, usa `tickers_potential.txt`.
+- `portfolio` por defecto ya no lee `tickers_potential.txt`. Usa un universo dinámico resuelto desde `yfinance` según el mercado indicado con `--market`.
+- `--universe market`: construye el universo desde el mercado objetivo de forma dinámica (por ejemplo `world`, `usa`, `canada`, `europe`, `latam`, `asia` o `australia`).
+- `--universe file`: usa un archivo de texto con las empresas que quieres vigilar si quieres mantener un universo manual.
 - `--universe watchlist`: usa la watchlist local como universo alternativo.
 - `--portfolio-file`: archivo TOML con tu cartera real, efectivo disponible, perfil de riesgo y posiciones con cantidad y costo promedio. Si no existe, se asume una cartera vacía.
 - `--top N`: limita la cantidad de candidatos a rankear en la recomendación final.
 - `--backtest-days N`: si se indica, ejecuta un backtest simple sobre los últimos N días para estabilizar el ranking.
+
+> Nota: el universo global por mercado se construye sobre la base de `yfinance`. Si el entorno actual no puede resolver la red/TLS de Yahoo, el comando no rompe el flujo y devuelve un universo vacío en lugar de fallar.
 
 La salida devuelve una recomendación resumida (`BUY`/`HOLD`/`SELL`/`WAIT`), una lista ordenada de candidatos prioritarios, tu efectivo disponible, el perfil de riesgo, y acciones sugeridas por ticker con cantidades aproximadas cuando hay datos suficientes.
 

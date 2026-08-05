@@ -3,13 +3,21 @@ from typing import Any
 from unittest.mock import patch
 
 from investmentops.cli import build_parser, dispatch, format_portfolio_recommendation, parse_args
+from datetime import date
+
+from datetime import date
+
 from investmentops.core.orchestrator import (
     PortfolioAction,
     PortfolioPosition,
     PortfolioProfile,
     PortfolioRecommendation,
     recommend_portfolio,
+    NormalizedCompanyData,
+    save_portfolio_report,
 )
+from investmentops.data_layer.financial_statements import FinancialStatement
+from investmentops.data_layer.market_data import MarketData
 
 
 def test_parse_args_portfolio_accepts_universe_and_file() -> None:
@@ -25,6 +33,48 @@ def test_parse_args_portfolio_accepts_portfolio_file() -> None:
 
     assert args.command == "portfolio"
     assert args.portfolio_file == "portfolio.toml"
+
+
+def test_parse_args_portfolio_accepts_dynamic_market_universe() -> None:
+    args = parse_args(["portfolio", "--universe", "market", "--market", "world"])
+
+    assert args.command == "portfolio"
+    assert args.universe == "market"
+    assert args.market == "world"
+
+
+@patch("investmentops.cli.recommend_portfolio")
+@patch("investmentops.cli.load_portfolio_profile")
+@patch("investmentops.cli.resolve_portfolio_universe", return_value=["AAPL", "MSFT"])
+def test_dispatch_portfolio_uses_dynamic_market_universe(
+    mock_resolve_portfolio_universe: object,
+    mock_load_portfolio_profile: object,
+    mock_recommend_portfolio: object,
+    tmp_path,
+) -> None:
+    mock_load_portfolio_profile.return_value = PortfolioProfile(
+        cash=5000.0,
+        risk_profile="balanced",
+        positions=(PortfolioPosition(ticker="MSFT", shares=10.0, average_cost=100.0),),
+    )
+    mock_recommend_portfolio.return_value = PortfolioRecommendation(
+        portfolio_tickers=("MSFT", "AAPL"),
+        ranked_candidates=(("AAPL", 0.12),),
+        recommendation="buy",
+        rationale="test",
+        cash=5000.0,
+        risk_profile="balanced",
+        holdings_tickers=("MSFT",),
+    )
+
+    args = parse_args(["portfolio", "--universe", "market", "--market", "world"])
+
+    result = dispatch(args, config={}, output_dir=tmp_path)
+
+    mock_resolve_portfolio_universe.assert_called_once_with("world", config={})
+    mock_load_portfolio_profile.assert_called_once()
+    mock_recommend_portfolio.assert_called_once()
+    assert result.recommendation == "buy"
 
 
 @patch("investmentops.cli.recommend_portfolio")
@@ -158,6 +208,88 @@ def test_recommend_portfolio_uses_category_ranking() -> None:
 
     assert result.ranked_candidates[0][0] == "VALUE"
     assert result.ranked_candidates[1][0] == "AAPL"
+
+
+def test_recommend_portfolio_uses_normalized_fundamentals_for_screening() -> None:
+    with patch("investmentops.discovery.discover") as mock_discover, patch(
+        "investmentops.core.orchestrator.fetch_and_normalize_partial"
+    ) as mock_normalize:
+        mock_discover.return_value = [
+            type(
+                "Entry",
+                (),
+                {
+                    "ticker": "LOWSCORE",
+                    "score": 0.02,
+                    "metrics": {
+                        "momentum_30d": 0.05,
+                        "current_price": 100.0,
+                    },
+                },
+            )(),
+            type(
+                "Entry",
+                (),
+                {
+                    "ticker": "WEAK",
+                    "score": 0.82,
+                    "metrics": {
+                        "momentum_30d": 0.02,
+                        "current_price": 100.0,
+                        "forward_pe": 30.0,
+                        "price_to_book": 4.0,
+                        "earnings_quarterly_growth": 0.01,
+                        "dividend_yield": 0.0,
+                        "beta": 1.8,
+                    },
+                },
+            )(),
+        ]
+        mock_normalize.side_effect = [
+            (
+                NormalizedCompanyData(
+                    financial_statement=FinancialStatement(
+                        revenue=1_000_000_000.0,
+                        net_income=250_000_000.0,
+                        debt=50_000_000.0,
+                        source="test",
+                        period_end=date(2025, 12, 31),
+                    ),
+                    market_data=MarketData(
+                        price=100.0,
+                        market_cap=10_000_000_000.0,
+                        multiples={"forward_pe": 8.0, "price_to_book": 0.6},
+                        source="test",
+                        as_of=date(2025, 12, 31),
+                    ),
+                ),
+                [],
+            ),
+            (
+                NormalizedCompanyData(
+                    financial_statement=FinancialStatement(
+                        revenue=900_000_000.0,
+                        net_income=10_000_000.0,
+                        debt=1_200_000_000.0,
+                        source="test",
+                        period_end=date(2025, 12, 31),
+                    ),
+                    market_data=MarketData(
+                        price=100.0,
+                        market_cap=9_000_000_000.0,
+                        multiples={"forward_pe": 30.0, "price_to_book": 4.0},
+                        source="test",
+                        as_of=date(2025, 12, 31),
+                    ),
+                ),
+                [],
+            ),
+        ]
+
+        result = recommend_portfolio(["LOWSCORE", "WEAK"], top_n=2, backtest_days=0)
+
+    assert result.ranked_candidates[0][0] == "LOWSCORE"
+    assert result.ranked_candidates[1][0] == "WEAK"
 
 
 def test_recommend_portfolio_uses_holdings_and_price_levels() -> None:
@@ -506,3 +638,48 @@ def test_format_portfolio_recommendation_renders_summary() -> None:
 
     assert "Recomendación final: BUY" in text
     assert "AAPL" in text
+
+
+def test_save_portfolio_report_writes_explicit_shortlist_evidence(tmp_path) -> None:
+    recommendation = PortfolioRecommendation(
+        portfolio_tickers=("AAPL", "MSFT"),
+        ranked_candidates=(("AAPL", 0.12), ("MSFT", 0.07)),
+        recommendation="buy",
+        rationale="Buy quality names.",
+        cash=5000.0,
+        risk_profile="balanced",
+        shortlist_evidence=(
+            {
+                "ticker": "AAPL",
+                "score": 0.12,
+                "category_scores": {
+                    "momentum": 0.8,
+                    "valuation": 0.9,
+                    "growth": 0.7,
+                    "quality": 0.95,
+                    "risk": 0.85,
+                    "dividend": 0.1,
+                },
+                "current_price_usd": 200.0,
+                "market_cap_usd": 3_000_000_000.0,
+                "revenue_usd": 390_000_000_000.0,
+                "net_income_usd": 90_000_000_000.0,
+                "debt_usd": 95_000_000_000.0,
+                "forward_pe": 28.0,
+                "price_to_book": 8.5,
+                "earnings_growth": 0.15,
+                "dividend_yield": 0.0,
+            },
+        ),
+    )
+
+    report_path = save_portfolio_report(recommendation, output_dir=tmp_path)
+    analysis_path = tmp_path / "portfolio_analysis.md"
+
+    assert report_path.exists()
+    assert analysis_path.exists()
+    analysis_text = analysis_path.read_text(encoding="utf-8")
+    assert "## Shortlist determinista" in analysis_text
+    assert "AAPL" in analysis_text
+    assert "price_usd=200.00" in analysis_text
+    assert "market_cap_usd=3000000000.00" in analysis_text

@@ -173,7 +173,7 @@ def test_market_data_from_raw_uses_provider_metadata_source() -> None:
     assert market_data.source == "example_provider"
 
 
-def test_financial_statement_from_raw_converts_usd_to_cop(monkeypatch) -> None:
+def test_financial_statement_from_raw_converts_usd_to_usd_when_already_usd(monkeypatch) -> None:
     raw = _raw_data(
         {
             "income_statement": [
@@ -191,17 +191,45 @@ def test_financial_statement_from_raw_converts_usd_to_cop(monkeypatch) -> None:
     )
     monkeypatch.setattr(
         "investmentops.data_layer.normalization._fetch_fx_rate",
-        lambda source_currency, target_currency="COP": 5_000.0,
+        lambda source_currency, target_currency="USD": 1.0,
     )
 
     statement = financial_statement_from_raw(raw)
 
-    assert statement.revenue == pytest.approx(5_000_000_000.0)
-    assert statement.net_income == pytest.approx(750_000_000.0)
-    assert statement.debt == pytest.approx(2_000_000_000.0)
+    assert statement.revenue == pytest.approx(1_000_000.0)
+    assert statement.net_income == pytest.approx(150_000.0)
+    assert statement.debt == pytest.approx(400_000.0)
 
 
-def test_market_data_from_raw_converts_usd_to_cop(monkeypatch) -> None:
+def test_financial_statement_from_raw_converts_cop_to_usd(monkeypatch) -> None:
+    raw = _raw_data(
+        {
+            "income_statement": [
+                {
+                    "date": "2025-12-31",
+                    "revenue": 5_000_000_000.0,
+                    "netIncome": 750_000_000.0,
+                }
+            ],
+            "balance_sheet_statement": [
+                {"date": "2025-12-31", "totalDebt": 2_000_000_000.0}
+            ],
+            "quote": [{"currency": "USD", "financialCurrency": "COP", "price": 185.5}],
+        }
+    )
+    monkeypatch.setattr(
+        "investmentops.data_layer.normalization._fetch_fx_rate",
+        lambda source_currency, target_currency="USD": 1 / 5_000.0,
+    )
+
+    statement = financial_statement_from_raw(raw)
+
+    assert statement.revenue == pytest.approx(1_000_000.0)
+    assert statement.net_income == pytest.approx(150_000.0)
+    assert statement.debt == pytest.approx(400_000.0)
+
+
+def test_market_data_from_raw_converts_usd_to_usd_when_already_usd(monkeypatch) -> None:
     raw = _raw_data(
         {
             "quote": [
@@ -216,13 +244,37 @@ def test_market_data_from_raw_converts_usd_to_cop(monkeypatch) -> None:
     )
     monkeypatch.setattr(
         "investmentops.data_layer.normalization._fetch_fx_rate",
-        lambda source_currency, target_currency="COP": 5_000.0,
+        lambda source_currency, target_currency="USD": 1.0,
     )
 
     market_data = market_data_from_raw(raw)
 
-    assert market_data.price == pytest.approx(500_000.0)
-    assert market_data.market_cap == pytest.approx(5_000_000_000.0)
+    assert market_data.price == pytest.approx(100.0)
+    assert market_data.market_cap == pytest.approx(1_000_000.0)
+
+
+def test_market_data_from_raw_converts_cop_to_usd(monkeypatch) -> None:
+    raw = _raw_data(
+        {
+            "quote": [
+                {
+                    "price": 5_000.0,
+                    "marketCap": 1_000_000_000.0,
+                    "currency": "COP",
+                    "timestamp": 1735689600,
+                }
+            ]
+        }
+    )
+    monkeypatch.setattr(
+        "investmentops.data_layer.normalization._fetch_fx_rate",
+        lambda source_currency, target_currency="USD": 1 / 5_000.0,
+    )
+
+    market_data = market_data_from_raw(raw)
+
+    assert market_data.price == pytest.approx(1.0)
+    assert market_data.market_cap == pytest.approx(200_000.0)
 
 
 def test_market_data_from_raw_leaves_multiples_empty() -> None:

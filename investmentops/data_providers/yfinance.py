@@ -393,6 +393,8 @@ class YahooFinanceFundamentalsProvider:
             "website": info.get("website"),
             "longBusinessSummary": info.get("longBusinessSummary"),
         }
+        if statement_currency is not None and quote_currency is not None and statement_currency != quote_currency:
+            quote_payload["financialCurrency"] = statement_currency
         income_rows = _normalize_statement_rows(
             income_stmt,
             kind="income",
@@ -406,16 +408,22 @@ class YahooFinanceFundamentalsProvider:
 
         for row in income_rows:
             if "revenue" in row:
-                converted = _convert_amount_to_quote_currency(row.get("revenue"), quote_currency=quote_currency, statement_currency=statement_currency)
+                converted = _convert_amount_to_quote_currency(
+                    row.get("revenue"), quote_currency=quote_currency, statement_currency=statement_currency
+                )
                 row["revenue"] = converted if converted is not None else row.get("revenue")
                 row["totalRevenue"] = row["revenue"]
             if "netIncome" in row:
-                converted = _convert_amount_to_quote_currency(row.get("netIncome"), quote_currency=quote_currency, statement_currency=statement_currency)
+                converted = _convert_amount_to_quote_currency(
+                    row.get("netIncome"), quote_currency=quote_currency, statement_currency=statement_currency
+                )
                 row["netIncome"] = converted if converted is not None else row.get("netIncome")
 
         for row in balance_rows:
             if "totalDebt" in row:
-                converted = _convert_amount_to_quote_currency(row.get("totalDebt"), quote_currency=quote_currency, statement_currency=statement_currency)
+                converted = _convert_amount_to_quote_currency(
+                    row.get("totalDebt"), quote_currency=quote_currency, statement_currency=statement_currency
+                )
                 row["totalDebt"] = converted if converted is not None else row.get("totalDebt")
                 row["debt"] = row["totalDebt"]
 
@@ -468,6 +476,10 @@ class YahooFinanceFundamentalsProvider:
         except Exception as exc:  # pragma: no cover - defensivo
             raise DataProviderError(_describe_yfinance_failure(ticker, exc)) from exc
 
+        quote_fallbacks = _extract_quote_fallbacks(asset, info)
+        quote_currency = info.get("currency") or info.get("financialCurrency") or quote_fallbacks.get("currency")
+        statement_currency = info.get("financialCurrency") or info.get("currency") or quote_fallbacks.get("currency")
+
         income_rows = _normalize_statement_rows(
             income_stmt,
             kind="income",
@@ -487,9 +499,32 @@ class YahooFinanceFundamentalsProvider:
             income_rows = income_rows[:limit]
             balance_rows = balance_rows[:limit]
 
+        for row in income_rows:
+            if "revenue" in row:
+                converted = _convert_amount_to_quote_currency(
+                    row.get("revenue"), quote_currency=quote_currency, statement_currency=statement_currency
+                )
+                row["revenue"] = converted if converted is not None else row.get("revenue")
+                row["totalRevenue"] = row["revenue"]
+            if "netIncome" in row:
+                converted = _convert_amount_to_quote_currency(
+                    row.get("netIncome"), quote_currency=quote_currency, statement_currency=statement_currency
+                )
+                row["netIncome"] = converted if converted is not None else row.get("netIncome")
+
+        for row in balance_rows:
+            if "totalDebt" in row:
+                converted = _convert_amount_to_quote_currency(
+                    row.get("totalDebt"), quote_currency=quote_currency, statement_currency=statement_currency
+                )
+                row["totalDebt"] = converted if converted is not None else row.get("totalDebt")
+                row["debt"] = row["totalDebt"]
+
         payload = {
             "income_statement": income_rows,
             "balance_sheet_statement": balance_rows,
+            "currency": quote_currency,
+            "financialCurrency": statement_currency,
         }
         metadata = ProviderMetadata(
             source="yfinance",

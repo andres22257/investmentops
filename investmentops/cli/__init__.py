@@ -272,6 +272,81 @@ def _read_ticker_file(path: str | Path | None) -> list[str]:
     ]
 
 
+def resolve_portfolio_universe(
+    market: str,
+    *,
+    config: dict[str, Any] | None = None,
+) -> list[str]:
+    """Resuelve un universo de tickers dinámico desde yfinance.
+
+    El universo es configurable por mercado y se usa para el comando
+    `portfolio`, evitando depender de `tickers_potential.txt`. Si la
+    consulta de búsqueda no está disponible (red/TLS) el fallback es
+    devolver una lista vacía en vez de romper el flujo de la CLI.
+    """
+    market_key = (market or "world").strip().lower()
+    market_aliases = {
+        "usa": "us",
+        "us": "us",
+        "unitedstates": "us",
+        "canada": "ca",
+        "ca": "ca",
+        "europe": "eu",
+        "eu": "eu",
+        "latam": "latam",
+        "latinamerica": "latam",
+        "latinoamerica": "latam",
+        "australia": "au",
+        "asia": "asia",
+        "world": "world",
+    }
+    normalized_market = market_aliases.get(market_key, "world")
+    query_map = {
+        "us": "equity market us",
+        "ca": "equity market canada",
+        "eu": "equity market europe",
+        "latam": "equity market latin america",
+        "au": "equity market australia",
+        "asia": "equity market asia",
+        "world": "equity",
+    }
+
+    try:
+        import yfinance as yf
+    except Exception:
+        return []
+
+    try:
+        result = yf.search(
+            query_map.get(normalized_market, "equity"),
+            max_results=500,
+            news_count=0,
+            enable_fuzzy=False,
+        )
+    except Exception:
+        return []
+
+    if not isinstance(result, dict):
+        return []
+
+    quotes = result.get("quotes")
+    if not isinstance(quotes, list):
+        return []
+
+    tickers: list[str] = []
+    seen: set[str] = set()
+    for quote in quotes:
+        if not isinstance(quote, dict):
+            continue
+        symbol = str(quote.get("symbol") or quote.get("ticker") or "").strip().upper()
+        if not symbol or symbol in seen:
+            continue
+        seen.add(symbol)
+        tickers.append(symbol)
+
+    return tickers
+
+
 class _MinimumTwoTickersAction(argparse.Action):
     """Exige un mínimo de dos tickers para el argumento `tickers` de `compare`."""
 
@@ -473,12 +548,19 @@ def build_parser() -> argparse.ArgumentParser:
     )
     portfolio_parser.add_argument(
         "--universe",
-        choices=["watchlist", "file"],
-        default="file",
+        choices=["watchlist", "file", "market"],
+        default="market",
         help=(
-            "Fuente de tickers: 'file' (por defecto) o 'watchlist'. "
-            f"Si se usa 'file' y no se indica --file, se usa {_DEFAULT_PORTFOLIO_UNIVERSE_PATH}."
+            "Fuente de tickers: 'market' (por defecto), 'file' o 'watchlist'. "
+            "Cuando se usa 'market' se construye el universo desde yfinance "
+            "según el mercado indicado con --market."
         ),
+    )
+    portfolio_parser.add_argument(
+        "--market",
+        choices=["world", "usa", "canada", "europe", "latam", "asia", "australia"],
+        default="world",
+        help="Mercado objetivo para el universo dinámico de portfolio.",
     )
     portfolio_parser.add_argument(
         "--file",
@@ -664,10 +746,13 @@ def dispatch(
         return list_research_history(config=config)
 
     if args.command == "portfolio":
-        universe_source = getattr(args, "universe", "watchlist")
+        universe_source = getattr(args, "universe", "market")
         tickers: list[str] = []
         if universe_source == "watchlist":
             tickers = list_watchlist(config=config)
+        elif universe_source == "market":
+            market_scope = getattr(args, "market", "world")
+            tickers = resolve_portfolio_universe(market_scope, config=config)
         else:
             path = getattr(args, "file", None) or _DEFAULT_PORTFOLIO_UNIVERSE_PATH
             p = Path(path)

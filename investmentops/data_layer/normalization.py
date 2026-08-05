@@ -212,6 +212,9 @@ def _extract_currency_info(raw: RawProviderData) -> tuple[str | None, str | None
         latest_quote = quote[0]
 
     if latest_quote is None:
+        latest_quote = raw.payload
+
+    if not isinstance(latest_quote, dict):
         return None, None
 
     quote_currency = (
@@ -233,7 +236,7 @@ def _extract_currency_info(raw: RawProviderData) -> tuple[str | None, str | None
     return quote_currency, statement_currency
 
 
-def _fetch_fx_rate(source_currency: str, target_currency: str = "COP") -> float | None:
+def _fetch_fx_rate(source_currency: str, target_currency: str = "USD") -> float | None:
     if yf is None:
         return None
     if not source_currency or not target_currency:
@@ -258,15 +261,15 @@ def _fetch_fx_rate(source_currency: str, target_currency: str = "COP") -> float 
         return None
 
 
-def _convert_amount_to_cop(amount: float | None, source_currency: str | None) -> float | None:
+def _convert_amount_to_usd(amount: float | None, source_currency: str | None) -> float | None:
     if amount is None:
         return None
     if source_currency is None:
         return float(amount)
-    if str(source_currency).strip().upper() == "COP":
+    if str(source_currency).strip().upper() == "USD":
         return float(amount)
 
-    fx_rate = _fetch_fx_rate(source_currency, "COP")
+    fx_rate = _fetch_fx_rate(source_currency, "USD")
     if fx_rate is None:
         return float(amount)
 
@@ -353,11 +356,11 @@ def financial_statement_from_raw(raw: RawProviderData) -> FinancialStatement:
     period_end_raw = latest_income.get("date")
 
     _, statement_currency = _extract_currency_info(raw)
-    revenue = _convert_amount_to_cop(revenue, statement_currency)
-    net_income = _convert_amount_to_cop(net_income, statement_currency)
-    debt = _convert_amount_to_cop(debt, statement_currency)
-    free_cash_flow = _convert_amount_to_cop(free_cash_flow, statement_currency)
-    operating_cash_flow = _convert_amount_to_cop(operating_cash_flow, statement_currency)
+    revenue = _convert_amount_to_usd(revenue, statement_currency)
+    net_income = _convert_amount_to_usd(net_income, statement_currency)
+    debt = _convert_amount_to_usd(debt, statement_currency)
+    free_cash_flow = _convert_amount_to_usd(free_cash_flow, statement_currency)
+    operating_cash_flow = _convert_amount_to_usd(operating_cash_flow, statement_currency)
 
     missing = [
         field_name
@@ -470,8 +473,8 @@ def market_data_from_raw(raw: RawProviderData) -> MarketData:
     )
 
     quote_currency, _ = _extract_currency_info(raw)
-    price = _convert_amount_to_cop(price, quote_currency)
-    market_cap = _convert_amount_to_cop(market_cap, quote_currency)
+    price = _convert_amount_to_usd(price, quote_currency)
+    market_cap = _convert_amount_to_usd(market_cap, quote_currency)
 
     multiple_aliases = {
         "trailing_pe": ("trailingPE", "trailing_pe"),
@@ -608,6 +611,8 @@ def financial_statement_series_from_raw(
 
     statements: list[FinancialStatement] = []
 
+    _, statement_currency = _extract_currency_info(raw)
+
     for income_entry in income_statement:
         period_end_raw = income_entry.get("date")
         revenue = income_entry.get("revenue")
@@ -621,6 +626,10 @@ def financial_statement_series_from_raw(
         debt = balance_entry.get("totalDebt") if balance_entry is not None else None
         if debt is None and balance_entry is not None:
             debt = balance_entry.get("debt")
+
+        revenue = _convert_amount_to_usd(revenue, statement_currency)
+        net_income = _convert_amount_to_usd(net_income, statement_currency)
+        debt = _convert_amount_to_usd(debt, statement_currency)
 
         missing = [
             field_name
