@@ -99,15 +99,12 @@ def test_dispatch_returns_comparison_result_for_compare_command() -> None:
         ]
         result = dispatch(args, config=_analysis_config(), provider=provider)
 
-    comparison_result, report_paths = result
-    assert isinstance(comparison_result, ComparisonResult)
-    assert comparison_result.tickers == ["AAPL", "MSFT"]
-    assert len(comparison_result.results) == 2
-    assert all(isinstance(r, ResearchResult) for r in comparison_result.results)
-    assert comparison_result.results[0].company.ticker == "AAPL"
-    assert comparison_result.results[1].company.ticker == "MSFT"
-    assert len(report_paths) == 1
-    assert report_paths[0].suffix == ".md"
+    assert isinstance(result, ComparisonResult)
+    assert result.tickers == ["AAPL", "MSFT"]
+    assert len(result.results) == 2
+    assert all(isinstance(r, ResearchResult) for r in result.results)
+    assert result.results[0].company.ticker == "AAPL"
+    assert result.results[1].company.ticker == "MSFT"
 
 
 def test_dispatch_passes_each_ticker_to_the_provider_in_order() -> None:
@@ -159,15 +156,12 @@ def test_dispatch_compare_captures_data_provider_failure_for_one_ticker_without_
         ]
         result = dispatch(args, config=_analysis_config(), provider=_MixedProvider())
 
-    comparison_result, report_paths = result
-    assert isinstance(comparison_result, ComparisonResult)
-    assert comparison_result.results[0].analysis_results == []
-    assert len(comparison_result.results[0].failures) == 1
-    assert comparison_result.results[0].failures[0].stage == "data_provider"
-    assert len(comparison_result.results[1].analysis_results) == 2
-    assert comparison_result.results[1].failures == []
-    assert len(report_paths) == 1
-    assert report_paths[0].suffix == ".md"
+    assert isinstance(result, ComparisonResult)
+    assert result.results[0].analysis_results == []
+    assert len(result.results[0].failures) == 1
+    assert result.results[0].failures[0].stage == "data_provider"
+    assert len(result.results[1].analysis_results) == 2
+    assert result.results[1].failures == []
 
 
 def test_dispatch_compare_returns_result_per_ticker_when_all_fail() -> None:
@@ -175,16 +169,13 @@ def test_dispatch_compare_returns_result_per_ticker_when_all_fail() -> None:
 
     result = dispatch(args, provider=_FailingProvider())
 
-    comparison_result, report_paths = result
-    assert isinstance(comparison_result, ComparisonResult)
-    assert len(comparison_result.results) == 2
-    assert all(r.analysis_results == [] for r in comparison_result.results)
-    assert all(len(r.failures) == 1 for r in comparison_result.results)
-    assert len(report_paths) == 1
-    assert report_paths[0].suffix == ".md"
+    assert isinstance(result, ComparisonResult)
+    assert len(result.results) == 2
+    assert all(r.analysis_results == [] for r in result.results)
+    assert all(len(r.failures) == 1 for r in result.results)
 
 
-def test_dispatch_compare_generates_markdown_report_by_default(
+def test_dispatch_compare_does_not_generate_reports_by_default(
     tmp_path,
 ) -> None:
     args = parse_args(["compare", "AAPL", "MSFT"])
@@ -203,12 +194,8 @@ def test_dispatch_compare_generates_markdown_report_by_default(
             output_dir=tmp_path,
         )
 
-    comparison_result, report_paths = result
-    assert isinstance(comparison_result, ComparisonResult)
-    assert len(report_paths) == 1
-    assert report_paths == [tmp_path / "COMPARE_AAPL_MSFT.md"]
-    assert report_paths[0].exists()
-    assert report_paths[0].suffix == ".md"
+    assert isinstance(result, ComparisonResult)
+    assert not any(tmp_path.iterdir())
 
 
 def test_dispatch_compare_generates_report_files_when_format_is_requested(

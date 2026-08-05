@@ -110,7 +110,7 @@ def test_investigate_subparser_declares_format_option() -> None:
 
 
 @patch("investmentops.ai_providers.anthropic_provider.requests.post")
-def test_dispatch_without_format_generates_markdown_report_by_default(
+def test_dispatch_without_format_does_not_generate_reports_by_default(
     mock_post: Mock, tmp_path: Path
 ) -> None:
     mock_post.side_effect = [
@@ -120,7 +120,7 @@ def test_dispatch_without_format_generates_markdown_report_by_default(
     args = parse_args(["investigate", "AAPL"])
     provider = _DummyProvider(_complete_payload())
 
-    result, paths = dispatch(
+    result = dispatch(
         args,
         config=_analysis_config(),
         provider=provider,
@@ -128,8 +128,8 @@ def test_dispatch_without_format_generates_markdown_report_by_default(
     )
 
     assert isinstance(result, ResearchResult)
-    assert paths == [tmp_path / "AAPL.md"]
-    assert paths[0].is_file()
+    assert result.company.ticker == "AAPL"
+    assert not any(tmp_path.iterdir())
 
 
 # --- dispatch con --format -----------------------------------------------------

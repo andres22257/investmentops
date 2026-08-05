@@ -112,6 +112,7 @@ model = ""
 [agents]
 # financial_health = "default"
 # valuation = "default"
+# portfolio = "default"
 
 # --- Preferencias de salida (investmentops.reports, desde la Fase 2) -------
 

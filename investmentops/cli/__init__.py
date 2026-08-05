@@ -582,7 +582,11 @@ def dispatch(
     if args.command == "investigate":
         requested_format = getattr(args, "format", None)
         if requested_format is None:
-            requested_format = "markdown"
+            return investigate(
+                args.ticker,
+                config=config,
+                provider=provider,
+            )
 
         return investigate_and_generate_reports(
             args.ticker,
@@ -595,7 +599,11 @@ def dispatch(
     if args.command == "compare":
         requested_format = getattr(args, "format", None)
         if requested_format is None:
-            requested_format = "markdown"
+            return compare(
+                args.tickers,
+                config=config,
+                provider=provider,
+            )
 
         return compare_and_generate_reports(
             args.tickers,

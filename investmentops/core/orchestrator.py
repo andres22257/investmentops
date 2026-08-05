@@ -501,7 +501,12 @@ from math import isfinite
 from pathlib import Path
 from typing import Any, Sequence
 
-from investmentops.ai_providers import AgentProviderSelectionError, AIProviderError
+from investmentops.ai_providers import (
+    AgentProviderSelectionError,
+    AIProviderError,
+    build_ai_provider,
+    resolve_agent_provider,
+)
 from investmentops.analysis_engines.comparables import (
     AGENT_ID as COMPARABLES_AGENT_ID,
     ComparablesAnalysisResult,
@@ -509,6 +514,7 @@ from investmentops.analysis_engines.comparables import (
     calculate_relative_positioning,
 )
 from investmentops.analysis_engines.contracts import AnalysisProvenance, AnalysisResult
+from investmentops.analysis_engines.data_context import build_analysis_context
 from investmentops.analysis_engines.financial_health import (
     AGENT_ID as FINANCIAL_HEALTH_AGENT_ID,
     analyze_financial_health,
@@ -521,7 +527,7 @@ from investmentops.analysis_engines.news_relevance import (
     NewsRelevanceResult,
     assemble_news_relevance_analysis,
 )
-from investmentops.analysis_engines.prompts import PromptError
+from investmentops.analysis_engines.prompts import PromptError, load_prompt
 from investmentops.analysis_engines.quality import AGENT_ID as QUALITY_AGENT_ID, analyze_quality
 from investmentops.analysis_engines.trends import (
     AGENT_ID as TREND_AGENT_ID,
@@ -2835,6 +2841,135 @@ def _risk_defaults(risk_profile: str) -> tuple[float, float]:
     return 0.12, 0.15
 
 
+def _build_portfolio_summary_data(
+    selected: Sequence[DiscoveryEntry],
+    ranked_candidates: Sequence[tuple[str, float]],
+    actions: Sequence[PortfolioAction],
+    portfolio_cash: float,
+    risk_profile: str,
+    cash_buffer: float,
+    portfolio_value: float,
+    positions: Sequence[PortfolioPosition],
+    holdings_list: Sequence[str],
+) -> dict[str, Any]:
+    selected_by_ticker = {entry.ticker: entry for entry in selected}
+
+    candidates: list[dict[str, Any]] = []
+    for ticker, score in ranked_candidates:
+        entry = selected_by_ticker.get(ticker)
+        metrics = entry.metrics if entry is not None else {}
+        candidates.append(
+            {
+                "ticker": ticker,
+                "score": score,
+                "current_price": metrics.get("current_price"),
+                "target_price": metrics.get("target_mean_price"),
+                "recommendation_key": metrics.get("recommendation_key"),
+                "momentum_7d": metrics.get("momentum_7d"),
+                "momentum_30d": metrics.get("momentum_30d"),
+                "momentum_90d": metrics.get("momentum_90d"),
+                "volume_spike": metrics.get("volume_spike"),
+            }
+        )
+
+    action_items: list[dict[str, Any]] = []
+    for action in actions:
+        action_items.append(
+            {
+                "ticker": action.ticker,
+                "action": action.action,
+                "held_shares": action.held_shares,
+                "average_cost": action.average_cost,
+                "market_value": action.market_value,
+                "unrealized_pnl": action.unrealized_pnl,
+                "unrealized_pnl_pct": action.unrealized_pnl_pct,
+                "current_price": action.current_price,
+                "target_price": action.target_price,
+                "buy_price": action.buy_price,
+                "sell_price": action.sell_price,
+                "suggested_shares": action.suggested_shares,
+                "reason": action.reason,
+            }
+        )
+
+    portfolio_positions: list[dict[str, Any]] = []
+    for position in positions:
+        portfolio_positions.append(
+            {
+                "ticker": position.ticker,
+                "shares": position.shares,
+                "average_cost": position.average_cost,
+                "market_value": None,
+            }
+        )
+
+    return {
+        "portfolio_profile": {
+            "cash": portfolio_cash,
+            "risk_profile": risk_profile,
+            "cash_buffer": cash_buffer,
+            "portfolio_value": portfolio_value,
+            "holdings_count": len(holdings_list),
+            "holdings_tickers": list(holdings_list),
+        },
+        "positions": portfolio_positions,
+        "ranked_candidates": candidates,
+        "candidate_actions": action_items,
+        "analysis_context": build_analysis_context(
+            available_sections=(
+                "portfolio_profile",
+                "positions",
+                "ranked_candidates",
+                "candidate_actions",
+            ),
+            missing_sections=(
+                "cash_buffer",
+                "target prices",
+            ),
+            notes=(
+                f"Perfil de riesgo: {risk_profile}.",
+                f"Efectivo disponible: {portfolio_cash:.2f}.",
+            ),
+        ),
+    }
+
+
+def _summarize_portfolio_with_ai(
+    selected: Sequence[DiscoveryEntry],
+    ranked_candidates: Sequence[tuple[str, float]],
+    actions: Sequence[PortfolioAction],
+    portfolio_cash: float,
+    risk_profile: str,
+    cash_buffer: float,
+    portfolio_value: float,
+    positions: Sequence[PortfolioPosition],
+    holdings_list: Sequence[str],
+    *,
+    config: dict[str, Any] | None = None,
+) -> str | None:
+    cfg = config if config is not None else load_config()
+    prompt = load_prompt("portfolio")
+    selection = resolve_agent_provider("portfolio", cfg)
+    provider = build_ai_provider(selection.provider, config=cfg)
+    data = _build_portfolio_summary_data(
+        selected=selected,
+        ranked_candidates=ranked_candidates,
+        actions=actions,
+        portfolio_cash=portfolio_cash,
+        risk_profile=risk_profile,
+        cash_buffer=cash_buffer,
+        portfolio_value=portfolio_value,
+        positions=positions,
+        holdings_list=holdings_list,
+    )
+
+    try:
+        response = provider.complete(prompt, data=data)
+        return response.content
+    except Exception:
+        return None
+
+
 def recommend_portfolio(
     tickers: Sequence[str],
     *,
@@ -3052,12 +3187,18 @@ def recommend_portfolio(
 
     ai_summary = None
     if use_ai_summary:
-        try:
-            from investmentops.discovery import summarize_with_ollama
-
-            ai_summary = summarize_with_ollama(selected, config=config)
-        except Exception:
-            ai_summary = None
+        ai_summary = _summarize_portfolio_with_ai(
+            selected=selected,
+            ranked_candidates=ranked_candidates,
+            actions=actions,
+            portfolio_cash=portfolio_cash,
+            risk_profile=risk_profile,
+            cash_buffer=cash_buffer,
+            portfolio_value=portfolio_value,
+            positions=list(positions.values()),
+            holdings_list=holdings_list,
+            config=config,
+        )
 
     rationale = " ".join(rationale_lines)
 

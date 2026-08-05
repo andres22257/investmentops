@@ -22,6 +22,7 @@ htmlcov/
 # ver TASKS.md > "Setup del proyecto" > archivo de configuración local)
 config.local.*
 .env
+config.local.toml
 
 # Caché de datos local de la aplicación (ver ARCHITECTURE.md > Data Layer)
 .investmentops_cache/

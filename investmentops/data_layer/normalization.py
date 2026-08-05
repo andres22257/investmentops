@@ -188,6 +188,11 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 from typing import Mapping
 
+try:
+    import yfinance as yf
+except Exception:
+    yf = None
+
 from investmentops.data_layer.comparables import Comparables, PeerComparable
 from investmentops.data_layer.financial_statement_series import (
     FinancialStatementSeries,
@@ -196,6 +201,76 @@ from investmentops.data_layer.financial_statements import FinancialStatement
 from investmentops.data_layer.market_data import MarketData
 from investmentops.data_layer.news import News
 from investmentops.data_providers.contracts import RawProviderData
+
+
+def _extract_currency_info(raw: RawProviderData) -> tuple[str | None, str | None]:
+    quote = raw.payload.get("quote")
+    latest_quote = None
+    if isinstance(quote, dict):
+        latest_quote = quote
+    elif isinstance(quote, list) and quote:
+        latest_quote = quote[0]
+
+    if latest_quote is None:
+        return None, None
+
+    quote_currency = (
+        latest_quote.get("currency")
+        or latest_quote.get("financialCurrency")
+        or latest_quote.get("financial_currency")
+        or raw.payload.get("currency")
+    )
+    statement_currency = (
+        latest_quote.get("financialCurrency")
+        or latest_quote.get("financial_currency")
+        or latest_quote.get("currency")
+        or raw.payload.get("currency")
+    )
+
+    if statement_currency is None:
+        statement_currency = quote_currency
+
+    return quote_currency, statement_currency
+
+
+def _fetch_fx_rate(source_currency: str, target_currency: str = "COP") -> float | None:
+    if yf is None:
+        return None
+    if not source_currency or not target_currency:
+        return None
+    src = str(source_currency).strip().upper()
+    tgt = str(target_currency).strip().upper()
+    if src == tgt:
+        return 1.0
+
+    fx_ticker = f"{src}{tgt}=X"
+    try:
+        ticker = yf.Ticker(fx_ticker)
+        data = ticker.history(period="1d")
+    except Exception:
+        return None
+    if data is None or data.empty:
+        return None
+    close = data["Close"].iloc[-1]
+    try:
+        return float(close)
+    except (TypeError, ValueError):
+        return None
+
+
+def _convert_amount_to_cop(amount: float | None, source_currency: str | None) -> float | None:
+    if amount is None:
+        return None
+    if source_currency is None:
+        return float(amount)
+    if str(source_currency).strip().upper() == "COP":
+        return float(amount)
+
+    fx_rate = _fetch_fx_rate(source_currency, "COP")
+    if fx_rate is None:
+        return float(amount)
+
+    return float(amount) * fx_rate
 
 
 class NormalizationError(RuntimeError):
@@ -276,6 +351,13 @@ def financial_statement_from_raw(raw: RawProviderData) -> FinancialStatement:
     if operating_cash_flow is None:
         operating_cash_flow = latest_cashflow.get("operating_cash_flow")
     period_end_raw = latest_income.get("date")
+
+    _, statement_currency = _extract_currency_info(raw)
+    revenue = _convert_amount_to_cop(revenue, statement_currency)
+    net_income = _convert_amount_to_cop(net_income, statement_currency)
+    debt = _convert_amount_to_cop(debt, statement_currency)
+    free_cash_flow = _convert_amount_to_cop(free_cash_flow, statement_currency)
+    operating_cash_flow = _convert_amount_to_cop(operating_cash_flow, statement_currency)
 
     missing = [
         field_name
@@ -386,6 +468,10 @@ def market_data_from_raw(raw: RawProviderData) -> MarketData:
         or latest_quote.get("dividendDate")
         or latest_quote.get("dividend_date")
     )
+
+    quote_currency, _ = _extract_currency_info(raw)
+    price = _convert_amount_to_cop(price, quote_currency)
+    market_cap = _convert_amount_to_cop(market_cap, quote_currency)
 
     multiple_aliases = {
         "trailing_pe": ("trailingPE", "trailing_pe"),

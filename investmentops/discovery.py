@@ -102,9 +102,10 @@ def score_ticker(ticker: str, *, config=None) -> DiscoveryEntry:
             metrics[name] = None
         else:
             metrics[name] = float(value)
-    current_price = _safe_float(info.get("currentPrice")) if info.get("currentPrice") is not None else _safe_float(quote_fallbacks.get("currentPrice"))
-    target_mean_price = _safe_float(info.get("targetMeanPrice"))
-    recommendation_key = info.get("recommendationKey")
+
+    current_price = _safe_last_close(df_60)
+    target_mean_price = None
+    recommendation_key = None
     metrics['current_price'] = current_price
     metrics['target_mean_price'] = target_mean_price
     metrics['recommendation_key'] = recommendation_key
