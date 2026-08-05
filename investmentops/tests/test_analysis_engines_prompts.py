@@ -48,3 +48,10 @@ def test_load_prompt_reads_real_financial_health_prompt_from_project() -> None:
 
     assert "salud financiera" in content.lower()
     assert "recomendación" in content.lower() or "veredicto" in content.lower()
+
+
+def test_load_prompt_reads_real_portfolio_prompt_from_project() -> None:
+    content = load_prompt("portfolio")
+
+    assert "portafolio" in content.lower()
+    assert "ranked_candidates" in content or "candidate_actions" in content

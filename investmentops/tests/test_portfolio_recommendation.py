@@ -156,6 +156,39 @@ def test_recommend_portfolio_uses_holdings_and_price_levels() -> None:
     assert result.actions[1].suggested_shares is not None
 
 
+def test_recommend_portfolio_invokes_portfolio_ai_summary_when_requested() -> None:
+    with patch("investmentops.discovery.discover") as mock_discover, patch(
+        "investmentops.core.orchestrator._summarize_portfolio_with_ai",
+        return_value="AI assisted summary",
+    ) as mock_summary:
+        mock_discover.return_value = [
+            type(
+                "Entry",
+                (),
+                {
+                    "ticker": "AAPL",
+                    "score": 0.12,
+                    "metrics": {"current_price": 200.0, "target_mean_price": 150.0},
+                },
+            )(),
+        ]
+
+        result = recommend_portfolio(
+            ["AAPL"],
+            portfolio=PortfolioProfile(
+                cash=5000.0,
+                risk_profile="balanced",
+                positions=(PortfolioPosition(ticker="AAPL", shares=10.0, average_cost=150.0),),
+            ),
+            top_n=1,
+            backtest_days=30,
+            use_ai_summary=True,
+        )
+
+    mock_summary.assert_called_once()
+    assert result.ai_summary == "AI assisted summary"
+
+
 def test_format_portfolio_recommendation_renders_summary() -> None:
     recommendation = PortfolioRecommendation(
         portfolio_tickers=("AAPL", "MSFT"),

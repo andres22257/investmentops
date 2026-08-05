@@ -23,7 +23,7 @@ htmlcov/
 config.local.*
 .env
 config.local.toml
-
+portfolio.toml
 # Caché de datos local de la aplicación (ver ARCHITECTURE.md > Data Layer)
 .investmentops_cache/
 
