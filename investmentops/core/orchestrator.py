@@ -2810,6 +2810,7 @@ class PortfolioRecommendation:
     risk_profile: str = "balanced"
     holdings_tickers: Sequence[str] = ()
     ai_summary: str | None = None
+    report_path: Path | None = None
     actions: Sequence[PortfolioAction] = ()
 
 
@@ -2841,6 +2842,27 @@ def _risk_defaults(risk_profile: str) -> tuple[float, float]:
     return 0.12, 0.15
 
 
+def _calculate_portfolio_prefilter_size(
+    total_tickers: int,
+    *,
+    config: dict[str, Any] | None = None,
+) -> int:
+    if total_tickers <= 0:
+        return 0
+
+    cfg = config if config is not None else load_config()
+    portfolio_cfg = cfg.get("portfolio", {})
+
+    pct = float(portfolio_cfg.get("universe_slice_pct", 0.20) or 0.20)
+    minimum = int(portfolio_cfg.get("universe_slice_min", 20) or 20)
+    maximum = int(portfolio_cfg.get("universe_slice_max", 50) or 50)
+
+    size = int(total_tickers * pct)
+    size = max(size, minimum)
+    size = min(size, maximum)
+    return min(size, total_tickers)
+
+
 def _build_portfolio_summary_data(
     selected: Sequence[DiscoveryEntry],
     ranked_candidates: Sequence[tuple[str, float]],
@@ -2851,6 +2873,8 @@ def _build_portfolio_summary_data(
     portfolio_value: float,
     positions: Sequence[PortfolioPosition],
     holdings_list: Sequence[str],
+    *,
+    universe_size: int | None = None,
     all_entries: Sequence[DiscoveryEntry] | None = None,
 ) -> dict[str, Any]:
     selected_by_ticker = {entry.ticker: entry for entry in selected}
@@ -3030,7 +3054,7 @@ def _build_portfolio_summary_data(
             "holdings_tickers": list(holdings_list),
         },
         "positions": portfolio_positions,
-        "universe_size": len(full_entries),
+        "universe_size": universe_size if universe_size is not None else len(full_entries),
         "universe": universe,
         "ranked_candidates": candidates,
         "candidate_actions": action_items,
@@ -3057,6 +3081,7 @@ def _summarize_portfolio_with_ai(
     positions: Sequence[PortfolioPosition],
     holdings_list: Sequence[str],
     *,
+    universe_size: int | None = None,
     config: dict[str, Any] | None = None,
 ) -> str | None:
     cfg = config if config is not None else load_config()
@@ -3073,6 +3098,7 @@ def _summarize_portfolio_with_ai(
         portfolio_value=portfolio_value,
         positions=positions,
         holdings_list=holdings_list,
+        universe_size=universe_size,
         all_entries=selected,
     )
 
@@ -3081,6 +3107,48 @@ def _summarize_portfolio_with_ai(
         return response.content
     except Exception:
         return None
+
+
+def save_portfolio_report(
+    recommendation: PortfolioRecommendation,
+    *,
+    output_dir: str | Path | None = None,
+    config: dict[str, Any] | None = None,
+) -> Path:
+    cfg = config if config is not None else load_config()
+    if output_dir is not None:
+        output_directory = Path(output_dir)
+    else:
+        output_directory = Path(cfg.get("output", {}).get("output_dir", "."))
+    output_directory.mkdir(parents=True, exist_ok=True)
+
+    report_path = output_directory / "PORTFOLIO.md"
+    report_lines: list[str] = [
+        f"Recomendación final: {recommendation.recommendation.upper()}",
+        recommendation.rationale,
+        "",
+        f"Universo analizado ({len(recommendation.portfolio_tickers)} ticker(s)):",
+    ]
+    report_lines.extend(f"  - {ticker}" for ticker in recommendation.portfolio_tickers)
+    report_lines.extend(
+        [
+            "",
+            f"Efectivo disponible: {recommendation.cash:.2f}",
+            f"Perfil de riesgo: {recommendation.risk_profile}",
+            "",
+            "Ranking de candidatos:",
+        ]
+    )
+    if recommendation.ranked_candidates:
+        report_lines.extend(
+            f"  {idx}. {ticker}: score={score:.4f}"
+            for idx, (ticker, score) in enumerate(recommendation.ranked_candidates, start=1)
+        )
+    else:
+        report_lines.append("  (sin candidatos disponibles)")
+    report_text = "\n".join(report_lines)
+    report_path.write_text(report_text + "\n", encoding="utf-8")
+    return report_path
 
 
 def recommend_portfolio(
@@ -3092,6 +3160,8 @@ def recommend_portfolio(
     portfolio: PortfolioProfile | None = None,
     holdings: Sequence[str] | None = None,
     use_ai_summary: bool = False,
+    save_report: bool = False,
+    output_dir: str | Path | None = None,
 ) -> PortfolioRecommendation:
     """Genera una recomendación sintética sobre un universo de tickers.
 
@@ -3107,9 +3177,9 @@ def recommend_portfolio(
     yfinance cuando están disponibles.
 
     Cuando `use_ai_summary=True`, el resumen de IA recibe el universo
-    completo evaluado (todas las empresas enviadas) y no solo los top N
-    candidatos de la recomendación final. El ranking final sigue usando
-    solo los mejores `top_n` tickers para mantener la salida concisa.
+    prefiltrado evaluado (hasta los mejores 20-50 tickers según configuración)
+    y no el universo original completo. El ranking final sigue usando solo los
+    mejores `top_n` tickers para mantener la salida concisa.
     """
     if not tickers:
         return PortfolioRecommendation(
@@ -3142,34 +3212,35 @@ def recommend_portfolio(
         max_position_pct = portfolio.max_position_pct
     cash_buffer = portfolio.cash_buffer if portfolio is not None else 0.0
 
-    selected_for_payload = None
-    if use_ai_summary:
-        all_entries = discover(
-            tickers,
-            config=config,
-            top_n=None,
-            backtest_days=None,
-        )
-        selected = all_entries if top_n is None else all_entries[:top_n]
-        selected_for_payload = all_entries
-        if backtest_days and selected:
-            from investmentops.discovery import realistic_backtest
+    prefilter_n = _calculate_portfolio_prefilter_size(len(tickers), config=config)
+    discover_top_n = prefilter_n if prefilter_n < len(tickers) else None
+    selected_entries = discover(
+        tickers,
+        config=config,
+        top_n=discover_top_n,
+        backtest_days=None,
+    )
 
-            bt = realistic_backtest([e.ticker for e in selected], days=backtest_days)
-            for e in selected:
-                if bt:
-                    e.backtest_return = bt.get("per_ticker_return", {}).get(e.ticker)
-                    e.metrics["backtest_total_return"] = bt.get("total_return")
-                    e.metrics["backtest_cagr"] = bt.get("cagr")
-                    e.metrics["backtest_max_drawdown"] = bt.get("max_drawdown")
-    else:
-        selected = discover(
-            tickers,
-            config=config,
-            top_n=top_n,
-            backtest_days=backtest_days,
-        )
-        selected_for_payload = selected
+    valid_entries = [
+        entry
+        for entry in selected_entries
+        if entry.score is not None
+        and isinstance(entry.score, (int, float))
+        and isfinite(entry.score)
+    ]
+    selected = valid_entries if top_n is None else valid_entries[:top_n]
+    if backtest_days and selected:
+        from investmentops.discovery import realistic_backtest
+
+        bt = realistic_backtest([e.ticker for e in selected], days=backtest_days)
+        for e in selected:
+            if bt:
+                e.backtest_return = bt.get("per_ticker_return", {}).get(e.ticker)
+                e.metrics["backtest_total_return"] = bt.get("total_return")
+                e.metrics["backtest_cagr"] = bt.get("cagr")
+                e.metrics["backtest_max_drawdown"] = bt.get("max_drawdown")
+
+    selected_for_payload = selected_entries if use_ai_summary else selected
 
     ranked_candidates = []
     for entry in selected:
@@ -3342,7 +3413,25 @@ def recommend_portfolio(
             portfolio_value=portfolio_value,
             positions=list(positions.values()),
             holdings_list=holdings_list,
-            all_entries=selected_for_payload,
+            universe_size=len(selected_for_payload),
+            config=config,
+        )
+
+    report_path = None
+    if save_report:
+        report_path = save_portfolio_report(
+            PortfolioRecommendation(
+                portfolio_tickers=tuple(tickers),
+                ranked_candidates=tuple(ranked_candidates),
+                recommendation=recommendation,
+                rationale=" ".join(rationale_lines),
+                cash=portfolio_cash,
+                risk_profile=risk_profile,
+                holdings_tickers=tuple(holdings_list),
+                ai_summary=ai_summary,
+                actions=tuple(actions),
+            ),
+            output_dir=output_dir,
             config=config,
         )
 
@@ -3358,6 +3447,7 @@ def recommend_portfolio(
         holdings_tickers=tuple(holdings_list),
         ai_summary=ai_summary,
         actions=tuple(actions),
+        report_path=report_path,
     )
 
 
