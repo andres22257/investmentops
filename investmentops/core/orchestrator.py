@@ -539,7 +539,7 @@ from investmentops.analysis_engines.valuation import (
     analyze_valuation,
 )
 from investmentops.analysis_engines.value import AGENT_ID as VALUE_AGENT_ID, analyze_value
-from investmentops.config import load_config
+from investmentops.config import ConfigError, load_config
 from investmentops.core.change_detection import ChangeSummary, detect_changes, mark_changes
 from investmentops.core.research_result import ResearchFailure, ResearchResult
 from investmentops.data_layer.cache import (
@@ -2850,7 +2850,13 @@ def _calculate_portfolio_prefilter_size(
     if total_tickers <= 0:
         return 0
 
-    cfg = config if config is not None else load_config()
+    if config is not None:
+        cfg = config
+    else:
+        try:
+            cfg = load_config()
+        except ConfigError:
+            cfg = {}
     portfolio_cfg = cfg.get("portfolio", {})
 
     pct = float(portfolio_cfg.get("universe_slice_pct", 0.20) or 0.20)
@@ -2861,6 +2867,258 @@ def _calculate_portfolio_prefilter_size(
     size = max(size, minimum)
     size = min(size, maximum)
     return min(size, total_tickers)
+
+
+def _safe_portfolio_metric(value: Any) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        try:
+            normalized = float(value)
+        except (TypeError, ValueError):
+            return None
+        return normalized if isfinite(normalized) else None
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return None
+        try:
+            normalized = float(text)
+        except ValueError:
+            return None
+        return normalized if isfinite(normalized) else None
+    return None
+
+
+def _portfolio_metric_from_info(metrics: dict[str, Any], *keys: str) -> float | None:
+    for key in keys:
+        if key in metrics:
+            value = _safe_portfolio_metric(metrics[key])
+            if value is not None:
+                return value
+    return None
+
+
+def _build_portfolio_category_scores(
+    entry: DiscoveryEntry,
+    normalized: NormalizedCompanyData | None = None,
+) -> dict[str, float]:
+    metrics = entry.metrics or {}
+    market_data = normalized.market_data if normalized is not None else None
+    statement = normalized.financial_statement if normalized is not None else None
+
+    momentum_90d = _safe_portfolio_metric(metrics.get("momentum_90d"))
+    momentum_30d = _safe_portfolio_metric(metrics.get("momentum_30d"))
+    momentum_7d = _safe_portfolio_metric(metrics.get("momentum_7d"))
+    score_based = _safe_portfolio_metric(entry.score) or 0.0
+
+    momentum_value = (
+        momentum_90d
+        if momentum_90d is not None
+        else momentum_30d
+        if momentum_30d is not None
+        else momentum_7d
+        if momentum_7d is not None
+        else score_based
+    )
+    momentum_score = max(0.0, min(1.0, (momentum_value + 0.25) / 0.50))
+
+    volume_spike = _safe_portfolio_metric(metrics.get("volume_spike"))
+    if volume_spike is not None:
+        volume_score = max(0.0, min(1.0, (volume_spike - 1.0) / 0.50))
+        momentum_score = max(momentum_score, 0.65 * momentum_score + 0.35 * volume_score)
+
+    forward_pe = _portfolio_metric_from_info(
+        metrics,
+        "forward_pe",
+        "forwardPE",
+    ) or _portfolio_metric_from_info(
+        market_data.multiples if market_data is not None else {},
+        "forward_pe",
+        "forwardPE",
+    )
+    price_to_book = _portfolio_metric_from_info(
+        metrics,
+        "price_to_book",
+        "priceToBook",
+        "pb",
+    ) or _portfolio_metric_from_info(
+        market_data.multiples if market_data is not None else {},
+        "price_to_book",
+        "priceToBook",
+        "pb",
+    )
+    pe = None
+    ps = None
+    if market_data is not None and statement is not None:
+        if statement.net_income > 0 and market_data.market_cap > 0:
+            pe = market_data.market_cap / statement.net_income
+        if statement.revenue > 0 and market_data.market_cap > 0:
+            ps = market_data.market_cap / statement.revenue
+
+    valuation_components: list[float] = []
+    if forward_pe is not None and forward_pe > 0:
+        valuation_components.append(1.0 / (1.0 + forward_pe))
+    if price_to_book is not None and price_to_book > 0:
+        valuation_components.append(1.0 / (1.0 + price_to_book))
+    if pe is not None and pe > 0:
+        valuation_components.append(1.0 / (1.0 + pe))
+    if ps is not None and ps > 0:
+        valuation_components.append(1.0 / (1.0 + ps))
+    valuation_score = (
+        sum(valuation_components) / len(valuation_components)
+        if valuation_components
+        else 0.0
+    )
+
+    earnings_growth = _portfolio_metric_from_info(
+        metrics,
+        "earnings_quarterly_growth",
+        "earningsQuarterlyGrowth",
+        "revenue_growth_annual",
+    )
+    if earnings_growth is None:
+        earnings_growth = _portfolio_metric_from_info(
+            market_data.multiples if market_data is not None else {},
+            "earnings_quarterly_growth",
+            "earningsQuarterlyGrowth",
+        )
+    growth_score = (
+        max(0.0, min(1.0, earnings_growth / 0.20))
+        if earnings_growth is not None
+        else 0.0
+    )
+
+    dividend_yield = _portfolio_metric_from_info(
+        metrics,
+        "dividend_yield",
+        "dividendYield",
+        "trailingAnnualDividendYield",
+        "trailing_annual_dividend_yield",
+    )
+    if dividend_yield is None:
+        dividend_yield = _portfolio_metric_from_info(
+            market_data.multiples if market_data is not None else {},
+            "dividend_yield",
+            "dividendYield",
+            "trailingAnnualDividendYield",
+            "trailing_annual_dividend_yield",
+        )
+    dividend_score = (
+        max(0.0, min(1.0, dividend_yield / 0.08))
+        if dividend_yield is not None
+        else 0.0
+    )
+
+    net_margin_score = 0.0
+    debt_score = 0.0
+    if statement is not None and statement.revenue != 0:
+        net_margin = statement.net_income / statement.revenue
+        debt_to_revenue = statement.debt / statement.revenue
+        net_margin_score = max(0.0, min(1.0, (net_margin + 0.15) / 0.30))
+        debt_score = max(0.0, min(1.0, 1.0 - min(debt_to_revenue, 3.0) / 3.0))
+    quality_components: list[float] = [value for value in (net_margin_score, debt_score) if value is not None]
+    quality_score = (
+        sum(quality_components) / len(quality_components)
+        if quality_components
+        else 0.0
+    )
+
+    beta = _portfolio_metric_from_info(
+        market_data.multiples if market_data is not None else {},
+        "beta",
+    )
+    if beta is None and statement is not None and statement.revenue != 0:
+        debt_to_revenue = statement.debt / statement.revenue
+        beta_score = max(0.0, min(1.0, 1.0 - min(debt_to_revenue, 3.0) / 3.0))
+        risk_score = beta_score
+    elif beta is not None:
+        risk_score = max(0.0, min(1.0, 1.0 - min(beta, 3.0) / 3.0))
+    else:
+        risk_score = 0.5
+
+    return {
+        "momentum": momentum_score,
+        "valuation": valuation_score,
+        "growth": growth_score,
+        "dividend": dividend_score,
+        "quality": quality_score,
+        "risk": risk_score,
+    }
+
+
+def _percentile_rank(values: Sequence[float]) -> list[float]:
+    unique_values = sorted({value for value in values if value is not None}, reverse=True)
+    if not unique_values:
+        return [0.0 for _ in values]
+    if len(unique_values) == 1:
+        return [1.0 if value == unique_values[0] else 0.0 for value in values]
+    rank_map = {
+        value: 1.0 - index / (len(unique_values) - 1)
+        for index, value in enumerate(unique_values)
+    }
+    return [rank_map.get(value, 0.0) for value in values]
+
+
+def _rank_portfolio_candidates(
+    entries: Sequence[DiscoveryEntry],
+    normalized_candidates: dict[str, tuple[NormalizedCompanyData, list[tuple[str, str]]]] | None = None,
+    *,
+    config: dict[str, Any] | None = None,
+) -> list[DiscoveryEntry]:
+    if not entries:
+        return []
+
+    normalized_candidates = normalized_candidates or {}
+    scored_candidates: list[dict[str, Any]] = []
+    for entry in entries:
+        normalized, _ = normalized_candidates.get(entry.ticker, (None, []))
+        category_scores = _build_portfolio_category_scores(entry, normalized)
+        scored_candidates.append({
+            "entry": entry,
+            **category_scores,
+        })
+
+    categories = ["momentum", "valuation", "growth", "dividend", "quality", "risk"]
+    for category in categories:
+        values = [candidate[category] for candidate in scored_candidates]
+        percentiles = _percentile_rank(values)
+        for candidate, percentile in zip(scored_candidates, percentiles):
+            candidate[f"{category}_rank"] = percentile
+
+    weights = {
+        "momentum": 0.20,
+        "valuation": 0.20,
+        "growth": 0.18,
+        "dividend": 0.12,
+        "quality": 0.18,
+        "risk": 0.12,
+    }
+
+    for candidate in scored_candidates:
+        base_score = sum(
+            weights[category] * candidate[f"{category}_rank"]
+            for category in categories
+        )
+        bonus = 0.0
+        for category in categories:
+            rank = candidate[f"{category}_rank"]
+            if rank >= 0.98:
+                bonus += 0.04
+            elif rank >= 0.95:
+                bonus += 0.02
+        candidate["global_score"] = min(1.0, base_score + bonus)
+
+    scored_candidates.sort(
+        key=lambda candidate: (
+            candidate["global_score"],
+            candidate["momentum"],
+            candidate["entry"].score if isinstance(candidate["entry"].score, (int, float)) else 0.0,
+        ),
+        reverse=True,
+    )
+
+    return [candidate["entry"] for candidate in scored_candidates]
 
 
 def _build_portfolio_summary_data(
@@ -3165,7 +3423,8 @@ def recommend_portfolio(
 ) -> PortfolioRecommendation:
     """Genera una recomendación sintética sobre un universo de tickers.
 
-    Reutiliza `discover()` para rankear el universo y luego convierte el
+    Reutiliza `discover()` para prefiltrar el universo y luego aplica un
+    ranking cuantitativo adicional por categorías antes de convertir el
     resultado en una conclusión accionable. El objetivo es mantener la
     lógica simple, determinista y compatible con el comportamiento ya
     existente del proyecto: sin introducir un nuevo motor de IA, sino
@@ -3228,7 +3487,8 @@ def recommend_portfolio(
         and isinstance(entry.score, (int, float))
         and isfinite(entry.score)
     ]
-    selected = valid_entries if top_n is None else valid_entries[:top_n]
+    ranked_by_categories = _rank_portfolio_candidates(valid_entries, config=config)
+    selected = ranked_by_categories if top_n is None else ranked_by_categories[:top_n]
     if backtest_days and selected:
         from investmentops.discovery import realistic_backtest
 

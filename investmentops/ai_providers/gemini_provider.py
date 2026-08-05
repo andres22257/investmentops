@@ -364,6 +364,8 @@ class GeminiAIProvider:
         params = {"key": self._api_key}
         headers = {"content-type": "application/json"}
         body = {
+            "temperature": 0.0,
+            "top_p": 1,
             "contents": [{"parts": [{"text": message_content}]}],
         }
 

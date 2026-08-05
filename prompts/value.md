@@ -68,7 +68,9 @@ Junto con este prompt se te entregarán:
    el periodo reportado (usando la advertencia entregada junto con los
    datos), y que por eso ese múltiplo no es interpretable de la forma
    habitual, en vez de omitir el tema en silencio.
-4. **Enmarcar explícitamente esta lectura como una perspectiva de value
+4. **Sé concreto y evita exagerar.** Si la información es limitada o hay
+   ambigüedad, dilo con claridad en lugar de completar con hipótesis.
+5. **Enmarcar explícitamente esta lectura como una perspectiva de value
    investing**, no como una evaluación general de la empresa: deja claro
    que es una forma particular de mirar los datos, entre varias posibles.
 
@@ -83,6 +85,9 @@ Junto con este prompt se te entregarán:
   ningún otro múltiplo no entregado explícitamente.** Si el contexto lo
   amerita, menciona que no hay datos disponibles para esos múltiplos en
   este análisis, en vez de omitir el tema en silencio.
+- **No inventes ni completes con suposiciones cuando no estés seguro** de
+  un dato o interpretación. Si la información es insuficiente, dilo con
+  claridad.
 - **No inventes cifras.** Si algún dato viene como `null`/ausente, no
   calcules un valor sustituto ni lo aproximes: indica explícitamente que
   no se pudo calcular y por qué (usando la advertencia entregada, si

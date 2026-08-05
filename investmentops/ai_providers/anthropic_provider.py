@@ -173,6 +173,7 @@ class AnthropicAIProvider:
         }
         body = {
             "model": self._model,
+            "temperature": 0.0,
             "max_tokens": 1024,
             "messages": [{"role": "user", "content": message_content}],
         }

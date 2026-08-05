@@ -114,6 +114,52 @@ def test_recommend_portfolio_ignores_non_finite_scores() -> None:
     assert result.ranked_candidates[0][1] == 0.12
 
 
+def test_recommend_portfolio_uses_category_ranking() -> None:
+    with patch("investmentops.discovery.discover") as mock_discover:
+        mock_discover.return_value = [
+            type(
+                "Entry",
+                (),
+                {
+                    "ticker": "AAPL",
+                    "score": 0.20,
+                    "metrics": {
+                        "momentum_30d": 0.10,
+                        "forward_pe": 25.0,
+                        "earnings_quarterly_growth": 0.05,
+                        "dividend_yield": 0.00,
+                        "profit_margins": 0.05,
+                        "debt_to_equity": 3.0,
+                        "beta": 1.5,
+                    },
+                },
+            )(),
+            type(
+                "Entry",
+                (),
+                {
+                    "ticker": "VALUE",
+                    "score": 0.05,
+                    "metrics": {
+                        "momentum_30d": 0.10,
+                        "forward_pe": 8.0,
+                        "price_to_book": 0.8,
+                        "earnings_quarterly_growth": 0.35,
+                        "dividend_yield": 0.08,
+                        "profit_margins": 0.25,
+                        "debt_to_equity": 0.4,
+                        "beta": 0.8,
+                    },
+                },
+            )(),
+        ]
+
+        result = recommend_portfolio(["AAPL", "VALUE"], top_n=2, backtest_days=0)
+
+    assert result.ranked_candidates[0][0] == "VALUE"
+    assert result.ranked_candidates[1][0] == "AAPL"
+
+
 def test_recommend_portfolio_uses_holdings_and_price_levels() -> None:
     with patch("investmentops.discovery.discover") as mock_discover:
         mock_discover.return_value = [

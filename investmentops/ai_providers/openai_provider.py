@@ -169,6 +169,8 @@ class OpenAIAIProvider:
         }
         body = {
             "model": self._model,
+            "temperature": 0.0,
+            "top_p": 1,
             "messages": [{"role": "user", "content": message_content}],
         }
 

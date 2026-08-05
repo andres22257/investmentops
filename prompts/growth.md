@@ -62,8 +62,11 @@ motor de evolución de ingresos y beneficios, con los siguientes campos
    indica explícitamente que no hubo suficientes datos para determinar
    una tendencia (usando la advertencia entregada junto con los datos),
    en vez de omitir el tema en silencio.
-5. **Si no hay información suficiente para una interpretación clara, dilo explícitamente en vez de inventar una conclusión.**
-6. **Si se te entrega una advertencia de huecos irregulares en la
+5. **Sé concreto y evita exagerar.** Si la información disponible es
+   limitada o poco clara, dilo con precisión en lugar de llenar los
+   vacíos con suposiciones.
+6. **Si no hay información suficiente para una interpretación clara, dilo explícitamente en vez de inventar una conclusión.**
+7. **Si se te entrega una advertencia de huecos irregulares en la
    serie**, menciónala explícitamente como una limitación de la lectura
    (los periodos disponibles podrían no ser estrictamente
    consecutivos), sin intentar corregirla ni rellenar el hueco.

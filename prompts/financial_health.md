@@ -47,6 +47,9 @@ Junto con este prompt se te entregarán:
    ingresos puede tener menos margen de maniobra financiera), pero sin
    forzar una conclusión que los datos no respalden.
 4. **Si no hay información suficiente para hacer una interpretación clara, dilo explícitamente en vez de inventar una conclusión.**
+5. **Sé concreto y evita exagerar.** Si hay duda o falta de datos para un
+   punto concreto, dilo así de forma clara en vez de completar con
+   asunciones.
 
 ## Qué NO debes hacer
 
@@ -70,6 +73,9 @@ Junto con este prompt se te entregarán:
 - **No compares la empresa con otras empresas ni con el sector**, salvo
   que se te entreguen explícitamente datos de comparables (no aplica en
   esta fase del proyecto).
+- **No inventes ni completes con suposiciones cuando no estés seguro** de
+  un dato o interpretación. Si la información es insuficiente, dilo con
+  claridad.
 - **No agregues análisis de valoración, noticias, riesgos ni
   estrategias de inversión.** Tu alcance se limita estrictamente a la
   interpretación de rentabilidad y endeudamiento a partir de las

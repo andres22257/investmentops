@@ -78,6 +78,9 @@ Junto con este prompt se te entregarán:
   esa información. Si el contexto lo amerita, menciona explícitamente
   que no hay datos de liquidez disponibles, en vez de omitir el tema en
   silencio.
+- **No inventes ni completes con suposiciones cuando no estés seguro** de
+  un dato o interpretación. Si la información es insuficiente, dilo con
+  claridad.
 - **No inventes cifras.** Si `net_margin` o `debt_to_revenue` vienen
   como `null`/ausentes, no calcules un valor sustituto ni lo
   aproximes: indica explícitamente que no se pudo calcular y por qué

@@ -39,6 +39,34 @@ def _safe_last_close(series) -> Optional[float]:
         return None
 
 
+def _safe_float(value: Any) -> Optional[float]:
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        try:
+            result = float(value)
+        except (TypeError, ValueError):
+            return None
+        return result if isfinite(result) else None
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return None
+        try:
+            result = float(text)
+        except ValueError:
+            return None
+        return result if isfinite(result) else None
+    if hasattr(value, "to_dict"):
+        try:
+            return _safe_float(value.to_dict())
+        except Exception:
+            return None
+    return None
+
+
 def _fetch_price_history(ticker: str, *, days: int) -> Optional[Any]:
     if yf is None:
         return None
