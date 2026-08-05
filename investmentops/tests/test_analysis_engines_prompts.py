@@ -55,3 +55,11 @@ def test_load_prompt_reads_real_portfolio_prompt_from_project() -> None:
 
     assert "portafolio" in content.lower()
     assert "ranked_candidates" in content or "candidate_actions" in content
+
+
+def test_load_prompt_strips_bom(tmp_path: Path) -> None:
+    (tmp_path / "bom_agent.md").write_text("\ufeffInstrucciones con BOM.", encoding="utf-8")
+
+    content = load_prompt("bom_agent", prompts_dir=tmp_path)
+
+    assert content == "Instrucciones con BOM."

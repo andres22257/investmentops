@@ -100,6 +100,9 @@ def load_prompt(agent_id: str, *, prompts_dir: str | Path | None = None) -> str:
             f"No se pudo leer el archivo de prompt '{prompt_path}': {exc}"
         ) from exc
 
+    if content.startswith("\ufeff"):
+        content = content.lstrip("\ufeff")
+
     if not content.strip():
         raise PromptError(f"El archivo de prompt '{prompt_path}' está vacío.")
 

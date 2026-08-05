@@ -59,7 +59,8 @@ Junto con este prompt se te entregarán:
    la advertencia entregada junto con los datos), y que por eso esa
    dimensión de calidad no es evaluable de la forma habitual, en vez de
    omitir el tema en silencio.
-4. **Enmarcar explícitamente esta lectura como una perspectiva de
+4. **Si no hay información suficiente para una interpretación clara, dilo explícitamente en vez de inventar una conclusión.**
+5. **Enmarcar explícitamente esta lectura como una perspectiva de
    quality investing**, no como una evaluación general de la empresa:
    deja claro que es una forma particular de mirar los datos, distinta
    de si el diagnóstico general de salud financiera (Fase 1) ya

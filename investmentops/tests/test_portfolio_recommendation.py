@@ -1,7 +1,15 @@
+from typing import Any
+from typing import Any
 from unittest.mock import patch
 
 from investmentops.cli import build_parser, dispatch, format_portfolio_recommendation, parse_args
-from investmentops.core.orchestrator import PortfolioPosition, PortfolioProfile, PortfolioRecommendation, recommend_portfolio
+from investmentops.core.orchestrator import (
+    PortfolioAction,
+    PortfolioPosition,
+    PortfolioProfile,
+    PortfolioRecommendation,
+    recommend_portfolio,
+)
 
 
 def test_parse_args_portfolio_accepts_universe_and_file() -> None:
@@ -156,6 +164,39 @@ def test_recommend_portfolio_uses_holdings_and_price_levels() -> None:
     assert result.actions[1].suggested_shares is not None
 
 
+def test_recommend_portfolio_waits_when_target_price_is_missing() -> None:
+    with patch("investmentops.discovery.discover") as mock_discover:
+        mock_discover.return_value = [
+            type(
+                "Entry",
+                (),
+                {
+                    "ticker": "AAPL",
+                    "score": 0.12,
+                    "metrics": {
+                        "current_price": 200.0,
+                    },
+                },
+            )(),
+        ]
+
+        result = recommend_portfolio(
+            ["AAPL"],
+            portfolio=PortfolioProfile(
+                cash=5000.0,
+                risk_profile="balanced",
+                positions=(),
+            ),
+            top_n=1,
+            backtest_days=30,
+        )
+
+    assert result.actions[0].action == "wait"
+    assert result.actions[0].buy_price is None
+    assert result.actions[0].sell_price is None
+    assert result.actions[0].suggested_shares is None
+
+
 def test_recommend_portfolio_invokes_portfolio_ai_summary_when_requested() -> None:
     with patch("investmentops.discovery.discover") as mock_discover, patch(
         "investmentops.core.orchestrator._summarize_portfolio_with_ai",
@@ -187,6 +228,222 @@ def test_recommend_portfolio_invokes_portfolio_ai_summary_when_requested() -> No
 
     mock_summary.assert_called_once()
     assert result.ai_summary == "AI assisted summary"
+
+
+def test_recommend_portfolio_passes_full_universe_to_ai_summary() -> None:
+    with patch("investmentops.discovery.discover") as mock_discover, patch(
+        "investmentops.core.orchestrator._summarize_portfolio_with_ai",
+        return_value="AI assisted summary",
+    ) as mock_summary:
+        mock_discover.return_value = [
+            type(
+                "Entry",
+                (),
+                {"ticker": "AAPL", "score": 0.12, "metrics": {"current_price": 200.0}},
+            )(),
+            type(
+                "Entry",
+                (),
+                {"ticker": "MSFT", "score": 0.07, "metrics": {"current_price": 100.0}},
+            )(),
+        ]
+
+        result = recommend_portfolio(
+            ["AAPL", "MSFT"],
+            portfolio=PortfolioProfile(
+                cash=0.0,
+                risk_profile="balanced",
+                positions=(),
+            ),
+            top_n=1,
+            backtest_days=30,
+            use_ai_summary=True,
+        )
+
+    mock_discover.assert_called_once_with(
+        ["AAPL", "MSFT"],
+        config=None,
+        top_n=None,
+        backtest_days=None,
+    )
+    mock_summary.assert_called_once()
+    selected_arg = mock_summary.call_args.kwargs["selected"]
+    assert len(selected_arg) == 2
+    assert selected_arg[0].ticker == "AAPL"
+    assert selected_arg[1].ticker == "MSFT"
+    assert result.ai_summary == "AI assisted summary"
+
+
+def test_portfolio_summary_payload_includes_target_prices_and_backtest_info() -> None:
+    from investmentops.core.orchestrator import _summarize_portfolio_with_ai
+
+    class DummyProvider:
+        def __init__(self) -> None:
+            self.calls: list[tuple[str, dict[str, Any] | None]] = []
+
+        def complete(self, prompt: str, data: dict[str, Any] | None = None):
+            self.calls.append((prompt, data))
+            return type("R", (), {"content": "OK"})()
+
+    dummy_provider = DummyProvider()
+    with patch("investmentops.core.orchestrator.build_ai_provider", return_value=dummy_provider):
+        _summarize_portfolio_with_ai(
+            selected=(
+                type(
+                    "Entry",
+                    (),
+                    {
+                        "ticker": "AAPL",
+                        "score": 0.12,
+                        "metrics": {"current_price": 200.0, "target_mean_price": 150.0},
+                        "backtest_return": 0.1,
+                    },
+                )(),
+            ),
+            ranked_candidates=(("AAPL", 0.12),),
+            actions=(
+                PortfolioAction(
+                    ticker="AAPL",
+                    held_shares=10.0,
+                    average_cost=150.0,
+                    market_value=2000.0,
+                    unrealized_pnl=500.0,
+                    unrealized_pnl_pct=0.25,
+                    action="sell",
+                    current_price=200.0,
+                    target_price=150.0,
+                    buy_price=142.5,
+                    sell_price=157.5,
+                    suggested_shares=0,
+                    reason="El precio supera el objetivo.",
+                ),
+            ),
+            portfolio_cash=5000.0,
+            risk_profile="balanced",
+            cash_buffer=0.0,
+            portfolio_value=7000.0,
+            positions=(PortfolioPosition(ticker="AAPL", shares=10.0, average_cost=150.0),),
+            holdings_list=("AAPL",),
+            config={"agents": {"portfolio": "default"}, "ai_providers": {"default": {"provider": "deepseek"}}},
+        )
+
+    assert len(dummy_provider.calls) == 1
+    _, payload = dummy_provider.calls[0]
+    assert payload is not None
+    candidate = payload["ranked_candidates"][0]
+    assert candidate["target_price"] == 150.0
+    assert candidate["backtest_return"] == 0.1
+    assert "target prices" not in payload["analysis_context"]["missing_sections"]
+    assert "cash_buffer" in payload["analysis_context"]["available_sections"]
+    assert candidate["available_metrics"] == ["current_price", "target_price", "backtest_return"]
+    assert "momentum_7d" in candidate["missing_metrics"]
+    assert "volume_spike" in candidate["missing_metrics"]
+
+
+def test_portfolio_summary_payload_marks_missing_metric_sections() -> None:
+    from investmentops.core.orchestrator import _summarize_portfolio_with_ai
+
+    class DummyProvider:
+        def __init__(self) -> None:
+            self.calls: list[tuple[str, dict[str, Any] | None]] = []
+
+        def complete(self, prompt: str, data: dict[str, Any] | None = None):
+            self.calls.append((prompt, data))
+            return type("R", (), {"content": "OK"})()
+
+    dummy_provider = DummyProvider()
+    with patch("investmentops.core.orchestrator.build_ai_provider", return_value=dummy_provider):
+        _summarize_portfolio_with_ai(
+            selected=(
+                type(
+                    "Entry",
+                    (),
+                    {
+                        "ticker": "AAPL",
+                        "score": 0.12,
+                        "metrics": {"current_price": 200.0},
+                        "backtest_return": None,
+                    },
+                )(),
+            ),
+            ranked_candidates=(("AAPL", 0.12),),
+            actions=(
+                PortfolioAction(
+                    ticker="AAPL",
+                    held_shares=0.0,
+                    average_cost=None,
+                    market_value=None,
+                    unrealized_pnl=None,
+                    unrealized_pnl_pct=None,
+                    action="wait",
+                    current_price=200.0,
+                    target_price=None,
+                    buy_price=None,
+                    sell_price=None,
+                    suggested_shares=None,
+                    reason="Datos incompletos.",
+                ),
+            ),
+            portfolio_cash=5000.0,
+            risk_profile="balanced",
+            cash_buffer=0.0,
+            portfolio_value=5000.0,
+            positions=(),
+            holdings_list=(),
+            config={"agents": {"portfolio": "default"}, "ai_providers": {"default": {"provider": "deepseek"}}},
+        )
+
+    assert len(dummy_provider.calls) == 1
+    _, payload = dummy_provider.calls[0]
+    assert payload is not None
+    assert "target prices" in payload["analysis_context"]["missing_sections"]
+    assert "momentum data" in payload["analysis_context"]["missing_sections"]
+    assert "volume spike data" in payload["analysis_context"]["missing_sections"]
+
+
+def test_portfolio_summary_payload_includes_universe_fields() -> None:
+    from investmentops.core.orchestrator import _summarize_portfolio_with_ai
+
+    class DummyProvider:
+        def __init__(self) -> None:
+            self.calls: list[tuple[str, dict[str, Any] | None]] = []
+
+        def complete(self, prompt: str, data: dict[str, Any] | None = None):
+            self.calls.append((prompt, data))
+            return type("R", (), {"content": "OK"})()
+
+    dummy_provider = DummyProvider()
+    with patch("investmentops.core.orchestrator.build_ai_provider", return_value=dummy_provider):
+        _summarize_portfolio_with_ai(
+            selected=(
+                type(
+                    "Entry",
+                    (),
+                    {
+                        "ticker": "AAPL",
+                        "score": 0.12,
+                        "metrics": {"current_price": 200.0, "target_mean_price": 150.0},
+                        "backtest_return": 0.1,
+                    },
+                )(),
+            ),
+            ranked_candidates=(("AAPL", 0.12),),
+            actions=(),
+            portfolio_cash=5000.0,
+            risk_profile="balanced",
+            cash_buffer=0.0,
+            portfolio_value=7000.0,
+            positions=(),
+            holdings_list=(),
+            config={"agents": {"portfolio": "default"}, "ai_providers": {"default": {"provider": "deepseek"}}},
+        )
+
+    _, payload = dummy_provider.calls[0]
+    assert payload is not None
+    assert payload["universe_size"] == 1
+    assert isinstance(payload["universe"], list)
+    assert payload["universe"][0]["ticker"] == "AAPL"
+    assert payload["universe"][0]["available_metrics"] == ["current_price", "target_price", "backtest_return"]
 
 
 def test_format_portfolio_recommendation_renders_summary() -> None:

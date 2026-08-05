@@ -2851,24 +2851,69 @@ def _build_portfolio_summary_data(
     portfolio_value: float,
     positions: Sequence[PortfolioPosition],
     holdings_list: Sequence[str],
+    all_entries: Sequence[DiscoveryEntry] | None = None,
 ) -> dict[str, Any]:
     selected_by_ticker = {entry.ticker: entry for entry in selected}
+    full_entries = all_entries if all_entries is not None else selected
 
     candidates: list[dict[str, Any]] = []
+    has_target_prices = False
+    has_backtest_returns = False
+    has_momentum = False
+    has_volume_spike = False
+    has_current_prices = False
     for ticker, score in ranked_candidates:
         entry = selected_by_ticker.get(ticker)
         metrics = entry.metrics if entry is not None else {}
+        current_price = metrics.get("current_price")
+        target_price = metrics.get("target_mean_price")
+        backtest_return = getattr(entry, "backtest_return", None)
+        momentum_7d = metrics.get("momentum_7d")
+        momentum_30d = metrics.get("momentum_30d")
+        momentum_90d = metrics.get("momentum_90d")
+        volume_spike = metrics.get("volume_spike")
+
+        if target_price is not None:
+            has_target_prices = True
+        if backtest_return is not None:
+            has_backtest_returns = True
+        if current_price is not None:
+            has_current_prices = True
+        if momentum_7d is not None or momentum_30d is not None or momentum_90d is not None:
+            has_momentum = True
+        if volume_spike is not None:
+            has_volume_spike = True
+
+        available_metrics: list[str] = []
+        missing_metrics: list[str] = []
+        for metric_name, metric_value in (
+            ("current_price", current_price),
+            ("target_price", target_price),
+            ("backtest_return", backtest_return),
+            ("momentum_7d", momentum_7d),
+            ("momentum_30d", momentum_30d),
+            ("momentum_90d", momentum_90d),
+            ("volume_spike", volume_spike),
+        ):
+            if metric_value is not None:
+                available_metrics.append(metric_name)
+            else:
+                missing_metrics.append(metric_name)
+
         candidates.append(
             {
                 "ticker": ticker,
                 "score": score,
-                "current_price": metrics.get("current_price"),
-                "target_price": metrics.get("target_mean_price"),
+                "current_price": current_price,
+                "target_price": target_price,
+                "backtest_return": backtest_return,
                 "recommendation_key": metrics.get("recommendation_key"),
-                "momentum_7d": metrics.get("momentum_7d"),
-                "momentum_30d": metrics.get("momentum_30d"),
-                "momentum_90d": metrics.get("momentum_90d"),
-                "volume_spike": metrics.get("volume_spike"),
+                "momentum_7d": momentum_7d,
+                "momentum_30d": momentum_30d,
+                "momentum_90d": momentum_90d,
+                "volume_spike": volume_spike,
+                "available_metrics": available_metrics,
+                "missing_metrics": missing_metrics,
             }
         )
 
@@ -2894,12 +2939,84 @@ def _build_portfolio_summary_data(
 
     portfolio_positions: list[dict[str, Any]] = []
     for position in positions:
+        position_price = None
+        selected_entry = selected_by_ticker.get(position.ticker)
+        if selected_entry is not None:
+            position_price = selected_entry.metrics.get("current_price")
+        market_value = (
+            float(position_price) * float(position.shares)
+            if isinstance(position_price, (int, float))
+            else None
+        )
         portfolio_positions.append(
             {
                 "ticker": position.ticker,
                 "shares": position.shares,
                 "average_cost": position.average_cost,
-                "market_value": None,
+                "market_value": market_value,
+            }
+        )
+
+    available_sections = [
+        "portfolio_profile",
+        "positions",
+        "universe",
+        "ranked_candidates",
+        "candidate_actions",
+        "cash_buffer",
+    ]
+    missing_sections: list[str] = []
+    if not has_current_prices:
+        missing_sections.append("current prices")
+    if not has_target_prices:
+        missing_sections.append("target prices")
+    if not has_backtest_returns:
+        missing_sections.append("backtest returns")
+    if not has_momentum:
+        missing_sections.append("momentum data")
+    if not has_volume_spike:
+        missing_sections.append("volume spike data")
+
+    universe: list[dict[str, Any]] = []
+    for entry in full_entries:
+        metrics = entry.metrics
+        current_price = metrics.get("current_price")
+        target_price = metrics.get("target_mean_price")
+        backtest_return = getattr(entry, "backtest_return", None)
+        momentum_7d = metrics.get("momentum_7d")
+        momentum_30d = metrics.get("momentum_30d")
+        momentum_90d = metrics.get("momentum_90d")
+        volume_spike = metrics.get("volume_spike")
+
+        available_metrics: list[str] = []
+        missing_metrics: list[str] = []
+        for metric_name, metric_value in (
+            ("current_price", current_price),
+            ("target_price", target_price),
+            ("backtest_return", backtest_return),
+            ("momentum_7d", momentum_7d),
+            ("momentum_30d", momentum_30d),
+            ("momentum_90d", momentum_90d),
+            ("volume_spike", volume_spike),
+        ):
+            if metric_value is not None:
+                available_metrics.append(metric_name)
+            else:
+                missing_metrics.append(metric_name)
+
+        universe.append(
+            {
+                "ticker": entry.ticker,
+                "score": entry.score,
+                "current_price": current_price,
+                "target_price": target_price,
+                "backtest_return": backtest_return,
+                "momentum_7d": momentum_7d,
+                "momentum_30d": momentum_30d,
+                "momentum_90d": momentum_90d,
+                "volume_spike": volume_spike,
+                "available_metrics": available_metrics,
+                "missing_metrics": missing_metrics,
             }
         )
 
@@ -2913,22 +3030,17 @@ def _build_portfolio_summary_data(
             "holdings_tickers": list(holdings_list),
         },
         "positions": portfolio_positions,
+        "universe_size": len(full_entries),
+        "universe": universe,
         "ranked_candidates": candidates,
         "candidate_actions": action_items,
         "analysis_context": build_analysis_context(
-            available_sections=(
-                "portfolio_profile",
-                "positions",
-                "ranked_candidates",
-                "candidate_actions",
-            ),
-            missing_sections=(
-                "cash_buffer",
-                "target prices",
-            ),
+            available_sections=available_sections,
+            missing_sections=missing_sections,
             notes=(
                 f"Perfil de riesgo: {risk_profile}.",
                 f"Efectivo disponible: {portfolio_cash:.2f}.",
+                "Si algunas métricas no están disponibles en yfinance, menciónalo como una limitación.",
             ),
         ),
     }
@@ -2961,6 +3073,7 @@ def _summarize_portfolio_with_ai(
         portfolio_value=portfolio_value,
         positions=positions,
         holdings_list=holdings_list,
+        all_entries=selected,
     )
 
     try:
@@ -2992,6 +3105,11 @@ def recommend_portfolio(
     un portafolio ya existente y se sugieren acciones por ticker (comprar,
     vender o esperar) a partir del puntaje y de los precios objetivos de
     yfinance cuando están disponibles.
+
+    Cuando `use_ai_summary=True`, el resumen de IA recibe el universo
+    completo evaluado (todas las empresas enviadas) y no solo los top N
+    candidatos de la recomendación final. El ranking final sigue usando
+    solo los mejores `top_n` tickers para mantener la salida concisa.
     """
     if not tickers:
         return PortfolioRecommendation(
@@ -3024,12 +3142,34 @@ def recommend_portfolio(
         max_position_pct = portfolio.max_position_pct
     cash_buffer = portfolio.cash_buffer if portfolio is not None else 0.0
 
-    selected = discover(
-        tickers,
-        config=config,
-        top_n=top_n,
-        backtest_days=backtest_days,
-    )
+    selected_for_payload = None
+    if use_ai_summary:
+        all_entries = discover(
+            tickers,
+            config=config,
+            top_n=None,
+            backtest_days=None,
+        )
+        selected = all_entries if top_n is None else all_entries[:top_n]
+        selected_for_payload = all_entries
+        if backtest_days and selected:
+            from investmentops.discovery import realistic_backtest
+
+            bt = realistic_backtest([e.ticker for e in selected], days=backtest_days)
+            for e in selected:
+                if bt:
+                    e.backtest_return = bt.get("per_ticker_return", {}).get(e.ticker)
+                    e.metrics["backtest_total_return"] = bt.get("total_return")
+                    e.metrics["backtest_cagr"] = bt.get("cagr")
+                    e.metrics["backtest_max_drawdown"] = bt.get("max_drawdown")
+    else:
+        selected = discover(
+            tickers,
+            config=config,
+            top_n=top_n,
+            backtest_days=backtest_days,
+        )
+        selected_for_payload = selected
 
     ranked_candidates = []
     for entry in selected:
@@ -3081,46 +3221,51 @@ def recommend_portfolio(
         if target_price is not None:
             buy_price = target_price * 0.95
             sell_price = target_price * 1.05
-        elif current_price is not None:
-            buy_price = current_price * 0.95
-            sell_price = current_price * 1.05
 
         is_held = ticker in holdings_list
         available_cash = max(0.0, portfolio_cash - cash_buffer)
         suggested_shares = None
-        if current_price is not None and current_price > 0:
+        if current_price is not None and current_price > 0 and target_price is not None:
             if target_position_value is not None:
                 headroom = max(0.0, target_position_value - (market_value or 0.0))
                 suggested_shares = int(min(available_cash, headroom) / current_price)
             elif available_cash > 0:
                 suggested_shares = int((available_cash * 0.25) / current_price)
 
-        if is_held and (
-            score < 0.0
+        strong_sell = is_held and (
+            score <= -0.10
             or (
                 current_price is not None
                 and target_price is not None
                 and current_price > target_price * (1.0 + sell_pressure_pct)
             )
-        ):
+        )
+        strong_buy = (
+            not is_held
+            and score >= 0.05
+            and target_price is not None
+            and current_price is not None
+            and current_price <= target_price * 0.95
+            and available_cash > 0
+        )
+
+        if strong_sell:
             action = "sell"
-            reason = "Está en tu portafolio y el sesgo actual es débil o el precio ya supera demasiado el objetivo."
+            reason = "Está en tu portafolio y el sesgo actual es claramente débil o el precio ya supera demasiado el objetivo."
             if suggested_shares is None and held_shares > 0:
                 suggested_shares = max(1, int(max(1.0, held_shares * 0.5)))
-        elif not is_held and score >= 0.05 and available_cash > 0 and (
-            current_price is None or target_price is None or current_price <= target_price * 0.95
-        ):
+        elif strong_buy:
             action = "buy"
-            reason = "Aparece bien rankeado y el precio actual no luce exigente frente al objetivo."
+            reason = "Aparece bien rankeado y el precio actual aún está por debajo de un objetivo definido."
             if suggested_shares is None and current_price is not None and current_price > 0:
                 budget = target_position_value if target_position_value is not None else available_cash * 0.25
                 suggested_shares = int(min(available_cash, budget) / current_price)
         elif is_held:
             action = "hold"
-            reason = "Está en tu portafolio y no hay una señal fuerte para salir ahora."
+            reason = "Está en tu portafolio y no hay una señal clara y fuerte para cambiar la posición ahora."
         else:
             action = "wait"
-            reason = "Está bien posicionado, pero todavía no cruza un umbral claro de compra."
+            reason = "Falta un objetivo de precio claro o no hay suficiente evidencia para una acción más directa."
 
         actions.append(
             PortfolioAction(
@@ -3188,7 +3333,7 @@ def recommend_portfolio(
     ai_summary = None
     if use_ai_summary:
         ai_summary = _summarize_portfolio_with_ai(
-            selected=selected,
+            selected=selected_for_payload,
             ranked_candidates=ranked_candidates,
             actions=actions,
             portfolio_cash=portfolio_cash,
@@ -3197,6 +3342,7 @@ def recommend_portfolio(
             portfolio_value=portfolio_value,
             positions=list(positions.values()),
             holdings_list=holdings_list,
+            all_entries=selected_for_payload,
             config=config,
         )
 

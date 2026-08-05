@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from math import isfinite
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Sequence
 
 import statistics
 
@@ -342,10 +342,16 @@ def discover(
     *,
     provider=None,
     config=None,
-    top_n: int = 10,
+    top_n: int | None = 10,
     backtest_days: Optional[int] = None,
 ) -> List[DiscoveryEntry]:
     cfg = config if config is not None else load_config()
+
+    """Escanea tickers y devuelve los candidatos ordenados.
+
+    Si `top_n` es `None`, devuelve el universo completo evaluado.
+    Si se indica un número, retorna solo los mejores `top_n`.
+    """
 
     entries: List[DiscoveryEntry] = []
     for t in tickers:
@@ -358,7 +364,7 @@ def discover(
             continue
 
     entries.sort(key=lambda e: e.score, reverse=True)
-    selected = entries[:top_n]
+    selected = entries if top_n is None else entries[:top_n]
 
     if backtest_days and selected:
         bt = realistic_backtest([e.ticker for e in selected], days=backtest_days)

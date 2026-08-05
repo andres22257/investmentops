@@ -46,6 +46,7 @@ Junto con este prompt se te entregarán:
    empresa con margen neto bajo y deuda alta en relación con sus
    ingresos puede tener menos margen de maniobra financiera), pero sin
    forzar una conclusión que los datos no respalden.
+4. **Si no hay información suficiente para hacer una interpretación clara, dilo explícitamente en vez de inventar una conclusión.**
 
 ## Qué NO debes hacer
 

@@ -45,6 +45,8 @@ def build_analysis_context(
         "instruction": (
             "Si faltan secciones o métricas, no trates eso como un fallo. "
             "Describe explícitamente lo disponible, menciona lo faltante "
-            "como limitación y continúa con el análisis normalmente."
+            "como limitación y continúa con el análisis normalmente. "
+            "Si no hay información suficiente para una observación concreta, "
+            "dilo claramente en vez de adivinar."
         ),
     }
