@@ -318,8 +318,8 @@ def resolve_portfolio_universe(
     ]
     screener_weights = {
         "undervalued_growth_stocks": 6.0,
-        "strong_undervalued_stocks": 6.0,
-        "morningstar_five_star_stocks": 3.0,
+        "strong_undervalued_stocks": 5.0,
+        "morningstar_five_star_stocks": 5.0,
         "growth_technology_stocks": 3.0,
         "semiconductor_equipment_materials": 3.0,
         "semiconductors": 2.0,
