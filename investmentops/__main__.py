@@ -69,8 +69,8 @@ import sys
 from typing import Sequence
 
 from investmentops.cli import (
+    collect_portfolio_report_paths,
     dispatch,
-    format_portfolio_recommendation,
     format_research_detail,
     format_research_history,
     format_research_result,
@@ -131,7 +131,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     if args.command == "portfolio":
-        print(format_portfolio_recommendation(dispatch_result))
+        report_paths = collect_portfolio_report_paths(dispatch_result)
+        if report_paths:
+            print("Reportes generados:")
+            for path in report_paths:
+                print(f"  - {path}")
+        else:
+            print(
+                "No se generaron archivos de reporte de portfolio.",
+                file=sys.stderr,
+            )
         return 0
 
     # `compare` returns a ComparisonResult (multiple ResearchResult).

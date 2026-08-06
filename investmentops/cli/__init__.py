@@ -276,75 +276,108 @@ def resolve_portfolio_universe(
     market: str,
     *,
     config: dict[str, Any] | None = None,
-) -> list[str]:
-    """Resuelve un universo de tickers dinámico desde yfinance.
+) -> tuple[list[str], dict[str, dict[str, Any]]]:
+    """Resuelve un universo de tickers dinámico desde YahooQuery Screener.
 
-    El universo es configurable por mercado y se usa para el comando
-    `portfolio`, evitando depender de `tickers_potential.txt`. Si la
-    consulta de búsqueda no está disponible (red/TLS) el fallback es
-    devolver una lista vacía en vez de romper el flujo de la CLI.
+    El universo se construye a partir de múltiples screeners orientados a
+    inversión de largo plazo, crecimiento y valor. Si YahooQuery no está
+    disponible o alguna consulta falla, se devuelve una lista vacía en vez de
+    romper el flujo de la CLI.
     """
-    market_key = (market or "world").strip().lower()
-    market_aliases = {
-        "usa": "us",
-        "us": "us",
-        "unitedstates": "us",
-        "canada": "ca",
-        "ca": "ca",
-        "europe": "eu",
-        "eu": "eu",
-        "latam": "latam",
-        "latinamerica": "latam",
-        "latinoamerica": "latam",
-        "australia": "au",
-        "asia": "asia",
-        "world": "world",
-    }
-    normalized_market = market_aliases.get(market_key, "world")
-    query_map = {
-        "us": "equity market us",
-        "ca": "equity market canada",
-        "eu": "equity market europe",
-        "latam": "equity market latin america",
-        "au": "equity market australia",
-        "asia": "equity market asia",
-        "world": "equity",
+    try:
+        from yahooquery import Screener
+    except Exception:
+        return [], {}
+
+    screener_names = [
+        "undervalued_growth_stocks",
+        "strong_undervalued_stocks",
+        "growth_technology_stocks",
+        "semiconductor_equipment_materials",
+        "semiconductors",
+        "software_infrastructure",
+        "software_application",
+        "internet_content_information",
+        "medical_devices",
+        "biotechnology",
+        "aerospace_defense",
+        "industrials",
+        "largest_market_cap",
+        "morningstar_five_star_stocks",
+        "most_institutionally_bought_large_cap_stocks",
+        "stocks_with_most_institutional_buyers",
+        "analyst_strong_buy_stocks",
+        "top_stocks_owned_by_warren_buffet",
+        "top_stocks_owned_by_ray_dalio",
+        "top_stocks_owned_by_goldman_sachs",
+    ]
+    screener_weights = {
+        "undervalued_growth_stocks": 5.0,
+        "strong_undervalued_stocks": 5.0,
+        "morningstar_five_star_stocks": 5.0,
+        "growth_technology_stocks": 3.0,
+        "semiconductor_equipment_materials": 3.0,
+        "semiconductors": 2.0,
+        "software_infrastructure": 3.0,
+        "software_application": 3.0,
+        "internet_content_information": 3.0,
+        "medical_devices": 3.0,
+        "biotechnology": 3.0,
+        "aerospace_defense": 2.0,
+        "industrials": 2.0,
+        "analyst_strong_buy_stocks": 4.0,
+        "most_institutionally_bought_large_cap_stocks": 3.0,
+        "stocks_with_most_institutional_buyers": 3.0,
+        "top_stocks_owned_by_warren_buffet": 4.0,
+        "top_stocks_owned_by_ray_dalio": 3.0,
+        "top_stocks_owned_by_goldman_sachs": 3.0,
+        "largest_market_cap": 1.0,
     }
 
     try:
-        import yfinance as yf
+        screener = Screener()
+        payload = screener.get_screeners(screener_names, count=40)
     except Exception:
-        return []
+        return [], {}
 
-    try:
-        result = yf.search(
-            query_map.get(normalized_market, "equity"),
-            max_results=500,
-            news_count=0,
-            enable_fuzzy=False,
-        )
-    except Exception:
-        return []
+    ticker_map: dict[str, dict[str, Any]] = {}
+    if isinstance(payload, dict):
+        for screener_name in screener_names:
+            group = payload.get(screener_name) or {}
+            quotes = group.get("quotes") or []
+            if not isinstance(quotes, list):
+                continue
+            for item in quotes:
+                if not isinstance(item, dict):
+                    continue
+                ticker = str(item.get("symbol") or item.get("ticker") or "").strip().upper()
+                if not ticker:
+                    continue
+                if ticker not in ticker_map:
+                    ticker_map[ticker] = {"screeners": [], "screener_score": 0.0}
+                ticker_map[ticker]["screeners"].append(screener_name)
+                ticker_map[ticker]["screener_score"] += float(
+                    screener_weights.get(screener_name, 0.0)
+                )
 
-    if not isinstance(result, dict):
-        return []
+    if not ticker_map:
+        return [], {}
 
-    quotes = result.get("quotes")
-    if not isinstance(quotes, list):
-        return []
-
-    tickers: list[str] = []
-    seen: set[str] = set()
-    for quote in quotes:
-        if not isinstance(quote, dict):
-            continue
-        symbol = str(quote.get("symbol") or quote.get("ticker") or "").strip().upper()
-        if not symbol or symbol in seen:
-            continue
-        seen.add(symbol)
-        tickers.append(symbol)
-
-    return tickers
+    ordered_tickers = sorted(
+        ticker_map,
+        key=lambda ticker: (
+            -ticker_map[ticker]["screener_score"],
+            ticker,
+        ),
+    )
+    screener_context = {
+        ticker: {
+            "screeners": list(ticker_map[ticker]["screeners"]),
+            "screener_score": float(ticker_map[ticker]["screener_score"]),
+        }
+        for ticker in ordered_tickers
+    }
+    return ordered_tickers, screener_context
 
 
 class _MinimumTwoTickersAction(argparse.Action):
@@ -589,8 +622,49 @@ def build_parser() -> argparse.ArgumentParser:
         default=90,
         help="Si se indica (>0), ejecuta un backtest histórico sobre los X días anteriores.",
     )
+    portfolio_parser.add_argument(
+        "--output-dir",
+        default=None,
+        help=(
+            "Directorio donde guardar los reportes de portfolio. "
+            "Por defecto usa [output].output_dir de config.local.toml."
+        ),
+    )
 
     return parser
+
+
+def _resolve_cli_output_dir(
+    config: dict[str, Any] | None,
+    output_dir: str | Path | None,
+) -> Path:
+    if output_dir is not None:
+        return Path(output_dir)
+    cfg = config if config is not None else {}
+    configured = (cfg.get("output") or {}).get("output_dir")
+    if configured:
+        return Path(str(configured))
+    return Path("reports")
+
+
+def write_portfolio_recommendation_file(
+    result: PortfolioRecommendation,
+    *,
+    output_dir: str | Path,
+) -> Path:
+    """Escribe el resumen legible de la recomendación en disco."""
+    target_dir = Path(output_dir)
+    target_dir.mkdir(parents=True, exist_ok=True)
+    path = target_dir / "portfolio_recommendation.md"
+    path.write_text(format_portfolio_recommendation(result) + "\n", encoding="utf-8")
+    return path
+
+
+def collect_portfolio_report_paths(result: PortfolioRecommendation) -> list[Path]:
+    """Lista rutas de artefactos de portfolio que existen en disco."""
+    if result.report_path is None:
+        return []
+    return [result.report_path] if result.report_path.exists() else []
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -748,11 +822,12 @@ def dispatch(
     if args.command == "portfolio":
         universe_source = getattr(args, "universe", "market")
         tickers: list[str] = []
+        screener_context: dict[str, dict[str, Any]] = {}
         if universe_source == "watchlist":
             tickers = list_watchlist(config=config)
         elif universe_source == "market":
             market_scope = getattr(args, "market", "world")
-            tickers = resolve_portfolio_universe(market_scope, config=config)
+            tickers, screener_context = resolve_portfolio_universe(market_scope, config=config)
         else:
             path = getattr(args, "file", None) or _DEFAULT_PORTFOLIO_UNIVERSE_PATH
             p = Path(path)
@@ -764,15 +839,33 @@ def dispatch(
         combined_tickers = list(
             dict.fromkeys([*[position.ticker for position in portfolio.positions], *tickers])
         )
+        preanalysis_context = {
+            ticker: screener_context.get(
+                ticker,
+                {"screeners": [], "screener_score": 0.0},
+            )
+            for ticker in combined_tickers
+        }
 
-        return recommend_portfolio(
+        cfg = config if config is not None else load_config()
+        cli_output_dir = getattr(args, "output_dir", None)
+        resolved_output_dir = _resolve_cli_output_dir(
+            cfg,
+            cli_output_dir if cli_output_dir is not None else output_dir,
+        )
+
+        recommendation = recommend_portfolio(
             combined_tickers,
-            config=config,
+            config=cfg,
             top_n=getattr(args, "top", 5),
             backtest_days=getattr(args, "backtest_days", 0) or None,
             portfolio=portfolio,
             use_ai_summary=True,
+            save_report=True,
+            output_dir=resolved_output_dir,
+            preanalysis_context=preanalysis_context,
         )
+        return recommendation
 
     if args.command == "detail":
         return get_research_detail(args.ticker, config=config)

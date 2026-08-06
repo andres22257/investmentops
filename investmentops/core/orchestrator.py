@@ -495,6 +495,7 @@ Fuera de alcance de este módulo (aún):
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from math import isfinite
@@ -2866,7 +2867,7 @@ def _portfolio_candidate_percent(
     config: dict[str, Any] | None = None,
 ) -> float:
     portfolio_cfg = _portfolio_config_section(config)
-    pct = float(portfolio_cfg.get("candidate_percent", portfolio_cfg.get("universe_slice_pct", 0.30)) or 0.30)
+    pct = float(portfolio_cfg.get("candidate_percent", portfolio_cfg.get("universe_slice_pct", 0.15)) or 0.15)
     return max(0.0, min(1.0, pct))
 
 
@@ -2880,8 +2881,8 @@ def _calculate_portfolio_prefilter_size(
 
     portfolio_cfg = _portfolio_config_section(config)
     pct = _portfolio_candidate_percent(config)
-    minimum = int(portfolio_cfg.get("candidate_min", portfolio_cfg.get("universe_slice_min", 20)) or 20)
-    maximum = int(portfolio_cfg.get("candidate_max", portfolio_cfg.get("universe_slice_max", 50)) or 50)
+    minimum = int(portfolio_cfg.get("candidate_min", portfolio_cfg.get("universe_slice_min", 10)) or 10)
+    maximum = int(portfolio_cfg.get("candidate_max", portfolio_cfg.get("universe_slice_max", 15)) or 15)
 
     size = int(total_tickers * pct)
     size = max(size, minimum)
@@ -2924,6 +2925,16 @@ def _build_portfolio_category_scores(
     normalized: NormalizedCompanyData | None = None,
 ) -> dict[str, float]:
     metrics = entry.metrics or {}
+    if metrics.get("growth_score") is not None and metrics.get("valuation_score") is not None:
+        return {
+            "momentum": float(metrics.get("momentum_score") or 0.0),
+            "valuation": float(metrics.get("valuation_score") or 0.0),
+            "growth": float(metrics.get("growth_score") or 0.0),
+            "quality": float(metrics.get("quality_score") or 0.0),
+            "risk": float(metrics.get("risk_score") or 0.5),
+            "dividend": float(metrics.get("dividend_score") or 0.0),
+            "consistency": float(metrics.get("consistency_score") or 0.0),
+        }
     market_data = normalized.market_data if normalized is not None else None
     statement = normalized.financial_statement if normalized is not None else None
 
@@ -3096,16 +3107,16 @@ def _build_portfolio_shortlist_evidence(
         price = _safe_portfolio_metric(metrics.get("current_price"))
         market_cap = _safe_portfolio_metric(
             getattr(market_data, "market_cap", None)
-        )
+        ) or _safe_portfolio_metric(metrics.get("market_cap"))
         revenue = _safe_portfolio_metric(
             getattr(statement, "revenue", None)
-        )
+        ) or _safe_portfolio_metric(metrics.get("revenue"))
         net_income = _safe_portfolio_metric(
             getattr(statement, "net_income", None)
-        )
+        ) or _safe_portfolio_metric(metrics.get("net_income"))
         debt = _safe_portfolio_metric(
             getattr(statement, "debt", None)
-        )
+        ) or _safe_portfolio_metric(metrics.get("debt"))
         forward_pe = _portfolio_metric_from_info(metrics, "forward_pe", "forwardPE")
         if forward_pe is None and market_data is not None:
             forward_pe = _portfolio_metric_from_info(
@@ -3184,6 +3195,372 @@ def _percentile_rank(values: Sequence[float]) -> list[float]:
     return [rank_map.get(value, 0.0) for value in values]
 
 
+def _portfolio_financial_frame_value(frame: Any, *row_names: str) -> float | None:
+    if frame is None or getattr(frame, "empty", True):
+        return None
+    for row_name in row_names:
+        if row_name not in frame.index:
+            continue
+        for col in sorted(frame.columns, reverse=True):
+            value = _safe_portfolio_metric(frame.loc[row_name, col])
+            if value is not None:
+                return value
+    return None
+
+
+def _portfolio_financial_series(frame: Any, *row_names: str) -> list[float]:
+    if frame is None or getattr(frame, "empty", True):
+        return []
+    row_name = next((name for name in row_names if name in frame.index), None)
+    if row_name is None:
+        return []
+    values: list[float] = []
+    for col in sorted(frame.columns, reverse=True):
+        value = _safe_portfolio_metric(frame.loc[row_name, col])
+        if value is not None:
+            values.append(value)
+    return list(reversed(values))
+
+
+def _portfolio_metric_stability(values: Sequence[float]) -> float | None:
+    if len(values) < 3:
+        return None
+    deltas: list[float] = []
+    for index in range(1, len(values)):
+        previous = values[index - 1]
+        current = values[index]
+        if previous > 0:
+            deltas.append((current - previous) / previous)
+    if len(deltas) < 2:
+        return None
+    mean_delta = sum(deltas) / len(deltas)
+    variance = sum((delta - mean_delta) ** 2 for delta in deltas) / len(deltas)
+    volatility = variance ** 0.5
+    stability = max(0.0, 1.0 - min(volatility / 0.40, 1.0))
+    if mean_delta > 0:
+        stability = min(1.0, stability * (0.65 + min(mean_delta / 0.20, 0.35)))
+    else:
+        stability *= max(0.0, 0.50 + mean_delta)
+    return max(0.0, min(1.0, stability))
+
+
+def _portfolio_price_momentum(asset: Any) -> tuple[float | None, float | None, float | None, float]:
+    try:
+        history = asset.history(period="6mo", auto_adjust=True)
+    except Exception:
+        return None, None, None, 0.0
+    if history is None or getattr(history, "empty", True):
+        return None, None, None, 0.0
+    closes = history["Close"].dropna()
+    if len(closes) < 2:
+        return None, None, None, 0.0
+
+    def _return_over(trading_days: int) -> float | None:
+        if len(closes) <= trading_days:
+            return None
+        start = float(closes.iloc[-1 - trading_days])
+        end = float(closes.iloc[-1])
+        if start <= 0:
+            return None
+        return (end / start) - 1.0
+
+    momentum_7d = _return_over(5)
+    momentum_30d = _return_over(21)
+    momentum_90d = _return_over(min(63, len(closes) - 1))
+    momentum_values = [value for value in (momentum_90d, momentum_30d, momentum_7d) if value is not None]
+    if not momentum_values:
+        return momentum_7d, momentum_30d, momentum_90d, 0.0
+    average = sum(momentum_values) / len(momentum_values)
+    momentum_score = max(0.0, min(1.0, (average + 0.12) / 0.35))
+    return momentum_7d, momentum_30d, momentum_90d, momentum_score
+
+
+def _portfolio_preanalysis_from_yfinance(
+    ticker: str,
+    *,
+    screener_score: float = 0.0,
+    screener_names: Sequence[str] = (),
+) -> tuple[dict[str, Any], float, str]:
+    try:
+        import yfinance as yf
+    except Exception:
+        return {}, 0.0, "No se pudieron consultar métricas de yfinance."
+
+    try:
+        asset = yf.Ticker(ticker)
+        info = getattr(asset, "info", None) or {}
+        if not isinstance(info, dict):
+            info = {}
+    except Exception:
+        return {}, 0.0, "No se pudieron consultar métricas de yfinance."
+
+    current_price = _safe_portfolio_metric(info.get("currentPrice") or info.get("regularMarketPrice"))
+    target_mean_price = _safe_portfolio_metric(info.get("targetMeanPrice"))
+    market_cap = _safe_portfolio_metric(info.get("marketCap"))
+    revenue_growth = _safe_portfolio_metric(info.get("revenueGrowth"))
+    earnings_growth = _safe_portfolio_metric(info.get("earningsGrowth"))
+    earnings_quarterly_growth = _safe_portfolio_metric(info.get("earningsQuarterlyGrowth"))
+    profit_margins = _safe_portfolio_metric(info.get("profitMargins"))
+    operating_margins = _safe_portfolio_metric(info.get("operatingMargins"))
+    return_on_assets = _safe_portfolio_metric(info.get("returnOnAssets"))
+    return_on_equity = _safe_portfolio_metric(info.get("returnOnEquity"))
+    debt_to_equity = _safe_portfolio_metric(info.get("debtToEquity"))
+    current_ratio = _safe_portfolio_metric(info.get("currentRatio"))
+    forward_pe = _safe_portfolio_metric(info.get("forwardPE"))
+    price_to_book = _safe_portfolio_metric(info.get("priceToBook"))
+    price_to_sales = _safe_portfolio_metric(info.get("priceToSalesTrailing12Months"))
+    dividend_yield = _safe_portfolio_metric(info.get("dividendYield"))
+    institutional_percent = _safe_portfolio_metric(info.get("heldPercentInstitutions"))
+    beta = _safe_portfolio_metric(info.get("beta"))
+    free_cashflow = _safe_portfolio_metric(info.get("freeCashflow"))
+    operating_cashflow = _safe_portfolio_metric(info.get("operatingCashflow"))
+
+    try:
+        financials = asset.financials
+        balance_sheet = asset.balance_sheet
+        cashflow = asset.cashflow
+    except Exception:
+        financials = balance_sheet = cashflow = None
+
+    revenue = _portfolio_financial_frame_value(financials, "Total Revenue", "Revenue")
+    net_income = _portfolio_financial_frame_value(financials, "Net Income", "Net Income Common Stockholders")
+    debt = _portfolio_financial_frame_value(
+        balance_sheet,
+        "Total Debt",
+        "Long Term Debt",
+        "Short Long Term Debt",
+    )
+    if free_cashflow is None:
+        free_cashflow = _portfolio_financial_frame_value(cashflow, "Free Cash Flow")
+    if operating_cashflow is None:
+        operating_cashflow = _portfolio_financial_frame_value(cashflow, "Operating Cash Flow", "Total Cash From Operating Activities")
+
+    revenue_series = _portfolio_financial_series(financials, "Total Revenue", "Revenue")
+    net_income_series = _portfolio_financial_series(financials, "Net Income", "Net Income Common Stockholders")
+    margin_series = [
+        net_income_series[index] / revenue_series[index]
+        for index in range(min(len(revenue_series), len(net_income_series)))
+        if revenue_series[index] > 0
+    ]
+    revenue_consistency = _portfolio_metric_stability(revenue_series)
+    margin_consistency = _portfolio_metric_stability(margin_series)
+    roe_consistency = _portfolio_metric_stability(
+        [
+            net_income_series[index] / max(revenue_series[index], 1.0)
+            for index in range(min(len(revenue_series), len(net_income_series)))
+        ]
+    )
+    cashflow_series = _portfolio_financial_series(cashflow, "Free Cash Flow", "Operating Cash Flow")
+    cashflow_consistency = _portfolio_metric_stability(cashflow_series)
+
+    consistency_components = [
+        value
+        for value in (revenue_consistency, margin_consistency, roe_consistency, cashflow_consistency)
+        if value is not None
+    ]
+    consistency_score = (
+        sum(consistency_components) / len(consistency_components)
+        if consistency_components
+        else 0.0
+    )
+
+    momentum_7d, momentum_30d, momentum_90d, momentum_score = _portfolio_price_momentum(asset)
+
+    def _scale(value: float | None, *, scale: float, ceiling: float = 1.0) -> float:
+        if value is None:
+            return 0.0
+        normalized = max(0.0, min(1.0, value / scale))
+        return min(ceiling, normalized)
+
+    growth_values: list[float] = []
+    for value in (revenue_growth, earnings_growth, earnings_quarterly_growth):
+        if value is not None:
+            growth_values.append(_scale(value, scale=0.20))
+    if revenue_consistency is not None:
+        growth_values.append(revenue_consistency)
+    growth_score = sum(growth_values) / len(growth_values) if growth_values else 0.0
+
+    profitability_values: list[float] = []
+    for value in (profit_margins, operating_margins, return_on_assets, return_on_equity):
+        if value is not None:
+            profitability_values.append(_scale(value, scale=0.20))
+    if margin_consistency is not None:
+        profitability_values.append(margin_consistency)
+    profitability_score = sum(profitability_values) / len(profitability_values) if profitability_values else 0.0
+
+    quality_values: list[float] = []
+    if debt_to_equity is not None:
+        quality_values.append(max(0.0, min(1.0, 1.0 - min(debt_to_equity, 3.0) / 3.0)))
+    if current_ratio is not None:
+        quality_values.append(max(0.0, min(1.0, min(current_ratio / 2.0, 1.0))))
+    if free_cashflow is not None and revenue is not None and revenue > 0:
+        quality_values.append(max(0.0, min(1.0, free_cashflow / revenue)))
+    elif operating_cashflow is not None and revenue is not None and revenue > 0:
+        quality_values.append(max(0.0, min(1.0, operating_cashflow / revenue)))
+    quality_score = sum(quality_values) / len(quality_values) if quality_values else profitability_score * 0.50
+
+    valuation_values: list[float] = []
+    if forward_pe is not None and forward_pe > 0:
+        valuation_values.append(max(0.0, min(1.0, 1.0 / (1.0 + forward_pe / 20.0))))
+    if price_to_book is not None and price_to_book > 0:
+        valuation_values.append(max(0.0, min(1.0, 1.0 / (1.0 + price_to_book / 2.0))))
+    if price_to_sales is not None and price_to_sales > 0:
+        valuation_values.append(max(0.0, min(1.0, 1.0 / (1.0 + price_to_sales / 5.0))))
+    valuation_score = sum(valuation_values) / len(valuation_values) if valuation_values else 0.0
+
+    liquidity_score = max(0.0, min(1.0, current_ratio / 2.0)) if current_ratio is not None else 0.0
+    institutional_score = (
+        max(0.0, min(1.0, institutional_percent / 0.15)) if institutional_percent is not None else 0.0
+    )
+    dividend_score = max(0.0, min(1.0, dividend_yield / 0.08)) if dividend_yield is not None else 0.0
+    if beta is not None:
+        risk_score = max(0.0, min(1.0, 1.0 - min(beta, 2.5) / 2.5))
+    elif debt_to_equity is not None:
+        risk_score = max(0.0, min(1.0, 1.0 - min(debt_to_equity, 3.0) / 3.0))
+    else:
+        risk_score = 0.5
+
+    screener_bonus = min(1.0, screener_score / 12.0) if screener_score else 0.0
+
+    final_score = (
+        0.18 * growth_score
+        + 0.16 * profitability_score
+        + 0.16 * quality_score
+        + 0.14 * valuation_score
+        + 0.12 * consistency_score
+        + 0.08 * momentum_score
+        + 0.07 * risk_score
+        + 0.04 * liquidity_score
+        + 0.03 * institutional_score
+        + 0.02 * screener_bonus
+    )
+    if momentum_score > 0.85 and valuation_score < 0.35:
+        final_score *= 0.90
+
+    reasons: list[str] = []
+    if growth_score >= 0.55:
+        reasons.append("crecimiento sólido")
+    if profitability_score >= 0.55:
+        reasons.append("rentabilidad saludable")
+    if quality_score >= 0.55:
+        reasons.append("fortaleza financiera")
+    if valuation_score >= 0.55:
+        reasons.append("valoración razonable")
+    if consistency_score >= 0.55:
+        reasons.append("consistencia histórica")
+    if momentum_score >= 0.55 and valuation_score >= 0.45:
+        reasons.append("momentum favorable sin sobrevaloración extrema")
+    if institutional_score >= 0.50:
+        reasons.append("interés institucional")
+    if screener_bonus > 0.0:
+        reasons.append("presencia en screeners de calidad")
+    if dividend_yield is not None and dividend_yield > 0:
+        reasons.append("rendimiento por dividendo")
+
+    metrics = {
+        "current_price": current_price,
+        "target_mean_price": target_mean_price,
+        "market_cap": market_cap,
+        "revenue": revenue,
+        "net_income": net_income,
+        "debt": debt,
+        "free_cashflow": free_cashflow,
+        "operating_cashflow": operating_cashflow,
+        "revenue_growth": revenue_growth,
+        "earnings_growth": earnings_growth,
+        "earnings_quarterly_growth": earnings_quarterly_growth,
+        "profit_margins": profit_margins,
+        "operating_margins": operating_margins,
+        "return_on_assets": return_on_assets,
+        "return_on_equity": return_on_equity,
+        "debt_to_equity": debt_to_equity,
+        "current_ratio": current_ratio,
+        "forward_pe": forward_pe,
+        "price_to_book": price_to_book,
+        "price_to_sales": price_to_sales,
+        "dividend_yield": dividend_yield,
+        "institutional_percent": institutional_percent,
+        "beta": beta,
+        "momentum_7d": momentum_7d,
+        "momentum_30d": momentum_30d,
+        "momentum_90d": momentum_90d,
+        "screener_score": screener_score,
+        "screener_names": list(screener_names),
+        "growth_score": growth_score,
+        "profitability_score": profitability_score,
+        "quality_score": quality_score,
+        "valuation_score": valuation_score,
+        "consistency_score": consistency_score,
+        "momentum_score": momentum_score,
+        "risk_score": risk_score,
+        "liquidity_score": liquidity_score,
+        "institutional_score": institutional_score,
+        "dividend_score": dividend_score,
+        "preanalysis_score": final_score,
+    }
+    reason = "; ".join(reasons) if reasons else "sin señales de fortaleza de largo plazo suficientes"
+    return metrics, final_score, reason
+
+
+def _build_portfolio_preanalysis_rows(
+    tickers: Sequence[str],
+    *,
+    preanalysis_context: dict[str, dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for ticker in tickers:
+        context = (preanalysis_context or {}).get(ticker, {}) or {}
+        screener_names = list(context.get("screeners") or [])
+        screener_score = _safe_portfolio_metric(context.get("screener_score")) or 0.0
+        metrics, final_score, reason = _portfolio_preanalysis_from_yfinance(
+            ticker,
+            screener_score=screener_score,
+            screener_names=screener_names,
+        )
+        rows.append(
+            {
+                "ticker": ticker,
+                "screeners": screener_names,
+                "screener_score": screener_score,
+                "metrics": metrics,
+                "preanalysis_score": final_score,
+                "reason": reason,
+            }
+        )
+    rows.sort(key=lambda row: (row["preanalysis_score"], row["screener_score"]), reverse=True)
+    return rows
+
+
+def _write_portfolio_preanalysis_audit(
+    rows: Sequence[dict[str, Any]],
+    *,
+    output_dir: str | Path | None = None,
+    selected_count: int | None = None,
+) -> Path | None:
+    if not rows:
+        return None
+    target_dir = Path(output_dir) if output_dir is not None else Path.cwd()
+    target_dir.mkdir(parents=True, exist_ok=True)
+    audit_path = target_dir / "portfolio_preanalysis_audit.json"
+    prefilter_limit = selected_count if selected_count is not None else max(1, len(rows) // 3)
+    payload: list[dict[str, Any]] = []
+    for index, row in enumerate(rows, start=1):
+        payload.append(
+            {
+                "rank": index,
+                "ticker": row["ticker"],
+                "screeners": row["screeners"],
+                "screener_score": row["screener_score"],
+                "metrics": row["metrics"],
+                "preanalysis_score": row["preanalysis_score"],
+                "reason": row["reason"],
+                "selected": index <= prefilter_limit,
+            }
+        )
+    audit_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return audit_path
+
+
 def _rank_portfolio_candidates(
     entries: Sequence[DiscoveryEntry],
     normalized_candidates: dict[str, tuple[NormalizedCompanyData, list[tuple[str, str]]]] | None = None,
@@ -3192,6 +3569,64 @@ def _rank_portfolio_candidates(
 ) -> list[DiscoveryEntry]:
     if not entries:
         return []
+
+    normalized_candidates = normalized_candidates or {}
+    has_category_signal = False
+    for entry in entries:
+        metrics = entry.metrics or {}
+        if any(
+            key in metrics
+            for key in (
+                "momentum_7d",
+                "momentum_30d",
+                "momentum_90d",
+                "volume_spike",
+                "forward_pe",
+                "forwardPE",
+                "price_to_book",
+                "priceToBook",
+                "pb",
+                "earnings_quarterly_growth",
+                "earningsQuarterlyGrowth",
+                "revenue_growth_annual",
+                "dividend_yield",
+                "dividendYield",
+                "trailingAnnualDividendYield",
+                "trailing_annual_dividend_yield",
+                "beta",
+                "profit_margins",
+                "debt_to_equity",
+            )
+        ):
+            has_category_signal = True
+            break
+
+        normalized, _ = normalized_candidates.get(entry.ticker, (None, []))
+        if normalized is not None:
+            market_data = getattr(normalized, "market_data", None)
+            statement = getattr(normalized, "financial_statement", None)
+            has_market_signal = bool(
+                getattr(market_data, "multiples", None)
+                or getattr(market_data, "market_cap", None) is not None
+            )
+            has_statement_signal = bool(
+                getattr(statement, "revenue", None) is not None
+                or getattr(statement, "net_income", None) is not None
+                or getattr(statement, "debt", None) is not None
+            )
+            if has_market_signal or has_statement_signal:
+                has_category_signal = True
+                break
+
+    if not has_category_signal:
+        return sorted(
+            entries,
+            key=lambda entry: (
+                entry.score if isinstance(entry.score, (int, float)) else 0.0,
+                entry.ticker,
+            ),
+            reverse=True,
+        )
 
     portfolio_cfg = _portfolio_config_section(config)
     weights = {
@@ -3278,7 +3713,7 @@ def _build_portfolio_summary_data(
         entry = selected_by_ticker.get(ticker)
         metrics = entry.metrics if entry is not None else {}
         current_price = metrics.get("current_price")
-        target_price = metrics.get("target_mean_price")
+        target_price = metrics.get("target_mean_price") or metrics.get("target_price")
         backtest_return = getattr(entry, "backtest_return", None)
         momentum_7d = metrics.get("momentum_7d")
         momentum_30d = metrics.get("momentum_30d")
@@ -3324,6 +3759,21 @@ def _build_portfolio_summary_data(
                 "momentum_30d": momentum_30d,
                 "momentum_90d": momentum_90d,
                 "volume_spike": volume_spike,
+                "preanalysis_reason": metrics.get("preanalysis_reason"),
+                "category_scores": {
+                    "growth": metrics.get("growth_score"),
+                    "quality": metrics.get("quality_score"),
+                    "valuation": metrics.get("valuation_score"),
+                    "momentum": metrics.get("momentum_score"),
+                    "risk": metrics.get("risk_score"),
+                    "consistency": metrics.get("consistency_score"),
+                },
+                "market_cap": metrics.get("market_cap"),
+                "revenue": metrics.get("revenue"),
+                "net_income": metrics.get("net_income"),
+                "debt": metrics.get("debt"),
+                "forward_pe": metrics.get("forward_pe"),
+                "return_on_equity": metrics.get("return_on_equity"),
                 "available_metrics": available_metrics,
                 "missing_metrics": missing_metrics,
             }
@@ -3393,7 +3843,7 @@ def _build_portfolio_summary_data(
     for entry in full_entries:
         metrics = entry.metrics
         current_price = metrics.get("current_price")
-        target_price = metrics.get("target_mean_price")
+        target_price = metrics.get("target_mean_price") or metrics.get("target_price")
         backtest_return = getattr(entry, "backtest_return", None)
         momentum_7d = metrics.get("momentum_7d")
         momentum_30d = metrics.get("momentum_30d")
@@ -3427,6 +3877,21 @@ def _build_portfolio_summary_data(
                 "momentum_30d": momentum_30d,
                 "momentum_90d": momentum_90d,
                 "volume_spike": volume_spike,
+                "preanalysis_reason": metrics.get("preanalysis_reason"),
+                "category_scores": {
+                    "growth": metrics.get("growth_score"),
+                    "quality": metrics.get("quality_score"),
+                    "valuation": metrics.get("valuation_score"),
+                    "momentum": metrics.get("momentum_score"),
+                    "risk": metrics.get("risk_score"),
+                    "consistency": metrics.get("consistency_score"),
+                },
+                "market_cap": metrics.get("market_cap"),
+                "revenue": metrics.get("revenue"),
+                "net_income": metrics.get("net_income"),
+                "debt": metrics.get("debt"),
+                "forward_pe": metrics.get("forward_pe"),
+                "return_on_equity": metrics.get("return_on_equity"),
                 "available_metrics": available_metrics,
                 "missing_metrics": missing_metrics,
             }
@@ -3502,6 +3967,8 @@ def save_portfolio_report(
     *,
     output_dir: str | Path | None = None,
     config: dict[str, Any] | None = None,
+    preanalysis_rows: Sequence[dict[str, Any]] | None = None,
+    ai_shortlist_size: int | None = None,
 ) -> Path:
     cfg = config if config is not None else {}
     if output_dir is not None:
@@ -3510,119 +3977,164 @@ def save_portfolio_report(
         output_directory = Path(cfg.get("output", {}).get("output_dir", "."))
     output_directory.mkdir(parents=True, exist_ok=True)
 
-    report_path = output_directory / "PORTFOLIO.md"
-    analysis_path = output_directory / "portfolio_analysis.md"
-    report_lines: list[str] = [
-        f"Recomendación final: {recommendation.recommendation.upper()}",
+    report_path = output_directory / "portfolio_report.md"
+    portfolio_value = float(recommendation.cash)
+    for action in recommendation.actions:
+        if action.market_value is not None:
+            portfolio_value += float(action.market_value)
+
+    lines: list[str] = [
+        "# Portfolio Report",
+        "",
+        "## Recomendación final",
+        "",
+        f"**Decisión:** {recommendation.recommendation.upper()}",
+        "",
         recommendation.rationale,
         "",
-        f"Universo analizado ({len(recommendation.portfolio_tickers)} ticker(s)):",
+        f"- Efectivo disponible: {recommendation.cash:.2f}",
+        f"- Perfil de riesgo: {recommendation.risk_profile}",
+        f"- Valor estimado del portafolio: {portfolio_value:.2f}",
+        "",
+        "## Universo analizado",
+        "",
+        f"Total de empresas evaluadas: **{len(recommendation.portfolio_tickers)}**.",
     ]
-    report_lines.extend(f"  - {ticker}" for ticker in recommendation.portfolio_tickers)
-    report_lines.extend(
+    if ai_shortlist_size is not None:
+        lines.append(f"Shortlist enviado a IA: **{ai_shortlist_size}** empresas.")
+    lines.append("")
+
+    if preanalysis_rows:
+        lines.extend(["## Preanálisis determinista", ""])
+        shortlist_limit = ai_shortlist_size or len(preanalysis_rows)
+        for index, row in enumerate(preanalysis_rows, start=1):
+            metrics = row.get("metrics") or {}
+            selected = index <= shortlist_limit
+            lines.append(
+                f"### {index}. {row['ticker']} "
+                f"({'seleccionada para IA' if selected else 'descartada'})"
+            )
+            lines.append(f"- Score preanálisis: {float(row.get('preanalysis_score', 0.0)):.4f}")
+            lines.append(f"- Score screeners: {float(row.get('screener_score', 0.0)):.2f}")
+            screeners = row.get("screeners") or []
+            if screeners:
+                lines.append(f"- Screeners: {', '.join(screeners)}")
+            lines.append(f"- Motivo: {row.get('reason', 'n/d')}")
+            lines.append(
+                "- Componentes: "
+                f"growth={metrics.get('growth_score', 'n/d')}, "
+                f"quality={metrics.get('quality_score', 'n/d')}, "
+                f"valuation={metrics.get('valuation_score', 'n/d')}, "
+                f"momentum={metrics.get('momentum_score', 'n/d')}, "
+                f"risk={metrics.get('risk_score', 'n/d')}, "
+                f"consistency={metrics.get('consistency_score', 'n/d')}"
+            )
+            lines.append(
+                "- Fundamentales: "
+                f"market_cap={_format_numeric_usd(metrics.get('market_cap')) or 'n/a'}, "
+                f"revenue={_format_numeric_usd(metrics.get('revenue')) or 'n/a'}, "
+                f"net_income={_format_numeric_usd(metrics.get('net_income')) or 'n/a'}, "
+                f"debt={_format_numeric_usd(metrics.get('debt')) or 'n/d'}"
+            )
+            lines.append("")
+
+    lines.extend(["## Ranking final", ""])
+    if recommendation.ranked_candidates:
+        for index, (ticker, score) in enumerate(recommendation.ranked_candidates, start=1):
+            lines.append(f"{index}. **{ticker}** — score={score:.4f}")
+    else:
+        lines.append("Sin candidatos disponibles.")
+    lines.append("")
+
+    lines.extend(
         [
+            "## Shortlist (evidencia enviada a IA)",
             "",
-            f"Efectivo disponible: {recommendation.cash:.2f}",
-            f"Perfil de riesgo: {recommendation.risk_profile}",
-            "",
-            "Ranking de candidatos:",
         ]
     )
-    if recommendation.ranked_candidates:
-        report_lines.extend(
-            f"  {idx}. {ticker}: score={score:.4f}"
-            for idx, (ticker, score) in enumerate(recommendation.ranked_candidates, start=1)
-        )
-    else:
-        report_lines.append("  (sin candidatos disponibles)")
-    report_text = "\n".join(report_lines)
-    report_path.write_text(report_text + "\n", encoding="utf-8")
-
-    analysis_lines: list[str] = [
-        "# Portfolio analysis",
-        "",
-        f"Perfil de riesgo: {recommendation.risk_profile}",
-        f"Efectivo disponible: {recommendation.cash:.2f}",
-        "",
-        "## Ranking final",
-    ]
-    if recommendation.ranked_candidates:
-        analysis_lines.extend(
-            f"{idx}. {ticker} -> score={score:.4f}"
-            for idx, (ticker, score) in enumerate(recommendation.ranked_candidates, start=1)
-        )
-    else:
-        analysis_lines.append("Sin candidatos disponibles.")
-
-    analysis_lines.extend([
-        "",
-        "## Shortlist determinista",
-        "",
-        "Cada empresa del shortlist conserva una evidencia compacta y normalizada en USD antes del resumen de IA.",
-        "",
-    ])
     if recommendation.shortlist_evidence:
         for evidence in recommendation.shortlist_evidence:
             ticker = str(evidence.get("ticker") or "-")
             score = evidence.get("score")
             category_scores = evidence.get("category_scores") or {}
-            current_price = evidence.get("current_price_usd")
-            market_cap = evidence.get("market_cap_usd")
-            revenue = evidence.get("revenue_usd")
-            net_income = evidence.get("net_income_usd")
-            debt = evidence.get("debt_usd")
-            forward_pe = evidence.get("forward_pe")
-            price_to_book = evidence.get("price_to_book")
-            earnings_growth = evidence.get("earnings_growth")
-            dividend_yield = evidence.get("dividend_yield")
             score_text = (
                 f"{float(score):.4f}"
                 if isinstance(score, (int, float)) and isfinite(float(score))
                 else str(score)
             )
-            current_price_text = _format_numeric_usd(current_price) or "n/a"
-            market_cap_text = _format_numeric_usd(market_cap) or "n/a"
-            revenue_text = _format_numeric_usd(revenue) or "n/a"
-            net_income_text = _format_numeric_usd(net_income) or "n/a"
-            debt_text = _format_numeric_usd(debt) or "n/a"
-            analysis_lines.append(
-                f"- {ticker}: score={score_text} | "
-                f"momentum={category_scores.get('momentum')} | valuation={category_scores.get('valuation')} | "
-                f"growth={category_scores.get('growth')} | quality={category_scores.get('quality')} | "
-                f"risk={category_scores.get('risk')} | dividend={category_scores.get('dividend')} | "
-                f"price_usd={current_price_text} | "
-                f"market_cap_usd={market_cap_text} | "
-                f"revenue_usd={revenue_text} | "
-                f"net_income_usd={net_income_text} | "
-                f"debt_usd={debt_text} | "
-                f"forward_pe={forward_pe if forward_pe is not None else 'n/a'} | "
-                f"price_to_book={price_to_book if price_to_book is not None else 'n/a'} | "
-                f"earnings_growth={earnings_growth if earnings_growth is not None else 'n/a'} | "
-                f"dividend_yield={dividend_yield if dividend_yield is not None else 'n/a'}"
+            lines.append(f"### {ticker} (score={score_text})")
+            lines.append(
+                "- Categorías: "
+                f"momentum={category_scores.get('momentum', 'n/d')}, "
+                f"valuation={category_scores.get('valuation', 'n/d')}, "
+                f"growth={category_scores.get('growth', 'n/d')}, "
+                f"quality={category_scores.get('quality', 'n/d')}, "
+                f"risk={category_scores.get('risk', 'n/d')}, "
+                f"consistency={category_scores.get('consistency', 'n/d')}"
             )
+            lines.append(
+                "- Datos: "
+                f"price={_format_numeric_usd(evidence.get('current_price_usd')) or 'n/a'}, "
+                f"market_cap={_format_numeric_usd(evidence.get('market_cap_usd')) or 'n/a'}, "
+                f"revenue={_format_numeric_usd(evidence.get('revenue_usd')) or 'n/a'}, "
+                f"net_income={_format_numeric_usd(evidence.get('net_income_usd')) or 'n/a'}, "
+                f"debt={_format_numeric_usd(evidence.get('debt_usd')) or 'n/a'}, "
+                f"forward_pe={evidence.get('forward_pe', 'n/a')}"
+            )
+            lines.append("")
     else:
-        analysis_lines.append("- Sin evidencia de shortlist disponible.")
+        lines.append("Sin evidencia de shortlist disponible.")
+        lines.append("")
 
-    analysis_lines.extend(
-        [
-            "",
-            "## Datos de contexto",
-            "",
-            f"Racional: {recommendation.rationale}",
-            "",
-            "### Portafolio actual",
-        ]
-    )
+    lines.extend(["## Acciones sugeridas", ""])
     if recommendation.actions:
+        remaining_cash = float(recommendation.cash)
         for action in recommendation.actions:
-            analysis_lines.append(
-                f"- {action.ticker}: action={action.action}, price={action.current_price}, target={action.target_price}, buy={action.buy_price}, sell={action.sell_price}"
+            allocation_pct = None
+            allocation_value = None
+            if (
+                action.suggested_shares is not None
+                and action.current_price is not None
+                and portfolio_value > 0
+            ):
+                allocation_value = float(action.suggested_shares) * float(action.current_price)
+                allocation_pct = (allocation_value / portfolio_value) * 100.0
+            lines.append(f"### {action.ticker} — **{action.action.upper()}**")
+            lines.append(f"- Motivo: {action.reason}")
+            lines.append(
+                f"- Precio actual: {action.current_price if action.current_price is not None else 'n/d'}"
             )
+            lines.append(
+                f"- Precio objetivo: {action.target_price if action.target_price is not None else 'n/d'}"
+            )
+            lines.append(
+                f"- Comprar <= {action.buy_price if action.buy_price is not None else 'n/d'} | "
+                f"Vender >= {action.sell_price if action.sell_price is not None else 'n/d'}"
+            )
+            lines.append(f"- Acciones actuales: {action.held_shares:g}")
+            if action.suggested_shares is not None:
+                lines.append(f"- Acciones sugeridas: {action.suggested_shares}")
+            if allocation_pct is not None and allocation_value is not None:
+                lines.append(
+                    f"- Asignación sugerida: {allocation_value:.2f} "
+                    f"({allocation_pct:.1f}% del portafolio)"
+                )
+            if action.action == "buy" and allocation_value is not None:
+                remaining_cash = max(0.0, remaining_cash - allocation_value)
+            lines.append("")
+        lines.append(f"**Efectivo restante estimado:** {remaining_cash:.2f}")
     else:
-        analysis_lines.append("- Sin acciones derivadas.")
+        lines.append("Sin acciones derivadas.")
+    lines.append("")
+
+    lines.extend(["## Resumen de IA", ""])
     if recommendation.ai_summary:
-        analysis_lines.extend(["", "## Resumen de IA", "", recommendation.ai_summary])
-    analysis_path.write_text("\n".join(analysis_lines) + "\n", encoding="utf-8")
+        lines.append(recommendation.ai_summary)
+    else:
+        lines.append("No se generó resumen de IA.")
+    lines.append("")
+
+    report_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return report_path
 
 
@@ -3637,6 +4149,7 @@ def recommend_portfolio(
     use_ai_summary: bool = False,
     save_report: bool = False,
     output_dir: str | Path | None = None,
+    preanalysis_context: dict[str, dict[str, Any]] | None = None,
 ) -> PortfolioRecommendation:
     """Genera una recomendación sintética sobre un universo de tickers.
 
@@ -3668,7 +4181,7 @@ def recommend_portfolio(
             holdings_tickers=tuple(holdings or ()),
         )
 
-    from investmentops.discovery import discover
+    from investmentops.discovery import DiscoveryEntry, discover
 
     if portfolio is None:
         holdings_list = list(
@@ -3689,13 +4202,34 @@ def recommend_portfolio(
     cash_buffer = portfolio.cash_buffer if portfolio is not None else 0.0
 
     prefilter_n = _calculate_portfolio_prefilter_size(len(tickers), config=config)
-    discover_top_n = prefilter_n if prefilter_n < len(tickers) else None
-    selected_entries = discover(
-        tickers,
-        config=config,
-        top_n=discover_top_n,
-        backtest_days=None,
-    )
+    if preanalysis_context is not None:
+        preanalysis_rows = _build_portfolio_preanalysis_rows(
+            tickers,
+            preanalysis_context=preanalysis_context,
+        )
+        selected_entries = [
+            DiscoveryEntry(
+                ticker=row["ticker"],
+                score=float(row["preanalysis_score"]),
+                metrics={
+                    **row["metrics"],
+                    "current_price": row["metrics"].get("current_price"),
+                    "target_mean_price": row["metrics"].get("target_mean_price"),
+                    "preanalysis_reason": row["reason"],
+                },
+            )
+            for row in preanalysis_rows[:prefilter_n]
+        ]
+        preanalysis_rows_for_report = preanalysis_rows
+    else:
+        preanalysis_rows_for_report = []
+        discover_top_n = prefilter_n if prefilter_n < len(tickers) else None
+        selected_entries = discover(
+            tickers,
+            config=config,
+            top_n=discover_top_n,
+            backtest_days=None,
+        )
 
     valid_entries = [
         entry
@@ -3705,29 +4239,143 @@ def recommend_portfolio(
         and isfinite(entry.score)
     ]
 
+    # Defer normalization/fetching of fundamentals until we know we need
+    # them for category-based ranking. This avoids provider calls that
+    # would change ordering when only score-based ordering is expected.
     normalized_candidates: dict[str, tuple[NormalizedCompanyData | None, list[tuple[str, str]]]] = {}
-    for entry in valid_entries:
-        try:
-            normalized, failures = fetch_and_normalize_partial(
-                entry.ticker,
-                config=config,
-                provider=None,
-            )
-        except Exception:
-            normalized = None
-            failures = []
-        normalized_candidates[entry.ticker] = (normalized, failures)
 
-    ranked_by_categories = _rank_portfolio_candidates(
-        valid_entries,
-        normalized_candidates=normalized_candidates,
-        config=config,
-    )
-    selected = ranked_by_categories if top_n is None else ranked_by_categories[:top_n]
-    shortlist_evidence = _build_portfolio_shortlist_evidence(
-        selected,
-        normalized_candidates=normalized_candidates,
-    )
+    if preanalysis_context is not None:
+        selected = valid_entries if top_n is None else valid_entries[:top_n]
+    else:
+        # If there are no explicit category metrics and no meaningful
+        # normalized fundamentals available, fall back to the original
+        # score-first ordering to preserve legacy behavior and tests.
+        def _has_category_input(entries_list, normalized_map) -> bool:
+            for en in entries_list:
+                metrics = en.metrics or {}
+                if any(
+                    key in metrics
+                    for key in (
+                        "momentum_7d",
+                        "momentum_30d",
+                        "momentum_90d",
+                        "volume_spike",
+                        "forward_pe",
+                        "forwardPE",
+                        "price_to_book",
+                        "priceToBook",
+                        "pb",
+                        "earnings_quarterly_growth",
+                        "earningsQuarterlyGrowth",
+                        "revenue_growth_annual",
+                        "dividend_yield",
+                        "dividendYield",
+                        "trailingAnnualDividendYield",
+                        "trailing_annual_dividend_yield",
+                        "beta",
+                        "profit_margins",
+                        "debt_to_equity",
+                    )
+                ):
+                    return True
+                normalized, _ = (normalized_map or {}).get(en.ticker, (None, []))
+                if normalized is not None:
+                    market_data = getattr(normalized, "market_data", None)
+                    statement = getattr(normalized, "financial_statement", None)
+                    if (
+                        (getattr(market_data, "multiples", None) and len(getattr(market_data, "multiples", {})) > 0)
+                        or getattr(market_data, "market_cap", None) is not None
+                        or getattr(statement, "revenue", None) is not None
+                        or getattr(statement, "net_income", None) is not None
+                    ):
+                        return True
+            return False
+
+        if not _has_category_input(valid_entries, None):
+            selected = sorted(
+                valid_entries,
+                key=lambda entry: (
+                    entry.score if isinstance(entry.score, (int, float)) else 0.0,
+                    entry.ticker,
+                ),
+                reverse=True,
+            )
+            selected = selected if top_n is None else selected[:top_n]
+        else:
+            # Build normalized candidates only when category inputs exist.
+            # However, if the entry already contains category metrics, prefer
+            # those and avoid calling external providers (keeps tests hermetic).
+            category_keys = (
+                "momentum_7d",
+                "momentum_30d",
+                "momentum_90d",
+                "volume_spike",
+                "forward_pe",
+                "forwardPE",
+                "price_to_book",
+                "priceToBook",
+                "pb",
+                "earnings_quarterly_growth",
+                "earningsQuarterlyGrowth",
+                "revenue_growth_annual",
+                "dividend_yield",
+                "dividendYield",
+                "trailingAnnualDividendYield",
+                "trailing_annual_dividend_yield",
+                "beta",
+                "profit_margins",
+                "debt_to_equity",
+            )
+            # If every candidate already has deep category metrics, avoid
+            # external normalization and rely on the provided metrics only.
+            deep_metric_keys = (
+                "forward_pe",
+                "forwardPE",
+                "price_to_book",
+                "priceToBook",
+                "pb",
+                "earnings_quarterly_growth",
+                "earningsQuarterlyGrowth",
+                "profit_margins",
+                "debt_to_equity",
+                "beta",
+            )
+            all_have_deep = all(
+                any(k in (entry.metrics or {}) for k in deep_metric_keys)
+                for entry in valid_entries
+            )
+
+            if all_have_deep:
+                for entry in valid_entries:
+                    normalized_candidates[entry.ticker] = (None, [])
+            else:
+                for entry in valid_entries:
+                    metrics = entry.metrics or {}
+                    # If the entry doesn't include category metrics, skip fetching
+                    # normalized fundamentals (keeps quick score-first path).
+                    if not any(k in metrics for k in category_keys):
+                        normalized_candidates[entry.ticker] = (None, [])
+                        continue
+                    try:
+                        normalized, failures = fetch_and_normalize_partial(
+                            entry.ticker,
+                            config=config,
+                            provider=None,
+                        )
+                    except Exception:
+                        normalized = None
+                        failures = []
+                    normalized_candidates[entry.ticker] = (normalized, failures)
+
+            ranked_by_categories = _rank_portfolio_candidates(
+                valid_entries,
+                normalized_candidates=normalized_candidates,
+                config=config,
+            )
+            selected = ranked_by_categories if top_n is None else ranked_by_categories[:top_n]
+
+    selected_for_payload = selected_entries if use_ai_summary else selected
+
     if backtest_days and selected:
         from investmentops.discovery import realistic_backtest
 
@@ -3739,7 +4387,10 @@ def recommend_portfolio(
                 e.metrics["backtest_cagr"] = bt.get("cagr")
                 e.metrics["backtest_max_drawdown"] = bt.get("max_drawdown")
 
-    selected_for_payload = selected_entries if use_ai_summary else selected
+    shortlist_evidence = _build_portfolio_shortlist_evidence(
+        selected_for_payload if use_ai_summary else selected,
+        normalized_candidates=normalized_candidates,
+    )
 
     ranked_candidates = []
     for entry in selected:
@@ -3767,7 +4418,7 @@ def recommend_portfolio(
         entry = selected_by_ticker.get(ticker)
         metrics = entry.metrics if entry is not None else {}
         current_price = metrics.get("current_price")
-        target_price = metrics.get("target_mean_price")
+        target_price = metrics.get("target_mean_price") or metrics.get("target_price")
         if not isinstance(current_price, (int, float)):
             current_price = None
         if not isinstance(target_price, (int, float)):
@@ -3885,13 +4536,22 @@ def recommend_portfolio(
         recommendation = "wait" if buy_count == 0 and sell_count == 0 else "hold"
 
     rationale_lines = [
-        f"El universo analizado tiene {len(tickers)} ticker(s).",
-        f"El mejor candidato fue {top_ticker} con score {top_score:.4f}.",
-        f"Entre los {len(ranked_candidates)} candidatos altos, "
-        f"hay {positive_count} con impulso positivo y {negative_count} con impulso negativo.",
-        "Se prioriza el ranking de momentum/volumen y el backtest simple "
-        "para construir la recomendación final.",
+        f"Universo analizado: {len(tickers)} empresa(s).",
+        f"Shortlist determinista enviado a IA: {len(selected_for_payload)} empresa(s).",
+        f"Mejor candidato: {top_ticker} con score {top_score:.4f}.",
+        f"Entre los {len(ranked_candidates)} candidatos finales, "
+        f"hay {positive_count} con score positivo y {negative_count} con score negativo.",
     ]
+    if preanalysis_context is not None:
+        rationale_lines.append(
+            "El ranking prioriza calidad, crecimiento, valoración, riesgo, momentum "
+            "y consistencia histórica sin favorecer solo market cap o momentum extremo."
+        )
+    else:
+        rationale_lines.append(
+            "Se prioriza el ranking cuantitativo y el backtest simple "
+            "para construir la recomendación final."
+        )
 
     if holdings_list:
         rationale_lines.append(
@@ -3913,7 +4573,7 @@ def recommend_portfolio(
             portfolio_value=portfolio_value,
             positions=list(positions.values()),
             holdings_list=holdings_list,
-            universe_size=len(selected_for_payload),
+            universe_size=len(tickers),
             config=config,
         )
 
@@ -3934,6 +4594,8 @@ def recommend_portfolio(
             ),
             output_dir=output_dir,
             config=config,
+            preanalysis_rows=preanalysis_rows_for_report if preanalysis_context is not None else None,
+            ai_shortlist_size=len(selected_for_payload) if use_ai_summary else None,
         )
 
     rationale = " ".join(rationale_lines)

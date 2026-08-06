@@ -1,8 +1,16 @@
+import sys
+import types
 from typing import Any
 from typing import Any
 from unittest.mock import patch
 
-from investmentops.cli import build_parser, dispatch, format_portfolio_recommendation, parse_args
+from investmentops.cli import (
+    build_parser,
+    dispatch,
+    format_portfolio_recommendation,
+    parse_args,
+    resolve_portfolio_universe,
+)
 from datetime import date
 
 from datetime import date
@@ -45,7 +53,7 @@ def test_parse_args_portfolio_accepts_dynamic_market_universe() -> None:
 
 @patch("investmentops.cli.recommend_portfolio")
 @patch("investmentops.cli.load_portfolio_profile")
-@patch("investmentops.cli.resolve_portfolio_universe", return_value=["AAPL", "MSFT"])
+@patch("investmentops.cli.resolve_portfolio_universe", return_value=(["AAPL", "MSFT"], {}))
 def test_dispatch_portfolio_uses_dynamic_market_universe(
     mock_resolve_portfolio_universe: object,
     mock_load_portfolio_profile: object,
@@ -112,6 +120,67 @@ def test_dispatch_portfolio_uses_default_text_files(
     called_tickers = mock_recommend_portfolio.call_args.args[0]
     assert called_tickers == ["MSFT", "AAPL"]
     assert result.recommendation == "buy"
+
+
+def test_resolve_portfolio_universe_uses_yahooquery_screeners(monkeypatch) -> None:
+    class FakeScreener:
+        def get_screeners(self, screener_names, count=25):
+            return {
+                "undervalued_growth_stocks": {
+                    "quotes": [{"symbol": "AAPL"}, {"symbol": "MSFT"}],
+                },
+                "growth_technology_stocks": {
+                    "quotes": [{"symbol": "NVDA"}],
+                },
+            }
+
+    monkeypatch.setitem(sys.modules, "yahooquery", types.SimpleNamespace(Screener=FakeScreener))
+
+    tickers, context = resolve_portfolio_universe("world", config={})
+
+    assert tickers == ["AAPL", "MSFT", "NVDA"]
+    assert context["AAPL"]["screener_score"] == 5.0
+    assert "undervalued_growth_stocks" in context["AAPL"]["screeners"]
+    assert context["NVDA"]["screener_score"] == 3.0
+
+
+def test_recommend_portfolio_writes_preanalysis_in_report_for_universe_context(tmp_path) -> None:
+    with patch(
+        "investmentops.core.orchestrator._portfolio_preanalysis_from_yfinance",
+        return_value=(
+            {
+                "current_price": 200.0,
+                "growth_score": 0.8,
+                "quality_score": 0.7,
+                "valuation_score": 0.6,
+                "momentum_score": 0.5,
+                "risk_score": 0.6,
+                "consistency_score": 0.7,
+                "preanalysis_score": 0.72,
+            },
+            0.72,
+            "crecimiento sólido",
+        ),
+    ):
+        recommend_portfolio(
+            ["AAPL"],
+            top_n=1,
+            backtest_days=0,
+            save_report=True,
+            output_dir=tmp_path,
+            preanalysis_context={
+                "AAPL": {
+                    "screeners": ["undervalued_growth_stocks"],
+                    "screener_score": 5.0,
+                }
+            },
+        )
+
+    report_path = tmp_path / "portfolio_report.md"
+    assert report_path.exists()
+    report_text = report_path.read_text(encoding="utf-8")
+    assert "## Preanálisis determinista" in report_text
+    assert "AAPL" in report_text
 
 
 def test_recommend_portfolio_returns_ranked_result() -> None:
@@ -674,12 +743,9 @@ def test_save_portfolio_report_writes_explicit_shortlist_evidence(tmp_path) -> N
     )
 
     report_path = save_portfolio_report(recommendation, output_dir=tmp_path)
-    analysis_path = tmp_path / "portfolio_analysis.md"
 
-    assert report_path.exists()
-    assert analysis_path.exists()
-    analysis_text = analysis_path.read_text(encoding="utf-8")
-    assert "## Shortlist determinista" in analysis_text
-    assert "AAPL" in analysis_text
-    assert "price_usd=200.00" in analysis_text
-    assert "market_cap_usd=3000000000.00" in analysis_text
+    assert report_path.name == "portfolio_report.md"
+    report_text = report_path.read_text(encoding="utf-8")
+    assert "## Shortlist (evidencia enviada a IA)" in report_text
+    assert "AAPL" in report_text
+    assert "market_cap=3000000000.00" in report_text

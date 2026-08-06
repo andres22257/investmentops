@@ -272,3 +272,30 @@ def test_main_prints_no_history_message_when_dispatch_returns_empty_list(
     captured = capsys.readouterr()
     assert exit_code == 0
     assert "No hay investigaciones previas guardadas." in captured.out
+
+
+def test_main_portfolio_prints_report_paths_without_full_recommendation(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    from investmentops.core.orchestrator import PortfolioRecommendation
+
+    report_path = tmp_path / "portfolio_report.md"
+    report_path.write_text("stub\n", encoding="utf-8")
+    recommendation = PortfolioRecommendation(
+        portfolio_tickers=("AAPL",),
+        ranked_candidates=(("AAPL", 0.9),),
+        recommendation="buy",
+        rationale="Resumen largo que no debería imprimirse en consola.",
+        report_path=report_path,
+    )
+    monkeypatch.setattr(main_module, "dispatch", lambda args, **kwargs: recommendation)
+
+    exit_code = main_module.main(["portfolio"])
+
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert "Reportes generados:" in captured.out
+    assert str(report_path) in captured.out
+    assert "Resumen largo" not in captured.out

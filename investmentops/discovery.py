@@ -251,7 +251,10 @@ def realistic_backtest(
                 p = None
             if p is None:
                 continue
-            current_prices[t] = float(p)
+            price = float(p)
+            if not isfinite(price) or price <= 0:
+                continue
+            current_prices[t] = price
 
         total_value = cash + sum(current_prices.get(t, 0.0) * q for t, q in holdings.items())
 
@@ -261,6 +264,8 @@ def realistic_backtest(
             # sell/buy to reach target considering slippage
             for t in current_prices:
                 price = current_prices[t]
+                if not isfinite(price) or price <= 0:
+                    continue
                 desired_shares = int((target_value / price))
                 current_shares = holdings.get(t, 0)
                 delta = desired_shares - current_shares
