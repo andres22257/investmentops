@@ -3849,6 +3849,9 @@ def _build_portfolio_summary_data(
         momentum_30d = metrics.get("momentum_30d")
         momentum_90d = metrics.get("momentum_90d")
         volume_spike = metrics.get("volume_spike")
+        dividend_yield = metrics.get("dividend_yield") or metrics.get("trailing_annual_dividend_yield") or metrics.get("trailingAnnualDividendYield")
+        screener_info = metrics.get("screener_score")
+        screeners = metrics.get("screeners", [])
 
         available_metrics: list[str] = []
         missing_metrics: list[str] = []
@@ -3860,6 +3863,7 @@ def _build_portfolio_summary_data(
             ("momentum_30d", momentum_30d),
             ("momentum_90d", momentum_90d),
             ("volume_spike", volume_spike),
+            ("dividend_yield", dividend_yield),
         ):
             if metric_value is not None:
                 available_metrics.append(metric_name)
@@ -3877,7 +3881,10 @@ def _build_portfolio_summary_data(
                 "momentum_30d": momentum_30d,
                 "momentum_90d": momentum_90d,
                 "volume_spike": volume_spike,
+                "dividend_yield": dividend_yield,
                 "preanalysis_reason": metrics.get("preanalysis_reason"),
+                "screener_score": screener_info,
+                "screeners": screeners,
                 "category_scores": {
                     "growth": metrics.get("growth_score"),
                     "quality": metrics.get("quality_score"),
@@ -4131,178 +4138,92 @@ def save_portfolio_report(
     if recommendation.ai_summary:
         lines.append(recommendation.ai_summary)
     else:
-        lines.append("No se generó resumen de IA.")
+        lines.append("No se generó resumen de IA (posible error de tokens o conexión).")
     lines.append("")
 
-    # Sección: Decisión del portafolio
-    lines.extend(["## Decisión del portafolio", ""])
+    # Sección: Decisión final del portafolio (basada en IA)
+    lines.extend(["## Decisión final del portafolio", ""])
     
-    # 1. ¿Qué debería hacer ahora?
-    lines.append("### ¿Qué debería hacer ahora?")
-    lines.append(f"**Decisión global: {recommendation.recommendation.upper()}**")
-    lines.append("")
-    
-    # 2. ¿Qué posiciones debería abrir?
-    buy_actions = [a for a in recommendation.actions if a.action == "buy"]
-    if buy_actions:
-        lines.append("### ¿Qué posiciones debería abrir?")
-        for action in buy_actions:
-            lines.append(f"- **{action.ticker}**: {action.reason}")
-        lines.append("")
-    else:
-        lines.append("### ¿Qué posiciones debería abrir?")
-        lines.append("- No se recomiendan nuevas posiciones en este momento.")
-        lines.append("")
-    
-    # 3. ¿Qué posiciones debería mantener?
-    hold_actions = [a for a in recommendation.actions if a.action == "hold"]
-    if hold_actions:
-        lines.append("### ¿Qué posiciones debería mantener?")
-        for action in hold_actions:
-            lines.append(f"- **{action.ticker}**: {action.reason}")
-        lines.append("")
-    else:
-        lines.append("### ¿Qué posiciones debería mantener?")
-        lines.append("- No hay posiciones para mantener.")
-        lines.append("")
-    
-    # 4. ¿Qué posiciones debería vender?
-    sell_actions = [a for a in recommendation.actions if a.action == "sell"]
-    if sell_actions:
-        lines.append("### ¿Qué posiciones debería vender?")
-        for action in sell_actions:
-            lines.append(f"- **{action.ticker}**: {action.reason}")
-        lines.append("")
-    else:
-        lines.append("### ¿Qué posiciones debería vender?")
-        lines.append("- No se recomienda vender posiciones en este momento.")
-        lines.append("")
-    
-    # 5. ¿Cómo debería distribuir el efectivo disponible?
-    lines.append("### ¿Cómo debería distribuir el efectivo disponible?")
-    if buy_actions:
-        total_buy_value = 0.0
-        for action in buy_actions:
-            if action.suggested_shares is not None and action.current_price is not None:
-                value = float(action.suggested_shares) * float(action.current_price)
-                total_buy_value += value
-        
-        if total_buy_value > 0 and portfolio_value > 0:
-            for action in buy_actions:
-                if action.suggested_shares is not None and action.current_price is not None:
-                    value = float(action.suggested_shares) * float(action.current_price)
-                    pct = (value / total_buy_value) * 100.0
-                    lines.append(f"- {pct:.1f}% {action.ticker}")
-            
-            remaining_cash = float(recommendation.cash) - total_buy_value
-            if remaining_cash > 0:
-                cash_pct = (remaining_cash / float(recommendation.cash)) * 100.0
-                lines.append(f"- {cash_pct:.1f}% efectivo")
-        else:
-            lines.append("- Mantener todo el efectivo")
-    else:
-        lines.append("- Mantener todo el efectivo")
-    lines.append("")
-    
-    # 6. Explicar por qué el primer candidato quedó por encima del resto
-    if recommendation.ranked_candidates:
-        lines.append("### ¿Por qué el primer candidato quedó por encima del resto?")
-        top_ticker, top_score = recommendation.ranked_candidates[0]
-        lines.append(f"**{top_ticker}** fue seleccionado porque:")
-        
-        # Buscar evidencia del ticker en shortlist_evidence
-        top_evidence = None
-        for evidence in recommendation.shortlist_evidence:
-            if evidence.get("ticker") == top_ticker:
-                top_evidence = evidence
-                break
-        
-        if top_evidence:
-            category_scores = top_evidence.get("category_scores") or {}
-            lines.append(f"- Mayor score total: {top_score:.4f}")
-            
-            # Desglose por categorías
-            scores_list = []
-            for cat, score in category_scores.items():
-                if isinstance(score, (int, float)):
-                    scores_list.append(f"{cat}={score:.2f}")
-            if scores_list:
-                lines.append(f"- Desglose por categorías: {', '.join(scores_list)}")
-            
-            # Datos fundamentales
-            if top_evidence.get("market_cap_usd"):
-                lines.append(f"- Market cap: {_format_numeric_usd(top_evidence.get('market_cap_usd'))}")
-            if top_evidence.get("revenue_usd"):
-                lines.append(f"- Revenue: {_format_numeric_usd(top_evidence.get('revenue_usd'))}")
-            if top_evidence.get("net_income_usd"):
-                lines.append(f"- Net income: {_format_numeric_usd(top_evidence.get('net_income_usd'))}")
-            
-            # Screeners
-            screeners = top_evidence.get("screeners") or []
-            if screeners:
-                lines.append(f"- Aparece en {len(screeners)} screeners: {', '.join(screeners[:3])}")
-        else:
-            lines.append(f"- Mayor score total: {top_score:.4f}")
-            lines.append("- Mejor posición en el ranking determinista")
-        
-        # Comparación con los siguientes candidatos
-        if len(recommendation.ranked_candidates) > 1:
-            lines.append("")
-            lines.append("Comparación con los siguientes candidatos:")
-            for ticker, score in recommendation.ranked_candidates[1:3]:  # Comparar con los siguientes 2
-                score_diff = top_score - score
-                lines.append(f"- {ticker}: score={score:.4f} (diferencia: {score_diff:.4f})")
-        lines.append("")
-    else:
-        lines.append("### ¿Por qué el primer candidato quedó por encima del resto?")
-        lines.append("- No hay candidatos disponibles para comparar.")
-        lines.append("")
-    
-    # 7. Conclusión final
-    lines.append("### Conclusión final")
-    
-    # Nivel de confianza basado en la calidad de los datos
-    confidence_score = 0
-    if recommendation.ranked_candidates:
-        confidence_score += 3  # Hay candidatos
     if recommendation.ai_summary:
-        confidence_score += 2  # Hay análisis de IA
-    if recommendation.shortlist_evidence:
-        confidence_score += 2  # Hay evidencia
-    if recommendation.actions:
-        confidence_score += 2  # Hay acciones sugeridas
-    if len(recommendation.ranked_candidates) >= 3:
-        confidence_score += 1  # Hay suficientes candidatos
+        # Usar el análisis de IA que ya contiene la decisión ejecutable
+        lines.append("Basado en el análisis de IA anterior, la recomendación ejecutable es:")
+        lines.append("")
+        # El análisis de IA ya contiene la decisión, así que no duplicamos
+    else:
+        # Fallback: usar la recomendación determinista del sistema
+        lines.append("### Decisión del sistema (sin análisis de IA disponible)")
+        lines.append(f"**Decisión global: {recommendation.recommendation.upper()}**")
+        lines.append("")
+        
+        # Explicación basada en las acciones sugeridas
+        buy_actions = [a for a in recommendation.actions if a.action == "buy"]
+        sell_actions = [a for a in recommendation.actions if a.action == "sell"]
+        hold_actions = [a for a in recommendation.actions if a.action == "hold"]
+        
+        if recommendation.recommendation == "buy" and buy_actions:
+            lines.append("### Plan de acción sugerido")
+            lines.append("Comprar en el siguiente orden de prioridad:")
+            for i, action in enumerate(buy_actions, 1):
+                lines.append(f"{i}. **{action.ticker}**: {action.reason}")
+                if action.suggested_shares and action.current_price:
+                    value = float(action.suggested_shares) * float(action.current_price)
+                    lines.append(f"   - Acciones sugeridas: {action.suggested_shares}")
+                    lines.append(f"   - Valor aproximado: ${value:.2f}")
+            lines.append("")
+            
+            # Distribución de efectivo
+            if buy_actions:
+                total_buy_value = 0.0
+                for action in buy_actions:
+                    if action.suggested_shares is not None and action.current_price is not None:
+                        value = float(action.suggested_shares) * float(action.current_price)
+                        total_buy_value += value
+                
+                if total_buy_value > 0 and portfolio_value > 0:
+                    lines.append("### Distribución de efectivo sugerida")
+                    for action in buy_actions:
+                        if action.suggested_shares is not None and action.current_price is not None:
+                            value = float(action.suggested_shares) * float(action.current_price)
+                            pct = (value / portfolio_value) * 100.0
+                            lines.append(f"- {pct:.1f}% {action.ticker}")
+                    
+                    remaining_cash = float(recommendation.cash) - total_buy_value
+                    if remaining_cash > 0:
+                        cash_pct = (remaining_cash / portfolio_value) * 100.0
+                        lines.append(f"- {cash_pct:.1f}% efectivo (conservar)")
+                lines.append("")
+        
+        elif recommendation.recommendation == "sell" and sell_actions:
+            lines.append("### Plan de acción sugerido")
+            lines.append("Vender las siguientes posiciones:")
+            for action in sell_actions:
+                lines.append(f"- **{action.ticker}**: {action.reason}")
+            lines.append("")
+        
+        elif recommendation.recommendation in ["hold", "wait"]:
+            lines.append("### Plan de acción sugerido")
+            lines.append("Mantener posiciones actuales y conservar efectivo.")
+            if hold_actions:
+                lines.append("Posiciones a mantener:")
+                for action in hold_actions:
+                    lines.append(f"- **{action.ticker}**: {action.reason}")
+            lines.append("")
+        
+        # Nivel de confianza
+        confidence_score = 0
+        if recommendation.ranked_candidates:
+            confidence_score += 3
+        if recommendation.shortlist_evidence:
+            confidence_score += 2
+        if recommendation.actions:
+            confidence_score += 2
+        if len(recommendation.ranked_candidates) >= 3:
+            confidence_score += 1
+        
+        lines.append(f"**Nivel de confianza del sistema: {confidence_score}/10**")
+        lines.append("")
+        lines.append("*Nota: Este análisis es determinista y no considera factores cualitativos de mercado. Para un análisis más completo, asegúrate de tener tokens disponibles para el análisis de IA.*")
     
-    # Ajustar según la recomendación
-    if recommendation.recommendation == "hold":
-        confidence_score = min(confidence_score + 1, 10)
-    
-    conclusion_lines = [
-        f"**Recomendación global: {recommendation.recommendation.upper()}**",
-        f"**Nivel de confianza: {confidence_score}/10**",
-        "",
-    ]
-    
-    # Principales riesgos según el perfil
-    if recommendation.risk_profile == "aggressive":
-        conclusion_lines.append("Riesgos principales: Volatilidad alta, concentración en sectores de crecimiento.")
-    elif recommendation.risk_profile == "conservative":
-        conclusion_lines.append("Riesgos principales: Rendimientos limitados, sensibilidad a tasas de interés.")
-    else:  # balanced
-        conclusion_lines.append("Riesgos principales: Balance entre crecimiento y estabilidad.")
-    
-    conclusion_lines.append("")
-    
-    # Qué tendría que pasar para cambiar la recomendación
-    if recommendation.recommendation == "buy":
-        conclusion_lines.append("Para cambiar la recomendación: Deterioro significativo en los fundamentales de los principales candidatos, aumento sustancial en la valoración, o cambios adversos en el entorno macroeconómico.")
-    elif recommendation.recommendation == "sell":
-        conclusion_lines.append("Para cambiar la recomendación: Mejora en los fundamentales, corrección de precios en las posiciones actuales, o señal de cambio en el ciclo de mercado.")
-    else:  # hold
-        conclusion_lines.append("Para cambiar la recomendación: Nuevas oportunidades con mejor relación riesgo/retorno, o cambios significativos en los fundamentales de las posiciones actuales.")
-    
-    lines.extend(conclusion_lines)
     lines.append("")
 
     report_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
