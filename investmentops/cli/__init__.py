@@ -319,7 +319,7 @@ def resolve_portfolio_universe(
     screener_weights = {
         "undervalued_growth_stocks": 5.0,
         "strong_undervalued_stocks": 5.0,
-        "morningstar_five_star_stocks": 5.0,
+        "morningstar_five_star_stocks": 4.0,
         "growth_technology_stocks": 3.0,
         "semiconductor_equipment_materials": 3.0,
         "semiconductors": 2.0,
@@ -337,11 +337,11 @@ def resolve_portfolio_universe(
         "top_stocks_owned_by_goldman_sachs": 3.0,
         "largest_market_cap": 0.5,
         "high_yield_high_return":2.5,
-        "most_watched_tickers":2,
-        "portfolio_actions_most_added":3,
-        "stocks_most_bought_by_hedge_funds":4,
-        "undervalued_large_caps":4,
-        "latest_analyst_upgraded_stocks":3,
+        "most_watched_tickers":2.0,
+        "portfolio_actions_most_added":3.0,
+        "stocks_most_bought_by_hedge_funds":4.0,
+        "undervalued_large_caps":4.0,
+        "latest_analyst_upgraded_stocks":3.0,
     }
 
     ticker_map: dict[str, dict[str, Any]] = {}
