@@ -301,7 +301,6 @@ def resolve_portfolio_universe(
         "medical_devices",
         "biotechnology",
         "aerospace_defense",
-        "industrials",
         "largest_market_cap",
         "morningstar_five_star_stocks",
         "most_institutionally_bought_large_cap_stocks",
@@ -324,7 +323,6 @@ def resolve_portfolio_universe(
         "medical_devices": 3.0,
         "biotechnology": 3.0,
         "aerospace_defense": 2.0,
-        "industrials": 2.0,
         "analyst_strong_buy_stocks": 4.0,
         "most_institutionally_bought_large_cap_stocks": 3.0,
         "stocks_with_most_institutional_buyers": 3.0,
@@ -334,31 +332,46 @@ def resolve_portfolio_universe(
         "largest_market_cap": 1.0,
     }
 
+    ticker_map: dict[str, dict[str, Any]] = {}
+    
     try:
         screener = Screener()
-        payload = screener.get_screeners(screener_names, count=40)
-    except Exception:
-        return [], {}
-
-    ticker_map: dict[str, dict[str, Any]] = {}
-    if isinstance(payload, dict):
-        for screener_name in screener_names:
-            group = payload.get(screener_name) or {}
-            quotes = group.get("quotes") or []
-            if not isinstance(quotes, list):
+        # Filtrar solo los screeners válidos que existen en yahooquery
+        available_screeners = screener.available_screeners
+        valid_screener_names = [name for name in screener_names if name in available_screeners]
+        
+        if not valid_screener_names:
+            # Si ningún screener es válido, intentar con todos de todos modos
+            # uno por uno para mayor robustez
+            valid_screener_names = screener_names
+        
+        # Llamar a los screeners en lotes más pequeños para manejar errores mejor
+        for screener_name in valid_screener_names:
+            try:
+                payload = screener.get_screeners([screener_name], count=20)
+                if isinstance(payload, dict):
+                    group = payload.get(screener_name) or {}
+                    quotes = group.get("quotes") or []
+                    if not isinstance(quotes, list):
+                        continue
+                    for item in quotes:
+                        if not isinstance(item, dict):
+                            continue
+                        ticker = str(item.get("symbol") or item.get("ticker") or "").strip().upper()
+                        if not ticker:
+                            continue
+                        if ticker not in ticker_map:
+                            ticker_map[ticker] = {"screeners": [], "screener_score": 0.0}
+                        ticker_map[ticker]["screeners"].append(screener_name)
+                        ticker_map[ticker]["screener_score"] += float(
+                            screener_weights.get(screener_name, 0.0)
+                        )
+            except Exception:
+                # Si un screener falla, continuar con el siguiente
                 continue
-            for item in quotes:
-                if not isinstance(item, dict):
-                    continue
-                ticker = str(item.get("symbol") or item.get("ticker") or "").strip().upper()
-                if not ticker:
-                    continue
-                if ticker not in ticker_map:
-                    ticker_map[ticker] = {"screeners": [], "screener_score": 0.0}
-                ticker_map[ticker]["screeners"].append(screener_name)
-                ticker_map[ticker]["screener_score"] += float(
-                    screener_weights.get(screener_name, 0.0)
-                )
+    except Exception:
+        # Si todo falla, devolver vacío pero no romper
+        return [], {}
 
     if not ticker_map:
         return [], {}
@@ -645,19 +658,6 @@ def _resolve_cli_output_dir(
     if configured:
         return Path(str(configured))
     return Path("reports")
-
-
-def write_portfolio_recommendation_file(
-    result: PortfolioRecommendation,
-    *,
-    output_dir: str | Path,
-) -> Path:
-    """Escribe el resumen legible de la recomendación en disco."""
-    target_dir = Path(output_dir)
-    target_dir.mkdir(parents=True, exist_ok=True)
-    path = target_dir / "portfolio_recommendation.md"
-    path.write_text(format_portfolio_recommendation(result) + "\n", encoding="utf-8")
-    return path
 
 
 def collect_portfolio_report_paths(result: PortfolioRecommendation) -> list[Path]:
