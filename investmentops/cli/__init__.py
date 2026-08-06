@@ -301,7 +301,6 @@ def resolve_portfolio_universe(
         "medical_devices",
         "biotechnology",
         "aerospace_defense",
-        "largest_market_cap",
         "morningstar_five_star_stocks",
         "most_institutionally_bought_large_cap_stocks",
         "stocks_with_most_institutional_buyers",
@@ -309,6 +308,13 @@ def resolve_portfolio_universe(
         "top_stocks_owned_by_warren_buffet",
         "top_stocks_owned_by_ray_dalio",
         "top_stocks_owned_by_goldman_sachs",
+        "largest_market_cap",
+        "high_yield_high_return",
+        "most_watched_tickers",
+        "portfolio_actions_most_added",
+        "stocks_most_bought_by_hedge_funds",
+        "undervalued_large_caps",
+        "latest_analyst_upgraded_stocks",
     ]
     screener_weights = {
         "undervalued_growth_stocks": 5.0,
@@ -329,7 +335,13 @@ def resolve_portfolio_universe(
         "top_stocks_owned_by_warren_buffet": 4.0,
         "top_stocks_owned_by_ray_dalio": 3.0,
         "top_stocks_owned_by_goldman_sachs": 3.0,
-        "largest_market_cap": 1.0,
+        "largest_market_cap": 0.5,
+        "high_yield_high_return":2.5,
+        "most_watched_tickers":2,
+        "portfolio_actions_most_added":3,
+        "stocks_most_bought_by_hedge_funds":4,
+        "undervalued_large_caps":4,
+        "latest_analyst_upgraded_stocks":3,
     }
 
     ticker_map: dict[str, dict[str, Any]] = {}
