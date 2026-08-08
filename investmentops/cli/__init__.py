@@ -656,6 +656,27 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
 
+    portfolio_review_parser = subparsers.add_parser(
+        "portfolio-review",
+        help="Analiza únicamente el portafolio actual y genera recomendaciones de mantenimiento.",
+    )
+    portfolio_review_parser.add_argument(
+        "--portfolio-file",
+        default=_DEFAULT_PORTFOLIO_FILE_PATH,
+        help=(
+            "Ruta a un archivo TOML con tu cartera actual (por defecto 'portfolio.toml'). "
+            "Si no existe, se asume un portafolio vacío."
+        ),
+    )
+    portfolio_review_parser.add_argument(
+        "--output-dir",
+        default=None,
+        help=(
+            "Directorio donde guardar el reporte de review. "
+            "Por defecto usa [output].output_dir de config.local.toml."
+        ),
+    )
+
     return parser
 
 
@@ -723,6 +744,7 @@ def dispatch(
     | list[str]
     | WatchlistRunResult
     | PortfolioRecommendation
+    | Path
     | None
 ):
     """Conecta el comando ya parseado con el orquestador/capa de datos.
@@ -878,6 +900,23 @@ def dispatch(
             preanalysis_context=preanalysis_context,
         )
         return recommendation
+
+    if args.command == "portfolio-review":
+        portfolio = load_portfolio_profile(getattr(args, "portfolio_file", None), config=config)
+        
+        cfg = config if config is not None else load_config()
+        cli_output_dir = getattr(args, "output_dir", None)
+        resolved_output_dir = _resolve_cli_output_dir(
+            cfg,
+            cli_output_dir if cli_output_dir is not None else output_dir,
+        )
+        
+        from investmentops.core.orchestrator import review_portfolio
+        return review_portfolio(
+            portfolio=portfolio,
+            config=cfg,
+            output_dir=resolved_output_dir,
+        )
 
     if args.command == "detail":
         return get_research_detail(args.ticker, config=config)

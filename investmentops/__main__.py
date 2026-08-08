@@ -147,6 +147,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     # Handle it explicitly so the CLI doesn't assume a single ResearchResult.
     from investmentops.core.orchestrator import ComparisonResult
 
+    # Handle portfolio-review which returns a Path
+    from pathlib import Path
+    if isinstance(dispatch_result, Path):
+        print(f"Reporte de review generado: {dispatch_result}")
+        return 0
+
     if isinstance(dispatch_result, tuple):
         first_item = dispatch_result[0]
         if isinstance(first_item, ComparisonResult):

@@ -2999,7 +2999,7 @@ def _build_portfolio_category_scores(
     valuation_score = (
         sum(valuation_components) / len(valuation_components)
         if valuation_components
-        else 0.0
+        else 0.5
     )
 
     earnings_growth = _portfolio_metric_from_info(
@@ -3055,7 +3055,7 @@ def _build_portfolio_category_scores(
     quality_score = (
         sum(quality_components) / len(quality_components)
         if quality_components
-        else 0.0
+        else 0.5
     )
 
     beta = _portfolio_metric_from_info(
@@ -4230,6 +4230,256 @@ def save_portfolio_report(
     return report_path
 
 
+def review_portfolio(
+    portfolio: PortfolioProfile,
+    *,
+    config: dict[str, Any] | None = None,
+    output_dir: str | Path | None = None,
+) -> Path:
+    """Analiza únicamente el portafolio actual y genera recomendaciones de mantenimiento.
+    
+    Este comando NO busca nuevas inversiones ni construye un universo de empresas.
+    Solo analiza las posiciones existentes del portafolio y genera recomendaciones
+    de mantenimiento (mantener, vender parcialmente, vender completamente, esperar).
+    
+    Parameters
+    ----------
+    portfolio:
+        El perfil del portafolio actual del usuario.
+    config:
+        Configuración del proyecto.
+    output_dir:
+        Directorio donde guardar el reporte de review.
+        
+    Returns
+    -------
+    Path
+        Ruta del archivo Markdown generado con el review del portafolio.
+    """
+    from investmentops.data_layer.portfolio import PortfolioPosition
+    
+    if not portfolio.positions:
+        # Portafolio vacío
+        output_path = Path(output_dir or "reports") / "portfolio_review.md"
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        
+        lines = [
+            "# Review del Portafolio",
+            "",
+            "## Portafolio Vacío",
+            "",
+            "No hay posiciones activas en el portafolio actual.",
+            "",
+            "## Resumen Ejecutivo",
+            "",
+            "- Estado general: Portafolio vacío",
+            "- Nivel de riesgo: N/A",
+            "- Diversificación: N/A",
+            "- Próxima revisión: Cuando se agreguen posiciones",
+        ]
+        
+        output_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return output_path
+    
+    # Obtener tickers de las posiciones actuales
+    portfolio_tickers = [position.ticker for position in portfolio.positions]
+    
+    # Ejecutar análisis completo para cada ticker del portafolio
+    ticker_results: dict[str, tuple[ResearchResult, list[tuple[str, str]]]] = {}
+    
+    for ticker in portfolio_tickers:
+        try:
+            result = investigate(ticker, config=config)
+            ticker_results[ticker] = (result, [])
+        except Exception as exc:
+            ticker_results[ticker] = (
+                ResearchResult(
+                    ticker=ticker,
+                    analyses=[],
+                    failures=[ResearchFailure(stage="investigation", identifier=ticker, reason=str(exc))],
+                ),
+                [("investigation", str(exc))]
+            )
+    
+    # Obtener precios actuales para calcular ganancias/pérdidas
+    current_prices: dict[str, float] = {}
+    try:
+        import yfinance as yf
+        for ticker in portfolio_tickers:
+            try:
+                asset = yf.Ticker(ticker)
+                info = getattr(asset, "info", None) or {}
+                if isinstance(info, dict):
+                    price = info.get("currentPrice") or info.get("regularMarketPrice")
+                    if price is not None:
+                        current_prices[ticker] = float(price)
+            except Exception:
+                pass
+    except Exception:
+        pass
+    
+    # Construir el reporte
+    output_path = Path(output_dir or "reports") / "portfolio_review.md"
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    
+    lines = [
+        "# Review del Portafolio",
+        "",
+        f"**Fecha:** {__import__('datetime').date.today().isoformat()}",
+        f"**Perfil de riesgo:** {portfolio.risk_profile}",
+        f"**Efectivo disponible:** ${portfolio.cash:,.2f}",
+        f"**Número de posiciones:** {len(portfolio.positions)}",
+        "",
+        "## Análisis por Posición",
+        "",
+    ]
+    
+    # Calcular valor total del portafolio
+    portfolio_value = portfolio.cash
+    position_values: dict[str, float] = {}
+    
+    for position in portfolio.positions:
+        current_price = current_prices.get(position.ticker)
+        if current_price is not None:
+            position_value = position.shares * current_price
+            position_values[position.ticker] = position_value
+            portfolio_value += position_value
+        else:
+            position_values[position.ticker] = 0.0
+    
+    # Analizar cada posición
+    strong_positions: list[str] = []
+    weak_positions: list[str] = []
+    
+    for position in portfolio.positions:
+        ticker = position.ticker
+        current_price = current_prices.get(ticker)
+        position_value = position_values.get(ticker, 0.0)
+        position_weight = (position_value / portfolio_value * 100) if portfolio_value > 0 else 0.0
+        
+        result, failures = ticker_results.get(ticker, (None, []))
+        
+        lines.append(f"### {ticker}")
+        lines.append("")
+        lines.append(f"**Cantidad:** {position.shares}")
+        lines.append(f"**Precio promedio:** ${position.average_cost:,.2f}" if position.average_cost else "**Precio promedio:** N/A")
+        lines.append(f"**Precio actual:** ${current_price:,.2f}" if current_price else "**Precio actual:** N/A")
+        
+        if current_price and position.average_cost:
+            unrealized_pnl = (current_price - position.average_cost) * position.shares
+            unrealized_pnl_pct = ((current_price - position.average_cost) / position.average_cost * 100) if position.average_cost > 0 else 0
+            lines.append(f"**Ganancia/Pérdida no realizada:** ${unrealized_pnl:,.2f} ({unrealized_pnl_pct:+.2f}%)")
+        
+        lines.append(f"**Valor de la posición:** ${position_value:,.2f}")
+        lines.append(f"**Peso en el portafolio:** {position_weight:.2f}%")
+        lines.append("")
+        
+        # Análisis fundamental
+        if result and result.analysis_results:
+            lines.append("**Análisis disponible:**")
+            for analysis in result.analysis_results:
+                lines.append(f"- {analysis.analysis_id}: {analysis.findings[:200]}...")
+            lines.append("")
+        
+        if failures:
+            lines.append("**Errores en el análisis:**")
+            for stage, reason in failures:
+                lines.append(f"- {stage}: {reason}")
+            lines.append("")
+        
+        # Determinar estado de la posición (lógica simple basada en PnL y peso)
+        status = "MANTENER"
+        confidence = "Media"
+        reasons = []
+        action = "No vender por ahora. Revisar nuevamente en 30 días."
+        
+        if current_price and position.average_cost:
+            pnl_pct = ((current_price - position.average_cost) / position.average_cost * 100) if position.average_cost > 0 else 0
+            
+            if pnl_pct > 20:
+                status = "MANTENER"
+                confidence = "Alta"
+                reasons.append("Ganancia significativa")
+                action = "Considerar tomar ganancias parciales si el precio sube más del 30%."
+            elif pnl_pct < -15:
+                status = "REVISAR"
+                confidence = "Media"
+                reasons.append("Pérdida significativa")
+                action = "Evaluar si la tesis de inversión sigue vigente. Considerar venta si hay deterioro fundamental."
+            elif pnl_pct < -25:
+                status = "VENDER PARCIALMENTE"
+                confidence = "Alta"
+                reasons.append("Pérdida severa")
+                action = "Considerar vender la mitad de la posición para limitar pérdidas."
+        
+        if position_weight > 25:
+            status = "REDUCIR"
+            confidence = "Media"
+            reasons.append("Concentración excesiva (>25% del portafolio)")
+            action = "Considerar reducir la posición para mejorar diversificación."
+        
+        if result and result.analysis_results:
+            # Si hay análisis de calidad positiva
+            try:
+                quality_analysis = next((a for a in result.analysis_results if a.analysis_id == "quality"), None)
+                if quality_analysis and quality_analysis.findings and "sólido" in quality_analysis.findings.lower():
+                    reasons.append("Fundamentales sólidos")
+            except Exception:
+                pass
+        
+        lines.append(f"**Estado:** {status}")
+        lines.append(f"**Confianza:** {confidence}")
+        lines.append("")
+        lines.append("**Razones:**")
+        for reason in reasons:
+            lines.append(f"- {reason}")
+        if not reasons:
+            lines.append("- Sin señales claras de acción inmediata")
+        lines.append("")
+        lines.append("**Acción sugerida:**")
+        lines.append(f"- {action}")
+        lines.append("")
+        
+        # Clasificar para resumen
+        if status == "MANTENER" and confidence == "Alta":
+            strong_positions.append(ticker)
+        elif status in ["VENDER PARCIALMENTE", "REDUCIR"]:
+            weak_positions.append(ticker)
+    
+    # Resumen ejecutivo
+    lines.append("## Resumen Ejecutivo")
+    lines.append("")
+    lines.append(f"**Estado general del portafolio:** {'Diversificado y equilibrado' if len(strong_positions) >= len(weak_positions) else 'Requiere atención'}")
+    lines.append(f"**Nivel de riesgo:** {portfolio.risk_profile}")
+    lines.append(f"**Valor total del portafolio:** ${portfolio_value:,.2f}")
+    lines.append(f"**Diversificación:** {len(portfolio.positions)} posiciones")
+    lines.append("")
+    
+    if strong_positions:
+        lines.append("**Posiciones fuertes:**")
+        for ticker in strong_positions:
+            lines.append(f"- {ticker}")
+        lines.append("")
+    
+    if weak_positions:
+        lines.append("**Posiciones que requieren atención:**")
+        for ticker in weak_positions:
+            lines.append(f"- {ticker}")
+        lines.append("")
+    
+    lines.append("**Riesgos principales:**")
+    lines.append("- Concentración excesiva en posiciones individuales")
+    lines.append("- Volatilidad del mercado")
+    lines.append("- Cambios en fundamentales de las empresas")
+    lines.append("")
+    
+    lines.append("**Próxima fecha recomendada para revisar:** 30 días")
+    lines.append("")
+    
+    output_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return output_path
+
+
 def recommend_portfolio(
     tickers: Sequence[str],
     *,
@@ -4439,7 +4689,68 @@ def recommend_portfolio(
 
             if all_have_deep:
                 for entry in valid_entries:
-                    normalized_candidates[entry.ticker] = (None, [])
+                    # Build synthetic NormalizedCompanyData from yfinance metrics
+                    # to preserve fundamental data that would otherwise appear as n/a
+                    metrics = entry.metrics or {}
+                    synthetic_normalized = None
+                    synthetic_failures: list[tuple[str, str]] = []
+                    
+                    # Try to build FinancialStatement from available metrics
+                    revenue = _safe_portfolio_metric(metrics.get("revenue"))
+                    net_income = _safe_portfolio_metric(metrics.get("net_income"))
+                    debt = _safe_portfolio_metric(metrics.get("debt"))
+                    free_cash_flow = _safe_portfolio_metric(metrics.get("free_cashflow"))
+                    operating_cash_flow = _safe_portfolio_metric(metrics.get("operating_cashflow"))
+                    
+                    if revenue is not None and net_income is not None and debt is not None:
+                        try:
+                            from datetime import date
+                            from investmentops.data_layer.financial_statements import FinancialStatement
+                            synthetic_statement = FinancialStatement(
+                                revenue=float(revenue),
+                                net_income=float(net_income),
+                                debt=float(debt),
+                                source="yfinance",
+                                period_end=date.today(),
+                                free_cash_flow=float(free_cash_flow) if free_cash_flow is not None else None,
+                                operating_cash_flow=float(operating_cash_flow) if operating_cash_flow is not None else None,
+                            )
+                        except Exception:
+                            synthetic_statement = None
+                            synthetic_failures.append(("financial_statement", "Failed to build from yfinance metrics"))
+                    else:
+                        synthetic_statement = None
+                        synthetic_failures.append(("financial_statement", "Missing required fields from yfinance metrics"))
+                    
+                    # Try to build MarketData from available metrics
+                    price = _safe_portfolio_metric(metrics.get("current_price"))
+                    market_cap = _safe_portfolio_metric(metrics.get("market_cap"))
+                    
+                    if price is not None and market_cap is not None:
+                        try:
+                            from datetime import date
+                            from investmentops.data_layer.market_data import MarketData
+                            synthetic_market_data = MarketData(
+                                price=float(price),
+                                market_cap=float(market_cap),
+                                multiples={},  # yfinance multiples are in metrics, not in multiples dict
+                                source="yfinance",
+                                as_of=date.today(),
+                            )
+                        except Exception:
+                            synthetic_market_data = None
+                            synthetic_failures.append(("market_data", "Failed to build from yfinance metrics"))
+                    else:
+                        synthetic_market_data = None
+                        synthetic_failures.append(("market_data", "Missing required fields from yfinance metrics"))
+                    
+                    if synthetic_statement is not None or synthetic_market_data is not None:
+                        synthetic_normalized = NormalizedCompanyData(
+                            financial_statement=synthetic_statement,
+                            market_data=synthetic_market_data,
+                        )
+                    
+                    normalized_candidates[entry.ticker] = (synthetic_normalized, synthetic_failures)
             else:
                 for entry in valid_entries:
                     metrics = entry.metrics or {}
