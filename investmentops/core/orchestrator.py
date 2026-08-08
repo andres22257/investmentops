@@ -4294,9 +4294,10 @@ def review_portfolio(
         except Exception as exc:
             ticker_results[ticker] = (
                 ResearchResult(
-                    ticker=ticker,
-                    analyses=[],
+                    company=__import__('investmentops.data_layer.domain').Company(ticker=ticker, name=ticker, sector=None, market=None),
+                    analysis_results=[],
                     failures=[ResearchFailure(stage="investigation", identifier=ticker, reason=str(exc))],
+                    generated_at=__import__('datetime').datetime.now(),
                 ),
                 [("investigation", str(exc))]
             )
@@ -4362,16 +4363,42 @@ def review_portfolio(
         lines.append(f"### {ticker}")
         lines.append("")
         lines.append(f"**Cantidad:** {position.shares}")
-        lines.append(f"**Precio promedio:** ${position.average_cost:,.2f}" if position.average_cost else "**Precio promedio:** N/A")
-        lines.append(f"**Precio actual:** ${current_price:,.2f}" if current_price else "**Precio actual:** N/A")
+        
+        # Función auxiliar para formatear valores numéricos
+        def _format_value(value: float | None, *, prefix: str = "$", suffix: str = "") -> str:
+            if value is None:
+                return "N/D"
+            try:
+                if __import__('math').isnan(value) or __import__('math').isinf(value):
+                    return "N/D (valor inválido)"
+                return f"{prefix}{value:,.2f}{suffix}"
+            except Exception:
+                return "N/D"
+        
+        lines.append(f"**Precio promedio:** {_format_value(position.average_cost)}")
+        lines.append(f"**Precio actual:** {_format_value(current_price)}")
         
         if current_price and position.average_cost:
-            unrealized_pnl = (current_price - position.average_cost) * position.shares
-            unrealized_pnl_pct = ((current_price - position.average_cost) / position.average_cost * 100) if position.average_cost > 0 else 0
-            lines.append(f"**Ganancia/Pérdida no realizada:** ${unrealized_pnl:,.2f} ({unrealized_pnl_pct:+.2f}%)")
+            try:
+                unrealized_pnl = (current_price - position.average_cost) * position.shares
+                unrealized_pnl_pct = ((current_price - position.average_cost) / position.average_cost * 100) if position.average_cost > 0 else 0
+                if __import__('math').isnan(unrealized_pnl) or __import__('math').isinf(unrealized_pnl) or __import__('math').isnan(unrealized_pnl_pct) or __import__('math').isinf(unrealized_pnl_pct):
+                    lines.append("**Ganancia/Pérdida no realizada:** N/D (cálculo inválido)")
+                else:
+                    lines.append(f"**Ganancia/Pérdida no realizada:** {_format_value(unrealized_pnl)} ({unrealized_pnl_pct:+.2f}%)")
+            except Exception:
+                lines.append("**Ganancia/Pérdida no realizada:** N/D (error de cálculo)")
         
-        lines.append(f"**Valor de la posición:** ${position_value:,.2f}")
-        lines.append(f"**Peso en el portafolio:** {position_weight:.2f}%")
+        lines.append(f"**Valor de la posición:** {_format_value(position_value)}")
+        
+        try:
+            if __import__('math').isnan(position_weight) or __import__('math').isinf(position_weight):
+                lines.append("**Peso en el portafolio:** N/D (cálculo inválido)")
+            else:
+                lines.append(f"**Peso en el portafolio:** {position_weight:.2f}%")
+        except Exception:
+            lines.append("**Peso en el portafolio:** N/D (error de cálculo)")
+        
         lines.append("")
         
         # Análisis fundamental
@@ -4387,45 +4414,160 @@ def review_portfolio(
                 lines.append(f"- {stage}: {reason}")
             lines.append("")
         
-        # Determinar estado de la posición (lógica simple basada en PnL y peso)
+        # Determinar estado de la posición basado en evidencia del análisis
         status = "MANTENER"
         confidence = "Media"
         reasons = []
-        action = "No vender por ahora. Revisar nuevamente en 30 días."
+        action = "Mantener la posición actual. Revisar nuevamente en 30 días."
+        sell_quantity = None
+        sell_condition = None
+        change_conditions = []
+        review_timeline = "30 días"
         
+        # Extraer señales del análisis fundamental
+        fundamental_signals = {
+            "quality_positive": False,
+            "quality_negative": False,
+            "valuation_cheap": False,
+            "valuation_expensive": False,
+            "growth_positive": False,
+            "growth_negative": False,
+        }
+        
+        if result and result.analysis_results:
+            for analysis in result.analysis_results:
+                findings_lower = analysis.findings.lower() if analysis.findings else ""
+                
+                if analysis.analysis_id == "quality":
+                    if "sólido" in findings_lower or "fuerte" in findings_lower or "saludable" in findings_lower:
+                        fundamental_signals["quality_positive"] = True
+                    elif "débil" in findings_lower or "riesgo" in findings_lower or "preocupación" in findings_lower:
+                        fundamental_signals["quality_negative"] = True
+                
+                elif analysis.analysis_id == "value":
+                    if "barato" in findings_lower or "infravalorado" in findings_lower or "atractivo" in findings_lower:
+                        fundamental_signals["valuation_cheap"] = True
+                    elif "caro" in findings_lower or "sobrevalorado" in findings_lower or "expensivo" in findings_lower:
+                        fundamental_signals["valuation_expensive"] = True
+                
+                elif analysis.analysis_id == "growth":
+                    if "crecimiento" in findings_lower and ("positivo" in findings_lower or "sólido" in findings_lower):
+                        fundamental_signals["growth_positive"] = True
+                    elif "desaceleración" in findings_lower or "declive" in findings_lower or "negativo" in findings_lower:
+                        fundamental_signals["growth_negative"] = True
+        
+        # Lógica de decisión basada en evidencia combinada
         if current_price and position.average_cost:
             pnl_pct = ((current_price - position.average_cost) / position.average_cost * 100) if position.average_cost > 0 else 0
             
-            if pnl_pct > 20:
+            # Caso: Ganancia significativa + fundamentales deteriorados
+            if pnl_pct > 20 and (fundamental_signals["quality_negative"] or fundamental_signals["valuation_expensive"]):
+                status = "VENDER PARCIALMENTE"
+                confidence = "Alta"
+                reasons.append(f"Ganancia del {pnl_pct:.1f}% pero fundamentales debilitados")
+                sell_quantity = position.shares // 2  # Mitad de la posición
+                action = f"Vender {sell_quantity} acciones (50% de la posición) para asegurar ganancias. Mantener el resto si la tesis sigue vigente."
+                sell_condition = f"Se recomienda vender parcialmente entre ${current_price * 0.95:,.2f} y ${current_price * 1.05:,.2f}"
+                change_conditions.append("Si los fundamentales mejoran significativamente, reconsiderar mantener la posición completa")
+                review_timeline = "14 días"
+            
+            # Caso: Ganancia significativa + fundamentales sólidos
+            elif pnl_pct > 20 and fundamental_signals["quality_positive"]:
                 status = "MANTENER"
                 confidence = "Alta"
-                reasons.append("Ganancia significativa")
-                action = "Considerar tomar ganancias parciales si el precio sube más del 30%."
-            elif pnl_pct < -15:
-                status = "REVISAR"
+                reasons.append(f"Ganancia del {pnl_pct:.1f}% con fundamentales sólidos")
+                action = "Mantener la posición completa. Los fundamentales justifican continuar la inversión."
+                sell_condition = f"Considerar vender parcialmente si el precio supera ${current_price * 1.30:,.2f}"
+                change_conditions.append("Si la calidad fundamental se deteriora significativamente, reconsiderar la posición")
+                review_timeline = "30 días"
+            
+            # Caso: Ganancia significativa sin señal clara de fundamentales
+            elif pnl_pct > 20:
+                status = "MANTENER"
                 confidence = "Media"
-                reasons.append("Pérdida significativa")
-                action = "Evaluar si la tesis de inversión sigue vigente. Considerar venta si hay deterioro fundamental."
+                reasons.append(f"Ganancia del {pnl_pct:.1f}% sin señales claras de fundamentales")
+                action = "Mantener la posición. Considerar tomar ganancias parciales si el precio sube más del 30%."
+                sell_condition = f"Considerar ventas parciales por encima de ${current_price * 1.30:,.2f}"
+                review_timeline = "30 días"
+            
+            # Caso: Pérdida significativa + fundamentales sólidos
+            elif pnl_pct < -15 and fundamental_signals["quality_positive"]:
+                status = "MANTENER"
+                confidence = "Media"
+                reasons.append(f"Pérdida del {pnl_pct:.1f}% pero fundamentales sólidos")
+                action = "Mantener la posición. Los fundamentales sugieren potencial de recuperación."
+                change_conditions.append("Si los fundamentales se deterioran, considerar venta para limitar pérdidas")
+                review_timeline = "21 días"
+            
+            # Caso: Pérdida severa + fundamentales negativos
+            elif pnl_pct < -25 and (fundamental_signals["quality_negative"] or fundamental_signals["growth_negative"]):
+                status = "VENDER"
+                confidence = "Alta"
+                reasons.append(f"Pérdida severa del {pnl_pct:.1f}% con deterioro fundamental")
+                sell_quantity = position.shares  # Toda la posición
+                action = f"Vender las {position.shares} acciones para limitar pérdidas. La tesis de inversión ya no se sostiene."
+                change_conditions.append("Solo reconsiderar si hay mejora dramática en fundamentales o catalysts positivos")
+                review_timeline = "7 días"
+            
+            # Caso: Pérdida severa sin señal clara
             elif pnl_pct < -25:
                 status = "VENDER PARCIALMENTE"
                 confidence = "Alta"
-                reasons.append("Pérdida severa")
-                action = "Considerar vender la mitad de la posición para limitar pérdidas."
-        
-        if position_weight > 25:
-            status = "REDUCIR"
-            confidence = "Media"
-            reasons.append("Concentración excesiva (>25% del portafolio)")
-            action = "Considerar reducir la posición para mejorar diversificación."
-        
-        if result and result.analysis_results:
-            # Si hay análisis de calidad positiva
-            try:
-                quality_analysis = next((a for a in result.analysis_results if a.analysis_id == "quality"), None)
-                if quality_analysis and quality_analysis.findings and "sólido" in quality_analysis.findings.lower():
+                reasons.append(f"Pérdida severa del {pnl_pct:.1f}%")
+                sell_quantity = position.shares // 2
+                action = f"Vender {sell_quantity} acciones (50% de la posición) para limitar pérdidas. Reevaluar la tesis de inversión."
+                change_conditions.append("Si se identifica la causa de la caída y es temporal, reconsiderar mantener")
+                review_timeline = "14 días"
+            
+            # Caso: Pérdida moderada
+            elif pnl_pct < -15:
+                status = "REVISAR"
+                confidence = "Media"
+                reasons.append(f"Pérdida del {pnl_pct:.1f}%")
+                action = "Evaluar si la tesis de inversión sigue vigente. Revisar más frecuentemente."
+                change_conditions.append("Considerar venta si hay deterioro fundamental adicional")
+                review_timeline = "14 días"
+            
+            # Caso: Rango normal de PnL
+            else:
+                if fundamental_signals["quality_positive"]:
+                    status = "MANTENER"
+                    confidence = "Alta"
                     reasons.append("Fundamentales sólidos")
-            except Exception:
-                pass
+                    action = "Mantener la posición. Los fundamentales justifican continuar la inversión."
+                elif fundamental_signals["quality_negative"]:
+                    status = "REDUCIR"
+                    confidence = "Media"
+                    reasons.append("Fundamentales debilitados")
+                    sell_quantity = position.shares // 3
+                    action = f"Considerar vender {sell_quantity} acciones (33% de la posición) para reducir exposición."
+                    change_conditions.append("Si los fundamentales mejoran, reconsiderar mantener la posición completa")
+                    review_timeline = "21 días"
+                else:
+                    status = "MANTENER"
+                    confidence = "Media"
+                    reasons.append("Sin señales claras de acción")
+                    action = "Mantener la posición. Revisar regularmente."
+                    review_timeline = "30 días"
+        
+        # Caso: No hay precio actual disponible
+        else:
+            status = "REVISAR"
+            confidence = "Baja"
+            reasons.append("No se pudo obtener el precio actual")
+            action = "No se puede determinar la acción sin precio actual. Revisar cuando esté disponible."
+            review_timeline = "Cuando esté disponible el precio"
+        
+        # Sobreescribir por concentración excesiva
+        if position_weight > 30:
+            status = "REDUCIR"
+            confidence = "Alta"
+            if "Concentración excesiva" not in reasons:
+                reasons.insert(0, f"Concentración excesiva ({position_weight:.1f}% del portafolio)")
+            sell_quantity = int(position.shares * 0.25)  # 25% de la posición
+            action = f"Vender {sell_quantity} acciones (25% de la posición) para reducir concentración."
+            change_conditions.append("Revisar concentración cuando se agreguen nuevas posiciones")
+            review_timeline = "21 días"
         
         lines.append(f"**Estado:** {status}")
         lines.append(f"**Confianza:** {confidence}")
@@ -4438,6 +4580,19 @@ def review_portfolio(
         lines.append("")
         lines.append("**Acción sugerida:**")
         lines.append(f"- {action}")
+        
+        if sell_quantity is not None:
+            lines.append(f"- **Cantidad a vender:** {sell_quantity} acciones")
+        
+        if sell_condition is not None:
+            lines.append(f"- **Condición de venta:** {sell_condition}")
+        
+        if change_conditions:
+            lines.append("**Condiciones que cambiarían la recomendación:**")
+            for condition in change_conditions:
+                lines.append(f"- {condition}")
+        
+        lines.append(f"- **Próxima revisión:** {review_timeline}")
         lines.append("")
         
         # Clasificar para resumen
@@ -4449,10 +4604,38 @@ def review_portfolio(
     # Resumen ejecutivo
     lines.append("## Resumen Ejecutivo")
     lines.append("")
-    lines.append(f"**Estado general del portafolio:** {'Diversificado y equilibrado' if len(strong_positions) >= len(weak_positions) else 'Requiere atención'}")
+    
+    # Determinar estado general del portafolio
+    if len(portfolio.positions) == 0:
+        portfolio_status = "Portafolio vacío"
+    elif len(portfolio.positions) == 1:
+        portfolio_status = "Concentrado en una sola posición"
+    elif len(strong_positions) >= len(weak_positions) and len(portfolio.positions) >= 3:
+        portfolio_status = "Diversificado y equilibrado"
+    elif len(strong_positions) >= len(weak_positions):
+        portfolio_status = "Mayormente equilibrado pero podría mejorar diversificación"
+    else:
+        portfolio_status = "Requiere atención"
+    
+    lines.append(f"**Estado general del portafolio:** {portfolio_status}")
     lines.append(f"**Nivel de riesgo:** {portfolio.risk_profile}")
-    lines.append(f"**Valor total del portafolio:** ${portfolio_value:,.2f}")
-    lines.append(f"**Diversificación:** {len(portfolio.positions)} posiciones")
+    
+    # Validar valor total del portafolio
+    try:
+        if __import__('math').isnan(portfolio_value) or __import__('math').isinf(portfolio_value):
+            lines.append("**Valor total del portafolio:** N/D (cálculo inválido)")
+        else:
+            lines.append(f"**Valor total del portafolio:** ${portfolio_value:,.2f}")
+    except Exception:
+        lines.append("**Valor total del portafolio:** N/D (error de cálculo)")
+    
+    lines.append(f"**Diversificación:** {len(portfolio.positions)} posición{'es' if len(portfolio.positions) != 1 else ''}")
+    
+    if len(portfolio.positions) == 1:
+        lines.append("**Advertencia:** Portafolio concentrado en una sola posición. Considerar diversificar.")
+    elif len(portfolio.positions) < 3:
+        lines.append("**Nota:** Portafolio con baja diversificación. Considerar agregar más posiciones.")
+    
     lines.append("")
     
     if strong_positions:
