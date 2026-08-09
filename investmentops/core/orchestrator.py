@@ -2933,7 +2933,7 @@ def _build_portfolio_category_scores(
             "quality": float(metrics.get("quality_score") or 0.0),
             "risk": float(metrics.get("risk_score") or 0.5),
             "dividend": float(metrics.get("dividend_score") or 0.0),
-            "consistency": float(metrics.get("consistency_score") or 0.0),
+            "consistency": float(metrics.get("consistency_score") or 0.5),  # Neutral cuando no hay datos
         }
     market_data = normalized.market_data if normalized is not None else None
     statement = normalized.financial_statement if normalized is not None else None
@@ -3358,11 +3358,18 @@ def _portfolio_preanalysis_from_yfinance(
         for value in (revenue_consistency, margin_consistency, roe_consistency, cashflow_consistency)
         if value is not None
     ]
+    # Requerir mínimo 2 componentes válidos para calcular consistency (evitar penalizar datos parciales)
+    # Si hay solo 1 componente, es insuficiente para calcular volatilidad confiable
+    consistency_data_missing = len(consistency_components) < 2
     consistency_score = (
         sum(consistency_components) / len(consistency_components)
-        if consistency_components
-        else 0.0
+        if consistency_components and not consistency_data_missing
+        else 0.5  # Neutral cuando no hay datos suficientes, no penalización por falta de datos
     )
+    
+    # Debug: para verificar que el cambio se está aplicando
+    import logging
+    logging.warning(f"DEBUG {ticker}: consistency_components={len(consistency_components)}, consistency_data_missing={consistency_data_missing}, consistency_score={consistency_score}")
 
     momentum_7d, momentum_30d, momentum_90d, momentum_score = _portfolio_price_momentum(asset)
 
