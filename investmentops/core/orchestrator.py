@@ -3105,9 +3105,18 @@ def _build_portfolio_shortlist_evidence(
         statement = normalized.financial_statement if normalized is not None else None
         metrics = entry.metrics or {}
         price = _safe_portfolio_metric(metrics.get("current_price"))
-        market_cap = _safe_portfolio_metric(
+        market_cap_from_data = _safe_portfolio_metric(
             getattr(market_data, "market_cap", None)
-        ) or _safe_portfolio_metric(metrics.get("market_cap"))
+        )
+        market_cap_from_metrics = _safe_portfolio_metric(metrics.get("market_cap"))
+        market_cap = market_cap_from_data or market_cap_from_metrics
+        # Determine source: if from market_data, it's reported; otherwise use metrics source
+        if market_cap_from_data is not None:
+            market_cap_source = "reported"
+        elif market_cap_from_metrics is not None:
+            market_cap_source = metrics.get("market_cap_source", "reported")
+        else:
+            market_cap_source = "unavailable"
         revenue = _safe_portfolio_metric(
             getattr(statement, "revenue", None)
         ) or _safe_portfolio_metric(metrics.get("revenue"))
@@ -3170,6 +3179,7 @@ def _build_portfolio_shortlist_evidence(
                 "category_scores": category_scores,
                 "current_price_usd": price,
                 "market_cap_usd": market_cap,
+                "market_cap_source": market_cap_source,
                 "revenue_usd": revenue,
                 "net_income_usd": net_income,
                 "debt_usd": debt,
@@ -3297,12 +3307,17 @@ def _portfolio_preanalysis_from_yfinance(
     current_price = _safe_portfolio_metric(info.get("currentPrice") or info.get("regularMarketPrice"))
     target_mean_price = _safe_portfolio_metric(info.get("targetMeanPrice"))
     market_cap = _safe_portfolio_metric(info.get("marketCap"))
+    market_cap_source = "reported" if market_cap is not None else None
     
-    # Fallback: estimate market_cap from revenue if not available
+    # Fallback: estimate market_cap from shares_outstanding * current_price if not available
     if market_cap is None:
         shares_outstanding = _safe_portfolio_metric(info.get("sharesOutstanding"))
         if shares_outstanding is not None and current_price is not None:
             market_cap = shares_outstanding * current_price
+            market_cap_source = "estimated"
+    
+    if market_cap is None:
+        market_cap_source = "unavailable"
     
     revenue_growth = _safe_portfolio_metric(info.get("revenueGrowth"))
     earnings_growth = _safe_portfolio_metric(info.get("earningsGrowth"))
@@ -3374,14 +3389,6 @@ def _portfolio_preanalysis_from_yfinance(
         else 0.5  # Neutral cuando no hay datos suficientes, no penalización por falta de datos
     )
     
-    # Debug logging (comentar para producción)
-    # import logging
-    # logging.warning(f"DEBUG {ticker}: consistency_components={len(consistency_components)}, consistency_data_missing={consistency_data_missing}, consistency_score={consistency_score}")
-    
-    # Debug: para verificar que el cambio se está aplicando
-    import logging
-    logging.warning(f"DEBUG {ticker}: consistency_components={len(consistency_components)}, consistency_data_missing={consistency_data_missing}, consistency_score={consistency_score}")
-
     momentum_7d, momentum_30d, momentum_90d, momentum_score = _portfolio_price_momentum(asset)
 
     def _scale(value: float | None, *, scale: float, ceiling: float = 1.0) -> float:
@@ -3489,6 +3496,7 @@ def _portfolio_preanalysis_from_yfinance(
         "current_price": current_price,
         "target_mean_price": target_mean_price,
         "market_cap": market_cap,
+        "market_cap_source": market_cap_source,
         "revenue": revenue,
         "net_income": net_income,
         "debt": debt,
@@ -3540,7 +3548,6 @@ def _deduplicate_economic_equivalents(
     
     Keeps only the ticker with higher liquidity/volume for each economic equivalent.
     Known pairs: GOOG/GOOGL, BRK-A/BRK-B.
-    Also detects near-identical metrics (diff < 0.01 in all categories).
     """
     # Map of known economic equivalents (keep the second one)
     equivalents = {
@@ -3570,32 +3577,7 @@ def _deduplicate_economic_equivalents(
         seen_tickers.add(ticker)
         deduplicated.append(row)
     
-    # Detect near-identical metrics (diff < 0.01 in all categories)
-    final_rows = []
-    seen_signatures = set()
-    for row in deduplicated:
-        metrics = row["metrics"]
-        # Create a signature of key metrics
-        signature = (
-            round(metrics.get("growth_score", 0), 2),
-            round(metrics.get("quality_score", 0), 2),
-            round(metrics.get("valuation_score", 0), 2),
-            round(metrics.get("momentum_score", 0), 2),
-            round(metrics.get("risk_score", 0), 2),
-            round(metrics.get("consistency_score", 0), 2),
-        )
-        # Check for near-identical signatures
-        is_duplicate = False
-        for existing_signature in seen_signatures:
-            diff = sum(abs(a - b) for a, b in zip(signature, existing_signature))
-            if diff < 0.01:  # Near-identical metrics
-                is_duplicate = True
-                break
-        if not is_duplicate:
-            seen_signatures.add(signature)
-            final_rows.append(row)
-    
-    return final_rows
+    return deduplicated
 
 
 def _build_portfolio_preanalysis_rows(
@@ -4133,9 +4115,17 @@ def save_portfolio_report(
                 f"risk={metrics.get('risk_score', 'n/d')}, "
                 f"consistency={metrics.get('consistency_score', 'n/d')}"
             )
+            preanalysis_market_cap = metrics.get('market_cap')
+            preanalysis_market_cap_source = metrics.get('market_cap_source')
+            preanalysis_market_cap_text = _format_numeric_usd(preanalysis_market_cap) or 'n/a'
+            if preanalysis_market_cap_source == 'estimated' and preanalysis_market_cap is not None:
+                preanalysis_market_cap_text = f"{preanalysis_market_cap_text} (estimated)"
+            elif preanalysis_market_cap_source == 'unavailable':
+                preanalysis_market_cap_text = 'n/a'
+            
             lines.append(
                 "- Fundamentales: "
-                f"market_cap={_format_numeric_usd(metrics.get('market_cap')) or 'n/a'}, "
+                f"market_cap={preanalysis_market_cap_text}, "
                 f"revenue={_format_numeric_usd(metrics.get('revenue')) or 'n/a'}, "
                 f"net_income={_format_numeric_usd(metrics.get('net_income')) or 'n/a'}, "
                 f"debt={_format_numeric_usd(metrics.get('debt')) or 'n/d'}"
@@ -4176,10 +4166,18 @@ def save_portfolio_report(
                 f"risk={category_scores.get('risk', 'n/d')}, "
                 f"consistency={category_scores.get('consistency', 'n/d')}"
             )
+            market_cap = evidence.get('market_cap_usd')
+            market_cap_source = evidence.get('market_cap_source')
+            market_cap_text = _format_numeric_usd(market_cap) or 'n/a'
+            if market_cap_source == 'estimated' and market_cap is not None:
+                market_cap_text = f"{market_cap_text} (estimated)"
+            elif market_cap_source == 'unavailable':
+                market_cap_text = 'n/a'
+            
             lines.append(
                 "- Datos: "
                 f"price={_format_numeric_usd(evidence.get('current_price_usd')) or 'n/a'}, "
-                f"market_cap={_format_numeric_usd(evidence.get('market_cap_usd')) or 'n/a'}, "
+                f"market_cap={market_cap_text}, "
                 f"revenue={_format_numeric_usd(evidence.get('revenue_usd')) or 'n/a'}, "
                 f"net_income={_format_numeric_usd(evidence.get('net_income_usd')) or 'n/a'}, "
                 f"debt={_format_numeric_usd(evidence.get('debt_usd')) or 'n/a'}, "
