@@ -3297,6 +3297,13 @@ def _portfolio_preanalysis_from_yfinance(
     current_price = _safe_portfolio_metric(info.get("currentPrice") or info.get("regularMarketPrice"))
     target_mean_price = _safe_portfolio_metric(info.get("targetMeanPrice"))
     market_cap = _safe_portfolio_metric(info.get("marketCap"))
+    
+    # Fallback: estimate market_cap from revenue if not available
+    if market_cap is None:
+        shares_outstanding = _safe_portfolio_metric(info.get("sharesOutstanding"))
+        if shares_outstanding is not None and current_price is not None:
+            market_cap = shares_outstanding * current_price
+    
     revenue_growth = _safe_portfolio_metric(info.get("revenueGrowth"))
     earnings_growth = _safe_portfolio_metric(info.get("earningsGrowth"))
     earnings_quarterly_growth = _safe_portfolio_metric(info.get("earningsQuarterlyGrowth"))
@@ -3366,6 +3373,10 @@ def _portfolio_preanalysis_from_yfinance(
         if consistency_components and not consistency_data_missing
         else 0.5  # Neutral cuando no hay datos suficientes, no penalización por falta de datos
     )
+    
+    # Debug logging (comentar para producción)
+    # import logging
+    # logging.warning(f"DEBUG {ticker}: consistency_components={len(consistency_components)}, consistency_data_missing={consistency_data_missing}, consistency_score={consistency_score}")
     
     # Debug: para verificar que el cambio se está aplicando
     import logging
@@ -3445,6 +3456,8 @@ def _portfolio_preanalysis_from_yfinance(
         final_score *= 0.90
 
     reasons: list[str] = []
+    warnings: list[str] = []
+    
     if growth_score >= 0.55:
         reasons.append("crecimiento sólido")
     if profitability_score >= 0.55:
@@ -3463,6 +3476,14 @@ def _portfolio_preanalysis_from_yfinance(
         reasons.append("presencia en screeners de calidad")
     if dividend_yield is not None and dividend_yield > 0:
         reasons.append("rendimiento por dividendo")
+    
+    # Warnings for negative fundamentals
+    if net_income is not None and net_income < 0:
+        warnings.append("pérdidas operativas (net income negativo)")
+    if consistency_score < 0.2 and consistency_score > 0:  # Very low but not zero
+        warnings.append("consistencia histórica muy baja")
+    if momentum_score < 0.1:
+        warnings.append("momentum extremadamente bajo")
 
     metrics = {
         "current_price": current_price,
@@ -3504,9 +3525,77 @@ def _portfolio_preanalysis_from_yfinance(
         "institutional_score": institutional_score,
         "dividend_score": dividend_score,
         "preanalysis_score": final_score,
+        "warnings": warnings,
     }
     reason = "; ".join(reasons) if reasons else "sin señales de fortaleza de largo plazo suficientes"
+    if warnings:
+        reason += f" [Alertas: {', '.join(warnings)}]"
     return metrics, final_score, reason
+
+
+def _deduplicate_economic_equivalents(
+    rows: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Remove economically equivalent tickers from the ranking.
+    
+    Keeps only the ticker with higher liquidity/volume for each economic equivalent.
+    Known pairs: GOOG/GOOGL, BRK-A/BRK-B.
+    Also detects near-identical metrics (diff < 0.01 in all categories).
+    """
+    # Map of known economic equivalents (keep the second one)
+    equivalents = {
+        "GOOG": "GOOGL",  # Keep GOOGL over GOOG
+        "BRK-A": "BRK-B",  # Keep BRK-B over BRK-A
+    }
+    
+    # Remove known equivalents
+    seen_tickers = set()
+    deduplicated = []
+    for row in rows:
+        ticker = row["ticker"]
+        if ticker in equivalents:
+            preferred = equivalents[ticker]
+            if preferred in seen_tickers:
+                continue  # Preferred already included
+            # Check if preferred exists in the ranking
+            preferred_row = next((r for r in rows if r["ticker"] == preferred), None)
+            if preferred_row:
+                # If preferred exists, skip this one
+                if preferred_row["ticker"] in seen_tickers:
+                    continue
+                # Otherwise, add the preferred one instead
+                deduplicated.append(preferred_row)
+                seen_tickers.add(preferred_row["ticker"])
+                continue
+        seen_tickers.add(ticker)
+        deduplicated.append(row)
+    
+    # Detect near-identical metrics (diff < 0.01 in all categories)
+    final_rows = []
+    seen_signatures = set()
+    for row in deduplicated:
+        metrics = row["metrics"]
+        # Create a signature of key metrics
+        signature = (
+            round(metrics.get("growth_score", 0), 2),
+            round(metrics.get("quality_score", 0), 2),
+            round(metrics.get("valuation_score", 0), 2),
+            round(metrics.get("momentum_score", 0), 2),
+            round(metrics.get("risk_score", 0), 2),
+            round(metrics.get("consistency_score", 0), 2),
+        )
+        # Check for near-identical signatures
+        is_duplicate = False
+        for existing_signature in seen_signatures:
+            diff = sum(abs(a - b) for a, b in zip(signature, existing_signature))
+            if diff < 0.01:  # Near-identical metrics
+                is_duplicate = True
+                break
+        if not is_duplicate:
+            seen_signatures.add(signature)
+            final_rows.append(row)
+    
+    return final_rows
 
 
 def _build_portfolio_preanalysis_rows(
@@ -3535,6 +3624,7 @@ def _build_portfolio_preanalysis_rows(
             }
         )
     rows.sort(key=lambda row: (row["preanalysis_score"], row["screener_score"]), reverse=True)
+    rows = _deduplicate_economic_equivalents(rows)
     return rows
 
 
@@ -4095,6 +4185,58 @@ def save_portfolio_report(
                 f"debt={_format_numeric_usd(evidence.get('debt_usd')) or 'n/a'}, "
                 f"forward_pe={evidence.get('forward_pe', 'n/a')}"
             )
+            
+            # Add strengths, weaknesses, and alerts
+            net_income = evidence.get('net_income_usd')
+            consistency = category_scores.get('consistency', 'n/d')
+            momentum = category_scores.get('momentum', 'n/d')
+            
+            alerts = []
+            if net_income is not None and net_income < 0:
+                alerts.append("pérdidas operativas")
+            if isinstance(consistency, (int, float)) and consistency < 0.2 and consistency > 0:
+                alerts.append("consistencia histórica muy baja")
+            if isinstance(momentum, (int, float)) and momentum < 0.1:
+                alerts.append("momentum extremadamente bajo")
+            
+            if alerts:
+                lines.append(f"- Alertas: {', '.join(alerts)}")
+            
+            # Add strengths/weaknesses based on category scores
+            strengths = []
+            weaknesses = []
+            
+            if isinstance(category_scores.get('growth'), (int, float)):
+                if category_scores['growth'] >= 0.8:
+                    strengths.append("crecimiento excepcional")
+                elif category_scores['growth'] >= 0.6:
+                    strengths.append("crecimiento sólido")
+                elif category_scores['growth'] < 0.3:
+                    weaknesses.append("crecimiento bajo")
+            
+            if isinstance(category_scores.get('quality'), (int, float)):
+                if category_scores['quality'] >= 0.7:
+                    strengths.append("calidad financiera alta")
+                elif category_scores['quality'] < 0.4:
+                    weaknesses.append("calidad financiera moderada")
+            
+            if isinstance(category_scores.get('valuation'), (int, float)):
+                if category_scores['valuation'] >= 0.6:
+                    strengths.append("valoración atractiva")
+                elif category_scores['valuation'] < 0.3:
+                    weaknesses.append("valoración exigente")
+            
+            if isinstance(category_scores.get('consistency'), (int, float)):
+                if category_scores['consistency'] >= 0.7:
+                    strengths.append("historial estable")
+                elif category_scores['consistency'] < 0.3:
+                    weaknesses.append("historial volátil")
+            
+            if strengths:
+                lines.append(f"- Fortalezas: {', '.join(strengths)}")
+            if weaknesses:
+                lines.append(f"- Debilidades: {', '.join(weaknesses)}")
+            
             lines.append("")
     else:
         lines.append("Sin evidencia de shortlist disponible.")
