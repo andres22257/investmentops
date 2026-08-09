@@ -1514,11 +1514,11 @@ Shortlist enviado a IA: **15** empresas.
 - Fundamentales: market_cap=50526908416.00, revenue=509991000.00, net_income=237827000.00, debt=261822000.00
 
 ### 188. INSM (descartada)
-- Score preanálisis: 0.4168
+- Score preanálisis: 0.4167
 - Score screeners: 3.00
 - Screeners: biotechnology
 - Motivo: crecimiento sólido; interés institucional; presencia en screeners de calidad [Alertas: pérdidas operativas (net income negativo)]
-- Componentes: growth=0.7337668765743436, quality=0.3333333333333333, valuation=0.10830743313073377, momentum=0.9969147933133968, risk=0.6828, consistency=0.5
+- Componentes: growth=0.7337668765743436, quality=0.3333333333333333, valuation=0.10764009026894568, momentum=0.9969147933133968, risk=0.6828, consistency=0.5
 - Fundamentales: market_cap=28629817344.00, revenue=606423000.00, net_income=-1276775000.00, debt=540964000.00
 
 ### 189. AXTI (descartada)
@@ -1718,7 +1718,7 @@ Shortlist enviado a IA: **15** empresas.
 - Score screeners: 9.00
 - Screeners: undervalued_growth_stocks, undervalued_large_caps
 - Motivo: rentabilidad saludable; valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo
-- Componentes: growth=0.0, quality=0.15312780560192915, valuation=0.61466866844288, momentum=0.3929414078895929, risk=0.478, consistency=0.25718621449391865
+- Componentes: growth=0.0, quality=0.15312780560192915, valuation=0.61466866844288, momentum=0.3929413162860783, risk=0.478, consistency=0.25718621449391865
 - Fundamentales: market_cap=12850619392.00, revenue=1797000000.00, net_income=1670000000.00, debt=56000000.00
 
 ### 214. SITC (descartada)

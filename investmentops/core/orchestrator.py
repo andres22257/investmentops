@@ -4124,6 +4124,7 @@ def save_portfolio_report(
                 f"risk={metrics.get('risk_score', 'n/d')}, "
                 f"consistency={metrics.get('consistency_score', 'n/d')}"
             )
+
             preanalysis_market_cap = metrics.get('market_cap')
             preanalysis_market_cap_source = metrics.get('market_cap_source')
             preanalysis_market_cap_text = _format_numeric_usd(preanalysis_market_cap) or 'n/a'
