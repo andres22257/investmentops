@@ -3548,6 +3548,7 @@ def _deduplicate_economic_equivalents(
     
     Keeps only the ticker with higher liquidity/volume for each economic equivalent.
     Known pairs: GOOG/GOOGL, BRK-A/BRK-B.
+    Guarantees absolute uniqueness: no ticker can appear more than once.
     """
     # Map of known economic equivalents (keep the second one)
     equivalents = {
@@ -3555,27 +3556,29 @@ def _deduplicate_economic_equivalents(
         "BRK-A": "BRK-B",  # Keep BRK-B over BRK-A
     }
     
-    # Remove known equivalents
+    # Build a set of all tickers to skip (non-preferred equivalents)
+    skip_tickers = set(equivalents.keys())
+    
+    # Remove known equivalents with guaranteed uniqueness
     seen_tickers = set()
     deduplicated = []
     for row in rows:
         ticker = row["ticker"]
-        if ticker in equivalents:
-            preferred = equivalents[ticker]
-            if preferred in seen_tickers:
-                continue  # Preferred already included
-            # Check if preferred exists in the ranking
-            preferred_row = next((r for r in rows if r["ticker"] == preferred), None)
-            if preferred_row:
-                # If preferred exists, skip this one
-                if preferred_row["ticker"] in seen_tickers:
-                    continue
-                # Otherwise, add the preferred one instead
-                deduplicated.append(preferred_row)
-                seen_tickers.add(preferred_row["ticker"])
-                continue
+        
+        # Skip non-preferred equivalents (GOOG, BRK-A)
+        if ticker in skip_tickers:
+            continue
+        
+        # Skip if ticker already seen (prevents duplicates of preferred equivalents)
+        if ticker in seen_tickers:
+            continue
+        
         seen_tickers.add(ticker)
         deduplicated.append(row)
+    
+    # Verify uniqueness invariant
+    assert len(deduplicated) == len({row["ticker"] for row in deduplicated}), \
+        "Deduplication failed: duplicate tickers in result"
     
     return deduplicated
 
@@ -3607,6 +3610,12 @@ def _build_portfolio_preanalysis_rows(
         )
     rows.sort(key=lambda row: (row["preanalysis_score"], row["screener_score"]), reverse=True)
     rows = _deduplicate_economic_equivalents(rows)
+    
+    # Verify uniqueness invariant
+    tickers = [row["ticker"] for row in rows]
+    assert len(tickers) == len(set(tickers)), \
+        f"Duplicate tickers found in preanalysis rows: {tickers}"
+    
     return rows
 
 
@@ -4874,11 +4883,17 @@ def recommend_portfolio(
     cash_buffer = portfolio.cash_buffer if portfolio is not None else 0.0
 
     prefilter_n = _calculate_portfolio_prefilter_size(len(tickers), config=config)
+    preanalysis_rows_for_report = []
     if preanalysis_context is not None:
         preanalysis_rows = _build_portfolio_preanalysis_rows(
             tickers,
             preanalysis_context=preanalysis_context,
         )
+        preanalysis_rows_for_report = preanalysis_rows
+        # Log universe statistics for debugging
+        import logging
+        logging.info(f"Portfolio universe stats: tickers_from_screener={len(tickers)}, "
+                    f"candidates_after_preanalysis_and_deduplication={len(preanalysis_rows)}")
         selected_entries = [
             DiscoveryEntry(
                 ticker=row["ticker"],
@@ -4892,7 +4907,6 @@ def recommend_portfolio(
             )
             for row in preanalysis_rows[:prefilter_n]
         ]
-        preanalysis_rows_for_report = preanalysis_rows
     else:
         preanalysis_rows_for_report = []
         discover_top_n = prefilter_n if prefilter_n < len(tickers) else None
@@ -5124,6 +5138,13 @@ def recommend_portfolio(
         selected_for_payload if use_ai_summary else selected,
         normalized_candidates=normalized_candidates,
     )
+    
+    # Verify shortlist uniqueness
+    shortlist_tickers = [e.get("ticker") for e in shortlist_evidence]
+    assert len(shortlist_tickers) == len(set(shortlist_tickers)), \
+        f"Duplicate tickers in shortlist evidence: {shortlist_tickers}"
+    assert len(shortlist_evidence) <= 15, \
+        f"Shortlist evidence exceeds 15 entries: {len(shortlist_evidence)}"
 
     ranked_candidates = []
     for entry in selected:
@@ -5133,6 +5154,14 @@ def recommend_portfolio(
         if not isfinite(score):
             continue
         ranked_candidates.append((entry.ticker, score))
+    
+    # Sort by score descending to ensure correct ranking order
+    ranked_candidates.sort(key=lambda x: x[1], reverse=True)
+    
+    # Verify ranking order invariant
+    scores = [score for _, score in ranked_candidates]
+    assert scores == sorted(scores, reverse=True), \
+        "Ranked candidates are not properly sorted by score"
 
     selected_by_ticker = {entry.ticker: entry for entry in selected}
     actions: list[PortfolioAction] = []
@@ -5275,6 +5304,13 @@ def recommend_portfolio(
         f"Entre los {len(ranked_candidates)} candidatos finales, "
         f"hay {positive_count} con score positivo y {negative_count} con score negativo.",
     ]
+    if preanalysis_context is not None and 'preanalysis_rows_for_report' in locals():
+        # Add detailed universe statistics
+        rationale_lines.append(
+            f"Estadísticas del universo: {len(tickers)} tickers del screener, "
+            f"{len(preanalysis_rows_for_report)} tras preanálisis y deduplicación, "
+            f"{len(selected_for_payload)} seleccionados para IA."
+        )
     if preanalysis_context is not None:
         rationale_lines.append(
             "El ranking prioriza calidad, crecimiento, valoración, riesgo, momentum "
