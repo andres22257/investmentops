@@ -947,6 +947,55 @@ def format_research_result(result: ResearchResult) -> str:
     lines.append(f"Generado: {result.generated_at.isoformat()}")
     lines.append("")
 
+    # Mostrar estadísticas de precio si están disponibles
+    if result.price_statistics is not None:
+        ps = result.price_statistics
+        lines.append("=== Análisis Estadístico de Precio ===")
+        if ps.current_price is not None:
+            lines.append(f"Precio actual: ${ps.current_price:.2f}")
+        if ps.current_percentile is not None:
+            lines.append(f"Percentil histórico: {ps.current_percentile:.1f}%")
+        if ps.position_classification is not None:
+            lines.append(f"Posición: {ps.position_classification}")
+        if ps.recommended_buy_price is not None:
+            lines.append(f"Precio recomendado de compra (P25): ${ps.recommended_buy_price:.2f}")
+        if ps.recommended_sell_price is not None:
+            lines.append(f"Precio recomendado de venta (P75): ${ps.recommended_sell_price:.2f}")
+        if ps.buy_signal is not None:
+            lines.append(f"Señal de compra: {ps.buy_signal}")
+        if ps.sell_signal is not None:
+            lines.append(f"Señal de venta: {ps.sell_signal}")
+        if ps.price_confidence is not None:
+            lines.append(f"Confianza: {ps.price_confidence}")
+        lines.append("Percentiles históricos:")
+        if ps.p10 is not None:
+            lines.append(f"  - P10: ${ps.p10:.2f}")
+        if ps.p25 is not None:
+            lines.append(f"  - P25: ${ps.p25:.2f}")
+        if ps.p50 is not None:
+            lines.append(f"  - P50: ${ps.p50:.2f}")
+        if ps.p75 is not None:
+            lines.append(f"  - P75: ${ps.p75:.2f}")
+        if ps.p90 is not None:
+            lines.append(f"  - P90: ${ps.p90:.2f}")
+        lines.append("")
+        lines.append("Métricas técnicas:")
+        if ps.sma50 is not None:
+            lines.append(f"  - SMA50: ${ps.sma50:.2f}")
+        if ps.sma200 is not None:
+            lines.append(f"  - SMA200: ${ps.sma200:.2f}")
+        if ps.volatility is not None:
+            lines.append(f"  - Volatilidad anualizada: {ps.volatility:.2%}")
+        if ps.drawdown is not None:
+            lines.append(f"  - Drawdown actual: {ps.drawdown:.2%}")
+        if ps.max_drawdown is not None:
+            lines.append(f"  - Drawdown máximo histórico: {ps.max_drawdown:.2%}")
+        lines.append("")
+        lines.append(f"Observaciones: {ps.observations}")
+        if ps.historical_period is not None:
+            lines.append(f"Período histórico: {ps.historical_period[0]} a {ps.historical_period[1]}")
+        lines.append("")
+
     if not result.analysis_results:
         lines.append("No se completó ningún análisis.")
     else:

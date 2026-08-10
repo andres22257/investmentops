@@ -26,45 +26,45 @@ def test_resolves_explicit_provider_from_config() -> None:
     assert result == "finnhub"
 
 
-def test_defaults_to_fmp_when_provider_key_missing() -> None:
+def test_defaults_to_yfinance_when_provider_key_missing() -> None:
     config = {"data_providers": {"fundamentals": {"api_key": "fake-key"}}}
 
     result = resolve_fundamentals_provider(config)
 
-    assert result == "fmp"
+    assert result == "yfinance"
     assert result == DEFAULT_FUNDAMENTALS_PROVIDER
 
 
-def test_defaults_to_fmp_when_provider_value_is_empty_string() -> None:
+def test_defaults_to_yfinance_when_provider_value_is_empty_string() -> None:
     config = {"data_providers": {"fundamentals": {"provider": ""}}}
 
     result = resolve_fundamentals_provider(config)
 
-    assert result == "fmp"
+    assert result == "yfinance"
 
 
-def test_defaults_to_fmp_when_provider_value_is_only_whitespace() -> None:
+def test_defaults_to_yfinance_when_provider_value_is_only_whitespace() -> None:
     config = {"data_providers": {"fundamentals": {"provider": "   "}}}
 
     result = resolve_fundamentals_provider(config)
 
-    assert result == "fmp"
+    assert result == "yfinance"
 
 
-def test_defaults_to_fmp_when_fundamentals_section_missing() -> None:
+def test_defaults_to_yfinance_when_fundamentals_section_missing() -> None:
     config = {"data_providers": {}}
 
     result = resolve_fundamentals_provider(config)
 
-    assert result == "fmp"
+    assert result == "yfinance"
 
 
-def test_defaults_to_fmp_when_data_providers_section_missing() -> None:
+def test_defaults_to_yfinance_when_data_providers_section_missing() -> None:
     config: dict = {}
 
     result = resolve_fundamentals_provider(config)
 
-    assert result == "fmp"
+    assert result == "yfinance"
 
 
 def test_strips_whitespace_around_configured_provider_name() -> None:
@@ -87,4 +87,4 @@ def test_does_not_read_from_other_data_provider_sections() -> None:
 
     result = resolve_fundamentals_provider(config)
 
-    assert result == "fmp"
+    assert result == "yfinance"

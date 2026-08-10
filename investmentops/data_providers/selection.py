@@ -49,10 +49,9 @@ from typing import Any, Mapping
 
 #: Proveedor de datos fundamentales usado cuando
 #: `[data_providers.fundamentals].provider` está vacío, ausente, o la
-#: propia sección `[data_providers.fundamentals]` no existe. Mismo
-#: comportamiento por defecto ya vigente hoy (FMP), sin este mecanismo
-#: de resolución explícito.
-DEFAULT_FUNDAMENTALS_PROVIDER = "fmp"
+#: propia sección `[data_providers.fundamentals]` no existe.
+#: Configurado para usar yfinance por defecto.
+DEFAULT_FUNDAMENTALS_PROVIDER = "yfinance"
 
 
 def resolve_fundamentals_provider(config: Mapping[str, Any]) -> str:

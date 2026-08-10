@@ -2062,6 +2062,7 @@ def assemble_research_result(
     *,
     failures: Sequence[ResearchFailure] = (),
     generated_at: datetime | None = None,
+    price_statistics: Any = None,
 ) -> ResearchResult:
     """Ensambla los resultados de análisis de una empresa en un `ResearchResult`.
 
@@ -2077,6 +2078,7 @@ def assemble_research_result(
         analysis_results=list(analysis_results),
         failures=list(failures),
         generated_at=generated_at if generated_at is not None else datetime.now(timezone.utc),
+        price_statistics=price_statistics,
     )
 
 
@@ -2358,7 +2360,20 @@ def investigate(
                     reason=str(exc),
                 )
             )
-    return assemble_research_result(ticker, analysis_results, failures=failures)
+
+    # Calcular estadísticas de precio (capa informativa, no modifica scores)
+    price_statistics = None
+    try:
+        from investmentops.analysis_engines.price_statistics import calculate_price_statistics
+
+        price_statistics = calculate_price_statistics(ticker)
+    except Exception:
+        # Si falla el cálculo de estadísticas, no romper el flujo
+        pass
+
+    return assemble_research_result(
+        ticker, analysis_results, failures=failures, price_statistics=price_statistics
+    )
 
 
 def generate_reports(
@@ -2839,6 +2854,7 @@ class PortfolioAction:
     sell_price: float | None
     suggested_shares: int | None
     reason: str
+    price_statistics: Any = None
 
 
 def _risk_defaults(risk_profile: str) -> tuple[float, float]:
@@ -4032,29 +4048,33 @@ def _summarize_portfolio_with_ai(
     universe_size: int | None = None,
     config: dict[str, Any] | None = None,
 ) -> str | None:
-    cfg = config if config is not None else load_config()
-    prompt = load_prompt("portfolio")
-    selection = resolve_agent_provider("portfolio", cfg)
-    provider = build_ai_provider(selection.provider, config=cfg)
-    data = _build_portfolio_summary_data(
-        selected=selected,
-        ranked_candidates=ranked_candidates,
-        actions=actions,
-        portfolio_cash=portfolio_cash,
-        risk_profile=risk_profile,
-        cash_buffer=cash_buffer,
-        portfolio_value=portfolio_value,
-        positions=positions,
-        holdings_list=holdings_list,
-        universe_size=universe_size,
-        all_entries=selected,
-    )
-
     try:
+        cfg = config if config is not None else load_config()
+        prompt = load_prompt("portfolio")
+        selection = resolve_agent_provider("portfolio", cfg)
+        provider = build_ai_provider(selection.provider, config=cfg)
+        data = _build_portfolio_summary_data(
+            selected=selected,
+            ranked_candidates=ranked_candidates,
+            actions=actions,
+            portfolio_cash=portfolio_cash,
+            risk_profile=risk_profile,
+            cash_buffer=cash_buffer,
+            portfolio_value=portfolio_value,
+            positions=positions,
+            holdings_list=holdings_list,
+            universe_size=universe_size,
+            all_entries=selected,
+        )
+
         response = provider.complete(prompt, data=data)
         return response.content
-    except Exception:
-        return None
+    except Exception as exc:
+        # Log the specific error for debugging and return error message
+        import logging
+        error_msg = f"Error generando resumen de IA: {type(exc).__name__}: {str(exc)}"
+        logging.error(error_msg)
+        return error_msg
 
 
 def save_portfolio_report(
@@ -4275,6 +4295,24 @@ def save_portfolio_report(
                 f"- Comprar <= {action.buy_price if action.buy_price is not None else 'n/d'} | "
                 f"Vender >= {action.sell_price if action.sell_price is not None else 'n/d'}"
             )
+            
+            # Add statistical price analysis if available
+            if hasattr(action, 'price_statistics') and action.price_statistics is not None:
+                ps = action.price_statistics
+                lines.append("- Análisis estadístico de precio:")
+                if ps.current_percentile is not None:
+                    lines.append(f"  - Percentil histórico: {ps.current_percentile:.1f}%")
+                if ps.position_classification is not None:
+                    lines.append(f"  - Posición: {ps.position_classification}")
+                if ps.recommended_buy_price is not None:
+                    lines.append(f"  - Precio recomendado de compra (P25): ${ps.recommended_buy_price:.2f}")
+                if ps.recommended_sell_price is not None:
+                    lines.append(f"  - Precio recomendado de venta (P75): ${ps.recommended_sell_price:.2f}")
+                if ps.buy_signal is not None:
+                    lines.append(f"  - Señal de compra: {ps.buy_signal}")
+                if ps.sell_signal is not None:
+                    lines.append(f"  - Señal de venta: {ps.sell_signal}")
+            
             lines.append(f"- Acciones actuales: {action.held_shares:g}")
             if action.suggested_shares is not None:
                 lines.append(f"- Acciones sugeridas: {action.suggested_shares}")
@@ -4293,7 +4331,11 @@ def save_portfolio_report(
 
     lines.extend(["## Resumen de IA", ""])
     if recommendation.ai_summary:
-        lines.append(recommendation.ai_summary)
+        # Check if it's an error message (starts with "Error generando resumen de IA")
+        if recommendation.ai_summary.startswith("Error generando resumen de IA"):
+            lines.append(f"**Error:** {recommendation.ai_summary}")
+        else:
+            lines.append(recommendation.ai_summary)
     else:
         lines.append("No se generó resumen de IA (posible error de tokens o conexión).")
     lines.append("")
@@ -4305,7 +4347,29 @@ def save_portfolio_report(
         # Usar el análisis de IA que ya contiene la decisión ejecutable
         lines.append("Basado en el análisis de IA anterior, la recomendación ejecutable es:")
         lines.append("")
-        # El análisis de IA ya contiene la decisión, así que no duplicamos
+        
+        # Extraer la decisión principal del análisis de IA
+        ai_lines = recommendation.ai_summary.split('\n')
+        decision_found = False
+        for i, line in enumerate(ai_lines):
+            if 'Decisión principal' in line or 'decisión principal' in line.lower():
+                # Buscar las siguientes líneas que contienen la decisión
+                for j in range(i+1, min(i+5, len(ai_lines))):
+                    if ai_lines[j].strip() and not ai_lines[j].strip().startswith('#'):
+                        lines.append(f"**{ai_lines[j].strip()}**")
+                        decision_found = True
+                        break
+                break
+        
+        if not decision_found:
+            # Si no se encuentra la sección específica, mostrar las primeras líneas significativas
+            for line in ai_lines:
+                if line.strip() and not line.strip().startswith('#') and len(line.strip()) > 10:
+                    lines.append(f"**{line.strip()}**")
+                    break
+        
+        lines.append("")
+        lines.append("Para el plan de acción detallado, ver la sección de resumen de IA arriba.")
     else:
         # Fallback: usar la recomendación determinista del sistema
         lines.append("### Decisión del sistema (sin análisis de IA disponible)")
@@ -4557,14 +4621,36 @@ def review_portfolio(
             lines.append("**Peso en el portafolio:** N/D (error de cálculo)")
         
         lines.append("")
-        
+
+        # Análisis estadístico de precio
+        if result and result.price_statistics is not None:
+            ps = result.price_statistics
+            lines.append("**Análisis Estadístico de Precio:**")
+            if ps.current_price is not None:
+                lines.append(f"- Precio actual: ${ps.current_price:.2f}")
+            if ps.current_percentile is not None:
+                lines.append(f"- Percentil histórico: {ps.current_percentile:.1f}%")
+            if ps.position_classification is not None:
+                lines.append(f"- Posición: {ps.position_classification}")
+            if ps.recommended_buy_price is not None:
+                lines.append(f"- Precio recomendado de compra (P25): ${ps.recommended_buy_price:.2f}")
+            if ps.recommended_sell_price is not None:
+                lines.append(f"- Precio recomendado de venta (P75): ${ps.recommended_sell_price:.2f}")
+            if ps.buy_signal is not None:
+                lines.append(f"- Señal de compra: {ps.buy_signal}")
+            if ps.sell_signal is not None:
+                lines.append(f"- Señal de venta: {ps.sell_signal}")
+            if ps.price_confidence is not None:
+                lines.append(f"- Confianza: {ps.price_confidence}")
+            lines.append("")
+
         # Análisis fundamental
         if result and result.analysis_results:
             lines.append("**Análisis disponible:**")
             for analysis in result.analysis_results:
                 lines.append(f"- {analysis.analysis_id}: {analysis.findings[:200]}...")
             lines.append("")
-        
+
         if failures:
             lines.append("**Errores en el análisis:**")
             for stage, reason in failures:
@@ -5251,6 +5337,14 @@ def recommend_portfolio(
             action = "wait"
             reason = "Falta un objetivo de precio claro o no hay suficiente evidencia para una acción más directa."
 
+        # Calculate price statistics for all suggested actions
+        price_statistics = None
+        try:
+            from investmentops.analysis_engines.price_statistics import calculate_price_statistics
+            price_statistics = calculate_price_statistics(ticker)
+        except Exception:
+            pass
+
         actions.append(
             PortfolioAction(
                 ticker=ticker,
@@ -5266,6 +5360,7 @@ def recommend_portfolio(
                 sell_price=sell_price,
                 suggested_shares=suggested_shares,
                 reason=reason,
+                price_statistics=price_statistics,
             )
         )
 
@@ -5346,6 +5441,7 @@ def recommend_portfolio(
             universe_size=len(tickers),
             config=config,
         )
+
 
     report_path = None
     if save_report:

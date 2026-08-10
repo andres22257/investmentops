@@ -33,7 +33,7 @@ class DeepSeekAIProvider:
         base_url: str | None = None,
         *,
         config: dict[str, Any] | None = None,
-        timeout: float = 30.0,
+        timeout: float = 600.0,  # 10 minutos para que DeepSeek pueda demorar todo lo que quiera
     ) -> None:
         if api_key is None:
             cfg = config if config is not None else load_config()

@@ -45,6 +45,7 @@ from datetime import datetime
 from typing import Sequence
 
 from investmentops.analysis_engines.contracts import AnalysisResult
+from investmentops.analysis_engines.price_statistics import PriceStatisticsResult
 from investmentops.data_layer.domain import Company
 
 
@@ -126,9 +127,14 @@ class ResearchResult:
         investigación (distinta de `AnalysisProvenance.generated_at` de
         cada análisis individual, que registra cuándo se generó esa
         interpretación puntual).
+    price_statistics:
+        Análisis estadístico de precios históricos (ver
+        investmentops.analysis_engines.price_statistics.PriceStatisticsResult).
+        Esta capa es INFORMATIVA y NO modifica los scores ni el ranking.
     """
 
     company: Company
     analysis_results: Sequence[AnalysisResult]
     failures: Sequence[ResearchFailure]
     generated_at: datetime
+    price_statistics: PriceStatisticsResult | None = None
