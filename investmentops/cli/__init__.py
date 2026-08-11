@@ -891,7 +891,7 @@ def dispatch(
         recommendation = recommend_portfolio(
             combined_tickers,
             config=cfg,
-            top_n=getattr(args, "top", 5),
+            top_n=getattr(args, "top", 15),
             backtest_days=getattr(args, "backtest_days", 0) or None,
             portfolio=portfolio,
             use_ai_summary=True,

@@ -2898,8 +2898,8 @@ def _calculate_portfolio_prefilter_size(
 
     portfolio_cfg = _portfolio_config_section(config)
     pct = _portfolio_candidate_percent(config)
-    minimum = int(portfolio_cfg.get("candidate_min", portfolio_cfg.get("universe_slice_min", 10)) or 10)
-    maximum = int(portfolio_cfg.get("candidate_max", portfolio_cfg.get("universe_slice_max", 15)) or 15)
+    minimum = int(portfolio_cfg.get("candidate_min", portfolio_cfg.get("universe_slice_min", 15)) or 15)
+    maximum = int(portfolio_cfg.get("candidate_max", portfolio_cfg.get("universe_slice_max", 25)) or 25)
 
     size = int(total_tickers * pct)
     size = max(size, minimum)
@@ -3208,9 +3208,7 @@ def _build_portfolio_shortlist_evidence(
         institutional_score = _safe_portfolio_metric(metrics.get("institutional_score"))
         price_to_sales = _safe_portfolio_metric(metrics.get("price_to_sales"))
         
-        # Agregar métricas de price_statistics si están disponibles
-        buy_signal = metrics.get("buy_signal")
-        sell_signal = metrics.get("sell_signal")
+        # Agregar métricas de price_statistics si están disponibles (solo datos útiles, NO señales binarias)
         recommended_buy_price = metrics.get("recommended_buy_price")
         recommended_sell_price = metrics.get("recommended_sell_price")
         current_percentile = metrics.get("current_percentile")
@@ -3263,9 +3261,7 @@ def _build_portfolio_shortlist_evidence(
                 "institutional_score": institutional_score,
                 # Nuevas métricas de valoración
                 "price_to_sales": price_to_sales,
-                # Nuevas métricas de price_statistics
-                "buy_signal": buy_signal,
-                "sell_signal": sell_signal,
+                # Métricas de price_statistics (solo datos útiles, NO señales binarias)
                 "recommended_buy_price": recommended_buy_price,
                 "recommended_sell_price": recommended_sell_price,
                 "current_percentile": current_percentile,
@@ -3870,7 +3866,6 @@ def _build_portfolio_summary_data(
     positions: Sequence[PortfolioPosition],
     holdings_list: Sequence[str],
     *,
-    universe_size: int | None = None,
     all_entries: Sequence[DiscoveryEntry] | None = None,
 ) -> dict[str, Any]:
     selected_by_ticker = {entry.ticker: entry for entry in selected}
@@ -4031,6 +4026,12 @@ def _build_portfolio_summary_data(
         dividend_yield = metrics.get("dividend_yield") or metrics.get("trailing_annual_dividend_yield") or metrics.get("trailingAnnualDividendYield")
         screener_info = metrics.get("screener_score")
         screeners = metrics.get("screeners", [])
+        
+        # Si screeners está vacío, agregar nota explicativa
+        if not screeners:
+            screeners_note = "Los screeners no están disponibles en el universo de discover(). El universo de 244 tickers viene de filtros de Yahoo Query, pero esa información no se incluye en el payload actual. Solo se envían los datos fundamentales de los tickers rankeados."
+        else:
+            screeners_note = None
 
         available_metrics: list[str] = []
         missing_metrics: list[str] = []
@@ -4074,6 +4075,8 @@ def _build_portfolio_summary_data(
             ("warnings", metrics.get("warnings")),
             # Nota sobre disponibilidad de métricas específicas
             ("consistency_metrics_note", "Las métricas de consistencia específicas (margin/roe/cashflow) solo se calculan cuando hay suficientes datos históricos y márgenes positivos. Algunas empresas pueden no tener estos datos disponibles por su naturaleza financiera o por falta de información en balance sheet."),
+            # Nota sobre screeners
+            ("screeners_note", screeners_note if not screeners else None),
             # Nuevas métricas de price_statistics (solo datos útiles, no señales binarias)
             ("recommended_buy_price", metrics.get("recommended_buy_price")),
             ("recommended_sell_price", metrics.get("recommended_sell_price")),
@@ -4145,10 +4148,7 @@ def _build_portfolio_summary_data(
                 "price_to_sales": metrics.get("price_to_sales"),
                 # Advertencias y razones
                 "warnings": metrics.get("warnings"),
-                "reason": metrics.get("reason"),
-                # Nuevas métricas de price_statistics
-                "buy_signal": metrics.get("buy_signal"),
-                "sell_signal": metrics.get("sell_signal"),
+                # Métricas de price_statistics (solo datos útiles, NO señales binarias para evitar contradicciones)
                 "recommended_buy_price": metrics.get("recommended_buy_price"),
                 "recommended_sell_price": metrics.get("recommended_sell_price"),
                 "current_percentile": metrics.get("current_percentile"),
@@ -4170,7 +4170,7 @@ def _build_portfolio_summary_data(
             "holdings_tickers": list(holdings_list),
         },
         "positions": portfolio_positions,
-        "universe_size": universe_size if universe_size is not None else len(full_entries),
+        "universe_size": len(full_entries),  # Número real de empresas enviadas a la IA
         "universe": universe,
         "ranked_candidates": candidates,
         "candidate_actions": action_items,
@@ -4215,7 +4215,6 @@ def _summarize_portfolio_with_ai(
             portfolio_value=portfolio_value,
             positions=positions,
             holdings_list=holdings_list,
-            universe_size=universe_size,
             all_entries=selected,
         )
 
@@ -4372,9 +4371,7 @@ def save_portfolio_report(
                 f"profit_margins={evidence.get('profit_margins', 'n/a')}, "
                 f"return_on_assets={evidence.get('return_on_assets', 'n/a')}, "
                 f"quality_score={evidence.get('quality_score', 'n/a')}, "
-                f"consistency_score={evidence.get('consistency_score', 'n/a')}, "
-                f"buy_signal={evidence.get('buy_signal', 'n/a')}, "
-                f"sell_signal={evidence.get('sell_signal', 'n/a')}"
+                f"consistency_score={evidence.get('consistency_score', 'n/a')}"
             )
             
             # Add strengths, weaknesses, and alerts
@@ -5189,9 +5186,7 @@ def recommend_portfolio(
             price_stats = calc_price_stats(entry.ticker, years=5)
             if price_stats and entry.metrics is not None:
                 entry.metrics["price_statistics"] = price_stats
-                # Agregar métricas clave de price_statistics al nivel superior para fácil acceso
-                entry.metrics["buy_signal"] = price_stats.buy_signal
-                entry.metrics["sell_signal"] = price_stats.sell_signal
+                # Agregar solo métricas útiles de price_statistics al nivel superior (NO señales binarias)
                 entry.metrics["recommended_buy_price"] = price_stats.recommended_buy_price
                 entry.metrics["recommended_sell_price"] = price_stats.recommended_sell_price
                 entry.metrics["current_percentile"] = price_stats.current_percentile
@@ -5199,7 +5194,7 @@ def recommend_portfolio(
                 entry.metrics["volatility"] = price_stats.volatility
                 entry.metrics["drawdown"] = price_stats.drawdown
                 import logging
-                logging.info(f"Price statistics calculadas para {entry.ticker}: buy_signal={price_stats.buy_signal}, sell_signal={price_stats.sell_signal}")
+                logging.info(f"Price statistics calculadas para {entry.ticker}")
             
             # Calcular volume_spike si no está disponible
             if entry.metrics is not None and entry.metrics.get("volume_spike") is None:

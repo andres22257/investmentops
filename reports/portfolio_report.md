@@ -1066,11 +1066,11 @@ Shortlist enviado a IA: **15** empresas.
 - Fundamentales: market_cap=n/a, revenue=1618635000.00, net_income=-9117000.00, debt=72768000.00
 
 ### 132. SNN (descartada)
-- Score preanálisis: 0.4879
+- Score preanálisis: 0.4878
 - Score screeners: 3.00
 - Screeners: medical_devices
 - Motivo: interés institucional; presencia en screeners de calidad; rendimiento por dividendo
-- Componentes: growth=0.4010922634763384, quality=0.3906013411204845, valuation=0.4912370111942334, momentum=0.26643746100947063, risk=0.7248, consistency=0.5181514340956188
+- Componentes: growth=0.4010922634763384, quality=0.3906013411204845, valuation=0.4903140149027039, momentum=0.26643746100947063, risk=0.7248, consistency=0.5181514340956188
 - Fundamentales: market_cap=12604131328.00, revenue=6164000000.00, net_income=625000000.00, debt=3327000000.00
 
 ### 133. FORM (descartada)
@@ -1886,7 +1886,7 @@ Shortlist enviado a IA: **15** empresas.
 - Score screeners: 4.00
 - Screeners: undervalued_large_caps
 - Motivo: rentabilidad saludable; valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo [Alertas: consistencia histórica muy baja]
-- Componentes: growth=0.11939727635974028, quality=0.07944958210936229, valuation=0.6142571257692025, momentum=0.41355892020673296, risk=0.06479999999999997, consistency=0.16309428885928012
+- Componentes: growth=0.11939727635974028, quality=0.07944958210936229, valuation=0.6142571257692025, momentum=0.4135588461106272, risk=0.06479999999999997, consistency=0.16309428885928012
 - Fundamentales: market_cap=38007762944.00, revenue=26621000000.00, net_income=2760000000.00, debt=27993000000.00
 
 ### 235. NVAX (descartada)
@@ -2058,10 +2058,10 @@ Shortlist enviado a IA: **15** empresas.
 - Precio objetivo: 35.93
 - Comprar <= 34.1335 | Vender >= 37.7265
 - Análisis estadístico de precio:
-  - Percentil histórico: 88.7%
+  - Percentil histórico: 88.6%
   - Posición: EXPENSIVE
-  - Precio recomendado de compra (P25): $4.86
-  - Precio recomendado de venta (P75): $15.49
+  - Precio recomendado de compra (P25): $4.87
+  - Precio recomendado de venta (P75): $15.50
 - Acciones actuales: 3.885
 - Acciones sugeridas: 4
 - Asignación sugerida: 109.60 (19.2% del portafolio)
@@ -2069,8 +2069,8 @@ Shortlist enviado a IA: **15** empresas.
 ### BZ — **BUY**
 - Motivo: Aparece bien rankeado y el precio actual aún está por debajo de un objetivo definido.
 - Precio actual: 17.46
-- Precio objetivo: 20.837076
-- Comprar <= 19.795222199999998 | Vender >= 21.8789298
+- Precio objetivo: 20.836458
+- Comprar <= 19.7946351 | Vender >= 21.8782809
 - Análisis estadístico de precio:
   - Percentil histórico: 43.2%
   - Posición: BELOW_MEDIAN
@@ -2128,108 +2128,95 @@ Shortlist enviado a IA: **15** empresas.
 
 ## 1. Decisión principal
 
-**Comprar parcialmente: comprar 13 acciones de BZ a ~$17.46** (costo total ≈ $226.98, equivalente al **48.8% del efectivo**).  
-**Mantener KGC**, **no vender nada** y **conservar el resto del efectivo (~$238.02)**.  
-**No comprar FICO, INCY ni ARGX** en este momento.
+**Comprar parcialmente BZ (13 acciones) y mantener KGC; conservar el resto en efectivo. No vender posiciones actuales.**
 
 ---
 
 ## 2. Explicación detallada
 
-### Estado actual del portafolio
+El portafolio actual es muy pequeño:
+
 - Efectivo: **$465.00**
-- KGC: **3.885 acciones**, valor de mercado **$106.45**
 - Valor total estimado: **$571.45**
-- Perfil: **agresivo**
-- Concentración: 81.4% en efectivo, 18.6% en KGC.
+- Posición actual: **KGC** con 3.885 acciones, valor de mercado **$106.45** y ganancia no realizada de **+6.4%**
+- Perfil de riesgo: **agresivo**
 
-El perfil agresivo permite tolerar volatilidad, pero el tamaño del portafolio es pequeño, lo que limita diversificación y compra de acciones de alto precio unitario.
+Con $465 en efectivo y solo una posición abierta, el portafolio está sobredimensionado en liquidez. La única compra realmente ejecutable y respaldada por el sistema es **BZ**.
 
-### Evaluación de los candidatos
+### BZ — Comprar
 
-#### BZ — Comprar (primera y única compra ejecutable)
-- **Score:** 0.6862, segundo mejor del ranking.
-- **Precio actual:** $17.46 vs **objetivo $20.84** → upside ~+19.3%.
-- **Momentum fuerte:** +26.9% a 30 días y +24.5% a 90 días.
-- **Backtest positivo:** +18.5%.
-- **Fundamentales sólidos:** forward P/E 12.0, ROE 18.2%, deuda baja, FCF > $4,000M, margen de utilidad >40%.
-- **Valoración:** percentil 43.2, clasificación **BELOW_MEDIAN** → no está cara.
-- **Riesgo:** score de riesgo 0.813, favorable.
-- **Candidato del sistema:** acción **buy** con 13 acciones sugeridas.
+- Score: **0.686**, el segundo mejor del ranking.
+- Precio actual: **$17.46** vs objetivo: **$20.84** → potencial de subida de **~19.4%**.
+- Retorno backtest: **+18.5%**.
+- Momentum fuerte: **+26.9% a 30d** y **+24.5% a 90d**.
+- Fundamentales atractivos: forward P/E de **12.0**, ROE de **18.2%**, deuda baja y margen neto de **40.1%**.
+- Riesgo controlado relativo: category score de riesgo **0.813**, el más alto del grupo.
+- Advertencia importante: **consistencia histórica muy baja** (0.20). Por eso no conviene usar todo el efectivo en esta posición.
 
-Limitante: la consistencia histórica de BZ es baja (0.20) y hay una advertencia explícita. Por eso la compra debe ser **parcial**, no usar todo el efectivo.
+### KGC — Mantener, no aumentar
 
-#### KGC — Mantener, sin agregar
-- Es el **score más alto** (0.7206) y tiene fundamentales atractivos: forward P/E 9.1, ROE 36.99%, generación de caja alta.
-- Sin embargo, está clasificado como **EXPENSIVE** (percentil 88.7), con señal de **SELL** en el universo y **backtest negativo (-12.25%)**.
-- El candidate action del sistema dice **hold**, por lo que lo razonable es **mantener** la posición actual pero **no comprar más** a estos precios.
+- Score más alto del ranking: **0.721**.
+- Precio objetivo: **$35.93**, muy por encima del precio actual de **$27.40**.
+- Fundamentales sólidos: forward P/E de **9.1**, ROE de **37%**, crecimiento de ingresos de **29.5%** y de ganancias de **64.8%**.
+- Sin embargo, tiene señales mixtas: momentum a 90d de **-12.9%**, backtest negativo de **-12.3%** y clasificación **EXPENSIVE** con percentil **88.7**.
+- El sistema sugiere **hold** para KGC, así que lo correcto es mantener la posición actual pero **no aumentarla**.
 
-#### FICO — No comprar ahora
-- Score 0.6749, upside teórico alto (+41.9%), pero:
-  - Precio unitario **$1,049.74** → supera el efectivo disponible.
-  - Momentum negativo a 30 días: **-16.1%**.
-  - Faltan métricas clave como ROE y deuda.
-- Queda en observación para futuras entradas si hay capital y el precio corrige.
+### FICO, INCY y ARGX — No comprar ahora
 
-#### INCY — No comprar, esperar
-- Score 0.6744, pero:
-  - Clasificado **VERY_EXPENSIVE** (percentil 99.6).
-  - Señal de **STRONG_SELL**.
-  - Upside muy limitado: objetivo $124.96 vs precio actual $121.55 (~+2.8%).
-- Es esperable una mejor oportunidad de entrada.
-
-#### ARGX — No comprar ahora
-- Score 0.6659, upside teórico +25.4%, pero:
-  - Precio unitario **$866.11** → no ejecutable con $465.
-  - Clasificado **VERY_EXPENSIVE** (percentil 95.5).
-  - Señal de **STRONG_SELL**.
-- Solo se consideraría tras una corrección significativa.
+- **FICO**: buen score, pero momentum negativo a 30d (**-16.1%**) y precio de **$1,049.74** por acción; la sugerencia del sistema es **0 acciones**.
+- **INCY**: score decente, pero precio muy cerca de su objetivo (**$124.96** vs **$121.55** actual) y percentil **99.6** → prácticamente sin margen de seguridad. Señal de venta fuerte. Esperar.
+- **ARGX**: precio de **$866.11**, valoración pobre (category valuation **0.273**) y faltan métricas de consistencia. Además, la sugerencia es **0 acciones** con el efectivo disponible.
 
 ---
 
 ## 3. Plan de acción específico
 
-1. **Comprar 13 acciones de BZ** a ~$17.46.  
-   Costo estimado: **$226.98** (48.8% del efectivo).
+1. **Comprar 13 acciones de BZ** al precio actual de ~$17.46.
+   - Costo estimado: **13 × $17.46 = $226.98**
+   - Representa: **~48.8% del efectivo** disponible.
+   - Peso estimado en el portafolio: **~39.7%**.
 
-2. **Mantener KGC** actual.  
-   No agregar a la posición actual porque está cara y hay señales de venta en el modelo.
+2. **Mantener KGC** tal como está:
+   - **3.885 acciones** de KGC.
+   - No comprar más, no vender por ahora.
 
-3. **Conservar $238.02 en efectivo** (~41.7% del valor total estimado) como colchón y para futuras correcciones.
+3. **No comprar FICO, INCY ni ARGX** en este momento.
 
-4. **Dejar en observación:**
-   - **FICO:** viable solo si el precio cae a zonas más razonables y hay más efectivo.
-   - **ARGX:** misma situación.
-   - **INCY:** requiere una corrección profunda para mejorar el riesgo/recompensa.
+4. **Conservar efectivo remanente**: **$238.02**, que equivale a **~51.2% del efectivo original**, para una posible segunda entrada en BZ o en INCY si corrige.
 
-5. **No vender KGC** por ahora; el candidate action del sistema es **hold** y el portafolio es muy pequeño como para reducir la única posición con mayor score.
+### Orden de prioridad
+
+- **Primera compra**: BZ.
+- **Siguiente compra**: ninguna por ahora. La siguiente oportunidad sería **BZ en corrección hacia la zona de $15.03–$16.50** o **INCY si la señal de compra se activa tras una corrección**.
+- **En observación**: FICO, INCY y ARGX.
 
 ---
 
 ## 4. Nivel de confianza
 
-**Confianza: 6.5/10**
+**Confianza: 6/10**
 
-Motivos:
-- Hay datos suficientes y el ranking está definido.
-- Baja confianza parcial por señales contradictorias en KGC: score alto + fundamentales sólidos, pero clasificación cara y señal de venta.
-- Faltan métricas específicas en FICO y ARGX.
-- Los arrays de screeners vienen vacíos, por lo que no puedo apoyarme en screeners concretos de YahooQuery.
+La decisión se basa en datos concretos de BZ y KGC, y las sugerencias del sistema están disponibles. Sin embargo, la confianza se reduce por:
+
+- El payload indica 244 tickers, pero solo se muestran 15 en `universe` y 5 en `ranked_candidates`.
+- Las listas de `screeners` aparecen vacías.
+- Hay métricas faltantes en FICO y ARGX.
+- Existen contradicciones internas en KGC entre `sell_signal: SELL` y la acción sugerida `hold`.
 
 ---
 
 ## 5. Qué tendría que pasar para cambiar mi recomendación
 
-- **Si BZ pierde momentum** o cae por debajo de su zona de compra recomendada sin deterioro de fundamentales, esperaría antes de ampliar la posición.
-- **Si KGC deja de estar en zona cara** o el modelo cambia a señal de compra clara, consideraría aumentar la posición.
-- **Si FICO o ARGX corrigen** hacia niveles de valoración más razonables y hay efectivo disponible, podrían convertirse en la siguiente compra.
-- **Si INCY cae** a una zona con mayor upside y desaparece la señal de venta fuerte, se puede reevaluar.
+- **BZ**: si cae a la zona de **$15.03** o menos manteniendo un score alto y buen momentum, aumentaría la posición usando más efectivo. Si supera los **$20.84** con volumen y momentum, reevaluaría si seguir manteniendo o tomar ganancias parciales.
+- **KGC**: si pierde el nivel de costo de **$25.74** con deterioro claro del momentum, reconsideraría vender o reducir. Si rompe con fuerza por encima de los **$35.93**, evaluaría mantener por completo o asegurar ganancias.
+- **INCY**: si corrige a un nivel con señal de compra y el score sigue cerca de **0.67**, pasaría de observación a compra.
+- **FICO/ARGX**: si mejoran su momentum, aparecen datos faltantes y permiten una entrada ejecutable con el efectivo disponible, entrarían en evaluación activa.
 
 ## Decisión final del portafolio
 
 Basado en el análisis de IA anterior, la recomendación ejecutable es:
 
-****Comprar parcialmente: comprar 13 acciones de BZ a ~$17.46** (costo total ≈ $226.98, equivalente al **48.8% del efectivo**).**
+****Comprar parcialmente BZ (13 acciones) y mantener KGC; conservar el resto en efectivo. No vender posiciones actuales.****
 
 Para el plan de acción detallado, ver la sección de resumen de IA arriba.
 
