@@ -598,7 +598,7 @@ Shortlist enviado a IA: **15** empresas.
 - Score screeners: 4.00
 - Screeners: undervalued_large_caps
 - Motivo: crecimiento sólido; rentabilidad saludable; valoración razonable; consistencia histórica; interés institucional; presencia en screeners de calidad; rendimiento por dividendo
-- Componentes: growth=0.6487781884826549, quality=0.16551987073582541, valuation=0.7020727991227358, momentum=0.14690350834179083, risk=0.9364, consistency=0.6650165837494688
+- Componentes: growth=0.6487781884826549, quality=0.16551987073582541, valuation=0.7020727991227358, momentum=0.14690340403477087, risk=0.9364, consistency=0.6650165837494688
 - Fundamentales: market_cap=86852354048.00, revenue=165243000000.00, net_income=44857000000.00, debt=563696000000.00
 
 ### 74. MPWR (descartada)
@@ -878,7 +878,7 @@ Shortlist enviado a IA: **15** empresas.
 - Score screeners: 2.00
 - Screeners: semiconductors
 - Motivo: crecimiento sólido; rentabilidad saludable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo
-- Componentes: growth=0.8209515230046474, quality=0.40903138217135293, valuation=0.35242056256965876, momentum=0.3005260675177801, risk=0.5152, consistency=0.30181586728165977
+- Componentes: growth=0.8209515230046474, quality=0.40903138217135293, valuation=0.35242056256965876, momentum=0.30056276167303203, risk=0.5152, consistency=0.30181586728165977
 - Fundamentales: market_cap=n/a, revenue=11019707000.00, net_income=2267342000.00, debt=8664610000.00
 
 ### 109. MU (descartada)
@@ -1710,7 +1710,7 @@ Shortlist enviado a IA: **15** empresas.
 - Score screeners: 9.00
 - Screeners: undervalued_growth_stocks, undervalued_large_caps
 - Motivo: rentabilidad saludable; valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo
-- Componentes: growth=0.0, quality=0.15312780560192915, valuation=0.6163430895794743, momentum=0.35550438613657703, risk=0.478, consistency=0.25718621449391865
+- Componentes: growth=0.0, quality=0.15312780560192915, valuation=0.6163430895794743, momentum=0.3555044747348268, risk=0.478, consistency=0.25718621449391865
 - Fundamentales: market_cap=12755780608.00, revenue=1797000000.00, net_income=1670000000.00, debt=56000000.00
 
 ### 213. SITC (descartada)
@@ -1894,7 +1894,7 @@ Shortlist enviado a IA: **15** empresas.
 - Score screeners: 4.00
 - Screeners: undervalued_large_caps
 - Motivo: rentabilidad saludable; valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo [Alertas: consistencia histórica muy baja]
-- Componentes: growth=0.11939727635974028, quality=0.07944958210936229, valuation=0.6142571257692025, momentum=0.41355892020673296, risk=0.06479999999999997, consistency=0.16309428885928012
+- Componentes: growth=0.11939727635974028, quality=0.07944958210936229, valuation=0.6142571257692025, momentum=0.4135588461106272, risk=0.06479999999999997, consistency=0.16309428885928012
 - Fundamentales: market_cap=38007762944.00, revenue=26621000000.00, net_income=2760000000.00, debt=27993000000.00
 
 ### 236. NVAX (descartada)
@@ -1973,88 +1973,88 @@ Shortlist enviado a IA: **15** empresas.
 
 ### KGC (score=0.7206)
 - Categorías: momentum=0.5097796683805103, valuation=0.5418665066127665, growth=0.956067098320955, quality=0.47491585710031065, risk=0.43479999999999996, consistency=0.6827858224141463
-- Datos: price=27.40, market_cap=32502996992.00, revenue=7051100000.00, net_income=2390100000.00, debt=738200000.00, forward_pe=9.105954, momentum_30d=0.13504558041868764, volume_spike=1.3546406614811088, current_ratio=2.892, liquidity_score=1.0, free_cashflow=2994937600.00, profit_margins=0.37523997, return_on_assets=0.21413, quality_score=0.47491585710031065, consistency_score=0.6827858224141463, buy_signal=HOLD, sell_signal=SELL
+- Datos: price=27.40, market_cap=32502996992.00, revenue=7051100000.00, net_income=2390100000.00, debt=738200000.00, forward_pe=9.105954, momentum_30d=0.13504558041868764, volume_spike=1.3651432478103274, current_ratio=2.892, liquidity_score=1.0, free_cashflow=2994937600.00, profit_margins=0.37523997, return_on_assets=0.21413, quality_score=0.47491585710031065, consistency_score=0.6827858224141463, buy_signal=HOLD, sell_signal=SELL
 - Fortalezas: crecimiento excepcional
 
 ### BZ (score=0.6862)
 - Categorías: momentum=0.8904878724695647, valuation=0.6323928485571952, growth=0.7949525911872666, quality=0.7632280521325882, risk=0.8131999999999999, consistency=0.19995259118726655
-- Datos: price=17.46, market_cap=7802643456.00, revenue=8267518000.00, net_income=2735340000.00, debt=158043000.00, forward_pe=12.0229225, momentum_30d=0.26889526119517293, volume_spike=0.8870823740882852, current_ratio=4.328, liquidity_score=1.0, free_cashflow=4053984256.00, profit_margins=0.40103, return_on_assets=0.076570004, quality_score=0.7632280521325882, consistency_score=0.19995259118726655, buy_signal=HOLD, sell_signal=HOLD
+- Datos: price=17.46, market_cap=7802643456.00, revenue=8267518000.00, net_income=2735340000.00, debt=158043000.00, forward_pe=12.0229225, momentum_30d=0.26889526119517293, volume_spike=0.8915966677036884, current_ratio=4.328, liquidity_score=1.0, free_cashflow=4053984256.00, profit_margins=0.40103, return_on_assets=0.076570004, quality_score=0.7632280521325882, consistency_score=0.19995259118726655, buy_signal=HOLD, sell_signal=HOLD
 - Alertas: consistencia histórica muy baja
 - Fortalezas: crecimiento sólido, calidad financiera alta, valoración atractiva
 - Debilidades: historial volátil
 
 ### FICO (score=0.6749)
 - Categorías: momentum=0.12910019660235036, valuation=0.42405650785439286, growth=0.984549137346145, quality=0.49024132614953575, risk=0.4716, consistency=0.8421862568432776
-- Datos: price=1049.74, market_cap=22671902720.00, revenue=1990869000.00, net_income=651946000.00, debt=3074878000.00, forward_pe=19.79166, momentum_30d=-0.1608122393905248, volume_spike=1.334901166125024, current_ratio=1.183, liquidity_score=0.5915, free_cashflow=774413504.00, profit_margins=0.3405, return_on_assets=0.39981, quality_score=0.49024132614953575, consistency_score=0.8421862568432776, buy_signal=HOLD, sell_signal=HOLD
+- Datos: price=1049.74, market_cap=22671902720.00, revenue=1990869000.00, net_income=651946000.00, debt=3074878000.00, forward_pe=19.79166, momentum_30d=-0.1608122393905248, volume_spike=1.3274349442379183, current_ratio=1.183, liquidity_score=0.5915, free_cashflow=774413504.00, profit_margins=0.3405, return_on_assets=0.39981, quality_score=0.49024132614953575, consistency_score=0.8421862568432776, buy_signal=HOLD, sell_signal=HOLD
 - Fortalezas: crecimiento excepcional, historial estable
 
 ### INCY (score=0.6744)
 - Categorías: momentum=0.6295943187930556, valuation=0.4923599798467961, growth=0.9684683055014149, quality=0.6762152630304765, risk=0.6924, consistency=0.218468305501415
-- Datos: price=121.55, market_cap=24637911040.00, revenue=5141242000.00, net_income=1286650000.00, debt=40412000.00, forward_pe=13.68552, momentum_30d=0.0414703453453209, volume_spike=1.1061017788650298, current_ratio=4.593, liquidity_score=1.0, free_cashflow=1180664576.00, profit_margins=0.27706, return_on_assets=0.16832, quality_score=0.6762152630304765, consistency_score=0.218468305501415, buy_signal=HOLD, sell_signal=STRONG_SELL
+- Datos: price=121.55, market_cap=24637911040.00, revenue=5141242000.00, net_income=1286650000.00, debt=40412000.00, forward_pe=13.68552, momentum_30d=0.0414703453453209, volume_spike=1.1061580743559543, current_ratio=4.593, liquidity_score=1.0, free_cashflow=1180664576.00, profit_margins=0.27706, return_on_assets=0.16832, quality_score=0.6762152630304765, consistency_score=0.218468305501415, buy_signal=HOLD, sell_signal=STRONG_SELL
 - Fortalezas: crecimiento excepcional
 - Debilidades: historial volátil
 
 ### ARGX (score=0.6659)
 - Categorías: momentum=0.4730624421667996, valuation=0.2733559635945077, growth=0.75, quality=0.6658016392029628, risk=1.0, consistency=0.5
-- Datos: price=866.11, market_cap=53861449728.00, revenue=4153482000.00, net_income=1292035000.00, debt=47160000.00, forward_pe=21.894968, momentum_30d=-0.013115026810764596, volume_spike=1.0777462191073404, current_ratio=5.123, liquidity_score=1.0, free_cashflow=761769024.00, profit_margins=0.32265, return_on_assets=0.11635, quality_score=0.6658016392029628, consistency_score=0.5, buy_signal=HOLD, sell_signal=STRONG_SELL
+- Datos: price=866.11, market_cap=53861449728.00, revenue=4153482000.00, net_income=1292035000.00, debt=47160000.00, forward_pe=21.894968, momentum_30d=-0.013115026810764596, volume_spike=1.0783474732571008, current_ratio=5.123, liquidity_score=1.0, free_cashflow=761769024.00, profit_margins=0.32265, return_on_assets=0.11635, quality_score=0.6658016392029628, consistency_score=0.5, buy_signal=HOLD, sell_signal=STRONG_SELL
 - Fortalezas: crecimiento sólido
 - Debilidades: valoración exigente
 
 ### GOOGL (score=0.6637)
 - Categorías: momentum=0.2006576313591773, valuation=0.33704554697170813, growth=0.9826419691457071, quality=0.35208786450730983, risk=0.5052, consistency=0.9111923059207112
-- Datos: price=357.52, market_cap=4372446314496.00, revenue=402836000000.00, net_income=132170000000.00, debt=59291000000.00, forward_pe=24.264256, momentum_30d=0.0009518907689749501, volume_spike=1.051462225424926, current_ratio=2.724, liquidity_score=1.0, free_cashflow=22665000960.00, profit_margins=0.54771, return_on_assets=0.12958999, quality_score=0.35208786450730983, consistency_score=0.9111923059207112, buy_signal=HOLD, sell_signal=STRONG_SELL
+- Datos: price=357.52, market_cap=4372446314496.00, revenue=402836000000.00, net_income=132170000000.00, debt=59291000000.00, forward_pe=24.264256, momentum_30d=0.0009518907689749501, volume_spike=1.0517740946685739, current_ratio=2.724, liquidity_score=1.0, free_cashflow=22665000960.00, profit_margins=0.54771, return_on_assets=0.12958999, quality_score=0.35208786450730983, consistency_score=0.9111923059207112, buy_signal=HOLD, sell_signal=STRONG_SELL
 - Fortalezas: crecimiento excepcional, historial estable
 - Debilidades: calidad financiera moderada
 
 ### HALO (score=0.6574)
 - Categorías: momentum=1.0, valuation=0.3700253453438009, growth=0.9593380067428359, quality=0.4138397974334538, risk=0.6608, consistency=0.28968706092936086
-- Datos: price=102.62, market_cap=11647165440.00, revenue=1396611000.00, net_income=316889000.00, debt=2142630000.00, forward_pe=9.873898, momentum_30d=0.3467192500845542, volume_spike=2.056661232806928, current_ratio=2.709, liquidity_score=1.0, free_cashflow=337308640.00, profit_margins=0.24858999, return_on_assets=0.25492, quality_score=0.4138397974334538, consistency_score=0.28968706092936086, buy_signal=HOLD, sell_signal=STRONG_SELL
+- Datos: price=102.62, market_cap=11647165440.00, revenue=1396611000.00, net_income=316889000.00, debt=2142630000.00, forward_pe=9.873898, momentum_30d=0.3467192500845542, volume_spike=2.056693269938303, current_ratio=2.709, liquidity_score=1.0, free_cashflow=337308640.00, profit_margins=0.24858999, return_on_assets=0.25492, quality_score=0.4138397974334538, consistency_score=0.28968706092936086, buy_signal=HOLD, sell_signal=STRONG_SELL
 - Fortalezas: crecimiento excepcional
 - Debilidades: historial volátil
 
 ### YB (score=0.6539)
 - Categorías: momentum=0.2351815164135885, valuation=0.8304838039119496, growth=0.75, quality=0.7666232200326757, risk=0.9623333333333334, consistency=0.5
-- Datos: price=13.84, market_cap=637749952.00, revenue=4373153000.00, net_income=1307540000.00, debt=7923000.00, forward_pe=2.7923107, momentum_30d=-0.04022190850467178, volume_spike=0.4093254437869822, current_ratio=3.484, liquidity_score=1.0, free_cashflow=1476098000.00, profit_margins=0.29669002, return_on_assets=0.21308, quality_score=0.7666232200326757, consistency_score=0.0, buy_signal=BUY, sell_signal=HOLD
+- Datos: price=13.84, market_cap=637749952.00, revenue=4373153000.00, net_income=1307540000.00, debt=7923000.00, forward_pe=2.7923107, momentum_30d=-0.04022190850467178, volume_spike=0.40946745562130177, current_ratio=3.484, liquidity_score=1.0, free_cashflow=1476098000.00, profit_margins=0.29669002, return_on_assets=0.21308, quality_score=0.7666232200326757, consistency_score=0.0, buy_signal=BUY, sell_signal=HOLD
 - Fortalezas: crecimiento sólido, calidad financiera alta, valoración atractiva
 
 ### TWLO (score=0.6500)
 - Categorías: momentum=0.9878136304246394, valuation=0.354280106127802, growth=0.9828421626090305, quality=0.3961340664111683, risk=0.4468, consistency=0.734068878179807
-- Datos: price=250.06, market_cap=38403018752.00, revenue=5067220000.00, net_income=33834000.00, debt=1081572000.00, forward_pe=36.826008, momentum_30d=0.16545488629727156, volume_spike=2.4448656854791984, current_ratio=4.621, liquidity_score=1.0, free_cashflow=954675392.00, profit_margins=0.20615, return_on_assets=0.020550001, quality_score=0.3961340664111683, consistency_score=0.734068878179807, buy_signal=HOLD, sell_signal=STRONG_SELL
+- Datos: price=250.06, market_cap=38403018752.00, revenue=5067220000.00, net_income=33834000.00, debt=1081572000.00, forward_pe=36.826008, momentum_30d=0.16545488629727156, volume_spike=2.5041488005562638, current_ratio=4.621, liquidity_score=1.0, free_cashflow=954675392.00, profit_margins=0.20615, return_on_assets=0.020550001, quality_score=0.3961340664111683, consistency_score=0.734068878179807, buy_signal=HOLD, sell_signal=STRONG_SELL
 - Fortalezas: crecimiento excepcional, historial estable
 - Debilidades: calidad financiera moderada
 
 ### TDG (score=0.6471)
 - Categorías: momentum=0.2533956658849221, valuation=0.43334175026362665, growth=0.7275733700380564, quality=0.5825147195108142, risk=0.6376, consistency=0.7269929116421157
-- Datos: price=1223.48, market_cap=67629719552.00, revenue=8831000000.00, net_income=2074000000.00, debt=30030000000.00, forward_pe=25.302753, momentum_30d=-0.052557398381791964, volume_spike=1.8250518288377346, current_ratio=3.019, liquidity_score=1.0, free_cashflow=1457374976.00, profit_margins=0.21277, return_on_assets=0.11817, quality_score=0.5825147195108142, consistency_score=0.7269929116421157, buy_signal=HOLD, sell_signal=HOLD
+- Datos: price=1223.48, market_cap=67629719552.00, revenue=8831000000.00, net_income=2074000000.00, debt=30030000000.00, forward_pe=25.302753, momentum_30d=-0.052557398381791964, volume_spike=1.8644259285411664, current_ratio=3.019, liquidity_score=1.0, free_cashflow=1457374976.00, profit_margins=0.21277, return_on_assets=0.11817, quality_score=0.5825147195108142, consistency_score=0.7269929116421157, buy_signal=HOLD, sell_signal=HOLD
 - Fortalezas: crecimiento sólido, historial estable
 
 ### FSM (score=0.6463)
 - Categorías: momentum=0.8135259439590805, valuation=0.647850409704056, growth=0.8431862767329561, quality=0.46154745304498807, risk=0.1519999999999999, consistency=0.18637255346591225
-- Datos: price=10.73, market_cap=3175622400.00, revenue=947059000.00, net_income=287469000.00, debt=211296000.00, forward_pe=6.09971, momentum_30d=0.25938954996872576, volume_spike=1.4166277495769881, current_ratio=3.003, liquidity_score=1.0, free_cashflow=364279008.00, profit_margins=0.3198, return_on_assets=0.168, quality_score=0.46154745304498807, consistency_score=0.18637255346591225, buy_signal=HOLD, sell_signal=STRONG_SELL
+- Datos: price=10.73, market_cap=3175622400.00, revenue=947059000.00, net_income=287469000.00, debt=211296000.00, forward_pe=6.09971, momentum_30d=0.25938954996872576, volume_spike=1.4342961888647168, current_ratio=3.003, liquidity_score=1.0, free_cashflow=364279008.00, profit_margins=0.3198, return_on_assets=0.168, quality_score=0.46154745304498807, consistency_score=0.18637255346591225, buy_signal=HOLD, sell_signal=STRONG_SELL
 - Alertas: consistencia histórica muy baja
 - Fortalezas: crecimiento excepcional, valoración atractiva
 - Debilidades: historial volátil
 
 ### FTNT (score=0.6453)
 - Categorías: momentum=0.8078274839863164, valuation=0.19240314252028587, growth=0.9791921351874786, quality=0.3247314085142263, risk=0.5768, consistency=0.7313955829557254
-- Datos: price=164.21, market_cap=120483127296.00, revenue=6799600000.00, net_income=1853400000.00, debt=996300000.00, forward_pe=43.677982, momentum_30d=0.042537060762455114, volume_spike=1.0397409097049746, current_ratio=1.282, liquidity_score=0.641, free_cashflow=2265587456.00, profit_margins=0.28173, return_on_assets=0.14166, quality_score=0.3247314085142263, consistency_score=0.7313955829557254, buy_signal=HOLD, sell_signal=STRONG_SELL
+- Datos: price=164.21, market_cap=120483127296.00, revenue=6799600000.00, net_income=1853400000.00, debt=996300000.00, forward_pe=43.677982, momentum_30d=0.042537060762455114, volume_spike=1.081703331942055, current_ratio=1.282, liquidity_score=0.641, free_cashflow=2265587456.00, profit_margins=0.28173, return_on_assets=0.14166, quality_score=0.3247314085142263, consistency_score=0.7313955829557254, buy_signal=HOLD, sell_signal=STRONG_SELL
 - Fortalezas: crecimiento excepcional, historial estable
 - Debilidades: calidad financiera moderada, valoración exigente
 
 ### HWM (score=0.6435)
 - Categorías: momentum=0.42703855017533293, valuation=0.22935386174514893, growth=0.9828615982191213, quality=0.3510641034092745, risk=0.5152, consistency=0.8108924634885544
-- Datos: price=283.71, market_cap=113143947264.00, revenue=8252000000.00, net_income=1508000000.00, debt=3213000000.00, forward_pe=44.699013, momentum_30d=0.0479865457082036, volume_spike=1.1477378726330947, current_ratio=1.818, liquidity_score=0.909, free_cashflow=1189874944.00, profit_margins=0.20522, return_on_assets=0.12815, quality_score=0.3510641034092745, consistency_score=0.8108924634885544, buy_signal=HOLD, sell_signal=STRONG_SELL
+- Datos: price=283.71, market_cap=113143947264.00, revenue=8252000000.00, net_income=1508000000.00, debt=3213000000.00, forward_pe=44.699013, momentum_30d=0.0479865457082036, volume_spike=1.1435444846417955, current_ratio=1.818, liquidity_score=0.909, free_cashflow=1189874944.00, profit_margins=0.20522, return_on_assets=0.12815, quality_score=0.3510641034092745, consistency_score=0.8108924634885544, buy_signal=HOLD, sell_signal=STRONG_SELL
 - Fortalezas: crecimiento excepcional, historial estable
 - Debilidades: calidad financiera moderada, valoración exigente
 
 ### ZM (score=0.6385)
 - Categorías: momentum=0.5971285967492682, valuation=0.455958602634389, growth=0.7716977954599558, quality=0.7351955384752628, risk=0.584, consistency=0.4003970829566177
-- Datos: price=107.20, market_cap=31434493952.00, revenue=4868769000.00, net_income=1900148000.00, debt=58475000.00, forward_pe=17.0196, momentum_30d=0.19429583775569337, volume_spike=0.9365200758822884, current_ratio=4.221, liquidity_score=1.0, free_cashflow=1981199232.00, profit_margins=0.41987, return_on_assets=0.06548, quality_score=0.7351955384752628, consistency_score=0.4003970829566177, buy_signal=HOLD, sell_signal=SELL
+- Datos: price=107.20, market_cap=31434493952.00, revenue=4868769000.00, net_income=1900148000.00, debt=58475000.00, forward_pe=17.0196, momentum_30d=0.19429583775569337, volume_spike=0.9365755765642882, current_ratio=4.221, liquidity_score=1.0, free_cashflow=1981199232.00, profit_margins=0.41987, return_on_assets=0.06548, quality_score=0.7351955384752628, consistency_score=0.4003970829566177, buy_signal=HOLD, sell_signal=SELL
 - Fortalezas: crecimiento sólido, calidad financiera alta
 
 ### MDT (score=0.6334)
 - Categorías: momentum=0.6116890354878708, valuation=0.5264115824816676, growth=0.7900126436421747, quality=0.3757321823048436, risk=0.7736000000000001, consistency=0.7029345836152802
-- Datos: price=89.41, market_cap=n/a, revenue=36364000000.00, net_income=4801000000.00, debt=27961000000.00, forward_pe=13.943124, momentum_30d=0.06605461707527027, volume_spike=0.7680799478661158, current_ratio=2.126, liquidity_score=1.0, free_cashflow=4625375232.00, profit_margins=0.13203, return_on_assets=0.04917, quality_score=0.3757321823048436, consistency_score=0.7029345836152802, buy_signal=HOLD, sell_signal=SELL
+- Datos: price=89.41, market_cap=n/a, revenue=36364000000.00, net_income=4801000000.00, debt=27961000000.00, forward_pe=13.943124, momentum_30d=0.06605461707527027, volume_spike=0.7680901805274396, current_ratio=2.126, liquidity_score=1.0, free_cashflow=4625375232.00, profit_margins=0.13203, return_on_assets=0.04917, quality_score=0.3757321823048436, consistency_score=0.7029345836152802, buy_signal=HOLD, sell_signal=SELL
 - Fortalezas: crecimiento sólido, historial estable
 - Debilidades: calidad financiera moderada
 
@@ -2079,8 +2079,8 @@ Shortlist enviado a IA: **15** empresas.
 ### BZ — **BUY**
 - Motivo: Aparece bien rankeado y el precio actual aún está por debajo de un objetivo definido.
 - Precio actual: 17.46
-- Precio objetivo: 20.838621
-- Comprar <= 19.796689949999998 | Vender >= 21.880552050000002
+- Precio objetivo: 20.837692
+- Comprar <= 19.7958074 | Vender >= 21.8795766
 - Análisis estadístico de precio:
   - Percentil histórico: 43.2%
   - Posición: BELOW_MEDIAN
@@ -2144,35 +2144,91 @@ Shortlist enviado a IA: **15** empresas.
 
 ## Resumen de IA
 
-1. **Decisión principal**: **Comprar parcialmente: comprar BZ ahora, mantener KGC y dejar en observación a FICO, INCY y ARGX. Conservar el resto del efectivo.**
+## 1. Decisión principal
 
-2. **Explicación detallada**:  
-   - El portafolio actual tiene **$465 en efectivo (81.4%)** y solo **$106.45 en KGC (18.6%)**. Para un perfil **agresivo**, hay demasiado capital ocioso, pero los candidatos accesibles y con señales claras son limitados.  
-   - **KGC (mantener)**: Es el ticker con mayor score (0.7206), con target de $35.93 vs precio actual de $27.40, momentum positivo a 7d (+16.9%) y 30d (+13.5%), y fundamentales sólidos (forward PE 9.1, ROE 37%). Sin embargo, el propio universo lo clasifica como **EXPENSIVE** y con **sell_signal: SELL**, por lo que no es momento de aumentar posiciones. La recomendación del sistema es **hold**, así que se mantiene, pero con monitoreo.  
-   - **BZ (comprar)**: Es el mejor candidato accionable. Score 0.686, target $20.84 (+19.4% vs precio actual $17.46), backtest positivo (+18.5%), momentum 30d +26.9% y 90d +24.5%, calidad 0.763, deuda baja, forward PE 12.0 y dividendo 1.02%. La advertencia de **baja consistencia histórica** es un riesgo, pero el perfil agresivo lo tolera y la acción sugerida es **buy**.  
-   - **FICO y ARGX**: Tienen buen score pero precios unitarios de **$1,049.74 y $866.11**, que superan todo el efectivo disponible. Además, su valoración es exigente (FICO: PS 9.47, momentum 30d -16.1%; ARGX: PS 10.13, valuation score 0.273). No ejecutables ahora.  
-   - **INCY**: Score alto pero upside limitado (+2.8% vs target), clasificado **VERY_EXPENSIVE** (percentil 99.6) y con **STRONG_SELL**. La acción sugerida es **wait**. Solo observación.
+**Comprar BZ (13 acciones) parcialmente ahora, mantener KGC sin aumentar, y conservar el resto del efectivo como reserva táctica. No comprar FICO, INCY ni ARGX en este momento.**
 
-3. **Plan de acción específico**:  
-   - **Comprar primero y único**: **13 acciones de BZ** a ~$17.46 = **$226.98**, lo que representa **48.8% del efectivo disponible**. Es la prioridad por ser el único candidato del ranking con señal de compra, precio accesible, momentum fuerte y valoración razonable.  
-   - **Mantener**: Las **3.885 acciones de KGC**. No vender ni comprar más.  
-   - **Dejar en observación**: **FICO, INCY y ARGX**. FICO/ARGX por precio unitario inaccesible; INCY por señal de venta fuerte y upside limitado.  
-   - **Conservar en efectivo**: **~$238.02 (51.2% del efectivo)** para futuras correcciones o si aparece un mejor punto de entrada.
+---
 
-4. **Nivel de confianza**: **7/10**.  
-   - La recomendación se basa en datos completos de ranking, valoración y señales, pero hay limitaciones: varios `backtest_return` son nulos, BZ tiene alerta de consistencia baja y KGC presenta conflicto entre su alto score y la señal de venta interna.
+## 2. Explicación detallada
 
-5. **Qué tendría que pasar para cambiar la recomendación**:  
-   - **Vender KGC**: si cierra sostenidamente por debajo de **$25.74** (costo promedio) o el momentum a 7d se vuelve negativo y se mantiene.  
-   - **Aumentar BZ**: si corrige hacia la zona de **~$15.03** (precio recomendado de compra) o supera con volumen el nivel de **$19.80** confirmando extensión alcista.  
-   - **Comprar INCY**: si desaparece la señal **STRONG_SELL**, el precio vuelve a niveles más cercanos a su zona de compra sugerida (~$63.7) y el upside supera el 15%.  
-   - **Comprar FICO/ARGX**: si corrigen a precios accesibles para el capital disponible y su valoración mejora (valuation score >0.5, momentum >0.5).
+### Estado actual del portafolio
+
+- Efectivo disponible: **$465.00** (81.4% del portafolio).
+- Única posición: **KGC** – 3.885 acciones, valor de mercado **$106.45** (18.6% del portafolio).
+- Perfil de riesgo: **agresivo**, por lo que se permite concentración y volatilidad, pero la falta de diversificación actual es un riesgo relevante.
+
+### Análisis de KGC (posición actual)
+
+- **Mantener, no aumentar.** Es el ticker con mejor score general (0.72), con fundamentales sólidos: ROE 37%, margen operativo 52%, forward P/E 9.1, deuda baja y generación de FCF fuerte.
+- Precio objetivo de analistas: **$35.93** (+31% vs. precio actual).
+- Sin embargo, el modelo de valoración interna lo clasifica como **EXPENSIVE** (percentil 88.7), con señal de **SELL** y un `recommended_sell_price` de $15.49 muy por debajo del precio actual. El `backtest_return` de **-12.3%** indica que comprar a este nivel ha sido históricamente malo.
+- El momentum corto plazo es positivo (+16.9% a 7d, +13.5% a 30d), pero el `candidate_action` dice **HOLD**. Por eso: no vender, pero tampoco añadir.
+
+### BZ – única compra recomendada ahora
+
+- Score: **0.686** (2º del ranking).
+- `candidate_action`: **BUY** con 13 acciones sugeridas.
+- Fundamentales atractivos: forward P/E **12.0**, P/S **0.93**, margen neto 40%, ROE 18.2%, FCF de $4.05B y deuda mínima.
+- Momentum fuerte: +26.9% a 30d y +24.5% a 90d.
+- Precio actual **$17.46** vs. objetivo **$20.84** → upside ~19%.
+- Dentro del rango razonable (`recommended_buy_price` 15.03 / `recommended_sell_price` 22.17), clasificación **BELOW_MEDIAN**.
+- Riesgo principal: **consistencia histórica muy baja** (score 0.20). Por eso, la posición debe ser moderada y no usar todo el efectivo.
+
+### Por qué NO comprar FICO, INCY, ARGX
+
+- **FICO**: buen score (0.675) y alto upside teórico (+42%), pero una acción cuesta **$1,049.74**, inaccesible con $465 si se quiere diversificar. Además, momentum 30d de **-16.1%** y P/S de 9.5. El propio sistema sugiere **0 acciones**.
+- **INCY**: score alto (0.674), pero está en percentil 99.6, clasificación **VERY_EXPENSIVE** y señal interna **STRONG_SELL**. El upside al objetivo es solo +2.8%. No compensa el riesgo.
+- **ARGX**: score 0.666 y buen crecimiento, pero clasificación **VERY_EXPENSIVE** (percentil 95.5), señal **STRONG_SELL** y `recommended_sell_price` de $623 vs. precio actual $866. Además, precio de $866 por acción, inaccesible de forma práctica.
+
+### Limitaciones de los datos
+
+- La lista de `screeners` aparece vacía para todos los tickers, aunque el `preanalysis_reason` menciona presencia en screeners de calidad. No podemos ver exactamente en cuáles.
+- Faltan métricas como ROE en FICO, market cap en MDT, `dividend_yield` en varios candidatos, y algunos `reason` no están disponibles.
+- Existen contradicciones entre las señales internas (`sell_signal`/`recommended_sell_price`) y las acciones sugeridas (`candidate_actions`). Esto reduce la confianza en el modelo.
+
+---
+
+## 3. Plan de acción específico
+
+1. **Comprar BZ – 13 acciones** al precio de mercado actual (~$17.46).
+   - Costo estimado: **$226.98** (48.8% del efectivo disponible).
+   - Esta es la **primera y única compra recomendada en este ciclo**.
+2. **Mantener KGC – 3.885 acciones** sin comprar ni vender.
+   - Si KGC supera los **$37.73** (`sell_price`), considerar tomar ganancias.
+   - Si KGC cae a la zona de **$20 o menos**, evaluar aumentarlo.
+3. **Conservar en efectivo: $238.02** (~41.6% del portafolio total) como reserva táctica.
+4. **Dejar en observación:**
+   - **FICO**: esperar una caída hacia la zona de $800–$850 o un cambio en el momentum antes de considerar entrada.
+   - **INCY**: requiere una corrección importante hacia su rango de compra interno (~$81) o una mejora en la señal.
+   - **ARGX**: requiere una corrección hacia ~$624–$650 o una mejora en la señal fundamental.
+
+---
+
+## 4. Nivel de confianza
+
+**Confianza: 6.5/10**
+
+- Los fundamentales de BZ y KGC son sólidos y el perfil agresivo soporta la decisión.
+- Pero la confianza se reduce por:
+  - Contradicciones en las señales internas (`buy_signal` vs. `sell_signal` vs. `candidate_actions`).
+  - Falta de datos de screeners y algunas métricas clave.
+  - El efectivo restante es alto para un perfil agresivo, pero justificado por la falta de oportunidades con valoración razonable.
+
+---
+
+## 5. Qué tendría que pasar para cambiar la recomendación
+
+- **Subiría la posición en BZ** si supera los **$19.80** (`buy_price`) con volumen y confirma un nuevo rango, o si reporta resultados que mejoren su consistencia histórica.
+- **Vendería KGC** si el precio cae por debajo de **$20** o si su momentum 30d se vuelve claramente negativo, o si supera los **$37.73** y pierde fuerza.
+- **Compraría FICO / ARGX / INCY** si corrigen a sus zonas de compra internas (FICO ~$522, ARGX ~$367, INCY ~$81) o si las señales cambian de `STRONG_SELL` a `BUY/HOLD` con fundamentales intactos.
+- **Cambiaría la asignación de efectivo** si aparece en el universo un candidato con score >0.70, valoración razonable y señal de compra clara.
 
 ## Decisión final del portafolio
 
 Basado en el análisis de IA anterior, la recomendación ejecutable es:
 
-**2. **Explicación detallada**:**
+****Comprar BZ (13 acciones) parcialmente ahora, mantener KGC sin aumentar, y conservar el resto del efectivo como reserva táctica. No comprar FICO, INCY ni ARGX en este momento.****
 
 Para el plan de acción detallado, ver la sección de resumen de IA arriba.
 

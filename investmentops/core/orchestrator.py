@@ -3914,6 +3914,9 @@ def _build_portfolio_summary_data(
             ("momentum_30d", momentum_30d),
             ("momentum_90d", momentum_90d),
             ("volume_spike", volume_spike),
+            ("margin_consistency", metrics.get("margin_consistency")),
+            ("roe_consistency", metrics.get("roe_consistency")),
+            ("cashflow_consistency", metrics.get("cashflow_consistency")),
         ):
             if metric_value is not None:
                 available_metrics.append(metric_name)
@@ -3932,6 +3935,9 @@ def _build_portfolio_summary_data(
                 "momentum_30d": momentum_30d,
                 "momentum_90d": momentum_90d,
                 "volume_spike": volume_spike,
+                "margin_consistency": metrics.get("margin_consistency"),
+                "roe_consistency": metrics.get("roe_consistency"),
+                "cashflow_consistency": metrics.get("cashflow_consistency"),
                 "preanalysis_reason": metrics.get("preanalysis_reason"),
                 "category_scores": {
                     "growth": metrics.get("growth_score"),
@@ -4067,9 +4073,7 @@ def _build_portfolio_summary_data(
             # Advertencias y razones
             ("warnings", metrics.get("warnings")),
             ("reason", metrics.get("reason")),
-            # Nuevas métricas de price_statistics
-            ("buy_signal", metrics.get("buy_signal")),
-            ("sell_signal", metrics.get("sell_signal")),
+            # Nuevas métricas de price_statistics (solo datos útiles, no señales binarias)
             ("recommended_buy_price", metrics.get("recommended_buy_price")),
             ("recommended_sell_price", metrics.get("recommended_sell_price")),
             ("current_percentile", metrics.get("current_percentile")),
@@ -5159,7 +5163,7 @@ def recommend_portfolio(
             tickers,
             config=config,
             top_n=discover_top_n,
-            backtest_days=None,
+            backtest_days=backtest_days,
         )
 
     valid_entries = [
