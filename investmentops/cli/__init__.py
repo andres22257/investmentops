@@ -1199,6 +1199,78 @@ def format_portfolio_recommendation(result: PortfolioRecommendation) -> str:
     lines.append(f"Efectivo disponible: {result.cash:.2f}")
     lines.append(f"Perfil de riesgo: {result.risk_profile}")
 
+    # Estimar sentimiento de mercado a partir de noticias relevantes (no intrusivo)
+    try:
+        from investmentops.data_layer.cache import load_news
+        from investmentops.analysis_engines.news_relevance import assemble_news_relevance_analysis
+
+        positive_tokens = [
+            "positivo",
+            "optimista",
+            "fuerte",
+            "sólido",
+            "saludable",
+            "confianza",
+            "mejora",
+            "crecimiento",
+            "aumento",
+            "alcanzó",
+            "lidera",
+            "superó",
+            "rentable",
+        ]
+        negative_tokens = [
+            "negativo",
+            "pesimista",
+            "débil",
+            "preocupación",
+            "incertidumbre",
+            "reto",
+            "caída",
+            "debilidad",
+            "disminuye",
+            "falla",
+            "recorte",
+            "miedo",
+            "venta",
+            "deterioro",
+            "declive",
+            "problema",
+            "riesgo",
+        ]
+
+        pos_hits = 0
+        neg_hits = 0
+        # revisar noticias de los top 5 candidatos si existen
+        top_check = [t for t, _ in (result.ranked_candidates or [])][:5]
+        for ticker in top_check:
+            try:
+                news_list = load_news(ticker) or []
+                if not news_list:
+                    continue
+                nr = assemble_news_relevance_analysis(news_list)
+                relevant = nr.supporting_metrics.get("relevant_news") if nr and nr.supporting_metrics else []
+                for item in relevant:
+                    text = f"{item.get('title','')} {item.get('summary','')}".lower()
+                    for tok in positive_tokens:
+                        if tok in text:
+                            pos_hits += 1
+                    for tok in negative_tokens:
+                        if tok in text:
+                            neg_hits += 1
+            except Exception:
+                continue
+
+        if pos_hits + neg_hits > 0:
+            pct = (pos_hits / (pos_hits + neg_hits)) * 100.0
+            label = "positivo" if pos_hits > neg_hits else ("negativo" if neg_hits > pos_hits else "neutral")
+            lines.append(f"Sentimiento estimado del mercado: {pct:.1f}% positivo ({label})")
+        else:
+            lines.append("Sentimiento estimado del mercado: n/d (sin noticias relevantes)")
+    except Exception:
+        # no bloquear la salida si falla el cálculo de sentimiento
+        pass
+
     lines.append("")
     lines.append("Ranking de candidatos:")
     if result.ranked_candidates:

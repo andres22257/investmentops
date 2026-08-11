@@ -4012,7 +4012,6 @@ def _build_portfolio_summary_data(
         missing_sections.append("momentum data")
     if not has_volume_spike:
         missing_sections.append("volume spike data")
-
     universe: list[dict[str, Any]] = []
     for entry in full_entries:
         metrics = entry.metrics
@@ -4089,6 +4088,7 @@ def _build_portfolio_summary_data(
                 available_metrics.append(metric_name)
             else:
                 missing_metrics.append(metric_name)
+        pass
 
         universe.append(
             {
@@ -4813,7 +4813,44 @@ def review_portfolio(
             lines.append("**Análisis disponible:**")
             for analysis in result.analysis_results:
                 lines.append(f"- {analysis.analysis_id}: {analysis.findings[:200]}...")
-            lines.append("")
+                # Detectar sentimiento en noticias relevantes, si el análisis de noticias está presente
+                try:
+                    pos_tokens = ["positivo", "optimista", "fuerte", "sólido", "saludable", "confianza", "mejora", "crecimiento", "aumento", "superó", "rentable"]
+                    neg_tokens = ["negativo", "pesimista", "débil", "preocupación", "incertidumbre", "reto", "caída", "debilidad", "disminuye", "falla", "recorte", "miedo", "venta", "deterioro", "declive", "problema", "riesgo"]
+                    total_pos = 0
+                    total_neg = 0
+                    for analysis in result.analysis_results:
+                        sm = getattr(analysis, "supporting_metrics", None)
+                        if not sm or not isinstance(sm, dict):
+                            continue
+                        relevant = sm.get("relevant_news")
+                        if not relevant:
+                            continue
+                        for item in relevant:
+                            text = f"{item.get('title','')} {item.get('summary','') or ''}".lower()
+                            for t in pos_tokens:
+                                if t in text:
+                                    total_pos += 1
+                            for t in neg_tokens:
+                                if t in text:
+                                    total_neg += 1
+
+                    if total_pos + total_neg > 0:
+                        if total_pos > total_neg:
+                            lines.append("Noticias recientes muestran sentimiento positivo.")
+                            lines.append("Sentimiento estimado del mercado: Positivo.")
+                        elif total_neg > total_pos:
+                            lines.append("Noticias recientes muestran sentimiento negativo.")
+                            lines.append("Sentimiento estimado del mercado: Negativo.")
+                        else:
+                            lines.append("Noticias recientes muestran sentimiento neutral.")
+                            lines.append("Sentimiento estimado del mercado: Neutral.")
+                    else:
+                        # no añadir nada si no hay tokens que determinar
+                        pass
+                except Exception:
+                    pass
+                lines.append("")
 
         if failures:
             lines.append("**Errores en el análisis:**")
@@ -4843,7 +4880,17 @@ def review_portfolio(
         
         if result and result.analysis_results:
             for analysis in result.analysis_results:
-                findings_lower = analysis.findings.lower() if analysis.findings else ""
+                # `analysis.findings` puede ser una `str` o una `Sequence[str]`.
+                # Normalizar a texto para búsquedas seguras.
+                findings_raw = analysis.findings
+                if not findings_raw:
+                    findings_lower = ""
+                elif isinstance(findings_raw, str):
+                    findings_lower = findings_raw.lower()
+                elif isinstance(findings_raw, (list, tuple)):
+                    findings_lower = " ".join(str(x) for x in findings_raw).lower()
+                else:
+                    findings_lower = str(findings_raw).lower()
                 
                 if analysis.analysis_id == "quality":
                     if "sólido" in findings_lower or "fuerte" in findings_lower or "saludable" in findings_lower:
