@@ -38,6 +38,7 @@ Junto con este prompt se te entregarán:
    - Si el ranking entregado incluye más de 5 candidatos, analiza todos los candidatos disponibles en `ranked_candidates` y no te limites solo a los primeros 5.
    - Si el usuario puede comprar acciones fraccionarias, sugiere asignaciones de efectivo basadas en porcentajes y no limites tus recomendaciones a cantidades enteras de acciones.
    - Si hay señales en conflicto, no uses frases como "ruido" o "contradicción" sin indicar claramente cuál señal es prioritaria y por qué. Evita lenguaje vago; describe la evidencia y la jerarquía de señales.
+      - Prioriza las estadísticas y métricas fundamentales (calidad, crecimiento, valoración). El momentum y el sentimiento deben ser señales complementarias que ajusten (empujen) una decisión tomada principalmente por las estadísticas. Por ejemplo: si las estadísticas fundamentales indican que una empresa es buena pero el momentum y el sentimiento son negativos, sugiere "esperar" para comprar a la baja en lugar de anular la tesis fundamental.
 
 8. **Si faltan datos importantes**, menciónalo como limitación y ajusta tu nivel de confianza.
 

@@ -3799,13 +3799,15 @@ def _rank_portfolio_candidates(
         )
 
     portfolio_cfg = _portfolio_config_section(config)
+    # Default weights tuned to prioritize fundamentals/statistics.
+    # Momentum and dividend are complementary signals (lower default weight).
     weights = {
-        "quality": float(portfolio_cfg.get("weight_quality", portfolio_cfg.get("quality_weight", 0.30)) or 0.30),
-        "growth": float(portfolio_cfg.get("weight_growth", portfolio_cfg.get("growth_weight", 0.30)) or 0.30),
-        "valuation": float(portfolio_cfg.get("weight_valuation", portfolio_cfg.get("valuation_weight", 0.20)) or 0.20),
-        "risk": float(portfolio_cfg.get("weight_risk", portfolio_cfg.get("risk_weight", 0.20)) or 0.20),
-        "momentum": float(portfolio_cfg.get("weight_momentum", 0.10) or 0.10),
-        "dividend": float(portfolio_cfg.get("weight_dividend", 0.05) or 0.05),
+        "quality": float(portfolio_cfg.get("weight_quality", portfolio_cfg.get("quality_weight", 0.34)) or 0.34),
+        "growth": float(portfolio_cfg.get("weight_growth", portfolio_cfg.get("growth_weight", 0.34)) or 0.34),
+        "valuation": float(portfolio_cfg.get("weight_valuation", portfolio_cfg.get("valuation_weight", 0.22)) or 0.22),
+        "risk": float(portfolio_cfg.get("weight_risk", portfolio_cfg.get("risk_weight", 0.05)) or 0.05),
+        "momentum": float(portfolio_cfg.get("weight_momentum", 0.03) or 0.03),
+        "dividend": float(portfolio_cfg.get("weight_dividend", 0.02) or 0.02),
     }
     weight_total = sum(weights.values())
     if weight_total > 0:
@@ -3915,6 +3917,9 @@ def _build_portfolio_summary_data(
             ("roe_consistency", metrics.get("roe_consistency")),
             ("cashflow_consistency", metrics.get("cashflow_consistency")),
         ):
+            # Skip explanatory notes (they are not true metrics)
+            if metric_name.endswith("_note"):
+                continue
             if metric_value is not None:
                 available_metrics.append(metric_name)
             else:
@@ -4086,6 +4091,9 @@ def _build_portfolio_summary_data(
             ("volatility", metrics.get("volatility")),
             ("drawdown", metrics.get("drawdown")),
         ):
+            # Skip explanatory note entries from availability lists
+            if metric_name.endswith("_note"):
+                continue
             if metric_value is not None:
                 available_metrics.append(metric_name)
             else:
@@ -4595,17 +4603,41 @@ def save_portfolio_report(
                     lines.append(f"- **{action.ticker}**: {action.reason}")
             lines.append("")
         
-        # Nivel de confianza
+        # Nivel de confianza (0-10): combinar disponibilidad de datos y evidencia
         confidence_score = 0
+        # Base: ranking y shortlist
         if recommendation.ranked_candidates:
-            confidence_score += 3
+            confidence_score += 2
         if recommendation.shortlist_evidence:
             confidence_score += 2
+        # Evidence of actionable suggestions
         if recommendation.actions:
             confidence_score += 2
+        # Breadth of ranked candidates
         if len(recommendation.ranked_candidates) >= 3:
             confidence_score += 1
-        
+
+        # Price statistics available for suggested actions -> add confidence
+        price_stats_count = sum(1 for a in recommendation.actions if getattr(a, 'price_statistics', None) is not None)
+        if price_stats_count >= max(1, len(recommendation.actions) // 3 if recommendation.actions else 1):
+            confidence_score += 1
+
+        # Consistency metrics presence in shortlist increases confidence
+        consistency_count = 0
+        for ev in recommendation.shortlist_evidence or ():
+            if ev.get('margin_consistency') is not None or ev.get('roe_consistency') is not None or ev.get('cashflow_consistency') is not None:
+                consistency_count += 1
+        if recommendation.shortlist_evidence and consistency_count >= max(1, len(recommendation.shortlist_evidence) // 4):
+            confidence_score += 1
+
+        # Presence of screeners improves confidence slightly
+        screener_presence = any((ev.get('screener_score') or 0) > 0 for ev in recommendation.shortlist_evidence or ())
+        if screener_presence:
+            confidence_score += 1
+
+        # Cap at 10
+        confidence_score = min(10, confidence_score)
+
         lines.append(f"**Nivel de confianza del sistema: {confidence_score}/10**")
         lines.append("")
         lines.append("*Nota: Este análisis es determinista y no considera factores cualitativos de mercado. Para un análisis más completo, asegúrate de tener tokens disponibles para el análisis de IA.*")
@@ -4837,14 +4869,18 @@ def review_portfolio(
                                 if t in text:
                                     total_neg += 1
 
+                    sentiment = None
                     if total_pos + total_neg > 0:
                         if total_pos > total_neg:
+                            sentiment = "positive"
                             lines.append("Noticias recientes muestran sentimiento positivo.")
                             lines.append("Sentimiento estimado del mercado: Positivo.")
                         elif total_neg > total_pos:
+                            sentiment = "negative"
                             lines.append("Noticias recientes muestran sentimiento negativo.")
                             lines.append("Sentimiento estimado del mercado: Negativo.")
                         else:
+                            sentiment = "neutral"
                             lines.append("Noticias recientes muestran sentimiento neutral.")
                             lines.append("Sentimiento estimado del mercado: Neutral.")
                     else:
@@ -4913,6 +4949,15 @@ def review_portfolio(
                         fundamental_signals["growth_negative"] = True
         
         # Lógica de decisión basada en evidencia combinada
+        # Sentiment influence: only complement decisions based on fundamentals
+        # (do not override fundamental/action logic). We will adjust confidence
+        # or review timeline modestly when sentiment contradicts fundamentals.
+        sentiment_influence = None
+        try:
+            sentiment_influence = sentiment  # may be None
+        except Exception:
+            sentiment_influence = None
+
         if current_price and position.average_cost:
             pnl_pct = ((current_price - position.average_cost) / position.average_cost * 100) if position.average_cost > 0 else 0
             
@@ -5005,6 +5050,16 @@ def review_portfolio(
                     reasons.append("Sin señales claras de acción")
                     action = "Mantener la posición. Revisar regularmente."
                     review_timeline = "30 días"
+                # Apply sentiment influence only as a complement: reduce confidence or shorten review timeline
+                if sentiment_influence == "negative" and confidence == "Alta":
+                    confidence = "Media"
+                    reasons.append("Alerta: sentimiento de noticias reciente negativo — vigilar de cerca")
+                    # shorten review timeline when sentiment contradicts positive fundamentals
+                    if review_timeline == "30 días":
+                        review_timeline = "14 días"
+                elif sentiment_influence == "positive" and confidence == "Media":
+                    confidence = "Alta"
+                    reasons.append("Sentimiento positivo reciente — apoyo a la tesis fundamental")
         
         # Caso: No hay precio actual disponible
         else:
@@ -5568,7 +5623,26 @@ def recommend_portfolio(
             )
             selected = ranked_by_categories if top_n is None else ranked_by_categories[:top_n]
 
-    selected_for_payload = selected_entries if use_ai_summary else selected
+    # Prepare the list sent to the AI. When `use_ai_summary` is True,
+    # prefer the preanalysis entries (if available) or the selected list,
+    # but ensure we send at most 15 tickers and try to pad to 15 using
+    # other valid entries when possible so the AI receives a consistent
+    # amount of evidence.
+    if use_ai_summary:
+        source_list = selected_entries if 'selected_entries' in locals() and selected_entries else selected
+        ai_selected = list(source_list)[:15]
+        # If we have fewer than 15, try to pad from valid_entries preserving order
+        if len(ai_selected) < 15 and 'valid_entries' in locals():
+            existing = {e.ticker for e in ai_selected}
+            for e in valid_entries:
+                if e.ticker in existing:
+                    continue
+                ai_selected.append(e)
+                if len(ai_selected) >= 15:
+                    break
+        selected_for_payload = ai_selected
+    else:
+        selected_for_payload = selected
 
     if backtest_days and selected:
         from investmentops.discovery import realistic_backtest
