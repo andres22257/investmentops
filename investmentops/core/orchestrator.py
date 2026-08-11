@@ -2899,7 +2899,7 @@ def _calculate_portfolio_prefilter_size(
     portfolio_cfg = _portfolio_config_section(config)
     pct = _portfolio_candidate_percent(config)
     minimum = int(portfolio_cfg.get("candidate_min", portfolio_cfg.get("universe_slice_min", 15)) or 15)
-    maximum = int(portfolio_cfg.get("candidate_max", portfolio_cfg.get("universe_slice_max", 25)) or 25)
+    maximum = int(portfolio_cfg.get("candidate_max", portfolio_cfg.get("universe_slice_max", 15)) or 15)
 
     size = int(total_tickers * pct)
     size = max(size, minimum)
