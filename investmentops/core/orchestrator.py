@@ -2929,6 +2929,39 @@ def _safe_portfolio_metric(value: Any) -> float | None:
     return None
 
 
+def _is_price_entry_ok(metrics: dict[str, Any] | None) -> bool:
+    """Determina si la calidad de entrada es aceptable según métricas de precio.
+
+    Reglas simples:
+    - Si `current_percentile` >= 95 => no OK
+    - Si `position_classification` indica EXPENSIVE/VERY_EXPENSIVE => no OK
+    - Si existe `valuation_score` y es muy bajo (<0.15) => no OK
+
+    Devuelve True si no hay señales de sobrevaloración claras.
+    """
+    if not metrics:
+        return True
+    try:
+        cp = metrics.get("current_percentile")
+        if isinstance(cp, (int, float)) and cp >= 95:
+            return False
+        pc = metrics.get("position_classification")
+        if isinstance(pc, str) and pc.upper() in ("VERY_EXPENSIVE", "EXPENSIVE"):
+            return False
+        val = metrics.get("valuation_score") if metrics is not None else None
+        if val is None:
+            val = metrics.get("valuation") if metrics is not None else None
+        if val is not None:
+            try:
+                if float(val) < 0.15:
+                    return False
+            except Exception:
+                pass
+    except Exception:
+        return True
+    return True
+
+
 def _portfolio_metric_from_info(metrics: dict[str, Any], *keys: str) -> float | None:
     for key in keys:
         if key in metrics:
@@ -3855,6 +3888,14 @@ def _rank_portfolio_candidates(
         reverse=True,
     )
 
+    # Attach the computed global/category score to each entry so callers
+    # can prefer it over the raw `entry.score` when assembling results.
+    for candidate in scored_candidates:
+        try:
+            setattr(candidate["entry"], "category_global_score", float(candidate["global_score"]))
+        except Exception:
+            pass
+
     return [candidate["entry"] for candidate in scored_candidates]
 
 
@@ -4217,8 +4258,11 @@ def _summarize_portfolio_with_ai(
         prompt = load_prompt("portfolio")
         selection = resolve_agent_provider("portfolio", cfg)
         provider = build_ai_provider(selection.provider, config=cfg)
+        # Limit the selected list sent to the AI to at most 15 entries to
+        # control token usage and match user constraints.
+        ai_selected = list(selected)[:15]
         data = _build_portfolio_summary_data(
-            selected=selected,
+            selected=ai_selected,
             ranked_candidates=ranked_candidates,
             actions=actions,
             portfolio_cash=portfolio_cash,
@@ -4227,7 +4271,7 @@ def _summarize_portfolio_with_ai(
             portfolio_value=portfolio_value,
             positions=positions,
             holdings_list=holdings_list,
-            all_entries=selected,
+            all_entries=ai_selected,
         )
 
         response = provider.complete(prompt, data=data)
@@ -5069,6 +5113,35 @@ def review_portfolio(
             action = "No se puede determinar la acción sin precio actual. Revisar cuando esté disponible."
             review_timeline = "Cuando esté disponible el precio"
         
+        # Apply price-entry quality gating: if statistics indicate the
+        # current price is a poor entry, reduce confidence and suggest
+        # waiting rather than adding to the position.
+        try:
+            metrics_for_entry = {}
+            if result and getattr(result, "price_statistics", None) is not None:
+                ps_local = result.price_statistics
+                metrics_for_entry["current_percentile"] = getattr(ps_local, "current_percentile", None)
+                metrics_for_entry["position_classification"] = getattr(ps_local, "position_classification", None)
+                metrics_for_entry["recommended_buy_price"] = getattr(ps_local, "recommended_buy_price", None)
+        except Exception:
+            metrics_for_entry = {}
+
+        try:
+            if not _is_price_entry_ok(metrics_for_entry):
+                # Add explanatory reason and lower confidence
+                if "Precio de entrada no favorable" not in " ".join(reasons):
+                    reasons.append("Precio de entrada no favorable según estadísticas históricas — preferir esperar entradas adicionales.")
+                if confidence == "Alta":
+                    confidence = "Media"
+                elif confidence == "Media":
+                    confidence = "Baja"
+                # If we were going to maintain, recommend waiting to add more
+                if status == "MANTENER":
+                    action = "Considerar esperar para añadir más posiciones: el precio actual no es favorable para entrada."
+                    review_timeline = "14 días"
+        except Exception:
+            pass
+
         # Sobreescribir por concentración excesiva
         if position_weight > 30:
             status = "REDUCIR"
@@ -5270,11 +5343,17 @@ def recommend_portfolio(
     else:
         preanalysis_rows_for_report = []
         discover_top_n = prefilter_n if prefilter_n < len(tickers) else None
+        # If an AI summary of the full universe is requested, call discover
+        # without limiting top_n and without running backtests so the AI
+        # receives the full prefiltered universe; otherwise preserve the
+        # configured prefilter/backtest behaviour.
+        discover_top_n_for_call = None if use_ai_summary else discover_top_n
+        backtest_for_call = None if use_ai_summary else backtest_days
         selected_entries = discover(
             tickers,
             config=config,
-            top_n=discover_top_n,
-            backtest_days=backtest_days,
+            top_n=discover_top_n_for_call,
+            backtest_days=backtest_for_call,
         )
 
     valid_entries = [
@@ -5669,7 +5748,12 @@ def recommend_portfolio(
 
     ranked_candidates = []
     for entry in selected:
-        score = entry.score
+        # Prefer the category/global score when available (set by
+        # `_rank_portfolio_candidates`) to reflect the adjusted ranking;
+        # fall back to the raw `entry.score` when not present.
+        score = getattr(entry, "category_global_score", None)
+        if score is None:
+            score = entry.score
         if score is None or not isinstance(score, (int, float)):
             continue
         if not isfinite(score):
@@ -5744,6 +5828,34 @@ def recommend_portfolio(
                 and current_price > target_price * (1.0 + sell_pressure_pct)
             )
         )
+        # Evaluate entry quality: prefer not to buy if current price appears
+        # clearly overvalued according to available price statistics or
+        # valuation signals. Momentum remains complementary only.
+        valuation_score_metric = None
+        # Only interpret valuation metrics when present; do not coerce
+        # missing keys to 0.0 which would incorrectly mark entries as overvalued.
+        val_raw = metrics.get("valuation_score") if metrics is not None else None
+        if val_raw is None:
+            val_raw = metrics.get("valuation") if metrics is not None else None
+        if val_raw is not None:
+            try:
+                valuation_score_metric = float(val_raw)
+            except Exception:
+                valuation_score_metric = None
+
+        current_percentile = metrics.get("current_percentile")
+        position_classification = metrics.get("position_classification")
+
+        price_entry_ok = True
+        # If percentile indicates very expensive, mark as not OK
+        if isinstance(current_percentile, (int, float)) and current_percentile >= 95:
+            price_entry_ok = False
+        if isinstance(position_classification, str) and position_classification.upper() in ("VERY_EXPENSIVE", "EXPENSIVE"):
+            price_entry_ok = False
+        # If valuation score is very low (indicates poor valuation), avoid buying
+        if valuation_score_metric is not None and valuation_score_metric < 0.15:
+            price_entry_ok = False
+
         strong_buy = (
             not is_held
             and score >= 0.05
@@ -5751,6 +5863,7 @@ def recommend_portfolio(
             and current_price is not None
             and current_price <= target_price * 0.95
             and available_cash > 0
+            and price_entry_ok
         )
 
         if strong_sell:
@@ -5764,6 +5877,21 @@ def recommend_portfolio(
             if suggested_shares is None and current_price is not None and current_price > 0:
                 budget = target_position_value if target_position_value is not None else available_cash * 0.25
                 suggested_shares = int(min(available_cash, budget) / current_price)
+        elif (
+            not is_held
+            and score >= 0.05
+            and target_price is not None
+            and current_price is not None
+            and current_price <= target_price * 0.95
+            and available_cash > 0
+            and not price_entry_ok
+        ):
+            # Candidate looks interesting by score/target but entry price is unattractive
+            action = "wait"
+            reason = (
+                "Candidato bien rankeado pero la calidad de entrada es pobre (precio alto/percentil elevado). "
+                "Esperar corrección o retroceso antes de comprar."
+            )
         elif is_held:
             action = "hold"
             reason = "Está en tu portafolio y no hay una señal clara y fuerte para cambiar la posición ahora."

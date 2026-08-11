@@ -38,7 +38,13 @@ Junto con este prompt se te entregarán:
    - Si el ranking entregado incluye más de 5 candidatos, analiza todos los candidatos disponibles en `ranked_candidates` y no te limites solo a los primeros 5.
    - Si el usuario puede comprar acciones fraccionarias, sugiere asignaciones de efectivo basadas en porcentajes y no limites tus recomendaciones a cantidades enteras de acciones.
    - Si hay señales en conflicto, no uses frases como "ruido" o "contradicción" sin indicar claramente cuál señal es prioritaria y por qué. Evita lenguaje vago; describe la evidencia y la jerarquía de señales.
-      - Prioriza las estadísticas y métricas fundamentales (calidad, crecimiento, valoración). El momentum y el sentimiento deben ser señales complementarias que ajusten (empujen) una decisión tomada principalmente por las estadísticas. Por ejemplo: si las estadísticas fundamentales indican que una empresa es buena pero el momentum y el sentimiento son negativos, sugiere "esperar" para comprar a la baja en lugar de anular la tesis fundamental.
+         - Prioriza las estadísticas y métricas fundamentales (calidad, crecimiento, valoración). El momentum y el sentimiento deben ser señales complementarias que ajusten (empujen) una decisión tomada principalmente por las estadísticas. Por ejemplo: si las estadísticas fundamentales indican que una empresa es buena pero el momentum y el sentimiento son negativos, sugiere "esperar" para comprar a la baja en lugar de anular la tesis fundamental.
+         - Evalúa explícitamente la calidad de entrada antes de recomendar una compra. Considera al menos:
+            - `current_price` vs `target_price` (si `current_price` está muy por encima del `target_price`, sugiere esperar).
+            - `current_percentile` (si >= 95 sugiere que la acción está cara y recomienda esperar).
+            - `recommended_buy_price` o `position_classification` (si `position_classification` indica "EXPENSIVE"/"VERY_EXPENSIVE", sugiere esperar).
+         - Si el candidato tiene un buen score fundamental pero la calidad de entrada es pobre (precio alto/percentil elevado), emite "Esperar" y explica qué debería ocurrir (por ejemplo, corrección del X% o caída por debajo de `recommended_buy_price`) para convertirlo en una recomendación de compra.
+         - Cuando recomiendes comprar, explica por qué el precio actual es una buena entrada (p. ej., porcentaje por debajo del target, percentil relativo aceptable, o señal de valor técnico) y cita las métricas exactas usadas.
 
 8. **Si faltan datos importantes**, menciónalo como limitación y ajusta tu nivel de confianza.
 

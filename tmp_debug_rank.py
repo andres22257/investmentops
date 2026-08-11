@@ -1,15 +1,8 @@
-from unittest.mock import patch
-from investmentops.core.orchestrator import recommend_portfolio, _rank_portfolio_candidates
-from investmentops.discovery import DiscoveryEntry
-
-with patch('investmentops.discovery.discover') as mock_discover:
-    mock_discover.return_value = [
-        type('Entry', (), {'ticker':'AAPL','score':0.12,'metrics':{}})(),
-        type('Entry', (), {'ticker':'MSFT','score':0.07,'metrics':{}})(),
-    ]
-    entries = [DiscoveryEntry(ticker='AAPL', score=0.12, metrics={}), DiscoveryEntry(ticker='MSFT', score=0.07, metrics={})]
-    ranked = _rank_portfolio_candidates(entries)
-    print('ranked helper', [e.ticker for e in ranked])
-    result = recommend_portfolio(['AAPL','MSFT'], top_n=2, backtest_days=30)
-    print('result ranked', result.ranked_candidates)
-    print(result.recommendation)
+from investmentops.core.orchestrator import _rank_portfolio_candidates
+Entry = type
+entries = [
+    Entry('Entry', (), {'ticker': 'AAPL', 'score': 0.20, 'metrics': {'momentum_30d': 0.10, 'forward_pe':25.0, 'earnings_quarterly_growth':0.05,'dividend_yield':0.0,'profit_margins':0.05,'debt_to_equity':3.0,'beta':1.5}})(),
+    Entry('Entry', (), {'ticker': 'VALUE', 'score': 0.05, 'metrics': {'momentum_30d':0.10,'forward_pe':8.0,'price_to_book':0.8,'earnings_quarterly_growth':0.35,'dividend_yield':0.08,'profit_margins':0.25,'debt_to_equity':0.4,'beta':0.8}})(),
+]
+ranked = _rank_portfolio_candidates(entries, normalized_candidates=None, config=None)
+print([(e.ticker, e.score) for e in ranked])

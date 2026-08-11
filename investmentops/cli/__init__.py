@@ -348,13 +348,14 @@ def resolve_portfolio_universe(
     
     try:
         screener = Screener()
-        # Filtrar solo los screeners válidos que existen en yahooquery
-        available_screeners = screener.available_screeners
-        valid_screener_names = [name for name in screener_names if name in available_screeners]
-        
-        if not valid_screener_names:
-            # Si ningún screener es válido, intentar con todos de todos modos
-            # uno por uno para mayor robustez
+        # Filtrar solo los screeners válidos que existen en yahooquery cuando
+        # la API provee la lista; algunos paquetes de prueba (monkeypatch en tests)
+        # pueden no exponer `available_screeners`, por lo que debemos ser
+        # tolerantes y usar la lista completa en ese caso.
+        available_screeners = getattr(screener, "available_screeners", None)
+        if available_screeners:
+            valid_screener_names = [name for name in screener_names if name in available_screeners]
+        else:
             valid_screener_names = screener_names
         
         # Llamar a los screeners en lotes más pequeños para manejar errores mejor
