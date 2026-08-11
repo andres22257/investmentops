@@ -638,7 +638,7 @@ def build_parser() -> argparse.ArgumentParser:
     portfolio_parser.add_argument(
         "--top",
         type=int,
-        default=5,
+        default=15,
         help="Número máximo de candidatos a rankear en la recomendación final.",
     )
     portfolio_parser.add_argument(

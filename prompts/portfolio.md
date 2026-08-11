@@ -26,6 +26,7 @@ Junto con este prompt se te entregarán:
    - Cuál comprar primero y por qué
    - Cuál comprar después y por qué  
    - Qué porcentaje del efectivo asignarías a cada una
+   - Cuántas fracciones de la posición tendría sentido adquirir si el usuario puede comprar acciones fraccionarias
    - Cuáles dejarías en observación y por qué
 
 5. **Si recomienda esperar, explica claramente por qué**: sobrevaloración, falta de datos, perfil de riesgo inadecuado, condiciones de mercado desfavorables, etc.
@@ -33,6 +34,7 @@ Junto con este prompt se te entregarán:
 6. **Si recomienda vender, indica específicamente**: qué posiciones vender y por qué.
 
 7. **Usa TODA la información disponible**: perfil de riesgo, efectivo, portafolio actual, ranking completo, scores, métricas fundamentales, valoración, crecimiento, calidad, riesgo, dividendos, momentum, screeners de YahooQuery, razones por las que cada empresa quedó en el Top.
+   - Si el ranking entregado incluye más de 5 candidatos, analiza todos los candidatos disponibles en `ranked_candidates` y no te limites solo a los primeros 5.
 
 8. **Si faltan datos importantes**, menciónalo como limitación y ajusta tu nivel de confianza.
 

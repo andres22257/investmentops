@@ -51,6 +51,13 @@ def test_parse_args_portfolio_accepts_dynamic_market_universe() -> None:
     assert args.market == "world"
 
 
+def test_parse_args_portfolio_default_top_is_15() -> None:
+    args = parse_args(["portfolio"])
+
+    assert args.command == "portfolio"
+    assert args.top == 15
+
+
 @patch("investmentops.cli.recommend_portfolio")
 @patch("investmentops.cli.load_portfolio_profile")
 @patch("investmentops.cli.resolve_portfolio_universe", return_value=(["AAPL", "MSFT"], {}))
