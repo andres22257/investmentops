@@ -529,6 +529,7 @@ from investmentops.analysis_engines.news_relevance import (
     assemble_news_relevance_analysis,
 )
 from investmentops.analysis_engines.prompts import PromptError, load_prompt
+from investmentops.analysis_engines.price_statistics import calculate_price_statistics
 from investmentops.analysis_engines.quality import AGENT_ID as QUALITY_AGENT_ID, analyze_quality
 from investmentops.analysis_engines.trends import (
     AGENT_ID as TREND_AGENT_ID,
@@ -3184,6 +3185,39 @@ def _build_portfolio_shortlist_evidence(
                 "trailingAnnualDividendYield",
                 "trailing_annual_dividend_yield",
             )
+        
+        # Agregar momentum y volume_spike desde metrics
+        momentum_30d = _safe_portfolio_metric(metrics.get("momentum_30d"))
+        volume_spike = _safe_portfolio_metric(metrics.get("volume_spike"))
+        
+        # Agregar nuevas métricas calculadas
+        current_ratio = _safe_portfolio_metric(metrics.get("current_ratio"))
+        liquidity_score = _safe_portfolio_metric(metrics.get("liquidity_score"))
+        free_cashflow = _safe_portfolio_metric(metrics.get("free_cashflow"))
+        operating_cashflow = _safe_portfolio_metric(metrics.get("operating_cashflow"))
+        profit_margins = _safe_portfolio_metric(metrics.get("profit_margins"))
+        operating_margins = _safe_portfolio_metric(metrics.get("operating_margins"))
+        return_on_assets = _safe_portfolio_metric(metrics.get("return_on_assets"))
+        quality_score = _safe_portfolio_metric(metrics.get("quality_score"))
+        profitability_score = _safe_portfolio_metric(metrics.get("profitability_score"))
+        consistency_score = _safe_portfolio_metric(metrics.get("consistency_score"))
+        revenue_growth = _safe_portfolio_metric(metrics.get("revenue_growth"))
+        earnings_growth = _safe_portfolio_metric(metrics.get("earnings_growth"))
+        debt_to_equity = _safe_portfolio_metric(metrics.get("debt_to_equity"))
+        institutional_percent = _safe_portfolio_metric(metrics.get("institutional_percent"))
+        institutional_score = _safe_portfolio_metric(metrics.get("institutional_score"))
+        price_to_sales = _safe_portfolio_metric(metrics.get("price_to_sales"))
+        
+        # Agregar métricas de price_statistics si están disponibles
+        buy_signal = metrics.get("buy_signal")
+        sell_signal = metrics.get("sell_signal")
+        recommended_buy_price = metrics.get("recommended_buy_price")
+        recommended_sell_price = metrics.get("recommended_sell_price")
+        current_percentile = metrics.get("current_percentile")
+        position_classification = metrics.get("position_classification")
+        volatility = metrics.get("volatility")
+        drawdown = metrics.get("drawdown")
+        
         try:
             score = float(entry.score)
         except Exception:
@@ -3203,6 +3237,41 @@ def _build_portfolio_shortlist_evidence(
                 "price_to_book": price_to_book,
                 "earnings_growth": earnings_growth,
                 "dividend_yield": dividend_yield,
+                "momentum_30d": momentum_30d,
+                "volume_spike": volume_spike,
+                # Nuevas métricas de liquidez
+                "current_ratio": current_ratio,
+                "liquidity_score": liquidity_score,
+                # Nuevas métricas de flujo de caja
+                "free_cashflow": free_cashflow,
+                "operating_cashflow": operating_cashflow,
+                # Nuevas métricas de rentabilidad
+                "profit_margins": profit_margins,
+                "operating_margins": operating_margins,
+                "return_on_assets": return_on_assets,
+                # Nuevas métricas de calidad calculadas
+                "quality_score": quality_score,
+                "profitability_score": profitability_score,
+                "consistency_score": consistency_score,
+                # Nuevas métricas de crecimiento
+                "revenue_growth": revenue_growth,
+                "earnings_growth": earnings_growth,
+                # Nuevas métricas de deuda
+                "debt_to_equity": debt_to_equity,
+                # Nuevas métricas institucionales
+                "institutional_percent": institutional_percent,
+                "institutional_score": institutional_score,
+                # Nuevas métricas de valoración
+                "price_to_sales": price_to_sales,
+                # Nuevas métricas de price_statistics
+                "buy_signal": buy_signal,
+                "sell_signal": sell_signal,
+                "recommended_buy_price": recommended_buy_price,
+                "recommended_sell_price": recommended_sell_price,
+                "current_percentile": current_percentile,
+                "position_classification": position_classification,
+                "volatility": volatility,
+                "drawdown": drawdown,
             }
         )
     return evidence_entries
@@ -3968,6 +4037,45 @@ def _build_portfolio_summary_data(
             ("momentum_90d", momentum_90d),
             ("volume_spike", volume_spike),
             ("dividend_yield", dividend_yield),
+            # Nuevas métricas de liquidez
+            ("current_ratio", metrics.get("current_ratio")),
+            ("liquidity_score", metrics.get("liquidity_score")),
+            # Nuevas métricas de flujo de caja
+            ("free_cashflow", metrics.get("free_cashflow")),
+            ("operating_cashflow", metrics.get("operating_cashflow")),
+            # Nuevas métricas de rentabilidad
+            ("profit_margins", metrics.get("profit_margins")),
+            ("operating_margins", metrics.get("operating_margins")),
+            ("return_on_assets", metrics.get("return_on_assets")),
+            # Nuevas métricas de calidad calculadas
+            ("quality_score", metrics.get("quality_score")),
+            ("profitability_score", metrics.get("profitability_score")),
+            ("consistency_score", metrics.get("consistency_score")),
+            ("margin_consistency", metrics.get("margin_consistency")),
+            ("roe_consistency", metrics.get("roe_consistency")),
+            ("cashflow_consistency", metrics.get("cashflow_consistency")),
+            # Nuevas métricas de crecimiento
+            ("revenue_growth", metrics.get("revenue_growth")),
+            ("earnings_growth", metrics.get("earnings_growth")),
+            # Nuevas métricas de deuda
+            ("debt_to_equity", metrics.get("debt_to_equity")),
+            # Nuevas métricas institucionales
+            ("institutional_percent", metrics.get("institutional_percent")),
+            ("institutional_score", metrics.get("institutional_score")),
+            # Nuevas métricas de valoración
+            ("price_to_sales", metrics.get("price_to_sales")),
+            # Advertencias y razones
+            ("warnings", metrics.get("warnings")),
+            ("reason", metrics.get("reason")),
+            # Nuevas métricas de price_statistics
+            ("buy_signal", metrics.get("buy_signal")),
+            ("sell_signal", metrics.get("sell_signal")),
+            ("recommended_buy_price", metrics.get("recommended_buy_price")),
+            ("recommended_sell_price", metrics.get("recommended_sell_price")),
+            ("current_percentile", metrics.get("current_percentile")),
+            ("position_classification", metrics.get("position_classification")),
+            ("volatility", metrics.get("volatility")),
+            ("drawdown", metrics.get("drawdown")),
         ):
             if metric_value is not None:
                 available_metrics.append(metric_name)
@@ -4003,6 +4111,45 @@ def _build_portfolio_summary_data(
                 "debt": metrics.get("debt"),
                 "forward_pe": metrics.get("forward_pe"),
                 "return_on_equity": metrics.get("return_on_equity"),
+                # Nuevas métricas de liquidez
+                "current_ratio": metrics.get("current_ratio"),
+                "liquidity_score": metrics.get("liquidity_score"),
+                # Nuevas métricas de flujo de caja
+                "free_cashflow": metrics.get("free_cashflow"),
+                "operating_cashflow": metrics.get("operating_cashflow"),
+                # Nuevas métricas de rentabilidad
+                "profit_margins": metrics.get("profit_margins"),
+                "operating_margins": metrics.get("operating_margins"),
+                "return_on_assets": metrics.get("return_on_assets"),
+                # Nuevas métricas de calidad calculadas
+                "quality_score": metrics.get("quality_score"),
+                "profitability_score": metrics.get("profitability_score"),
+                "consistency_score": metrics.get("consistency_score"),
+                "margin_consistency": metrics.get("margin_consistency"),
+                "roe_consistency": metrics.get("roe_consistency"),
+                "cashflow_consistency": metrics.get("cashflow_consistency"),
+                # Nuevas métricas de crecimiento
+                "revenue_growth": metrics.get("revenue_growth"),
+                "earnings_growth": metrics.get("earnings_growth"),
+                # Nuevas métricas de deuda
+                "debt_to_equity": metrics.get("debt_to_equity"),
+                # Nuevas métricas institucionales
+                "institutional_percent": metrics.get("institutional_percent"),
+                "institutional_score": metrics.get("institutional_score"),
+                # Nuevas métricas de valoración
+                "price_to_sales": metrics.get("price_to_sales"),
+                # Advertencias y razones
+                "warnings": metrics.get("warnings"),
+                "reason": metrics.get("reason"),
+                # Nuevas métricas de price_statistics
+                "buy_signal": metrics.get("buy_signal"),
+                "sell_signal": metrics.get("sell_signal"),
+                "recommended_buy_price": metrics.get("recommended_buy_price"),
+                "recommended_sell_price": metrics.get("recommended_sell_price"),
+                "current_percentile": metrics.get("current_percentile"),
+                "position_classification": metrics.get("position_classification"),
+                "volatility": metrics.get("volatility"),
+                "drawdown": metrics.get("drawdown"),
                 "available_metrics": available_metrics,
                 "missing_metrics": missing_metrics,
             }
@@ -4211,7 +4358,18 @@ def save_portfolio_report(
                 f"revenue={_format_numeric_usd(evidence.get('revenue_usd')) or 'n/a'}, "
                 f"net_income={_format_numeric_usd(evidence.get('net_income_usd')) or 'n/a'}, "
                 f"debt={_format_numeric_usd(evidence.get('debt_usd')) or 'n/a'}, "
-                f"forward_pe={evidence.get('forward_pe', 'n/a')}"
+                f"forward_pe={evidence.get('forward_pe', 'n/a')}, "
+                f"momentum_30d={evidence.get('momentum_30d', 'n/a')}, "
+                f"volume_spike={evidence.get('volume_spike', 'n/a')}, "
+                f"current_ratio={evidence.get('current_ratio', 'n/a')}, "
+                f"liquidity_score={evidence.get('liquidity_score', 'n/a')}, "
+                f"free_cashflow={_format_numeric_usd(evidence.get('free_cashflow')) or 'n/a'}, "
+                f"profit_margins={evidence.get('profit_margins', 'n/a')}, "
+                f"return_on_assets={evidence.get('return_on_assets', 'n/a')}, "
+                f"quality_score={evidence.get('quality_score', 'n/a')}, "
+                f"consistency_score={evidence.get('consistency_score', 'n/a')}, "
+                f"buy_signal={evidence.get('buy_signal', 'n/a')}, "
+                f"sell_signal={evidence.get('sell_signal', 'n/a')}"
             )
             
             # Add strengths, weaknesses, and alerts
@@ -5011,6 +5169,121 @@ def recommend_portfolio(
         and isinstance(entry.score, (int, float))
         and isfinite(entry.score)
     ]
+    
+    # Calcular price_statistics para cada entry
+    from investmentops.analysis_engines.price_statistics import calculate_price_statistics as calc_price_stats
+    from investmentops.discovery import _volume_spike, _fetch_price_history
+    import yfinance as yf
+    import numpy as np
+    
+    for entry in valid_entries:
+        try:
+            # Calcular price_statistics
+            price_stats = calc_price_stats(entry.ticker, years=5)
+            if price_stats and entry.metrics is not None:
+                entry.metrics["price_statistics"] = price_stats
+                # Agregar métricas clave de price_statistics al nivel superior para fácil acceso
+                entry.metrics["buy_signal"] = price_stats.buy_signal
+                entry.metrics["sell_signal"] = price_stats.sell_signal
+                entry.metrics["recommended_buy_price"] = price_stats.recommended_buy_price
+                entry.metrics["recommended_sell_price"] = price_stats.recommended_sell_price
+                entry.metrics["current_percentile"] = price_stats.current_percentile
+                entry.metrics["position_classification"] = price_stats.position_classification
+                entry.metrics["volatility"] = price_stats.volatility
+                entry.metrics["drawdown"] = price_stats.drawdown
+                import logging
+                logging.info(f"Price statistics calculadas para {entry.ticker}: buy_signal={price_stats.buy_signal}, sell_signal={price_stats.sell_signal}")
+            
+            # Calcular volume_spike si no está disponible
+            if entry.metrics is not None and entry.metrics.get("volume_spike") is None:
+                try:
+                    df_60 = _fetch_price_history(entry.ticker, days=60)
+                    vs = _volume_spike(df_60)
+                    if vs is not None:
+                        entry.metrics["volume_spike"] = vs
+                        logging.info(f"Volume spike calculado para {entry.ticker}: {vs:.2f}x")
+                except Exception as e:
+                    logging.warning(f"Error calculando volume_spike para {entry.ticker}: {e}")
+            
+            # Calcular métricas de consistencia específicas usando yfinance directo (testado individualmente)
+            if entry.metrics is not None:
+                try:
+                    ticker_obj = yf.Ticker(entry.ticker)
+                    financials = ticker_obj.financials
+                    
+                    # Obtener series temporales
+                    revenue_series = financials.loc['Total Revenue'].dropna().values
+                    net_income_series = financials.loc['Net Income Common Stockholders'].dropna().values
+                    
+                    # Calcular series de márgenes
+                    min_length = min(len(revenue_series), len(net_income_series))
+                    margin_series = []
+                    for i in range(min_length):
+                        if revenue_series[i] > 0:
+                            margin_series.append(net_income_series[i] / revenue_series[i])
+                    
+                    # Calcular consistencia de márgenes
+                    if len(margin_series) > 1:
+                        mean_margin = np.mean(margin_series)
+                        std_margin = np.std(margin_series)
+                        
+                        if mean_margin > 0:
+                            # Coeficiente de variación invertido (mayor = más consistente)
+                            consistency = 1 - (std_margin / mean_margin)
+                            consistency = max(0.0, min(1.0, consistency))  # Normalizar entre 0 y 1
+                            entry.metrics["margin_consistency"] = consistency
+                            logging.info(f"Margin consistency calculada para {entry.ticker}: {consistency:.3f}")
+                    
+                    # Calcular roe_consistency específico (testado con BZ)
+                    balance = ticker_obj.balance_sheet
+                    if 'Stockholders Equity' in balance.index:
+                        equity_series = balance.loc['Stockholders Equity'].dropna().values
+                        
+                        if len(equity_series) > 1 and len(net_income_series) > 1:
+                            min_length = min(len(equity_series), len(net_income_series))
+                            roe_series = []
+                            for i in range(min_length):
+                                if equity_series[i] > 0:
+                                    roe_series.append(net_income_series[i] / equity_series[i])
+                            
+                            if len(roe_series) > 1:
+                                mean_roe = np.mean(roe_series)
+                                std_roe = np.std(roe_series)
+                                
+                                if mean_roe > 0:
+                                    roe_consistency = 1 - (std_roe / mean_roe)
+                                    roe_consistency = max(0.0, min(1.0, roe_consistency))
+                                    entry.metrics["roe_consistency"] = roe_consistency
+                                    logging.info(f"ROE consistency calculada para {entry.ticker}: {roe_consistency:.3f}")
+                    
+                    # Calcular cashflow_consistency específico (testado con BZ)
+                    cashflow = ticker_obj.cash_flow
+                    if 'Free Cash Flow' in cashflow.index:
+                        cf_series = cashflow.loc['Free Cash Flow'].dropna().values
+                        
+                        if len(cf_series) > 1:
+                            mean_cf = np.mean(cf_series)
+                            std_cf = np.std(cf_series)
+                            
+                            if mean_cf > 0:
+                                cf_consistency = 1 - (std_cf / mean_cf)
+                                cf_consistency = max(0.0, min(1.0, cf_consistency))
+                                entry.metrics["cashflow_consistency"] = cf_consistency
+                                logging.info(f"Cashflow consistency calculada para {entry.ticker}: {cf_consistency:.3f}")
+                    
+                except Exception as e:
+                    logging.warning(f"Error calculando consistency metrics para {entry.ticker}: {e}")
+                    # Continuar sin estas métricas específicas si fallan
+                    pass
+                    
+        except Exception as e:
+            logging.warning(f"Error calculando price_statistics para {entry.ticker}: {e}")
+            # Si falla el cálculo de price_statistics, continuamos sin él
+            pass
+    
+    # Calcular métricas de consistencia específicas solo para la shortlist (entries que se enviarán a la IA)
+    # TEMPORALMENTE DESACTIVADO - está causando errores exit code 1
+    # TODO: Investigar por qué _portfolio_preanalysis_from_yfinance falla en este contexto
 
     # Defer normalization/fetching of fundamentals until we know we need
     # them for category-based ranking. This avoids provider calls that
