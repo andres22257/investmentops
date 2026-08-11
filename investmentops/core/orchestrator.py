@@ -4070,9 +4070,10 @@ def _build_portfolio_summary_data(
             ("institutional_score", metrics.get("institutional_score")),
             # Nuevas métricas de valoración
             ("price_to_sales", metrics.get("price_to_sales")),
-            # Advertencias y razones
+            # Advertencias
             ("warnings", metrics.get("warnings")),
-            ("reason", metrics.get("reason")),
+            # Nota sobre disponibilidad de métricas específicas
+            ("consistency_metrics_note", "Las métricas de consistencia específicas (margin/roe/cashflow) solo se calculan cuando hay suficientes datos históricos y márgenes positivos. Algunas empresas pueden no tener estos datos disponibles por su naturaleza financiera o por falta de información en balance sheet."),
             # Nuevas métricas de price_statistics (solo datos útiles, no señales binarias)
             ("recommended_buy_price", metrics.get("recommended_buy_price")),
             ("recommended_sell_price", metrics.get("recommended_sell_price")),
@@ -4470,10 +4471,11 @@ def save_portfolio_report(
                     lines.append(f"  - Precio recomendado de compra (P25): ${ps.recommended_buy_price:.2f}")
                 if ps.recommended_sell_price is not None:
                     lines.append(f"  - Precio recomendado de venta (P75): ${ps.recommended_sell_price:.2f}")
-                if ps.buy_signal is not None:
-                    lines.append(f"  - Señal de compra: {ps.buy_signal}")
-                if ps.sell_signal is not None:
-                    lines.append(f"  - Señal de venta: {ps.sell_signal}")
+                # Eliminamos señales binarias para no confundir a la IA con contradicciones
+                # if ps.buy_signal is not None:
+                #     lines.append(f"  - Señal de compra: {ps.buy_signal}")
+                # if ps.sell_signal is not None:
+                #     lines.append(f"  - Señal de venta: {ps.sell_signal}")
             
             lines.append(f"- Acciones actuales: {action.held_shares:g}")
             if action.suggested_shares is not None:
@@ -4798,10 +4800,11 @@ def review_portfolio(
                 lines.append(f"- Precio recomendado de compra (P25): ${ps.recommended_buy_price:.2f}")
             if ps.recommended_sell_price is not None:
                 lines.append(f"- Precio recomendado de venta (P75): ${ps.recommended_sell_price:.2f}")
-            if ps.buy_signal is not None:
-                lines.append(f"- Señal de compra: {ps.buy_signal}")
-            if ps.sell_signal is not None:
-                lines.append(f"- Señal de venta: {ps.sell_signal}")
+            # Eliminamos señales binarias para no confundir a la IA con contradicciones
+            # if ps.buy_signal is not None:
+            #     lines.append(f"- Señal de compra: {ps.buy_signal}")
+            # if ps.sell_signal is not None:
+            #     lines.append(f"- Señal de venta: {ps.sell_signal}")
             if ps.price_confidence is not None:
                 lines.append(f"- Confianza: {ps.price_confidence}")
             lines.append("")
@@ -5219,6 +5222,8 @@ def recommend_portfolio(
                     revenue_series = financials.loc['Total Revenue'].dropna().values
                     net_income_series = financials.loc['Net Income Common Stockholders'].dropna().values
                     
+                    logging.info(f"  {entry.ticker}: revenue_years={len(revenue_series)}, net_income_years={len(net_income_series)}")
+                    
                     # Calcular series de márgenes
                     min_length = min(len(revenue_series), len(net_income_series))
                     margin_series = []
@@ -5237,11 +5242,16 @@ def recommend_portfolio(
                             consistency = max(0.0, min(1.0, consistency))  # Normalizar entre 0 y 1
                             entry.metrics["margin_consistency"] = consistency
                             logging.info(f"Margin consistency calculada para {entry.ticker}: {consistency:.3f}")
+                        else:
+                            logging.warning(f"Margin consistency no calculada para {entry.ticker}: mean_margin <= 0")
+                    else:
+                        logging.warning(f"Margin consistency no calculada para {entry.ticker}: margin_years={len(margin_series)}")
                     
                     # Calcular roe_consistency específico (testado con BZ)
                     balance = ticker_obj.balance_sheet
                     if 'Stockholders Equity' in balance.index:
                         equity_series = balance.loc['Stockholders Equity'].dropna().values
+                        logging.info(f"  {entry.ticker}: equity_years={len(equity_series)}")
                         
                         if len(equity_series) > 1 and len(net_income_series) > 1:
                             min_length = min(len(equity_series), len(net_income_series))
@@ -5259,11 +5269,20 @@ def recommend_portfolio(
                                     roe_consistency = max(0.0, min(1.0, roe_consistency))
                                     entry.metrics["roe_consistency"] = roe_consistency
                                     logging.info(f"ROE consistency calculada para {entry.ticker}: {roe_consistency:.3f}")
+                                else:
+                                    logging.warning(f"ROE consistency no calculada para {entry.ticker}: mean_roe <= 0")
+                            else:
+                                logging.warning(f"ROE consistency no calculada para {entry.ticker}: roe_years={len(roe_series)}")
+                        else:
+                            logging.warning(f"ROE consistency no calculada para {entry.ticker}: equity_years={len(equity_series)}, net_income_years={len(net_income_series)}")
+                    else:
+                        logging.warning(f"ROE consistency no calculada para {entry.ticker}: no Stockholders Equity data")
                     
                     # Calcular cashflow_consistency específico (testado con BZ)
                     cashflow = ticker_obj.cash_flow
                     if 'Free Cash Flow' in cashflow.index:
                         cf_series = cashflow.loc['Free Cash Flow'].dropna().values
+                        logging.info(f"  {entry.ticker}: cashflow_years={len(cf_series)}")
                         
                         if len(cf_series) > 1:
                             mean_cf = np.mean(cf_series)
@@ -5274,9 +5293,17 @@ def recommend_portfolio(
                                 cf_consistency = max(0.0, min(1.0, cf_consistency))
                                 entry.metrics["cashflow_consistency"] = cf_consistency
                                 logging.info(f"Cashflow consistency calculada para {entry.ticker}: {cf_consistency:.3f}")
+                            else:
+                                logging.warning(f"Cashflow consistency no calculada para {entry.ticker}: mean_cf <= 0")
+                        else:
+                            logging.warning(f"Cashflow consistency no calculada para {entry.ticker}: cashflow_years={len(cf_series)}")
+                    else:
+                        logging.warning(f"Cashflow consistency no calculada para {entry.ticker}: no Free Cash Flow data")
                     
                 except Exception as e:
                     logging.warning(f"Error calculando consistency metrics para {entry.ticker}: {e}")
+                    import traceback
+                    logging.warning(f"Traceback: {traceback.format_exc()}")
                     # Continuar sin estas métricas específicas si fallan
                     pass
                     
