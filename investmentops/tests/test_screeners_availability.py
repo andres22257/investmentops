@@ -24,5 +24,5 @@ for candidate in result.ranked_candidates:
     for evidence in result.shortlist_evidence:
         if evidence.get('ticker') == ticker:
             print(f"  screeners: {evidence.get('screeners')}")
-            print(f  "  screener_score: {evidence.get('screener_score')}")
+            print(f"  screener_score: {evidence.get('screener_score')}")
             break

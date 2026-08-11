@@ -2843,19 +2843,20 @@ class PortfolioAction:
     """Acción sugerida para un ticker dentro del portafolio o universo."""
 
     ticker: str
-    held_shares: float
-    average_cost: float | None
-    market_value: float | None
-    unrealized_pnl: float | None
-    unrealized_pnl_pct: float | None
-    action: str
-    current_price: float | None
-    target_price: float | None
-    buy_price: float | None
-    sell_price: float | None
-    suggested_shares: int | None
-    reason: str
+    held_shares: float | None = None
+    average_cost: float | None = None
+    market_value: float | None = None
+    unrealized_pnl: float | None = None
+    unrealized_pnl_pct: float | None = None
+    action: str = ""
+    current_price: float | None = None
+    target_price: float | None = None
+    buy_price: float | None = None
+    sell_price: float | None = None
+    suggested_shares: int | None = None
+    reason: str = ""
     price_statistics: Any = None
+    allocation_value: float | None = None
 
 
 def _risk_defaults(risk_profile: str) -> tuple[float, float]:
@@ -3867,6 +3868,7 @@ def _build_portfolio_summary_data(
     holdings_list: Sequence[str],
     *,
     all_entries: Sequence[DiscoveryEntry] | None = None,
+    universe_size: int | None = None,
 ) -> dict[str, Any]:
     selected_by_ticker = {entry.ticker: entry for entry in selected}
     full_entries = all_entries if all_entries is not None else selected
@@ -5180,6 +5182,11 @@ def recommend_portfolio(
         max_position_pct = portfolio.max_position_pct
     cash_buffer = portfolio.cash_buffer if portfolio is not None else 0.0
 
+    # Portfolio configuration section (allows toggling expensive heuristics)
+    portfolio_cfg = _portfolio_config_section(config)
+    compute_consistency_metrics = bool(portfolio_cfg.get("compute_consistency_metrics", False))
+    compute_price_statistics = bool(portfolio_cfg.get("compute_price_statistics", False))
+
     prefilter_n = _calculate_portfolio_prefilter_size(len(tickers), config=config)
     preanalysis_rows_for_report = []
     if preanalysis_context is not None:
@@ -5223,7 +5230,7 @@ def recommend_portfolio(
         and isfinite(entry.score)
     ]
     
-    # Calcular price_statistics para cada entry
+    # Calcular price_statistics para cada entry (opt-in via config para evitar llamadas externas en tests)
     from investmentops.analysis_engines.price_statistics import calculate_price_statistics as calc_price_stats
     from investmentops.discovery import _volume_spike, _fetch_price_history
     import yfinance as yf
@@ -5231,55 +5238,60 @@ def recommend_portfolio(
     
     for entry in valid_entries:
         try:
-            # Calcular price_statistics
-            price_stats = calc_price_stats(entry.ticker, years=5)
-            if price_stats and entry.metrics is not None:
-                entry.metrics["price_statistics"] = price_stats
-                # Agregar solo métricas útiles de price_statistics al nivel superior (NO señales binarias)
-                entry.metrics["recommended_buy_price"] = price_stats.recommended_buy_price
-                entry.metrics["recommended_sell_price"] = price_stats.recommended_sell_price
-                entry.metrics["current_percentile"] = price_stats.current_percentile
-                entry.metrics["position_classification"] = price_stats.position_classification
-                entry.metrics["volatility"] = price_stats.volatility
-                entry.metrics["drawdown"] = price_stats.drawdown
-                import logging
-                logging.info(f"Price statistics calculadas para {entry.ticker}")
-            
-            # Calcular volume_spike si no está disponible
-            if entry.metrics is not None and entry.metrics.get("volume_spike") is None:
+            # Calcular price_statistics y volume_spike solo si está activado en configuración
+            if compute_price_statistics:
                 try:
-                    df_60 = _fetch_price_history(entry.ticker, days=60)
-                    vs = _volume_spike(df_60)
-                    if vs is not None:
-                        entry.metrics["volume_spike"] = vs
-                        logging.info(f"Volume spike calculado para {entry.ticker}: {vs:.2f}x")
+                    price_stats = calc_price_stats(entry.ticker, years=5)
+                    if price_stats and entry.metrics is not None:
+                        entry.metrics["price_statistics"] = price_stats
+                        # Agregar solo métricas útiles de price_statistics al nivel superior (NO señales binarias)
+                        entry.metrics["recommended_buy_price"] = price_stats.recommended_buy_price
+                        entry.metrics["recommended_sell_price"] = price_stats.recommended_sell_price
+                        entry.metrics["current_percentile"] = price_stats.current_percentile
+                        entry.metrics["position_classification"] = price_stats.position_classification
+                        entry.metrics["volatility"] = price_stats.volatility
+                        entry.metrics["drawdown"] = price_stats.drawdown
+                        import logging
+                        logging.info(f"Price statistics calculadas para {entry.ticker}")
                 except Exception as e:
-                    logging.warning(f"Error calculando volume_spike para {entry.ticker}: {e}")
+                    logging.warning(f"Error calculando price_statistics para {entry.ticker}: {e}")
+
+                # Calcular volume_spike si no está disponible
+                if entry.metrics is not None and entry.metrics.get("volume_spike") is None:
+                    try:
+                        df_60 = _fetch_price_history(entry.ticker, days=60)
+                        vs = _volume_spike(df_60)
+                        if vs is not None:
+                            entry.metrics["volume_spike"] = vs
+                            logging.info(f"Volume spike calculado para {entry.ticker}: {vs:.2f}x")
+                    except Exception as e:
+                        logging.warning(f"Error calculando volume_spike para {entry.ticker}: {e}")
             
-            # Calcular métricas de consistencia específicas usando yfinance directo (testado individualmente)
-            if entry.metrics is not None:
+            # Calcular métricas de consistencia específicas vía yfinance SI está activado en configuración.
+            # Por defecto este comportamiento está desactivado para preservar determinismo en tests.
+            if entry.metrics is not None and compute_consistency_metrics:
                 try:
                     ticker_obj = yf.Ticker(entry.ticker)
                     financials = ticker_obj.financials
-                    
+
                     # Obtener series temporales
                     revenue_series = financials.loc['Total Revenue'].dropna().values
                     net_income_series = financials.loc['Net Income Common Stockholders'].dropna().values
-                    
+
                     logging.info(f"  {entry.ticker}: revenue_years={len(revenue_series)}, net_income_years={len(net_income_series)}")
-                    
+
                     # Calcular series de márgenes
                     min_length = min(len(revenue_series), len(net_income_series))
                     margin_series = []
                     for i in range(min_length):
                         if revenue_series[i] > 0:
                             margin_series.append(net_income_series[i] / revenue_series[i])
-                    
+
                     # Calcular consistencia de márgenes
                     if len(margin_series) > 1:
                         mean_margin = np.mean(margin_series)
                         std_margin = np.std(margin_series)
-                        
+
                         if mean_margin > 0:
                             # Coeficiente de variación invertido (mayor = más consistente)
                             consistency = 1 - (std_margin / mean_margin)
@@ -5290,24 +5302,24 @@ def recommend_portfolio(
                             logging.warning(f"Margin consistency no calculada para {entry.ticker}: mean_margin <= 0")
                     else:
                         logging.warning(f"Margin consistency no calculada para {entry.ticker}: margin_years={len(margin_series)}")
-                    
+
                     # Calcular roe_consistency específico (testado con BZ)
                     balance = ticker_obj.balance_sheet
                     if 'Stockholders Equity' in balance.index:
                         equity_series = balance.loc['Stockholders Equity'].dropna().values
                         logging.info(f"  {entry.ticker}: equity_years={len(equity_series)}")
-                        
+
                         if len(equity_series) > 1 and len(net_income_series) > 1:
                             min_length = min(len(equity_series), len(net_income_series))
                             roe_series = []
                             for i in range(min_length):
                                 if equity_series[i] > 0:
                                     roe_series.append(net_income_series[i] / equity_series[i])
-                            
+
                             if len(roe_series) > 1:
                                 mean_roe = np.mean(roe_series)
                                 std_roe = np.std(roe_series)
-                                
+
                                 if mean_roe > 0:
                                     roe_consistency = 1 - (std_roe / mean_roe)
                                     roe_consistency = max(0.0, min(1.0, roe_consistency))
@@ -5321,17 +5333,17 @@ def recommend_portfolio(
                             logging.warning(f"ROE consistency no calculada para {entry.ticker}: equity_years={len(equity_series)}, net_income_years={len(net_income_series)}")
                     else:
                         logging.warning(f"ROE consistency no calculada para {entry.ticker}: no Stockholders Equity data")
-                    
+
                     # Calcular cashflow_consistency específico (testado con BZ)
                     cashflow = ticker_obj.cash_flow
                     if 'Free Cash Flow' in cashflow.index:
                         cf_series = cashflow.loc['Free Cash Flow'].dropna().values
                         logging.info(f"  {entry.ticker}: cashflow_years={len(cf_series)}")
-                        
+
                         if len(cf_series) > 1:
                             mean_cf = np.mean(cf_series)
                             std_cf = np.std(cf_series)
-                            
+
                             if mean_cf > 0:
                                 cf_consistency = 1 - (std_cf / mean_cf)
                                 cf_consistency = max(0.0, min(1.0, cf_consistency))
@@ -5343,7 +5355,7 @@ def recommend_portfolio(
                             logging.warning(f"Cashflow consistency no calculada para {entry.ticker}: cashflow_years={len(cf_series)}")
                     else:
                         logging.warning(f"Cashflow consistency no calculada para {entry.ticker}: no Free Cash Flow data")
-                    
+
                 except Exception as e:
                     logging.warning(f"Error calculando consistency metrics para {entry.ticker}: {e}")
                     import traceback
