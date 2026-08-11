@@ -2,7 +2,7 @@ import sys
 import types
 from typing import Any
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 
 from investmentops.cli import (
     build_parser,
@@ -127,6 +127,50 @@ def test_dispatch_portfolio_uses_default_text_files(
     called_tickers = mock_recommend_portfolio.call_args.args[0]
     assert called_tickers == ["MSFT", "AAPL"]
     assert result.recommendation == "buy"
+
+
+def test_portfolio_ai_payload_includes_fractional_shares_flag() -> None:
+    from investmentops.core.orchestrator import _summarize_portfolio_with_ai
+
+    class DummyProvider:
+        def __init__(self) -> None:
+            self.calls: list[tuple[str, dict[str, Any] | None]] = []
+
+        def complete(self, prompt: str, data: dict[str, Any] | None = None):
+            self.calls.append((prompt, data))
+            return type("R", (), {"content": "OK"})()
+
+    dummy_provider = DummyProvider()
+    with patch("investmentops.core.orchestrator.resolve_agent_provider", return_value=MagicMock(provider="test_provider")), \
+         patch("investmentops.core.orchestrator.build_ai_provider", return_value=dummy_provider):
+        _summarize_portfolio_with_ai(
+            selected=(
+                type(
+                    "Entry",
+                    (),
+                    {
+                        "ticker": "AAPL",
+                        "score": 0.75,
+                        "metrics": {"current_price": 150.0},
+                    },
+                )(),
+            ),
+            ranked_candidates=(("AAPL", 0.75),),
+            actions=(),
+            portfolio_cash=1000.0,
+            risk_profile="aggressive",
+            cash_buffer=100.0,
+            portfolio_value=150.0,
+            positions=(),
+            holdings_list=(),
+            config={"agents": {"portfolio": "default"}, "ai_providers": {"default": {"provider": "test"}}},
+        )
+
+    assert len(dummy_provider.calls) == 1
+    payload = dummy_provider.calls[0][1]
+    assert payload is not None
+    assert payload["portfolio_profile"]["fractional_shares_allowed"] is True
+    assert "fraccion" in " ".join(payload["analysis_context"]["notes"]).lower()
 
 
 def test_resolve_portfolio_universe_uses_yahooquery_screeners(monkeypatch) -> None:

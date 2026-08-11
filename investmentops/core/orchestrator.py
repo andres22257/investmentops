@@ -4168,6 +4168,7 @@ def _build_portfolio_summary_data(
             "portfolio_value": portfolio_value,
             "holdings_count": len(holdings_list),
             "holdings_tickers": list(holdings_list),
+            "fractional_shares_allowed": True,
         },
         "positions": portfolio_positions,
         "universe_size": len(full_entries),  # Número real de empresas enviadas a la IA
@@ -4181,6 +4182,7 @@ def _build_portfolio_summary_data(
                 f"Perfil de riesgo: {risk_profile}.",
                 f"Efectivo disponible: {portfolio_cash:.2f}.",
                 "Si algunas métricas no están disponibles en yfinance, menciónalo como una limitación.",
+                "El usuario puede comprar acciones fraccionarias; sugiere asignaciones basadas en porcentajes y no solo en cantidades enteras de acciones.",
             ),
         ),
     }

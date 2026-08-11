@@ -57,6 +57,15 @@ def test_load_prompt_reads_real_portfolio_prompt_from_project() -> None:
     assert "ranked_candidates" in content or "candidate_actions" in content
 
 
+def test_load_portfolio_prompt_mentions_fractional_shares() -> None:
+    content = load_prompt("portfolio")
+
+    assert "fraccion" in content.lower()
+    assert "acciones fraccionarias" in content.lower() or "fracciones" in content.lower()
+    assert "ruido" in content.lower() or "contradiccion" in content.lower()
+    assert "no uses frases" in content.lower() or "no uses" in content.lower()
+
+
 def test_load_prompt_strips_bom(tmp_path: Path) -> None:
     (tmp_path / "bom_agent.md").write_text("\ufeffInstrucciones con BOM.", encoding="utf-8")
 

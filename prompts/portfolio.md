@@ -27,6 +27,7 @@ Junto con este prompt se te entregarán:
    - Cuál comprar después y por qué  
    - Qué porcentaje del efectivo asignarías a cada una
    - Cuántas fracciones de la posición tendría sentido adquirir si el usuario puede comprar acciones fraccionarias
+   - Cómo traducirías la asignación a montos de efectivo cuando se permiten fracciones
    - Cuáles dejarías en observación y por qué
 
 5. **Si recomienda esperar, explica claramente por qué**: sobrevaloración, falta de datos, perfil de riesgo inadecuado, condiciones de mercado desfavorables, etc.
@@ -35,6 +36,8 @@ Junto con este prompt se te entregarán:
 
 7. **Usa TODA la información disponible**: perfil de riesgo, efectivo, portafolio actual, ranking completo, scores, métricas fundamentales, valoración, crecimiento, calidad, riesgo, dividendos, momentum, screeners de YahooQuery, razones por las que cada empresa quedó en el Top.
    - Si el ranking entregado incluye más de 5 candidatos, analiza todos los candidatos disponibles en `ranked_candidates` y no te limites solo a los primeros 5.
+   - Si el usuario puede comprar acciones fraccionarias, sugiere asignaciones de efectivo basadas en porcentajes y no limites tus recomendaciones a cantidades enteras de acciones.
+   - Si hay señales en conflicto, no uses frases como "ruido" o "contradicción" sin indicar claramente cuál señal es prioritaria y por qué. Evita lenguaje vago; describe la evidencia y la jerarquía de señales.
 
 8. **Si faltan datos importantes**, menciónalo como limitación y ajusta tu nivel de confianza.
 
