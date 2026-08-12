@@ -2899,8 +2899,8 @@ def _calculate_portfolio_prefilter_size(
 
     portfolio_cfg = _portfolio_config_section(config)
     pct = _portfolio_candidate_percent(config)
-    minimum = int(portfolio_cfg.get("candidate_min", portfolio_cfg.get("universe_slice_min", 15)) or 15)
-    maximum = int(portfolio_cfg.get("candidate_max", portfolio_cfg.get("universe_slice_max", 15)) or 15)
+    minimum = int(portfolio_cfg.get("candidate_min", portfolio_cfg.get("universe_slice_min", 25)) or 25)
+    maximum = int(portfolio_cfg.get("candidate_max", portfolio_cfg.get("universe_slice_max", 25)) or 25)
 
     size = int(total_tickers * pct)
     size = max(size, minimum)
@@ -4239,6 +4239,9 @@ def _build_portfolio_summary_data(
     }
 
 
+AI_SUMMARY_SHORTLIST_LIMIT = 25
+
+
 def _summarize_portfolio_with_ai(
     selected: Sequence[DiscoveryEntry],
     ranked_candidates: Sequence[tuple[str, float]],
@@ -4258,9 +4261,9 @@ def _summarize_portfolio_with_ai(
         prompt = load_prompt("portfolio")
         selection = resolve_agent_provider("portfolio", cfg)
         provider = build_ai_provider(selection.provider, config=cfg)
-        # Limit the selected list sent to the AI to at most 15 entries to
-        # control token usage and match user constraints.
-        ai_selected = list(selected)[:15]
+        # Keep the AI summary payload at 25 companies so it receives more
+        # evidence without exceeding a manageable token budget.
+        ai_selected = list(selected)[:AI_SUMMARY_SHORTLIST_LIMIT]
         data = _build_portfolio_summary_data(
             selected=ai_selected,
             ranked_candidates=ranked_candidates,
@@ -5704,20 +5707,20 @@ def recommend_portfolio(
 
     # Prepare the list sent to the AI. When `use_ai_summary` is True,
     # prefer the preanalysis entries (if available) or the selected list,
-    # but ensure we send at most 15 tickers and try to pad to 15 using
-    # other valid entries when possible so the AI receives a consistent
-    # amount of evidence.
+    # but ensure we send at most AI_SUMMARY_SHORTLIST_LIMIT tickers and try
+    # to pad to that many using other valid entries when possible so the AI
+    # receives a consistent amount of evidence.
     if use_ai_summary:
         source_list = selected_entries if 'selected_entries' in locals() and selected_entries else selected
-        ai_selected = list(source_list)[:15]
-        # If we have fewer than 15, try to pad from valid_entries preserving order
-        if len(ai_selected) < 15 and 'valid_entries' in locals():
+        ai_selected = list(source_list)[:AI_SUMMARY_SHORTLIST_LIMIT]
+        # If we have fewer than the target, try to pad from valid_entries preserving order
+        if len(ai_selected) < AI_SUMMARY_SHORTLIST_LIMIT and 'valid_entries' in locals():
             existing = {e.ticker for e in ai_selected}
             for e in valid_entries:
                 if e.ticker in existing:
                     continue
                 ai_selected.append(e)
-                if len(ai_selected) >= 15:
+                if len(ai_selected) >= AI_SUMMARY_SHORTLIST_LIMIT:
                     break
         selected_for_payload = ai_selected
     else:
@@ -5743,8 +5746,8 @@ def recommend_portfolio(
     shortlist_tickers = [e.get("ticker") for e in shortlist_evidence]
     assert len(shortlist_tickers) == len(set(shortlist_tickers)), \
         f"Duplicate tickers in shortlist evidence: {shortlist_tickers}"
-    assert len(shortlist_evidence) <= 15, \
-        f"Shortlist evidence exceeds 15 entries: {len(shortlist_evidence)}"
+    assert len(shortlist_evidence) <= AI_SUMMARY_SHORTLIST_LIMIT, \
+        f"Shortlist evidence exceeds {AI_SUMMARY_SHORTLIST_LIMIT} entries: {len(shortlist_evidence)}"
 
     ranked_candidates = []
     for entry in selected:

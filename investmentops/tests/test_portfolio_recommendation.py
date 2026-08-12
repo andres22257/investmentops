@@ -55,7 +55,53 @@ def test_parse_args_portfolio_default_top_is_15() -> None:
     args = parse_args(["portfolio"])
 
     assert args.command == "portfolio"
-    assert args.top == 15
+    assert args.top == 25
+
+
+def test_portfolio_ai_summary_uses_shortlist_limit_of_25() -> None:
+    from investmentops.core.orchestrator import _summarize_portfolio_with_ai
+
+    class DummyProvider:
+        def __init__(self) -> None:
+            self.calls: list[tuple[str, dict[str, Any] | None]] = []
+
+        def complete(self, prompt: str, data: dict[str, Any] | None = None):
+            self.calls.append((prompt, data))
+            return type("R", (), {"content": "OK"})()
+
+    dummy_provider = DummyProvider()
+    selected = tuple(
+        type(
+            "Entry",
+            (),
+            {
+                "ticker": f"TICK{index}",
+                "score": 0.5,
+                "metrics": {"current_price": 100.0 + index},
+            },
+        )()
+        for index in range(30)
+    )
+
+    with patch("investmentops.core.orchestrator.resolve_agent_provider", return_value=MagicMock(provider="test_provider")), \
+         patch("investmentops.core.orchestrator.build_ai_provider", return_value=dummy_provider):
+        _summarize_portfolio_with_ai(
+            selected=selected,
+            ranked_candidates=[(entry.ticker, 0.5) for entry in selected[:5]],
+            actions=(),
+            portfolio_cash=1000.0,
+            risk_profile="aggressive",
+            cash_buffer=100.0,
+            portfolio_value=1500.0,
+            positions=(),
+            holdings_list=(),
+            config={"agents": {"portfolio": "default"}, "ai_providers": {"default": {"provider": "test"}}},
+        )
+
+    payload = dummy_provider.calls[0][1]
+    assert len(payload["universe"]) == 25
+    assert payload["universe"][0]["ticker"] == "TICK0"
+    assert payload["universe"][-1]["ticker"] == "TICK24"
 
 
 @patch("investmentops.cli.recommend_portfolio")
