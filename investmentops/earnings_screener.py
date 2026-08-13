@@ -802,15 +802,15 @@ def summarize_earnings_screener_with_ai(
         prompt = load_prompt("portfolio")
         custom_instruction = (
             "\n\nINSTRUCIÓN DE CONTEXTO PARA EARNINGS SCREENER: "
-            "Eres un trader orientado a earnings y a corto plazo. Tu trabajo no es "
-            "revisar mucho histórico de largo plazo ni evaluar calidad empresarial general, "
-            "sino evaluar si existe un PATRÓN HISTÓRICO FAVORABLE alrededor del próximo "
-            "reporte trimestral. Prioriza la sorpresa de EPS y Revenue, la reacción del "
-            "precio en 1, 3, 5 y 10 días alrededor del earnings, la proximidad del evento, "
-            "el crecimiento reciente y el riesgo. No predigas una subida futura; estima si "
-            "hay evidencia cuantitativa de comportamiento favorable histórico. En español, "
-            "responde con decisión clara: Comprar, Esperar o No operar, y explica la razón "
-            "en términos de sorpresa histórica, reacción post-earnings, crecimiento y riesgo."
+            "Esto es un análisis de TRADING CORTO PLAZO alrededor del próximo earnings. "
+            "No evalúes calidad de negocio, valor intrínseco ni inversión de largo plazo. "
+            "Tu tarea es identificar si existe un PATRÓN HISTÓRICO FAVORABLE antes del "
+            "reporte trimestral: sorpresa de EPS y Revenue, reacción del precio en 1, 3, 5 y "
+            "10 días, proximidad del evento, crecimiento reciente y riesgo. El objetivo es "
+            "decidir si el setup parece atractivo para operar alrededor del catalyst, no si la "
+            "empresa es buena. No predigas una subida futura; evalúa la probabilidad histórica "
+            "de comportamiento favorable. Responde en español con decisión clara: Comprar, "
+            "Esperar o No operar, y céntrate en el evento, la reacción y el riesgo del trade."
         )
         prompt = f"{prompt}{custom_instruction}"
         selection = resolve_agent_provider("portfolio", cfg)
