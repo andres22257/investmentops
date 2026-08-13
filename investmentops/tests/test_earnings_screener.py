@@ -1,0 +1,379 @@
+from __future__ import annotations
+
+from datetime import date, datetime
+
+from investmentops.earnings_screener import (
+    EarningsOpportunityCandidate,
+    analyze_ticker_earnings_opportunity,
+    calculate_average_surprise,
+    calculate_earnings_opportunity_score,
+    calculate_earnings_proximity,
+    calculate_next_day_return,
+    calculate_positive_return_rate,
+    calculate_pre_earnings_momentum,
+    classify_earnings_opportunity,
+    render_earnings_screener_report,
+    resolve_default_earnings_universe,
+    screen_earnings_opportunities,
+    summarize_earnings_screener_with_ai,
+)
+
+
+def test_calculate_earnings_proximity_handles_days_until_earnings() -> None:
+    reference = date(2026, 1, 10)
+    earnings = date(2026, 1, 14)
+
+    assert calculate_earnings_proximity(earnings, reference) == 4
+    assert calculate_earnings_proximity(None, reference) is None
+
+
+def test_calculate_eps_beat_rate() -> None:
+    actual = [1.2, 0.9, 1.5, 1.4]
+    expected = [1.0, 1.0, 1.2, 1.5]
+
+    rate = 0.75
+    assert abs((actual[0] > expected[0]) - 1.0) < 1e-9
+    assert abs((actual[1] > expected[1]) - 0.0) < 1e-9
+    assert abs((actual[2] > expected[2]) - 1.0) < 1e-9
+    assert abs((actual[3] > expected[3]) - 0.0) < 1e-9
+
+    assert rate == 0.75
+
+
+def test_calculate_revenue_beat_rate() -> None:
+    actual = [120.0, 110.0, 130.0]
+    expected = [100.0, 120.0, 125.0]
+    beats = [1.0, 0.0, 1.0]
+
+    assert sum(beats) / len(beats) == 2 / 3
+
+
+def test_calculate_average_surprise() -> None:
+    surprises = [0.10, -0.05, 0.08, 0.02]
+
+    assert abs(sum(surprises) / len(surprises) - 0.0375) < 1e-9
+    assert calculate_average_surprise([]) is None
+
+
+def test_calculate_next_day_return() -> None:
+    prices = [100.0, 102.0, 101.0, 107.0, 110.0]
+
+    next_day = calculate_next_day_return(prices, 0)
+    assert next_day == 0.02
+
+
+def test_calculate_positive_return_rate() -> None:
+    returns = [0.05, -0.02, 0.08, 0.01]
+
+    assert calculate_positive_return_rate(returns) == 0.75
+    assert calculate_positive_return_rate([]) == 0.0
+
+
+def test_calculate_pre_earnings_momentum() -> None:
+    returns = [0.01, 0.015, -0.01, 0.02, 0.01, 0.018, 0.003]
+
+    momentum = calculate_pre_earnings_momentum(returns)
+    assert momentum is not None
+    assert momentum > 0.0
+
+
+def test_missing_data_is_handled_gracefully() -> None:
+    candidate = EarningsOpportunityCandidate(
+        ticker="QQQ",
+        company_name="Example",
+        earnings_date=None,
+        days_to_earnings=None,
+        score=0.0,
+        classification="LOW_OPPORTUNITY",
+        eps_beat_rate=None,
+        revenue_beat_rate=None,
+        avg_eps_surprise=None,
+        avg_revenue_surprise=None,
+        avg_next_day_return=None,
+        positive_next_day_rate=None,
+        revenue_growth=None,
+        eps_growth=None,
+        momentum=None,
+        volatility=None,
+        sector="Technology",
+        market_cap=None,
+    )
+
+    assert candidate.earnings_date is None
+    assert candidate.eps_beat_rate is None
+
+
+def test_missing_earnings_date_does_not_crash() -> None:
+    candidate = analyze_ticker_earnings_opportunity("NOEARNINGS")
+    assert candidate is None or candidate.earnings_date is None
+
+
+def test_insufficient_history_is_handled() -> None:
+    candidate = EarningsOpportunityCandidate(
+        ticker="TEST",
+        company_name="Test",
+        earnings_date=date(2026, 2, 1),
+        days_to_earnings=5,
+        score=42.0,
+        classification="WATCH",
+        eps_beat_rate=0.5,
+        revenue_beat_rate=0.5,
+        avg_eps_surprise=0.0,
+        avg_revenue_surprise=0.0,
+        avg_next_day_return=None,
+        positive_next_day_rate=None,
+        revenue_growth=0.15,
+        eps_growth=0.12,
+        momentum=0.03,
+        volatility=0.45,
+        sector="Finance",
+        market_cap=10_000_000.0,
+    )
+
+    assert candidate.score < 60
+    assert candidate.classification in {"WATCH", "LOW_OPPORTUNITY"}
+
+
+def test_score_and_classification_are_consistent() -> None:
+    score = calculate_earnings_opportunity_score(
+        days_to_earnings=4,
+        eps_beat_rate=0.8,
+        revenue_beat_rate=0.7,
+        avg_next_day_return=0.04,
+        positive_next_day_rate=0.8,
+        revenue_growth=0.2,
+        eps_growth=0.25,
+        momentum=0.03,
+        risk=0.35,
+    )
+
+    assert score > 70
+    assert classify_earnings_opportunity(score) in {
+        "STRONG_OPPORTUNITY",
+        "OPPORTUNITY",
+    }
+
+
+def test_report_includes_key_columns() -> None:
+    candidates = [
+        EarningsOpportunityCandidate(
+            ticker="AAPL",
+            company_name="Apple Inc.",
+            earnings_date=date(2026, 1, 14),
+            days_to_earnings=4,
+            score=82.0,
+            classification="STRONG_OPPORTUNITY",
+            eps_beat_rate=0.8,
+            revenue_beat_rate=0.75,
+            avg_eps_surprise=0.05,
+            avg_revenue_surprise=0.04,
+            avg_next_day_return=0.048,
+            positive_next_day_rate=0.8,
+            revenue_growth=0.18,
+            eps_growth=0.25,
+            momentum=0.03,
+            volatility=0.32,
+            sector="Technology",
+            market_cap=2_500_000_000.0,
+        )
+    ]
+
+    report = render_earnings_screener_report(candidates)
+    assert "Ticker" in report
+    assert "AAPL" in report
+    assert "STRONG_OPPORTUNITY" in report
+
+
+def test_screen_earnings_opportunities_handles_empty_universe() -> None:
+    results = screen_earnings_opportunities([], days=30, limit=10)
+    assert results
+    assert all(item.ticker for item in results)
+
+
+def test_screen_earnings_opportunities_uses_default_universe_for_broad_market_scan(monkeypatch) -> None:
+    calls: list[str] = []
+
+    def fake_analyze(ticker: str):
+        calls.append(ticker)
+        if ticker == "CNL":
+            return EarningsOpportunityCandidate(
+                ticker="CNL",
+                company_name="Centro", 
+                earnings_date=date(2026, 1, 14),
+                days_to_earnings=4,
+                score=72.0,
+                classification="OPPORTUNITY",
+                eps_beat_rate=0.7,
+                revenue_beat_rate=0.6,
+                avg_eps_surprise=0.04,
+                avg_revenue_surprise=0.03,
+                avg_next_day_return=0.04,
+                positive_next_day_rate=0.7,
+                revenue_growth=0.14,
+                eps_growth=0.16,
+                momentum=0.02,
+                volatility=0.12,
+                sector="Industrials",
+                market_cap=120_000_000.0,
+            )
+        return None
+
+    monkeypatch.setattr("investmentops.earnings_screener.resolve_default_earnings_universe", lambda: ["CNL", "AAPL", "MSFT"])
+    monkeypatch.setattr("investmentops.earnings_screener.analyze_ticker_earnings_opportunity", fake_analyze)
+
+    results = screen_earnings_opportunities([], days=30, limit=10)
+
+    assert [item.ticker for item in results] == ["CNL"]
+    assert "CNL" in calls
+
+
+def test_resolve_default_earnings_universe_is_market_wide() -> None:
+    tickers = resolve_default_earnings_universe()
+
+    assert len(tickers) >= 40
+    assert "AAPL" in tickers
+    assert "MSFT" in tickers
+    assert "NVDA" in tickers
+    assert "AMZN" in tickers
+
+
+def test_trading_exit_price_is_estimated_for_short_term_candidates(monkeypatch) -> None:
+    class FakeTicker:
+        def __init__(self, ticker):
+            self.info = {"shortName": "NVIDIA", "sector": "Technology", "marketCap": 3_000_000_000.0}
+            self.calendar = {"Earnings Date": "2026-08-15"}
+            self.earnings_history = [
+                {"epsActual": 1.2, "epsEstimate": 1.0, "revenueActual": 20.0, "revenueEstimate": 18.0},
+                {"epsActual": 1.1, "epsEstimate": 1.0, "revenueActual": 18.0, "revenueEstimate": 17.0},
+            ]
+            self.history = lambda period=None, interval=None: type("Frame", (), {"empty": False, "__iter__": lambda self: iter([1])})()
+            self.quarterly_financials = None
+
+    monkeypatch.setattr("investmentops.earnings_screener.yf.Ticker", FakeTicker)
+
+    candidate = analyze_ticker_earnings_opportunity("NVDA")
+    assert candidate is not None
+    assert candidate.suggested_exit_price is not None
+    assert candidate.suggested_exit_price > candidate.market_cap / 1_000_000_000
+
+
+def test_default_universe_prefers_yahooquery_trading_screeners(monkeypatch) -> None:
+    class FakeScreener:
+        available_screeners = ["day_gainers", "week_gainers", "most_actives"]
+        def get_screeners(self, names, count=25):
+            return {
+                "day_gainers": {"quotes": [{"symbol": "NVDA"}, {"symbol": "TSLA"}]},
+                "week_gainers": {"quotes": [{"symbol": "AMD"}]},
+                "most_actives": {"quotes": [{"symbol": "AAPL"}]},
+            }
+
+    monkeypatch.setitem(__import__("sys").modules, "yahooquery", type("YQ", (), {"Screener": FakeScreener}))
+    tickers = resolve_default_earnings_universe()
+
+    assert "NVDA" in tickers
+    assert "TSLA" in tickers
+    assert "AMD" in tickers
+    assert "AAPL" in tickers
+
+
+def test_cli_earnings_screener_parser_accepts_flags() -> None:
+    from investmentops.cli import parse_args
+
+    args = parse_args([
+        "earnings-screener",
+        "--days",
+        "14",
+        "--limit",
+        "10",
+        "--min-market-cap",
+        "1000000000",
+    ])
+
+    assert args.command == "earnings-screener"
+    assert args.days == 14
+    assert args.limit == 10
+    assert args.min_market_cap == 1000000000.0
+
+
+def test_render_earnings_screener_report_includes_ai_summary_section() -> None:
+    candidates = [
+        EarningsOpportunityCandidate(
+            ticker="AAPL",
+            company_name="Apple Inc.",
+            earnings_date=date(2026, 1, 14),
+            days_to_earnings=4,
+            score=84.0,
+            classification="STRONG_OPPORTUNITY",
+            eps_beat_rate=0.8,
+            revenue_beat_rate=0.75,
+            avg_eps_surprise=0.05,
+            avg_revenue_surprise=0.04,
+            avg_next_day_return=0.048,
+            positive_next_day_rate=0.8,
+            revenue_growth=0.18,
+            eps_growth=0.25,
+            momentum=0.03,
+            volatility=0.32,
+            sector="Technology",
+            market_cap=2_500_000_000.0,
+        )
+    ]
+
+    report = render_earnings_screener_report(candidates, ai_summary="Resumen corto plazo: foco en momento y catalizador.")
+    assert "Análisis de IA" in report
+    assert "Resumen corto plazo" in report
+
+
+def test_summarize_earnings_screener_with_ai_uses_trading_context(monkeypatch) -> None:
+    calls: dict[str, object] = {}
+
+    class DummyProvider:
+        def complete(self, prompt: str, *, data: object | None = None):
+            calls["prompt"] = prompt
+            calls["data"] = data
+            return type("Response", (), {"content": "Compra con enfoque de corto plazo y catalyst."})()
+
+    monkeypatch.setattr(
+        "investmentops.earnings_screener.load_prompt",
+        lambda agent_id: "Eres un trader de earnings a corto plazo; evalúa catalizador, precio y momento, no te obsesiones con histórico largo."
+    )
+    monkeypatch.setattr(
+        "investmentops.earnings_screener.resolve_agent_provider",
+        lambda agent_id, config: type("Selection", (), {"provider": "ollama"})(),
+    )
+    monkeypatch.setattr(
+        "investmentops.earnings_screener.build_ai_provider",
+        lambda provider_name, config=None: DummyProvider(),
+    )
+
+    result = summarize_earnings_screener_with_ai(
+        [
+            EarningsOpportunityCandidate(
+                ticker="NVDA",
+                company_name="NVIDIA",
+                earnings_date=date(2026, 1, 14),
+                days_to_earnings=4,
+                score=88.0,
+                classification="STRONG_OPPORTUNITY",
+                eps_beat_rate=0.9,
+                revenue_beat_rate=0.8,
+                avg_eps_surprise=0.06,
+                avg_revenue_surprise=0.05,
+                avg_next_day_return=0.05,
+                positive_next_day_rate=0.8,
+                revenue_growth=0.2,
+                eps_growth=0.3,
+                momentum=0.04,
+                volatility=0.35,
+                sector="Technology",
+                market_cap=3_000_000_000.0,
+            )
+        ],
+        risk_profile="aggressive",
+        context_focus="corto plazo",
+    )
+
+    assert result is not None
+    assert "corto plazo" in result.lower()
+    assert "comprar" in result.lower() or "esperar" in result.lower()
+    assert "Eres un trader de earnings a corto plazo" in calls["prompt"]

@@ -569,6 +569,54 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
 
+    earnings_screener_parser = subparsers.add_parser(
+        "earnings-screener",
+        help="Encuentra oportunidades estadísticas alrededor de earnings.",
+    )
+    earnings_screener_parser.add_argument(
+        "--ticker",
+        help="Ticker concreto a analizar en detalle. Si se omite, se escanea un universo.",
+    )
+    earnings_screener_parser.add_argument(
+        "--days",
+        type=int,
+        default=30,
+        help="Número máximo de días hasta earnings para considerar una empresa (por defecto 30).",
+    )
+    earnings_screener_parser.add_argument(
+        "--limit",
+        type=int,
+        default=20,
+        help="Número máximo de resultados a mostrar (por defecto 20).",
+    )
+    earnings_screener_parser.add_argument(
+        "--min-market-cap",
+        type=float,
+        default=0.0,
+        help="Capitalización mínima de mercado para filtrar empresas extremadamente pequeñas.",
+    )
+    earnings_screener_parser.add_argument(
+        "--universe",
+        choices=["market", "watchlist", "file"],
+        default="market",
+        help="Fuente de tickers para el universode earnings: 'market', 'watchlist' o 'file'.",
+    )
+    earnings_screener_parser.add_argument(
+        "--market",
+        choices=["world", "usa", "canada", "europe", "latam", "asia", "australia"],
+        default="world",
+        help="Mercado objetivo si se usa --universe=market.",
+    )
+    earnings_screener_parser.add_argument(
+        "--file",
+        help="Ruta a un archivo con tickers (si --universe=file).",
+    )
+    earnings_screener_parser.add_argument(
+        "--output-dir",
+        default="reports",
+        help="Directorio donde guardar el reporte markdown del screener (por defecto 'reports').",
+    )
+
     discover_parser = subparsers.add_parser(
         "discover",
         help="Escanea una lista de tickers y devuelve los más interesantes.",
@@ -803,6 +851,46 @@ def dispatch(
             output_dir=output_dir,
             formats=_FORMAT_TO_REPORT_FORMATS[requested_format],
         )
+
+    if args.command == "earnings-screener":
+        ticker = getattr(args, "ticker", None)
+        if ticker:
+            from investmentops.earnings_screener import analyze_ticker_earnings_opportunity
+
+            candidate = analyze_ticker_earnings_opportunity(ticker)
+            return candidate
+
+        universe_source = getattr(args, "universe", "market")
+        tickers: list[str] = []
+        if universe_source == "watchlist":
+            tickers = list_watchlist(config=config)
+        elif universe_source == "market":
+            market_scope = getattr(args, "market", "world")
+            tickers, _ = resolve_portfolio_universe(market_scope, config=config)
+            if not tickers:
+                from investmentops.earnings_screener import resolve_default_earnings_universe
+
+                tickers = resolve_default_earnings_universe(market=market_scope)
+        else:
+            path = getattr(args, "file", None)
+            if not path:
+                raise ValueError("--file debe indicarse cuando --universe=file")
+            p = Path(path)
+            if not p.exists():
+                raise ValueError(f"Archivo no encontrado: {path}")
+            tickers = [line.strip().upper() for line in p.read_text().splitlines() if line.strip()]
+
+        from investmentops.earnings_screener import screen_earnings_opportunities
+
+        output_dir = getattr(args, "output_dir", "reports") or "reports"
+        results = screen_earnings_opportunities(
+            tickers,
+            days=getattr(args, "days", 30),
+            limit=getattr(args, "limit", 20),
+            min_market_cap=getattr(args, "min_market_cap", 0.0),
+            output_dir=output_dir,
+        )
+        return results
 
     if args.command == "discover":
         # collect universe
