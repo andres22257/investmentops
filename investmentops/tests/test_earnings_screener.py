@@ -154,6 +154,22 @@ def test_score_and_classification_are_consistent() -> None:
     }
 
 
+def test_score_requires_earnings_signal_not_just_generic_momentum() -> None:
+    score = calculate_earnings_opportunity_score(
+        days_to_earnings=30,
+        eps_beat_rate=None,
+        revenue_beat_rate=None,
+        avg_next_day_return=None,
+        positive_next_day_rate=None,
+        revenue_growth=None,
+        eps_growth=None,
+        momentum=0.18,
+        risk=0.0,
+    )
+
+    assert score < 25
+
+
 def test_report_includes_key_columns() -> None:
     candidates = [
         EarningsOpportunityCandidate(
@@ -339,7 +355,7 @@ def test_summarize_earnings_screener_with_ai_uses_trading_context(monkeypatch) -
     )
     monkeypatch.setattr(
         "investmentops.earnings_screener.resolve_agent_provider",
-        lambda agent_id, config: type("Selection", (), {"provider": "ollama"})(),
+        lambda agent_id, config: type("Selection", (), {"provider": "deepseek"})(),
     )
     monkeypatch.setattr(
         "investmentops.earnings_screener.build_ai_provider",
@@ -377,3 +393,8 @@ def test_summarize_earnings_screener_with_ai_uses_trading_context(monkeypatch) -
     assert "corto plazo" in result.lower()
     assert "comprar" in result.lower() or "esperar" in result.lower()
     assert "Eres un trader de earnings a corto plazo" in calls["prompt"]
+    payload = calls["data"]
+    assert isinstance(payload, dict)
+    assert payload["opportunities"][0]["eps_beat_rate"] == 0.9
+    assert payload["opportunities"][0]["avg_eps_surprise"] == 0.06
+    assert payload["screening_type"] == "earnings_screener"

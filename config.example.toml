@@ -90,6 +90,11 @@ api_key = ""
 api_key = ""
 # model = ""            # ej. "gpt-4o-mini"
 
+[ai_providers.deepseek]
+api_key = ""
+# model = ""            # ej. "deepseek-chat"
+# base_url = "https://api.deepseek.com/v1"  # opcional; por defecto lo usa el proveedor
+
 [ai_providers.ollama]
 # Ollama corre localmente; normalmente no requiere api_key.
 base_url = "http://localhost:11434"
@@ -98,7 +103,7 @@ base_url = "http://localhost:11434"
 [ai_providers.default]
 # Proveedor usado por cualquier agente que no tenga una asignación
 # específica en [agents].
-provider = ""          # anthropic | gemini | openai | ollama
+provider = ""          # anthropic | gemini | openai | deepseek | ollama
 # Modelo del proveedor indicado arriba. Solo se aplica a ese proveedor:
 # los demás usan el `model` de su propia sección (o su valor por
 # defecto). Con un único proveedor configurado, basta con este campo.

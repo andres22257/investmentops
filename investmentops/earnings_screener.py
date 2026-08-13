@@ -408,47 +408,61 @@ def calculate_earnings_opportunity_score(
     momentum: float | None,
     risk: float | None,
 ) -> float:
+    """Puntúa la conveniencia de operar alrededor del próximo earnings.
+
+    La prioridad del score es claramente cuantitativa y centrada en el catalyst:
+    sorpresa de earnings (EPS/Revenue), reacción histórica post-earnings y
+    proximidad del evento. Las métricas puramente generales o de momentum no
+    relacionadas con earnings tienen un peso residual para no dominar la señal.
+    """
     components: list[float] = []
     weights: list[float] = []
 
     if days_to_earnings is not None:
         prox = max(0.0, min(1.0, (30 - min(days_to_earnings, 30)) / 30.0))
         components.append(prox)
-        weights.append(0.30)
+        weights.append(0.22)
 
     if eps_beat_rate is not None:
         components.append(max(0.0, min(1.0, eps_beat_rate)))
-        weights.append(0.18)
+        weights.append(0.20)
 
     if revenue_beat_rate is not None:
         components.append(max(0.0, min(1.0, revenue_beat_rate)))
-        weights.append(0.18)
+        weights.append(0.20)
 
     if avg_next_day_return is not None:
         normalized = max(0.0, min(1.0, (avg_next_day_return + 0.10) / 0.20))
         components.append(normalized)
-        weights.append(0.12)
+        weights.append(0.18)
 
     if positive_next_day_rate is not None:
         components.append(max(0.0, min(1.0, positive_next_day_rate)))
-        weights.append(0.10)
+        weights.append(0.12)
 
     if revenue_growth is not None:
         normalized = max(0.0, min(1.0, (revenue_growth + 0.20) / 0.40))
         components.append(normalized)
-        weights.append(0.06)
+        weights.append(0.04)
 
     if eps_growth is not None:
         normalized = max(0.0, min(1.0, (eps_growth + 0.20) / 0.40))
         components.append(normalized)
-        weights.append(0.04)
+        weights.append(0.03)
 
     if momentum is not None:
         normalized = max(0.0, min(1.0, (momentum + 0.05) / 0.10))
         components.append(normalized)
-        weights.append(0.02)
+        weights.append(0.01)
 
     if not components:
+        return 0.0
+
+    has_earnings_signal = any(
+        metric is not None
+        for metric in (eps_beat_rate, revenue_beat_rate, avg_next_day_return, positive_next_day_rate)
+    )
+    if not has_earnings_signal:
         return 0.0
 
     weighted_sum = sum(component * weight for component, weight in zip(components, weights))
@@ -787,22 +801,33 @@ def summarize_earnings_screener_with_ai(
         cfg = config if config is not None else {}
         prompt = load_prompt("portfolio")
         custom_instruction = (
-            "\n\nINSTRUCCIÓN DE CONTEXTO PARA EARNINGS SCREENER: "
+            "\n\nINSTRUCIÓN DE CONTEXTO PARA EARNINGS SCREENER: "
             "Eres un trader orientado a earnings y a corto plazo. Tu trabajo no es "
-            "revisar mucho histórico de largo plazo, sino identificar el catalizador "
-            "inmediato, la reacción esperada en los días previos y posteriores a la fecha "
-            "de earnings, el riesgo y el momento actual. Prioriza la fecha de earnings, "
-            "la sorpresa esperada, la reacción del precio, la calidad de entrada y la "
-            "volatilidad. En español, responde con decisión clara: Comprar, Esperar o No operar. "
-            "No te obsesiones con la historia larga; enfócate en la inversión del momento."
+            "revisar mucho histórico de largo plazo ni evaluar calidad empresarial general, "
+            "sino evaluar si existe un PATRÓN HISTÓRICO FAVORABLE alrededor del próximo "
+            "reporte trimestral. Prioriza la sorpresa de EPS y Revenue, la reacción del "
+            "precio en 1, 3, 5 y 10 días alrededor del earnings, la proximidad del evento, "
+            "el crecimiento reciente y el riesgo. No predigas una subida futura; estima si "
+            "hay evidencia cuantitativa de comportamiento favorable histórico. En español, "
+            "responde con decisión clara: Comprar, Esperar o No operar, y explica la razón "
+            "en términos de sorpresa histórica, reacción post-earnings, crecimiento y riesgo."
         )
         prompt = f"{prompt}{custom_instruction}"
         selection = resolve_agent_provider("portfolio", cfg)
         provider = build_ai_provider(selection.provider, config=cfg)
         payload = {
             "screening_type": "earnings_screener",
+            "screening_goal": "event_driven_earnings_trading",
             "risk_profile": risk_profile,
             "context_focus": context_focus,
+            "analysis_priority": [
+                "earnings_surprise",
+                "earnings_reaction",
+                "growth_acceleration",
+                "earnings_proximity",
+                "momentum_secondary",
+                "volatility_risk",
+            ],
             "opportunities": [
                 {
                     "ticker": candidate.ticker,
@@ -810,13 +835,20 @@ def summarize_earnings_screener_with_ai(
                     "score": round(candidate.score, 2),
                     "classification": candidate.classification,
                     "days_to_earnings": candidate.days_to_earnings,
+                    "earnings_date": candidate.earnings_date.isoformat() if candidate.earnings_date else None,
                     "eps_beat_rate": candidate.eps_beat_rate,
                     "revenue_beat_rate": candidate.revenue_beat_rate,
+                    "avg_eps_surprise": candidate.avg_eps_surprise,
+                    "avg_revenue_surprise": candidate.avg_revenue_surprise,
                     "avg_next_day_return": candidate.avg_next_day_return,
                     "positive_next_day_rate": candidate.positive_next_day_rate,
+                    "revenue_growth": candidate.revenue_growth,
+                    "eps_growth": candidate.eps_growth,
                     "momentum": candidate.momentum,
                     "volatility": candidate.volatility,
                     "sector": candidate.sector,
+                    "market_cap": candidate.market_cap,
+                    "suggested_exit_price": candidate.suggested_exit_price,
                 }
                 for candidate in candidates[:10]
             ],
