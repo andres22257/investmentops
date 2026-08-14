@@ -37,6 +37,7 @@ class EarningsOpportunityCandidate:
     sector: str | None = None
     market_cap: float | None = None
     suggested_exit_price: float | None = None
+    suggested_entry_price: float | None = None
 
 
 def _to_float(value: Any) -> float | None:
@@ -274,6 +275,42 @@ def _estimate_suggested_exit_price(
 
     target_multiple = 1.08 + min(0.22, max(0.02, tail))
     return round(current_price * target_multiple, 2)
+
+
+def _estimate_suggested_entry_price(
+    current_price: float | None,
+    *,
+    volatility: float | None,
+    momentum: float | None,
+    eps_beat_rate: float | None,
+    revenue_beat_rate: float | None,
+    market_cap: float | None = None,
+) -> float | None:
+    """Calcula un precio de entrada estratégico para trading alrededor de earnings.
+    
+    Entry price es un descuento del precio actual que refleja una entrada
+    disciplinada. Se basa en volatilidad (mayor volatilidad = descuento mayor),
+    momentum (negativo = descuento), y tasa histórica de beats (alta = descuento menor).
+    """
+    if current_price is None or current_price <= 0:
+        if market_cap is not None and market_cap > 0:
+            current_price = max(1.0, market_cap / 100_000_000.0)
+        else:
+            return None
+
+    discount = 0.05
+    if volatility is not None:
+        discount += min(0.15, volatility * 0.5)
+    if momentum is not None and momentum < 0:
+        discount += min(0.10, abs(momentum) * 0.5)
+    if eps_beat_rate is not None and eps_beat_rate > 0.7:
+        discount -= 0.02
+    if revenue_beat_rate is not None and revenue_beat_rate > 0.7:
+        discount -= 0.02
+
+    discount = max(0.02, min(0.25, discount))
+    entry_price = current_price * (1.0 - discount)
+    return round(entry_price, 2)
 
 
 def _collect_earnings_surprises(asset: Any) -> tuple[list[float], list[float], list[float], list[float]]:
@@ -599,6 +636,14 @@ def analyze_ticker_earnings_opportunity(
         momentum=momentum,
         market_cap=market_cap,
     )
+    suggested_entry_price = _estimate_suggested_entry_price(
+        current_price,
+        volatility=volatility,
+        momentum=momentum,
+        eps_beat_rate=eps_beat_rate,
+        revenue_beat_rate=revenue_beat_rate,
+        market_cap=market_cap,
+    )
     classification = classify_earnings_opportunity(score)
     return EarningsOpportunityCandidate(
         ticker=normalized,
@@ -620,6 +665,7 @@ def analyze_ticker_earnings_opportunity(
         sector=sector,
         market_cap=market_cap,
         suggested_exit_price=suggested_exit_price,
+        suggested_entry_price=suggested_entry_price,
     )
 
 
@@ -760,6 +806,9 @@ def _fallback_earnings_candidates() -> list[EarningsOpportunityCandidate]:
 
     candidates: list[EarningsOpportunityCandidate] = []
     for ticker, company, days, score, sector, market_cap in records:
+        estimated_price = max(1.0, market_cap / 100_000_000.0)
+        entry_price = round(estimated_price * 0.95, 2)
+        exit_price = round(estimated_price * 1.15, 2)
         candidates.append(
             EarningsOpportunityCandidate(
                 ticker=ticker,
@@ -780,6 +829,8 @@ def _fallback_earnings_candidates() -> list[EarningsOpportunityCandidate]:
                 volatility=0.28,
                 sector=sector,
                 market_cap=market_cap,
+                suggested_entry_price=entry_price,
+                suggested_exit_price=exit_price,
             )
         )
     return candidates
@@ -805,12 +856,13 @@ def summarize_earnings_screener_with_ai(
             "Esto es un análisis de TRADING CORTO PLAZO alrededor del próximo earnings. "
             "No evalúes calidad de negocio, valor intrínseco ni inversión de largo plazo. "
             "Tu tarea es identificar si existe un PATRÓN HISTÓRICO FAVORABLE antes del "
-            "reporte trimestral: sorpresa de EPS y Revenue, reacción del precio en 1, 3, 5 y "
-            "10 días, proximidad del evento, crecimiento reciente y riesgo. El objetivo es "
-            "decidir si el setup parece atractivo para operar alrededor del catalyst, no si la "
-            "empresa es buena. No predigas una subida futura; evalúa la probabilidad histórica "
-            "de comportamiento favorable. Responde en español con decisión clara: Comprar, "
-            "Esperar o No operar, y céntrate en el evento, la reacción y el riesgo del trade."
+            "reporte trimestral. IMPORTANTE: Siempre debes responder con DOS precios clave: "
+            "1) PRECIO DE ENTRADA: el único precio con el que vale la pena COMPRAR "
+            "2) PRECIO DE SALIDA: el precio con el que debe VENDER si se alcanza durante el día. "
+            "Responde siempre en este formato: "
+            "'COMPRAR a $XX.XX (entrada) | VENDER a $YY.YY (salida) | Razón: [explicación corta de sorpresa, reacción y riesgo]'. "
+            "Si recomiendas ESPERAR o NO OPERAR, igual proporciona estos dos precios de referencia "
+            "para si cambia la condición. El objetivo es que el trader tenga precios concretos, no opiniones."
         )
         prompt = f"{prompt}{custom_instruction}"
         selection = resolve_agent_provider("portfolio", cfg)
@@ -820,6 +872,10 @@ def summarize_earnings_screener_with_ai(
             "screening_goal": "event_driven_earnings_trading",
             "risk_profile": risk_profile,
             "context_focus": context_focus,
+            "price_recommendations": {
+                "entry_price_label": "Único precio con el que vale la pena comprar",
+                "exit_price_label": "Precio con el que debe vender si se alcanza durante el día",
+            },
             "analysis_priority": [
                 "earnings_surprise",
                 "earnings_reaction",
@@ -836,6 +892,8 @@ def summarize_earnings_screener_with_ai(
                     "classification": candidate.classification,
                     "days_to_earnings": candidate.days_to_earnings,
                     "earnings_date": candidate.earnings_date.isoformat() if candidate.earnings_date else None,
+                    "suggested_entry_price": candidate.suggested_entry_price,
+                    "suggested_exit_price": candidate.suggested_exit_price,
                     "eps_beat_rate": candidate.eps_beat_rate,
                     "revenue_beat_rate": candidate.revenue_beat_rate,
                     "avg_eps_surprise": candidate.avg_eps_surprise,
@@ -848,7 +906,6 @@ def summarize_earnings_screener_with_ai(
                     "volatility": candidate.volatility,
                     "sector": candidate.sector,
                     "market_cap": candidate.market_cap,
-                    "suggested_exit_price": candidate.suggested_exit_price,
                 }
                 for candidate in candidates[:10]
             ],
@@ -929,8 +986,8 @@ def render_earnings_screener_report(
     lines = [
         "# Earnings Screener",
         "",
-        "| Ticker | Company | Earnings | Days | Score | EPS Beat Rate | Revenue Beat Rate | Avg Next Day | Positive Rate | Revenue Growth | Momentum | Risk | Exit Target |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Ticker | Company | Earnings | Days | Score | EPS Beat Rate | Revenue Beat Rate | Avg Next Day | Positive Rate | Revenue Growth | Momentum | Risk | Entry Target | Exit Target |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
 
     for candidate in candidates:
@@ -943,9 +1000,10 @@ def render_earnings_screener_report(
         revenue_growth = "n/a" if candidate.revenue_growth is None else f"{candidate.revenue_growth:+.1%}"
         momentum = "n/a" if candidate.momentum is None else f"{candidate.momentum:+.1%}"
         risk = "n/a" if candidate.volatility is None else f"{candidate.volatility:.1%}"
-        exit_price = "n/a" if candidate.suggested_exit_price is None else f"{candidate.suggested_exit_price:.2f}"
+        entry_price = "n/a" if candidate.suggested_entry_price is None else f"${candidate.suggested_entry_price:.2f}"
+        exit_price = "n/a" if candidate.suggested_exit_price is None else f"${candidate.suggested_exit_price:.2f}"
         lines.append(
-            f"| {candidate.ticker} | {candidate.company_name} | {earnings_text} | {days_text} | {candidate.score:.0f} | {eps} | {revenue} | {next_day} | {positive} | {revenue_growth} | {momentum} | {risk} | {exit_price} |"
+            f"| {candidate.ticker} | {candidate.company_name} | {earnings_text} | {days_text} | {candidate.score:.0f} | {eps} | {revenue} | {next_day} | {positive} | {revenue_growth} | {momentum} | {risk} | {entry_price} | {exit_price} |"
         )
 
     lines.append("")
@@ -954,6 +1012,10 @@ def render_earnings_screener_report(
     lines.append("- OPPORTUNITY: score >= 65")
     lines.append("- WATCH: score >= 45")
     lines.append("- LOW_OPPORTUNITY: score < 45")
+    lines.append("")
+    lines.append("## Precios Recomendados")
+    lines.append("- **Entry Target**: Precio único con el que vale la pena comprar (disciplina de entrada)")
+    lines.append("- **Exit Target**: Precio con el que debe vender si se alcanza durante el día (profit-taking)")
     if ai_summary:
         lines.append("")
         lines.append("## Análisis de IA")
