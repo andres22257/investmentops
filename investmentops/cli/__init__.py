@@ -865,12 +865,9 @@ def dispatch(
         if universe_source == "watchlist":
             tickers = list_watchlist(config=config)
         elif universe_source == "market":
+            from investmentops.earnings_screener import resolve_default_earnings_universe
             market_scope = getattr(args, "market", "world")
-            tickers, _ = resolve_portfolio_universe(market_scope, config=config)
-            if not tickers:
-                from investmentops.earnings_screener import resolve_default_earnings_universe
-
-                tickers = resolve_default_earnings_universe(market=market_scope)
+            tickers = resolve_default_earnings_universe(market=market_scope)
         else:
             path = getattr(args, "file", None)
             if not path:

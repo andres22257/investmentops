@@ -26,3 +26,49 @@ la estructura base sigue vacía salvo por la carga de configuración local
 (investmentops.config), ya implementada (ver TASKS.md, sección "Setup del
 proyecto").
 """
+
+import warnings
+import sys
+import logging
+import io
+
+# Patch warnings module to suppress yfinance earnings deprecation
+original_warn = warnings.warn
+
+def patched_warn(message, category=None, stacklevel=1):
+    # Suppress yfinance Ticker.earnings deprecation warnings
+    message_str = str(message) if message else ""
+    if category == DeprecationWarning and "Ticker.earnings" in message_str:
+        return  # Suppress this specific warning
+    return original_warn(message, category, stacklevel)
+
+# Apply the patch immediately
+warnings.warn = patched_warn
+
+# Suppress yfinance verbose error messages
+logging.getLogger("yfinance").setLevel(logging.ERROR)
+
+# Redirect stderr to suppress yfinance error messages
+class StderrFilter:
+    def __init__(self):
+        self.original_stderr = sys.stderr
+        self.buffer = io.StringIO()
+    
+    def write(self, text):
+        # Filter out yfinance error messages
+        if any(pattern in text for pattern in [
+            "possibly delisted",
+            "No earnings dates found",
+            "HTTP Error 404",
+            "No fundamentals data found",
+            "No data found, symbol may be delisted",
+            "Quote not found"
+        ]):
+            return  # Suppress these messages
+        self.original_stderr.write(text)
+    
+    def flush(self):
+        self.original_stderr.flush()
+
+# Apply stderr filter
+sys.stderr = StderrFilter()

@@ -440,6 +440,7 @@ from investmentops.analysis_engines.contracts import AnalysisResult
 from investmentops.config import ConfigError, load_config
 from investmentops.core.change_detection import ChangeSummary
 from investmentops.core.research_result import ResearchResult
+from investmentops.sec_edgar import fetch_filings_metadata
 
 #: Identificador del agente de salud financiera, el mismo usado en
 #: `investmentops.analysis_engines.financial_health.AGENT_ID`. No se
@@ -973,6 +974,46 @@ def render_markdown(
 
     lines.append(f"Generado: {result.generated_at.isoformat()}")
     lines.append("")
+
+    # Intento de mostrar un filing SEC reciente (si está disponible).
+    try:
+        filings = fetch_filings_metadata(result.company.ticker, limit=1)
+        if filings:
+            f = filings[0]
+            if f.get("form") or f.get("filing_date") or f.get("filing_href"):
+                form = f.get("form") or "form"
+                date_txt = f.get("filing_date") or "n/a"
+                href = f.get("filing_href")
+                if href:
+                    lines.append(f"Último filing SEC: {form} ({date_txt}) — [ver filing]({href})")
+                else:
+                    lines.append(f"Último filing SEC: {form} ({date_txt})")
+                lines.append("")
+                # low-noise: add concise SEC insights if present
+                try:
+                    from investmentops.sec_edgar import analyze_filings_for_insights
+                    insights = analyze_filings_for_insights(result.company.ticker, limit=1)
+                    if insights:
+                        ins = insights[0]
+                        alerts = []
+                        if ins.get("material_8k"):
+                            alerts.append("material 8-K detectado")
+                        if ins.get("guidance_change"):
+                            alerts.append(f"cambio guidance: {ins.get('guidance_change')}")
+                        if alerts:
+                            lines.append(f"**SEC insights:** {', '.join(alerts)}")
+                            mdna = ins.get("mdna_excerpt")
+                            if mdna:
+                                snippet = mdna.replace('\n', ' ').strip()
+                                if len(snippet) > 300:
+                                    snippet = snippet[:297].rsplit(' ', 1)[0] + '...'
+                                lines.append(f"**MD&A (excerpt):** {snippet}")
+                            lines.append("")
+                except Exception:
+                    pass
+    except Exception:
+        # Silencioso en caso de fallo de red o parsing; el resto del reporte sigue
+        pass
 
     lines.append("## Salud financiera")
     lines.append("")

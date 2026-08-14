@@ -4685,6 +4685,43 @@ def save_portfolio_report(
                 f"quality_score={evidence.get('quality_score', 'n/a')}, "
                 f"consistency_score={evidence.get('consistency_score', 'n/a')}"
             )
+            # Añadir último filing SEC disponible para trazabilidad (consulta en vivo, sin caché)
+            try:
+                from investmentops.sec_edgar import fetch_filings_metadata, analyze_filings_for_insights
+
+                filings_meta = fetch_filings_metadata(ticker, limit=1)
+                if filings_meta:
+                    fm = filings_meta[0]
+                    form = fm.get("form") or "n/d"
+                    fdate = fm.get("filing_date") or "n/d"
+                    href = fm.get("filing_href")
+                    if href:
+                        lines.append(f"- Último filing SEC: {form} ({fdate}) — {href}")
+                    else:
+                        lines.append(f"- Último filing SEC: {form} ({fdate})")
+
+                    # low-noise: fetch short insights only if there is a potential alert
+                    insights = analyze_filings_for_insights(ticker, limit=1)
+                    if insights:
+                        ins = insights[0]
+                        alerts = []
+                        if ins.get("material_8k"):
+                            alerts.append("material 8-K detectado")
+                        if ins.get("guidance_change"):
+                            gc = ins.get("guidance_change")
+                            alerts.append(f"cambio guidance: {gc}")
+                        if alerts:
+                            lines.append(f"- SEC insights: {', '.join(alerts)}")
+                            # include MD&A short excerpt if present (concise)
+                            mdna = ins.get("mdna_excerpt")
+                            if mdna:
+                                excerpt = mdna.replace('\n', ' ').strip()
+                                if len(excerpt) > 280:
+                                    excerpt = excerpt[:277].rsplit(' ', 1)[0] + '...'
+                                lines.append(f"- MD&A (excerpt): {excerpt}")
+            except Exception:
+                # No blockeamos la generación de reporte por fallos en SEC/EDGAR
+                pass
             
             # Add strengths, weaknesses, and alerts
             net_income = evidence.get('net_income_usd')
@@ -5467,6 +5504,29 @@ def review_portfolio(
         
         lines.append(f"- **Próxima revisión:** {review_timeline}")
         lines.append("")
+        # Incluir insights SEC/EDGAR de forma concisa y solo si hay alertas
+        try:
+            from investmentops.sec_edgar import analyze_filings_for_insights
+            insights = analyze_filings_for_insights(ticker, limit=1)
+            if insights:
+                ins = insights[0]
+                sec_alerts = []
+                if ins.get("material_8k"):
+                    sec_alerts.append("material 8-K detectado")
+                if ins.get("guidance_change"):
+                    sec_alerts.append(f"cambio guidance: {ins.get('guidance_change')}")
+                if sec_alerts:
+                    lines.append("**SEC filings (alertas):**")
+                    lines.append(f"- {', '.join(sec_alerts)}")
+                    mdna = ins.get("mdna_excerpt")
+                    if mdna:
+                        snippet = mdna.replace('\n', ' ').strip()
+                        if len(snippet) > 260:
+                            snippet = snippet[:257].rsplit(' ', 1)[0] + '...'
+                        lines.append(f"- MD&A: {snippet}")
+                    lines.append("")
+        except Exception:
+            pass
         
         # Clasificar para resumen
         if status == "MANTENER" and confidence == "Alta":
