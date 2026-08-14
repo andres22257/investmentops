@@ -1643,6 +1643,19 @@ def summarize_earnings_screener_with_ai(
             "- 'sec_filing_days': Días hasta filing de la SEC (más cercano = más riesgo/catalizador inmediato) "
             "Usa estas métricas para detectar patrones: alta consistencia (num_beats alto), sorpresas amplias (max_surprise alto), "
             "o expectativas más desafiantes de lo histórico (expectation_difficulty=HIGH) sugieren mayor potencial de reacción de precio. "
+            "\n\nCRÍTICO: ORDEN DE PRIORIDAD PARA RECOMENDACIÓN: "
+            "1. PRIORIDAD ABSOLUTA: MEJOR SCORE. Solo recomienda como 'mejor oportunidad' la empresa con el SCORE más alto. "
+            "2. NUNCA recomiendas como 'mejor oportunidad' una empresa clasificada como LOW_OPPORTUNITY (score < 45) si existe cualquier empresa con WATCH (score >= 45) u OPPORTUNITY (score >= 65). "
+            "3. Si hay STRONG_OPPORTUNITY (score >= 80), esta debe ser priorizada sobre todas las demás. "
+            "4. Solo considera empresas SMALL CAP/MID CAP como 'mejor oportunidad' si tienen Score comparable a las LARGE CAPS (diferencia menor a 5 puntos). "
+            "5. Si recomiendas una empresa con Score bajo, debes EXPLÍCITAMENTE decir que es una oportunidad ESPECULATIVA de alto riesgo, no la mejor oportunidad estadística. "
+            "\n\nINTÉRPRETACIÓN DE DATOS DÉBILES: "
+            "- Si Revenue Beat Rate es 'n/a': NO lo trates como 0% ni como positivo. Di explícitamente que no hay datos de revenue. "
+            "- Si num_earnings_observations es menor a 4: DI que la muestra es pequeña y reduce tu confianza. "
+            "- Si Positive Rate < 50%: Di que es una señal DÉBIL (menos de la mitad de reacciones positivas). "
+            "- Si Avg Next Day es positivo pero < 0.5%: Di que el movimiento histórico es mínimo, no una ventaja fuerte. "
+            "- Si Risk (volatility) > 5%: Di que es extremadamente volátil. "
+            "- Si EPS Beat Rate < 50%: Di que la consistencia de superar expectativas es baja. "
             "\n\nRESPONDE SIEMPRE en este formato: "
             "'COMPRAR a $XX.XX (entrada) | VENDER a $YY.YY (salida) | Razón: [explicación corta de sorpresa, reacción, setup y riesgo]'. "
             "Si es una posición existente, especifica si es ENTRADA NUEVA o PROMEDIAR. "
@@ -1745,14 +1758,42 @@ def summarize_earnings_screener_with_ai(
             text = f"Comprar con enfoque de corto plazo: {text}"
         return text
     except Exception:
-        top = candidates[0]
-        return (
-            f"Comprar con enfoque de corto plazo: {top.ticker} es la mejor ventana de catalyst "
-            f"actual con score {top.score:.0f}. Prioriza entrada con riesgo controlado, "
-            f"fecha de earnings muy cercana, y sólo compra si la reacción esperada respalda "
-            f"la tesis del momento; evita abarcar mucho histórico y concentra el foco en la "
-            f"inversión inmediata."
-        )
+        # When AI fails, find the best candidate manually and provide a conservative message
+        if not candidates:
+            return "No hay oportunidades disponibles para análisis."
+        
+        # Sort by score descending and pick the best
+        sorted_candidates = sorted([c for c in candidates if c.score is not None], key=lambda x: x.score, reverse=True)
+        if not sorted_candidates:
+            return "No hay oportunidades con score válido para análisis."
+        
+        best = sorted_candidates[0]
+        
+        # Format metrics safely
+        eps_beat = f"{best.eps_beat_rate:.0%}" if best.eps_beat_rate else "n/a"
+        avg_next = f"{best.avg_next_day_return:+.1%}" if best.avg_next_day_return else "n/a"
+        entry = f"${best.suggested_entry_price:.2f}" if best.suggested_entry_price else "n/a"
+        exit = f"${best.suggested_exit_price:.2f}" if best.suggested_exit_price else "n/a"
+        
+        # Provide conservative message that respects score categories
+        if best.classification == "LOW_OPPORTUNITY":
+            return (
+                f"IA no disponible. La mejor oportunidad estadística es {best.ticker} con score {best.score:.0f} "
+                f"(LOW_OPPORTUNITY). Requiere análisis manual antes de operar. "
+                f"EPS Beat: {eps_beat}, "
+                f"Avg Next Day: {avg_next}. "
+                f"Entry: {entry}, "
+                f"Exit: {exit}."
+            )
+        else:
+            return (
+                f"IA no disponible. La mejor oportunidad estadística es {best.ticker} con score {best.score:.0f} "
+                f"({best.classification}). "
+                f"EPS Beat: {eps_beat}, "
+                f"Avg Next Day: {avg_next}. "
+                f"Entry: {entry}, "
+                f"Exit: {exit}."
+            )
 
 
 def screen_earnings_opportunities(
