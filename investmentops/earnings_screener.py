@@ -316,14 +316,25 @@ def _estimate_suggested_exit_price(
     avg_next_day_return: float | None,
     positive_next_day_rate: float | None,
     momentum: float | None,
+    volatility: float | None = None,
+    earnings_reaction_volatility: float | None = None,
     market_cap: float | None = None,
 ) -> float | None:
+    """Estima precio de salida basado en datos históricos reales, no genéricos.
+    
+    Usa la volatilidad REAL post-earnings para ajustar el target, no un rango fijo.
+    Si el stock típicamente se mueve ±1%, no genera targets de +20%.
+    """
     if current_price is None or current_price <= 0:
         if market_cap is not None and market_cap > 0:
             current_price = max(1.0, market_cap / 100_000_000.0)
         else:
             return None
 
+    # Usar volatilidad post-earnings real si está disponible
+    real_volatility = earnings_reaction_volatility or volatility or 0.02
+    
+    # Calcular el target basado en retornos históricos reales
     tail = 0.0
     if avg_next_day_return is not None:
         tail += max(0.0, avg_next_day_return)
@@ -332,7 +343,16 @@ def _estimate_suggested_exit_price(
     if momentum is not None:
         tail += max(0.0, momentum) * 0.50
 
-    target_multiple = 1.08 + min(0.22, max(0.02, tail))
+    # Limitar el target al rango histórico real
+    # Si volatilidad es 1%, no proponer target de 20%
+    # Si volatilidad es 15%, proponer targets más agresivos
+    max_realistic_return = min(0.25, max(0.05, real_volatility * 1.5))
+    tail = min(max_realistic_return, max(0.01, tail))
+    
+    # Base multiple conservadora + ajuste por datos históricos
+    target_multiple = 1.05 + tail  # Started from 1.05 instead of 1.08 for conservatism
+    target_multiple = min(1.25, target_multiple)  # Cap at 25% gain to avoid excessive optimism
+    
     return round(current_price * target_multiple, 2)
 
 
@@ -448,7 +468,8 @@ def _classify_expectation_difficulty(
         return "LOW"
 
 
-def _collect_earnings_surprises(asset: Any) -> tuple[list[float], list[float], list[float], list[float]]:
+def _collect_earnings_surprises(asset: Any, ticker: str | None = None) -> tuple[list[float], list[float], list[float], list[float]]:
+    """Colecta datos de earnings surprises desde yfinance con fallback a SEC EDGAR."""
     eps_actual: list[float] = []
     eps_expected: list[float] = []
     rev_actual: list[float] = []
@@ -497,6 +518,29 @@ def _collect_earnings_surprises(asset: Any) -> tuple[list[float], list[float], l
                 rev_actual.append(actual_rev)
             if expected_rev is not None:
                 rev_expected.append(expected_rev)
+
+    # Fallback a SEC EDGAR si no hay datos de revenue desde yfinance
+    if not rev_actual and ticker:
+        try:
+            from investmentops.sec_earnings_extraction import fetch_historical_earnings_from_sec
+            sec_earnings = fetch_historical_earnings_from_sec(str(ticker), limit=8)
+            
+            if sec_earnings:
+                # Procesar filings SEC para obtener comparativas de revenue (actual período vs anterior)
+                prev_revenue = None
+                for filing in sec_earnings:
+                    current_revenue = filing.get('revenue')
+                    if current_revenue is not None:
+                        # Si tenemos ambos, calcular "surprise" como cambio porcentual
+                        if prev_revenue is not None and prev_revenue > 0:
+                            # Usar el cambio como proxy de expectativa vs actual
+                            # (de forma heurística: asumimos que el cambio reportado fue "expected")
+                            rev_actual.append(current_revenue)
+                            rev_expected.append(prev_revenue)
+                        prev_revenue = current_revenue
+        except Exception:
+            # Si SEC EDGAR falla, seguir sin esos datos
+            pass
 
     return eps_actual, eps_expected, rev_actual, rev_expected
 
@@ -1117,7 +1161,7 @@ def analyze_ticker_earnings_opportunity(
     earnings_date = min(near_future) if near_future else min(upcoming)
     days_to_earnings = calculate_earnings_proximity(earnings_date, reference)
 
-    eps_actual, eps_expected, rev_actual, rev_expected = _collect_earnings_surprises(asset)
+    eps_actual, eps_expected, rev_actual, rev_expected = _collect_earnings_surprises(asset, ticker=normalized)
     eps_beat_rate = calculate_eps_beat_rate(eps_actual, eps_expected)
     revenue_beat_rate = calculate_revenue_beat_rate(rev_actual, rev_expected)
 
@@ -1344,6 +1388,8 @@ def analyze_ticker_earnings_opportunity(
         avg_next_day_return=avg_next_day_return,
         positive_next_day_rate=positive_next_day,
         momentum=momentum,
+        volatility=volatility,
+        earnings_reaction_volatility=earnings_reaction_volatility,
         market_cap=market_cap,
     )
     suggested_entry_price = _estimate_suggested_entry_price(
