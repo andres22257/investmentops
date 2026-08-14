@@ -66,6 +66,7 @@ Sin cambios en su estructura general respecto a versiones anteriores.
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 from typing import Sequence
 
 from investmentops.cli import (
@@ -125,6 +126,33 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(format_watchlist(dispatch_result))
         return 0
 
+    if args.command == "earnings-screener":
+        if isinstance(dispatch_result, list):
+            from investmentops.earnings_screener import (
+                render_earnings_screener_report,
+                summarize_earnings_screener_with_ai,
+            )
+
+            ai_summary = summarize_earnings_screener_with_ai(
+                dispatch_result,
+                risk_profile="aggressive",
+                context_focus="corto plazo",
+            )
+            print(render_earnings_screener_report(dispatch_result, ai_summary=ai_summary))
+            report_dir = getattr(args, "output_dir", "reports") or "reports"
+            report_path = Path(report_dir) / "earnings_screener_report.md"
+            if report_path.exists():
+                print()
+                print(f"Reporte guardado en: {report_path}")
+            return 0
+        if dispatch_result is not None:
+            from investmentops.earnings_screener import render_earnings_screener_detail
+
+            print(render_earnings_screener_detail(dispatch_result))
+            return 0
+        print("No se encontraron datos suficientes para este screener.")
+        return 0
+
     if args.command == "discover":
         # `dispatch` returns a simple string summary for discover
         print(dispatch_result)
@@ -148,7 +176,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     from investmentops.core.orchestrator import ComparisonResult
 
     # Handle portfolio-review which returns a Path
-    from pathlib import Path
     if isinstance(dispatch_result, Path):
         print(f"Reporte de review generado: {dispatch_result}")
         return 0

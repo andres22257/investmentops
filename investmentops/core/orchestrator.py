@@ -4259,6 +4259,17 @@ def _summarize_portfolio_with_ai(
     try:
         cfg = config if config is not None else load_config()
         prompt = load_prompt("portfolio")
+        custom_instruction = (
+            "\n\nINSTRUCCIÓN PARA RECOMENDACIONES DE PRECIOS: "
+            "Para CADA empresa que recomiendes comprar o mantener, debes incluir siempre dos precios: "
+            "1) PRECIO DE ENTRADA (entry_price): el único precio con el que vale la pena COMPRAR o aumentar posición. "
+            "2) PRECIO DE SALIDA (exit_price): el precio con el que debe VENDER la posición si se alcanza. "
+            "Formato esperado: 'Ticker: COMPRAR a $XX.XX (entrada) | VENDER a $YY.YY (salida) | Razón: [breve explicación]'. "
+            "Si recomiendas MANTENER, proporciona solo el exit_price. "
+            "Si recomiendas VENDER, proporciona solo el precio al que ya se debió haber vendido. "
+            "El objetivo es que el trader tenga precios específicos para tomar acciones concretas."
+        )
+        prompt = f"{prompt}{custom_instruction}"
         selection = resolve_agent_provider("portfolio", cfg)
         provider = build_ai_provider(selection.provider, config=cfg)
         # Keep the AI summary payload at 25 companies so it receives more
@@ -4276,6 +4287,12 @@ def _summarize_portfolio_with_ai(
             holdings_list=holdings_list,
             all_entries=ai_selected,
         )
+        # Add price recommendation context to the payload
+        data["price_recommendations"] = {
+            "entry_price_label": "Único precio con el que vale la pena comprar o aumentar posición",
+            "exit_price_label": "Precio con el que debe vender la posición si se alcanza",
+            "format_expected": "Ticker: COMPRAR a $XX.XX (entrada) | VENDER a $YY.YY (salida) | Razón: [explicación]",
+        }
 
         response = provider.complete(prompt, data=data)
         return response.content
@@ -4285,6 +4302,92 @@ def _summarize_portfolio_with_ai(
         error_msg = f"Error generando resumen de IA: {type(exc).__name__}: {str(exc)}"
         logging.error(error_msg)
         return error_msg
+
+
+def _summarize_review_with_ai(
+    portfolio_positions: Sequence[PortfolioPosition],
+    current_prices: dict[str, float],
+    portfolio_value: float,
+    risk_profile: str,
+    *,
+    config: dict[str, Any] | None = None,
+) -> str | None:
+    """Genera un resumen de IA para el review del portafolio con recomendaciones de entry/exit.
+    
+    Parameters
+    ----------
+    portfolio_positions:
+        Lista de posiciones actuales del portafolio.
+    current_prices:
+        Diccionario de precios actuales por ticker.
+    portfolio_value:
+        Valor total del portafolio.
+    risk_profile:
+        Perfil de riesgo del portafolio.
+    config:
+        Configuración del proyecto.
+        
+    Returns
+    -------
+    str | None
+        Resumen de IA con recomendaciones o None si hay error.
+    """
+    try:
+        cfg = config if config is not None else load_config()
+        prompt = load_prompt("portfolio")
+        custom_instruction = (
+            "\n\nINSTRUCCIÓN PARA PORTFOLIO REVIEW: "
+            "Analiza las posiciones ACTUALES del portafolio y proporciona recomendaciones de mantenimiento. "
+            "Para CADA posición, proporciona SIEMPRE dos precios clave: "
+            "1) HOLD ABOVE (precio mínimo): mantener la posición si el precio está por ENCIMA de este nivel. "
+            "2) SELL IF BELOW (precio de salida): VENDER si el precio cae DEBAJO de este nivel. "
+            "Formato esperado: 'Ticker: MANTENER si está > $XX.XX | VENDER si cae < $YY.YY | Razón: [breve explicación]'. "
+            "Si el precio actual está en nivel de alerta, marca con ***. "
+            "El objetivo es que el trader sepa exactamente cuándo mantener y cuándo liquidar cada posición."
+        )
+        prompt = f"{prompt}{custom_instruction}"
+        selection = resolve_agent_provider("portfolio", cfg)
+        provider = build_ai_provider(selection.provider, config=cfg)
+        
+        positions_data: list[dict[str, Any]] = []
+        for position in portfolio_positions:
+            current_price = current_prices.get(position.ticker)
+            position_value = (current_price * position.shares) if current_price else 0.0
+            weight = (position_value / portfolio_value * 100) if portfolio_value > 0 else 0.0
+            pnl_pct = 0.0
+            if current_price and position.average_cost and position.average_cost > 0:
+                pnl_pct = ((current_price - position.average_cost) / position.average_cost) * 100
+            
+            positions_data.append({
+                "ticker": position.ticker,
+                "shares": position.shares,
+                "average_cost": position.average_cost,
+                "current_price": current_price,
+                "position_value": position_value,
+                "weight": weight,
+                "pnl_pct": pnl_pct,
+            })
+        
+        data = {
+            "review_type": "portfolio_review",
+            "portfolio_value": portfolio_value,
+            "risk_profile": risk_profile,
+            "num_positions": len(portfolio_positions),
+            "positions": positions_data[:20],
+            "price_recommendations": {
+                "hold_above": "Precio mínimo para mantener la posición",
+                "sell_if_below": "Precio en el que debe VENDER si cae",
+                "format_expected": "Ticker: MANTENER si > $XX.XX | VENDER si < $YY.YY | Razón: [explicación]",
+            },
+        }
+        
+        response = provider.complete(prompt, data=data)
+        return response.content
+    except Exception as exc:
+        import logging
+        error_msg = f"Error generando resumen de review con IA: {type(exc).__name__}: {str(exc)}"
+        logging.error(error_msg)
+        return None
 
 
 def save_portfolio_report(
@@ -5245,6 +5348,21 @@ def review_portfolio(
     
     lines.append("**Próxima fecha recomendada para revisar:** 30 días")
     lines.append("")
+    
+    # Generar resumen con IA
+    ai_summary = _summarize_review_with_ai(
+        portfolio.positions,
+        current_prices,
+        portfolio_value,
+        portfolio.risk_profile,
+        config=config,
+    )
+    
+    if ai_summary:
+        lines.append("## Análisis de IA - Recomendaciones de Entry/Exit")
+        lines.append("")
+        lines.append(ai_summary)
+        lines.append("")
     
     output_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return output_path
