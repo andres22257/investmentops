@@ -1,0 +1,182 @@
+{
+  "portfolio_profile": {
+    "cash": 5000.0,
+    "risk_profile": "balanced",
+    "cash_buffer": 0.0,
+    "portfolio_value": 7000.0,
+    "holdings_count": 0,
+    "holdings_tickers": [],
+    "fractional_shares_allowed": true
+  },
+  "positions": [],
+  "universe_size": 1,
+  "universe": [
+    {
+      "ticker": "AAPL",
+      "score": 0.12,
+      "current_price": 200.0,
+      "target_price": 150.0,
+      "backtest_return": 0.1,
+      "momentum_7d": null,
+      "momentum_30d": null,
+      "momentum_90d": null,
+      "volume_spike": null,
+      "dividend_yield": null,
+      "preanalysis_reason": null,
+      "screener_score": null,
+      "screeners": [],
+      "category_scores": {
+        "growth": null,
+        "quality": null,
+        "valuation": null,
+        "momentum": null,
+        "risk": null,
+        "consistency": null
+      },
+      "market_cap": null,
+      "revenue": null,
+      "net_income": null,
+      "debt": null,
+      "forward_pe": null,
+      "return_on_equity": null,
+      "current_ratio": null,
+      "liquidity_score": null,
+      "free_cashflow": null,
+      "operating_cashflow": null,
+      "profit_margins": null,
+      "operating_margins": null,
+      "return_on_assets": null,
+      "quality_score": null,
+      "profitability_score": null,
+      "consistency_score": null,
+      "margin_consistency": null,
+      "roe_consistency": null,
+      "cashflow_consistency": null,
+      "revenue_growth": null,
+      "earnings_growth": null,
+      "debt_to_equity": null,
+      "institutional_percent": null,
+      "institutional_score": null,
+      "price_to_sales": null,
+      "warnings": null,
+      "recommended_buy_price": null,
+      "recommended_sell_price": null,
+      "current_percentile": null,
+      "position_classification": null,
+      "volatility": null,
+      "drawdown": null,
+      "available_metrics": [
+        "current_price",
+        "target_price",
+        "backtest_return"
+      ],
+      "missing_metrics": [
+        "momentum_7d",
+        "momentum_30d",
+        "momentum_90d",
+        "volume_spike",
+        "dividend_yield",
+        "current_ratio",
+        "liquidity_score",
+        "free_cashflow",
+        "operating_cashflow",
+        "profit_margins",
+        "operating_margins",
+        "return_on_assets",
+        "quality_score",
+        "profitability_score",
+        "consistency_score",
+        "margin_consistency",
+        "roe_consistency",
+        "cashflow_consistency",
+        "revenue_growth",
+        "earnings_growth",
+        "debt_to_equity",
+        "institutional_percent",
+        "institutional_score",
+        "price_to_sales",
+        "warnings",
+        "recommended_buy_price",
+        "recommended_sell_price",
+        "current_percentile",
+        "position_classification",
+        "volatility",
+        "drawdown"
+      ]
+    }
+  ],
+  "ranked_candidates": [
+    {
+      "ticker": "AAPL",
+      "score": 0.12,
+      "current_price": 200.0,
+      "target_price": 150.0,
+      "backtest_return": 0.1,
+      "recommendation_key": null,
+      "momentum_7d": null,
+      "momentum_30d": null,
+      "momentum_90d": null,
+      "volume_spike": null,
+      "margin_consistency": null,
+      "roe_consistency": null,
+      "cashflow_consistency": null,
+      "preanalysis_reason": null,
+      "category_scores": {
+        "growth": null,
+        "quality": null,
+        "valuation": null,
+        "momentum": null,
+        "risk": null,
+        "consistency": null
+      },
+      "market_cap": null,
+      "revenue": null,
+      "net_income": null,
+      "debt": null,
+      "forward_pe": null,
+      "return_on_equity": null,
+      "available_metrics": [
+        "current_price",
+        "target_price",
+        "backtest_return"
+      ],
+      "missing_metrics": [
+        "momentum_7d",
+        "momentum_30d",
+        "momentum_90d",
+        "volume_spike",
+        "margin_consistency",
+        "roe_consistency",
+        "cashflow_consistency"
+      ]
+    }
+  ],
+  "candidate_actions": [],
+  "analysis_context": {
+    "available_sections": [
+      "portfolio_profile",
+      "positions",
+      "universe",
+      "ranked_candidates",
+      "candidate_actions",
+      "cash_buffer"
+    ],
+    "missing_sections": [
+      "momentum data",
+      "volume spike data"
+    ],
+    "notes": [
+      "Perfil de riesgo: balanced.",
+      "Efectivo disponible: 5000.00.",
+      "Si algunas métricas no están disponibles en yfinance, menciónalo como una limitación.",
+      "El usuario puede comprar acciones fraccionarias; sugiere asignaciones basadas en porcentajes y no solo en cantidades enteras de acciones."
+    ],
+    "partial_data_is_normal": true,
+    "instruction": "Si faltan secciones o métricas, no trates eso como un fallo. Describe explícitamente lo disponible, menciona lo faltante como limitación y continúa con el análisis normalmente. Si no hay información suficiente para una observación concreta, dilo claramente en vez de adivinar."
+  },
+  "price_recommendations": {
+    "entry_price_label": "Único precio con el que vale la pena comprar o aumentar posición",
+    "exit_price_label": "Precio con el que debe vender la posición si se alcanza",
+    "format_expected": "Ticker: COMPRAR a $XX.XX (entrada) | VENDER a $YY.YY (salida) | Razón: [explicación]"
+  }
+}

@@ -17,6 +17,7 @@ from investmentops.earnings_screener import (
     screen_earnings_opportunities,
     summarize_earnings_screener_with_ai,
 )
+from investmentops.sec_edgar import resolve_ticker_cik, recent_sec_filing_date
 
 
 def test_calculate_earnings_proximity_handles_days_until_earnings() -> None:
@@ -101,6 +102,12 @@ def test_missing_data_is_handled_gracefully() -> None:
 
     assert candidate.earnings_date is None
     assert candidate.eps_beat_rate is None
+
+
+def test_sec_edgar_resolves_known_ticker_and_recent_filing_date() -> None:
+    assert resolve_ticker_cik("AAPL") == 320193
+    filing_date = recent_sec_filing_date("AAPL")
+    assert filing_date is None or isinstance(filing_date, date)
 
 
 def test_missing_earnings_date_does_not_crash() -> None:

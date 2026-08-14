@@ -4268,6 +4268,120 @@ def _build_portfolio_summary_data(
 AI_SUMMARY_SHORTLIST_LIMIT = 25
 
 
+def _build_ai_signal_payload(data: dict[str, Any]) -> dict[str, Any]:
+    """Crea una vista limpia del payload para la IA sin notas de debug ni ruido.
+
+    El payload completo sigue existiendo para compatibilidad y depuración, pero
+    el modelo recibe una versión reducida con los campos que realmente importan
+    para tomar una decisión de trading o portfolio.
+    """
+    context = data.get("analysis_context") or {}
+    notes = context.get("notes") or ()
+    clean_notes: list[str] = []
+    for note in notes:
+        text = str(note)
+        lowered = text.lower()
+        if "screeners" in lowered or "consistency" in lowered:
+            continue
+        clean_notes.append(text)
+
+    fraction_note = next((note for note in clean_notes if "fraccion" in note.lower()), None)
+    if fraction_note is not None:
+        clean_notes = [note for note in clean_notes if note != fraction_note]
+        clean_notes.insert(0, fraction_note)
+    clean_notes = clean_notes[:4]
+
+    ranked_candidates = data.get("ranked_candidates") or []
+    clean_candidates: list[dict[str, Any]] = []
+    for item in ranked_candidates[:AI_SUMMARY_SHORTLIST_LIMIT]:
+        if not isinstance(item, dict):
+            continue
+        candidate = {
+            "ticker": item.get("ticker"),
+            "score": item.get("score"),
+            "current_price": item.get("current_price"),
+            "target_price": item.get("target_price"),
+            "backtest_return": item.get("backtest_return"),
+            "momentum_7d": item.get("momentum_7d"),
+            "momentum_30d": item.get("momentum_30d"),
+            "momentum_90d": item.get("momentum_90d"),
+            "volume_spike": item.get("volume_spike"),
+            "market_cap": item.get("market_cap"),
+            "forward_pe": item.get("forward_pe"),
+            "return_on_equity": item.get("return_on_equity"),
+            "recommendation_key": item.get("recommendation_key"),
+            "category_scores": item.get("category_scores") or {},
+            "preanalysis_reason": item.get("preanalysis_reason"),
+            "warnings": item.get("warnings"),
+            "available_metrics": item.get("available_metrics") or [],
+            "missing_metrics": item.get("missing_metrics") or [],
+        }
+        clean_candidates.append(candidate)
+
+    universe = data.get("universe") or []
+    clean_universe: list[dict[str, Any]] = []
+    for item in universe[:AI_SUMMARY_SHORTLIST_LIMIT]:
+        if not isinstance(item, dict):
+            continue
+        clean_universe.append({
+            "ticker": item.get("ticker"),
+            "score": item.get("score"),
+            "current_price": item.get("current_price"),
+            "target_price": item.get("target_price"),
+            "backtest_return": item.get("backtest_return"),
+            "momentum_7d": item.get("momentum_7d"),
+            "momentum_30d": item.get("momentum_30d"),
+            "momentum_90d": item.get("momentum_90d"),
+            "volume_spike": item.get("volume_spike"),
+            "market_cap": item.get("market_cap"),
+            "forward_pe": item.get("forward_pe"),
+            "return_on_equity": item.get("return_on_equity"),
+            "quality_score": item.get("quality_score"),
+            "revenue_growth": item.get("revenue_growth"),
+            "earnings_growth": item.get("earnings_growth"),
+            "debt_to_equity": item.get("debt_to_equity"),
+            "institutional_percent": item.get("institutional_percent"),
+            "screeners": item.get("screeners") or [],
+            "available_metrics": item.get("available_metrics") or [],
+            "missing_metrics": item.get("missing_metrics") or [],
+        })
+
+    action_items = data.get("candidate_actions") or []
+    clean_actions: list[dict[str, Any]] = []
+    for action in action_items[:10]:
+        if not isinstance(action, dict):
+            continue
+        clean_actions.append({
+            "ticker": action.get("ticker"),
+            "action": action.get("action"),
+            "current_price": action.get("current_price"),
+            "target_price": action.get("target_price"),
+            "buy_price": action.get("buy_price"),
+            "sell_price": action.get("sell_price"),
+            "suggested_shares": action.get("suggested_shares"),
+            "reason": action.get("reason"),
+        })
+
+    return {
+        "portfolio_profile": data.get("portfolio_profile") or {},
+        "analysis_context": {
+            "available_sections": context.get("available_sections") or [],
+            "missing_sections": context.get("missing_sections") or [],
+            "notes": clean_notes,
+            "partial_data_is_normal": True,
+        },
+        "precision_focus": {
+            "use_only_signal_data": True,
+            "ignore_debug_notes": True,
+            "prefer_ranked_candidates": True,
+        },
+        "universe_size": data.get("universe_size"),
+        "ranked_candidates": clean_candidates,
+        "universe": clean_universe,
+        "candidate_actions": clean_actions,
+    }
+
+
 def _summarize_portfolio_with_ai(
     selected: Sequence[DiscoveryEntry],
     ranked_candidates: Sequence[tuple[str, float]],
@@ -4328,7 +4442,8 @@ def _summarize_portfolio_with_ai(
         except Exception:
             pass
 
-        response = provider.complete(prompt, data=data)
+        ai_payload = _build_ai_signal_payload(data)
+        response = provider.complete(prompt, data=ai_payload)
         return response.content
     except Exception as exc:
         # Log the specific error for debugging and return error message
@@ -4414,8 +4529,9 @@ def _summarize_review_with_ai(
                 "format_expected": "Ticker: MANTENER si > $XX.XX | VENDER si < $YY.YY | Razón: [explicación]",
             },
         }
-        
-        response = provider.complete(prompt, data=data)
+
+        ai_payload = _build_ai_signal_payload(data)
+        response = provider.complete(prompt, data=ai_payload)
         return response.content
     except Exception as exc:
         import logging

@@ -1,0 +1,62 @@
+{
+  "screening_type": "earnings_screener",
+  "screening_goal": "event_driven_earnings_trading",
+  "risk_profile": "balanced",
+  "context_focus": "corto plazo",
+  "portfolio_context": {
+    "cash_available": 0.0,
+    "risk_profile": "balanced",
+    "num_holdings": 0,
+    "held_tickers": [],
+    "holdings_detail": []
+  },
+  "price_recommendations": {
+    "entry_price_label": "Único precio con el que vale la pena comprar o promediar",
+    "exit_price_label": "Precio con el que debe vender si se alcanza durante el día"
+  },
+  "analysis_priority": [
+    "earnings_surprise",
+    "earnings_reaction",
+    "earnings_proximity",
+    "beat_probability",
+    "growth_acceleration",
+    "momentum_secondary",
+    "volatility_risk"
+  ],
+  "opportunities": [
+    {
+      "ticker": "TSLA",
+      "company": "Tesla",
+      "score": 75.0,
+      "classification": "OPPORTUNITY",
+      "days_to_earnings": 10,
+      "sec_filing_days": 9,
+      "earnings_date": "2026-01-20",
+      "suggested_entry_price": null,
+      "suggested_exit_price": null,
+      "eps_beat_rate": 0.65,
+      "revenue_beat_rate": 0.6,
+      "beat_probability": 0.55,
+      "avg_eps_surprise": 0.02,
+      "median_eps_surprise": null,
+      "max_eps_surprise": null,
+      "num_eps_beats": null,
+      "num_eps_misses": null,
+      "avg_revenue_surprise": 0.01,
+      "median_revenue_surprise": null,
+      "max_revenue_surprise": null,
+      "num_revenue_beats": null,
+      "num_revenue_misses": null,
+      "expectation_difficulty": null,
+      "avg_next_day_return": 0.01,
+      "positive_next_day_rate": 0.6,
+      "revenue_growth": 0.1,
+      "eps_growth": 0.12,
+      "momentum": 0.01,
+      "volatility": 0.4,
+      "sector": "Automotive",
+      "market_cap": 800000000.0,
+      "is_current_holding": false
+    }
+  ]
+}

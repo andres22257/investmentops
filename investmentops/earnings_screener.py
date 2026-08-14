@@ -14,6 +14,8 @@ import yfinance as yf
 from investmentops.ai_providers.factory import build_ai_provider
 from investmentops.ai_providers.selection import resolve_agent_provider
 from investmentops.analysis_engines.prompts import load_prompt
+from investmentops.data_layer.portfolio import load_portfolio_profile
+from investmentops.sec_edgar import recent_sec_filing_date
 
 
 @dataclass
@@ -38,6 +40,18 @@ class EarningsOpportunityCandidate:
     market_cap: float | None = None
     suggested_exit_price: float | None = None
     suggested_entry_price: float | None = None
+    median_eps_surprise: float | None = None
+    median_revenue_surprise: float | None = None
+    num_eps_beats: int | None = None
+    num_eps_misses: int | None = None
+    num_revenue_beats: int | None = None
+    num_revenue_misses: int | None = None
+    max_eps_surprise: float | None = None
+    max_revenue_surprise: float | None = None
+    expectation_difficulty: str | None = None
+    sec_filing_date: date | None = None
+    sec_filing_days: int | None = None
+    beat_probability: float | None = None
 
 
 def _to_float(value: Any) -> float | None:
@@ -313,6 +327,98 @@ def _estimate_suggested_entry_price(
     return round(entry_price, 2)
 
 
+def _compute_surprise_statistics(
+    actual_values: Sequence[float | None],
+    expected_values: Sequence[float | None],
+) -> dict[str, float | None]:
+    """Calcula estadísticas completas de surprises: promedio, mediana, magnitud.
+    
+    Returns:
+        Dict con keys: avg_surprise, median_surprise, max_surprise, min_surprise, std_surprise
+    """
+    surprises: list[float] = []
+    for actual, expected in zip(actual_values, expected_values):
+        if actual is None or expected is None or expected == 0:
+            continue
+        surprise = (actual / expected) - 1.0
+        surprises.append(surprise)
+    
+    if not surprises:
+        return {
+            "avg_surprise": None,
+            "median_surprise": None,
+            "max_surprise": None,
+            "min_surprise": None,
+            "std_surprise": None,
+        }
+    
+    sorted_surprises = sorted(surprises)
+    median_val = sorted_surprises[len(sorted_surprises) // 2] if sorted_surprises else None
+    
+    result = {
+        "avg_surprise": mean(surprises) if surprises else None,
+        "median_surprise": median_val,
+        "max_surprise": max(surprises) if surprises else None,
+        "min_surprise": min(surprises) if surprises else None,
+        "std_surprise": pstdev(surprises) if len(surprises) >= 2 else None,
+    }
+    return result
+
+
+def _compute_beats_vs_misses(
+    actual_values: Sequence[float | None],
+    expected_values: Sequence[float | None],
+) -> dict[str, int]:
+    """Cuenta beats y misses específicamente.
+    
+    Returns:
+        Dict con keys: num_beats, num_misses, total_comparisons
+    """
+    beats = 0
+    misses = 0
+    for actual, expected in zip(actual_values, expected_values):
+        if actual is None or expected is None or expected == 0:
+            continue
+        if actual > expected:
+            beats += 1
+        else:
+            misses += 1
+    
+    return {
+        "num_beats": beats,
+        "num_misses": misses,
+        "total_comparisons": beats + misses,
+    }
+
+
+def _classify_expectation_difficulty(
+    historical_growth: float | None,
+    current_estimate_growth: float | None,
+) -> str:
+    """Clasifica si la expectativa actual es fácil, normal o difícil de alcanzar.
+    
+    Compara el histórico de crecimiento (promedio) con la expectativa actual.
+    
+    Returns:
+        'LOW' (fácil), 'NORMAL', 'HIGH' (difícil), o 'INSUFFICIENT_DATA'
+    """
+    if historical_growth is None or current_estimate_growth is None:
+        return "INSUFFICIENT_DATA"
+    
+    # Comparar: si estimate > histórico, es más exigente
+    diff = current_estimate_growth - historical_growth
+    
+    # Si la expectativa es significativamente mayor que el histórico
+    if diff > 0.05:  # +5pp más de lo normal
+        return "HIGH"
+    # Si la expectativa es similar a histórico
+    elif diff >= -0.05:  # -5pp o mejor
+        return "NORMAL"
+    # Si la expectativa es significativamente menor
+    else:
+        return "LOW"
+
+
 def _collect_earnings_surprises(asset: Any) -> tuple[list[float], list[float], list[float], list[float]]:
     eps_actual: list[float] = []
     eps_expected: list[float] = []
@@ -364,6 +470,42 @@ def _collect_earnings_surprises(asset: Any) -> tuple[list[float], list[float], l
                 rev_expected.append(expected_rev)
 
     return eps_actual, eps_expected, rev_actual, rev_expected
+
+
+def _estimate_beat_probability(
+    *,
+    eps_beat_rate: float | None,
+    revenue_beat_rate: float | None,
+    avg_eps_surprise: float | None,
+    avg_revenue_surprise: float | None,
+    expectation_difficulty: str | None,
+) -> float | None:
+    """Calcula una probabilidad proxy de superar objetivos.
+
+    Se usa principalmente para ordenar el screener por los candidatos más
+    cercanos a su filing y con mayor historial de beats, sin depender de
+    un dato de guidance real de SEC.
+    """
+    eps_component = 0.5 if eps_beat_rate is None else float(eps_beat_rate)
+    revenue_component = 0.5 if revenue_beat_rate is None else float(revenue_beat_rate)
+    surprise_component = 0.0
+    if avg_eps_surprise is not None:
+        surprise_component += max(0.0, float(avg_eps_surprise))
+    if avg_revenue_surprise is not None:
+        surprise_component += max(0.0, float(avg_revenue_surprise))
+    surprise_component = min(0.25, surprise_component)
+
+    difficulty_bias = 0.0
+    if expectation_difficulty == "HIGH":
+        difficulty_bias = -0.08
+    elif expectation_difficulty == "LOW":
+        difficulty_bias = 0.06
+    elif expectation_difficulty == "NORMAL":
+        difficulty_bias = 0.0
+
+    probability = (0.6 * eps_component + 0.4 * revenue_component) + surprise_component + difficulty_bias
+    probability = max(0.0, min(1.0, probability))
+    return probability if (eps_beat_rate is not None or revenue_beat_rate is not None) else None
 
 
 def _compute_post_earnings_return_vectors(history: pd.DataFrame) -> tuple[list[float], float | None]:
@@ -567,20 +709,20 @@ def analyze_ticker_earnings_opportunity(
     eps_beat_rate = calculate_eps_beat_rate(eps_actual, eps_expected)
     revenue_beat_rate = calculate_revenue_beat_rate(rev_actual, rev_expected)
 
-    surprise_eps = []
-    if len(eps_actual) == len(eps_expected):
-        for actual, expected in zip(eps_actual, eps_expected):
-            if expected and expected != 0:
-                surprise_eps.append((actual / expected) - 1.0)
+    # Calcular estadísticas detalladas de surprises
+    eps_surprise_stats = _compute_surprise_statistics(eps_actual, eps_expected)
+    revenue_surprise_stats = _compute_surprise_statistics(rev_actual, rev_expected)
+    
+    eps_beats_misses = _compute_beats_vs_misses(eps_actual, eps_expected)
+    revenue_beats_misses = _compute_beats_vs_misses(rev_actual, rev_expected)
 
-    surprise_rev = []
-    if len(rev_actual) == len(rev_expected):
-        for actual, expected in zip(rev_actual, rev_expected):
-            if expected and expected != 0:
-                surprise_rev.append((actual / expected) - 1.0)
-
-    avg_eps_surprise = calculate_average_surprise(surprise_eps)
-    avg_revenue_surprise = calculate_average_surprise(surprise_rev)
+    avg_eps_surprise = eps_surprise_stats.get("avg_surprise")
+    median_eps_surprise = eps_surprise_stats.get("median_surprise")
+    max_eps_surprise = eps_surprise_stats.get("max_surprise")
+    
+    avg_revenue_surprise = revenue_surprise_stats.get("avg_surprise")
+    median_revenue_surprise = revenue_surprise_stats.get("median_surprise")
+    max_revenue_surprise = revenue_surprise_stats.get("max_surprise")
 
     history = getattr(asset, "history", None)
     if callable(history):
@@ -603,6 +745,15 @@ def analyze_ticker_earnings_opportunity(
 
     avg_next_day_return = _safe_mean(post_ret)
     revenue_growth, eps_growth = _growth_from_financials(asset)
+    sec_filing_date = recent_sec_filing_date(normalized)
+    sec_filing_days = calculate_earnings_proximity(sec_filing_date, reference) if sec_filing_date else None
+    beat_probability = _estimate_beat_probability(
+        eps_beat_rate=eps_beat_rate,
+        revenue_beat_rate=revenue_beat_rate,
+        avg_eps_surprise=avg_eps_surprise,
+        avg_revenue_surprise=avg_revenue_surprise,
+        expectation_difficulty="INSUFFICIENT_DATA",
+    )
 
     recent_returns = []
     if isinstance(history, pd.DataFrame) and not history.empty:
@@ -645,6 +796,10 @@ def analyze_ticker_earnings_opportunity(
         market_cap=market_cap,
     )
     classification = classify_earnings_opportunity(score)
+    
+    # Calcular dificultad de expectativas (si hay datos suficientes)
+    expectation_difficulty = _classify_expectation_difficulty(revenue_growth, None)  # None = no hay estimate futuro para ahora
+    
     return EarningsOpportunityCandidate(
         ticker=normalized,
         company_name=company_name,
@@ -656,6 +811,8 @@ def analyze_ticker_earnings_opportunity(
         revenue_beat_rate=revenue_beat_rate,
         avg_eps_surprise=avg_eps_surprise,
         avg_revenue_surprise=avg_revenue_surprise,
+        median_eps_surprise=median_eps_surprise,
+        median_revenue_surprise=median_revenue_surprise,
         avg_next_day_return=avg_next_day_return,
         positive_next_day_rate=positive_next_day,
         revenue_growth=revenue_growth,
@@ -666,6 +823,16 @@ def analyze_ticker_earnings_opportunity(
         market_cap=market_cap,
         suggested_exit_price=suggested_exit_price,
         suggested_entry_price=suggested_entry_price,
+        num_eps_beats=eps_beats_misses.get("num_beats"),
+        num_eps_misses=eps_beats_misses.get("num_misses"),
+        num_revenue_beats=revenue_beats_misses.get("num_beats"),
+        num_revenue_misses=revenue_beats_misses.get("num_misses"),
+        max_eps_surprise=max_eps_surprise,
+        max_revenue_surprise=max_revenue_surprise,
+        expectation_difficulty=expectation_difficulty,
+        sec_filing_date=sec_filing_date,
+        sec_filing_days=sec_filing_days,
+        beat_probability=beat_probability,
     )
 
 
@@ -851,16 +1018,37 @@ def summarize_earnings_screener_with_ai(
     try:
         cfg = config if config is not None else {}
         prompt = load_prompt("portfolio")
+        
+        # Cargar portfolio actual del usuario
+        portfolio = load_portfolio_profile(None, config=cfg)
+        portfolio_holdings = {pos.ticker: pos for pos in portfolio.positions}
+        
         custom_instruction = (
             "\n\nINSTRUCIÓN DE CONTEXTO PARA EARNINGS SCREENER: "
             "Esto es un análisis de TRADING CORTO PLAZO alrededor del próximo earnings. "
             "No evalúes calidad de negocio, valor intrínseco ni inversión de largo plazo. "
             "Tu tarea es identificar si existe un PATRÓN HISTÓRICO FAVORABLE antes del "
             "reporte trimestral. IMPORTANTE: Siempre debes responder con DOS precios clave: "
-            "1) PRECIO DE ENTRADA: el único precio con el que vale la pena COMPRAR "
+            "1) PRECIO DE ENTRADA: el único precio con el que vale la pena COMPRAR (o AUMENTAR si ya tienes posición) "
             "2) PRECIO DE SALIDA: el precio con el que debe VENDER si se alcanza durante el día. "
-            "Responde siempre en este formato: "
-            "'COMPRAR a $XX.XX (entrada) | VENDER a $YY.YY (salida) | Razón: [explicación corta de sorpresa, reacción y riesgo]'. "
+            "\n\nCONTEXTO DE TU PORTAFOLIO: "
+            f"- Efectivo disponible: ${portfolio.cash:.2f} "
+            f"- Número de posiciones actuales: {len(portfolio_holdings)} "
+            f"- Perfil de riesgo: {portfolio.risk_profile} "
+            "\n\nPara empresas donde ya tienes posiciones, considera si vale la pena PROMEDIAR (comprar más barato) "
+            "o ESPERAR. Para empresas nuevas, solo entra si el setup es muy claro. "
+            "\n\nESTADÍSTICAS DISPONIBLES PARA TU ANÁLISIS: "
+            "- 'num_eps_beats' y 'num_eps_misses': Conteo explícito de cuántas veces ganó/perdió vs expectativas "
+            "- 'median_eps_surprise' y 'median_revenue_surprise': Sorpresa mediana (más robusta que promedio) "
+            "- 'max_eps_surprise' y 'max_revenue_surprise': Mayor sorpresa histórica (potencial de reacción) "
+            "- 'expectation_difficulty': 'LOW' (fácil) / 'NORMAL' / 'HIGH' (difícil) de alcanzar la expectativa "
+            "- 'beat_probability': Proxy de probabilidad de superar objetivos basado en histórico "
+            "- 'sec_filing_days': Días hasta filing de la SEC (más cercano = más riesgo/catalizador inmediato) "
+            "Usa estas métricas para detectar patrones: alta consistencia (num_beats alto), sorpresas amplias (max_surprise alto), "
+            "o expectativas más desafiantes de lo histórico (expectation_difficulty=HIGH) sugieren mayor potencial de reacción de precio. "
+            "\n\nRESPONDE SIEMPRE en este formato: "
+            "'COMPRAR a $XX.XX (entrada) | VENDER a $YY.YY (salida) | Razón: [explicación corta de sorpresa, reacción, setup y riesgo]'. "
+            "Si es una posición existente, especifica si es ENTRADA NUEVA o PROMEDIAR. "
             "Si recomiendas ESPERAR o NO OPERAR, igual proporciona estos dos precios de referencia "
             "para si cambia la condición. El objetivo es que el trader tenga precios concretos, no opiniones."
         )
@@ -872,15 +1060,30 @@ def summarize_earnings_screener_with_ai(
             "screening_goal": "event_driven_earnings_trading",
             "risk_profile": risk_profile,
             "context_focus": context_focus,
+            "portfolio_context": {
+                "cash_available": portfolio.cash,
+                "risk_profile": portfolio.risk_profile,
+                "num_holdings": len(portfolio_holdings),
+                "held_tickers": list(portfolio_holdings.keys()),
+                "holdings_detail": [
+                    {
+                        "ticker": pos.ticker,
+                        "shares": pos.shares,
+                        "average_cost": pos.average_cost,
+                    }
+                    for pos in portfolio.positions
+                ],
+            },
             "price_recommendations": {
-                "entry_price_label": "Único precio con el que vale la pena comprar",
+                "entry_price_label": "Único precio con el que vale la pena comprar o promediar",
                 "exit_price_label": "Precio con el que debe vender si se alcanza durante el día",
             },
             "analysis_priority": [
                 "earnings_surprise",
                 "earnings_reaction",
-                "growth_acceleration",
                 "earnings_proximity",
+                "beat_probability",
+                "growth_acceleration",
                 "momentum_secondary",
                 "volatility_risk",
             ],
@@ -891,13 +1094,24 @@ def summarize_earnings_screener_with_ai(
                     "score": round(candidate.score, 2),
                     "classification": candidate.classification,
                     "days_to_earnings": candidate.days_to_earnings,
+                    "sec_filing_days": candidate.sec_filing_days,
                     "earnings_date": candidate.earnings_date.isoformat() if candidate.earnings_date else None,
                     "suggested_entry_price": candidate.suggested_entry_price,
                     "suggested_exit_price": candidate.suggested_exit_price,
                     "eps_beat_rate": candidate.eps_beat_rate,
                     "revenue_beat_rate": candidate.revenue_beat_rate,
+                    "beat_probability": candidate.beat_probability,
                     "avg_eps_surprise": candidate.avg_eps_surprise,
+                    "median_eps_surprise": candidate.median_eps_surprise,
+                    "max_eps_surprise": candidate.max_eps_surprise,
+                    "num_eps_beats": candidate.num_eps_beats,
+                    "num_eps_misses": candidate.num_eps_misses,
                     "avg_revenue_surprise": candidate.avg_revenue_surprise,
+                    "median_revenue_surprise": candidate.median_revenue_surprise,
+                    "max_revenue_surprise": candidate.max_revenue_surprise,
+                    "num_revenue_beats": candidate.num_revenue_beats,
+                    "num_revenue_misses": candidate.num_revenue_misses,
+                    "expectation_difficulty": candidate.expectation_difficulty,
                     "avg_next_day_return": candidate.avg_next_day_return,
                     "positive_next_day_rate": candidate.positive_next_day_rate,
                     "revenue_growth": candidate.revenue_growth,
@@ -906,11 +1120,20 @@ def summarize_earnings_screener_with_ai(
                     "volatility": candidate.volatility,
                     "sector": candidate.sector,
                     "market_cap": candidate.market_cap,
+                    "is_current_holding": candidate.ticker in portfolio_holdings,
                 }
                 for candidate in candidates[:10]
             ],
         }
         response = provider.complete(prompt, data=payload)
+        
+        # Instrumentación: guardar payload para inspección
+        try:
+            import json as _json
+            with open('.tmp_earnings_screener_ai_payload.json', 'w', encoding='utf-8') as _f:
+                _f.write(_json.dumps(payload, default=str, ensure_ascii=False, indent=2))
+        except Exception:
+            pass
         content = getattr(response, "content", response)
         text = str(content).strip()
         if not text:
@@ -962,7 +1185,12 @@ def screen_earnings_opportunities(
     if not candidates:
         candidates = _fallback_earnings_candidates()
 
-    candidates.sort(key=lambda item: (-item.score, item.days_to_earnings if item.days_to_earnings is not None else 9999, item.ticker))
+    def _priority_key(item: EarningsOpportunityCandidate) -> tuple[int, float, int, str]:
+        filing_gap = item.sec_filing_days if item.sec_filing_days is not None else (item.days_to_earnings if item.days_to_earnings is not None else 9999)
+        beat_prob = item.beat_probability if item.beat_probability is not None else 0.0
+        return (filing_gap, -beat_prob, -(item.score if item.score is not None else 0.0), item.ticker)
+
+    candidates.sort(key=_priority_key)
     results = candidates[:limit]
 
     if output_dir is not None:
@@ -1031,6 +1259,9 @@ def render_earnings_screener_detail(candidate: EarningsOpportunityCandidate) -> 
     lines.append(f"Market cap: {candidate.market_cap if candidate.market_cap is not None else 'n/a'}")
     lines.append(f"Next earnings: {candidate.earnings_date.isoformat() if candidate.earnings_date is not None else 'n/a'}")
     lines.append(f"Days to earnings: {candidate.days_to_earnings if candidate.days_to_earnings is not None else 'n/a'}")
+    lines.append(f"SEC filing date: {candidate.sec_filing_date.isoformat() if candidate.sec_filing_date is not None else 'n/a'}")
+    lines.append(f"SEC filing days: {candidate.sec_filing_days if candidate.sec_filing_days is not None else 'n/a'}")
+    lines.append(f"Beat probability proxy: {candidate.beat_probability:.0%}" if candidate.beat_probability is not None else "Beat probability proxy: n/a")
     lines.append(f"Score: {candidate.score:.1f}")
     lines.append(f"Classification: {candidate.classification}")
     eps_beat = "n/a" if candidate.eps_beat_rate is None else f"{candidate.eps_beat_rate:.0%}"

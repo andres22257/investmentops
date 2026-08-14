@@ -219,6 +219,69 @@ def test_portfolio_ai_payload_includes_fractional_shares_flag() -> None:
     assert "fraccion" in " ".join(payload["analysis_context"]["notes"]).lower()
 
 
+def test_ai_payload_excludes_explanatory_note_fields() -> None:
+    from investmentops.core.orchestrator import _build_portfolio_summary_data, _build_ai_signal_payload
+
+    data = _build_portfolio_summary_data(
+        selected=(
+            type(
+                "Entry",
+                (),
+                {
+                    "ticker": "AAPL",
+                    "score": 0.91,
+                    "metrics": {
+                        "current_price": 200.0,
+                        "target_mean_price": 210.0,
+                        "backtest_return": 0.12,
+                        "momentum_7d": 0.04,
+                        "volume_spike": 1.3,
+                        "quality_score": 0.8,
+                        "revenue_growth": 0.12,
+                        "earnings_growth": 0.18,
+                        "institutional_percent": 0.65,
+                    },
+                },
+            )(),
+        ),
+        ranked_candidates=(("AAPL", 0.91),),
+        actions=(),
+        portfolio_cash=1000.0,
+        risk_profile="moderate",
+        cash_buffer=100.0,
+        portfolio_value=5000.0,
+        positions=(),
+        holdings_list=(),
+        all_entries=(
+            type(
+                "Entry",
+                (),
+                {
+                    "ticker": "AAPL",
+                    "score": 0.91,
+                    "metrics": {
+                        "current_price": 200.0,
+                        "target_mean_price": 210.0,
+                        "backtest_return": 0.12,
+                        "momentum_7d": 0.04,
+                        "volume_spike": 1.3,
+                        "quality_score": 0.8,
+                        "revenue_growth": 0.12,
+                        "earnings_growth": 0.18,
+                        "institutional_percent": 0.65,
+                    },
+                },
+            )(),
+        ),
+    )
+
+    clean_payload = _build_ai_signal_payload(data)
+    assert "screeners_note" not in str(clean_payload)
+    assert "consistency_metrics_note" not in str(clean_payload)
+    assert "available_metrics" in str(clean_payload)
+    assert "fraccion" in " ".join(clean_payload["analysis_context"]["notes"]).lower()
+
+
 def test_resolve_portfolio_universe_uses_yahooquery_screeners(monkeypatch) -> None:
     class FakeScreener:
         def get_screeners(self, screener_names, count=25):
