@@ -18,6 +18,7 @@ from investmentops.ai_providers.selection import resolve_agent_provider
 from investmentops.analysis_engines.prompts import load_prompt
 from investmentops.data_layer.portfolio import load_portfolio_profile
 from investmentops.sec_edgar import recent_sec_filing_date
+from investmentops.config import load_config
 
 
 @dataclass
@@ -900,6 +901,15 @@ def _growth_from_financials(asset: Any) -> tuple[float | None, float | None]:
     return revenue_growth, eps_growth
 
 
+@dataclass
+class ScoreBreakdown:
+    """Desglose transparente del score de earnings opportunity."""
+    total_score: float
+    components: dict[str, dict[str, float]]  # nombre -> {value, weight, contribution}
+    missing_metrics: list[str]  # métricas que no estaban disponibles
+    used_metrics: list[str]  # métricas que se usaron
+
+
 def calculate_earnings_opportunity_score(
     *,
     days_to_earnings: int | None,
@@ -933,7 +943,8 @@ def calculate_earnings_opportunity_score(
     # Current estimates
     current_eps_estimate: float | None = None,
     current_revenue_estimate: float | None = None,
-) -> float:
+    return_breakdown: bool = False,
+) -> float | tuple[float, ScoreBreakdown]:
     """Puntúa la conveniencia de operar alrededor del próximo earnings.
 
     El score prioriza para trading de earnings en este orden:
@@ -944,39 +955,57 @@ def calculate_earnings_opportunity_score(
     E. Crecimiento y aceleración del negocio
     F. Riesgo/volatilidad del evento
     G. Momentum actual (mínimo peso, no debe dominar)
+    
+    NO penaliza por métricas faltantes - calcula score solo con datos disponibles.
+    Small/mid caps pueden alcanzar scores altos si sus datos lo justifican.
     """
-    components: list[float] = []
-    weights: list[float] = []
+    components: list[tuple[str, float, float]] = []  # (nombre, valor, peso)
+    missing: list[str] = []
+    used: list[str] = []
+    
+    def add_component(name: str, value: float, weight: float):
+        components.append((name, value, weight))
+        used.append(name)
+    
+    def mark_missing(name: str):
+        missing.append(name)
 
     # A. Probabilidad histórica de superar expectativas (ajustada por confianza) - PRIORIDAD MÁXIMA
     if eps_beat_rate is not None and eps_beat_confidence is not None:
         # Combine beat rate with confidence - 100% beat rate with low confidence gets penalized
         adjusted_eps_beat = eps_beat_rate * (0.5 + 0.5 * eps_beat_confidence)
-        components.append(max(0.0, min(1.0, adjusted_eps_beat)))
-        weights.append(0.20)  # 20% weight - highest priority
+        score_val = max(0.0, min(1.0, adjusted_eps_beat))
+        add_component("eps_beat_rate", score_val, 0.20)
+    else:
+        mark_missing("eps_beat_rate")
 
     if revenue_beat_rate is not None and revenue_beat_confidence is not None:
         adjusted_rev_beat = revenue_beat_rate * (0.5 + 0.5 * revenue_beat_confidence)
-        components.append(max(0.0, min(1.0, adjusted_rev_beat)))
-        weights.append(0.15)  # 15% weight
+        score_val = max(0.0, min(1.0, adjusted_rev_beat))
+        add_component("revenue_beat_rate", score_val, 0.15)
+    else:
+        mark_missing("revenue_beat_rate")
 
     # B. Tendencia de las sorpresas (no momentum de precio) - ALTA PRIORIDAD
     if eps_trend_4 is not None:
         # Positive trend in surprises means company is improving
         trend_score = max(0.0, min(1.0, (eps_trend_4 + 0.02) / 0.10))
-        components.append(trend_score)
-        weights.append(0.10)
+        add_component("eps_trend_4", trend_score, 0.10)
+    else:
+        mark_missing("eps_trend_4")
     
     if revenue_trend_4 is not None:
         trend_score = max(0.0, min(1.0, (revenue_trend_4 + 0.02) / 0.10))
-        components.append(trend_score)
-        weights.append(0.08)
+        add_component("revenue_trend_4", trend_score, 0.08)
+    else:
+        mark_missing("revenue_trend_4")
 
     # Consistency streaks
     if eps_beat_streak_4 is not None and eps_beat_streak_4 >= 2:
         streak_score = min(1.0, eps_beat_streak_4 / 4.0)
-        components.append(streak_score)
-        weights.append(0.05)
+        add_component("eps_beat_streak_4", streak_score, 0.05)
+    else:
+        mark_missing("eps_beat_streak_4")
 
     # C. Magnitud de las sorpresas - ALTA PRIORIDAD
     eps_surprise = median_eps_surprise if median_eps_surprise is not None else avg_eps_surprise
@@ -985,13 +1014,15 @@ def calculate_earnings_opportunity_score(
     if eps_surprise is not None:
         # Normalize surprises: -5% to +15% range mapped to 0-1
         normalized_eps = max(0.0, min(1.0, (eps_surprise + 0.05) / 0.20))
-        components.append(normalized_eps)
-        weights.append(0.10)
+        add_component("eps_surprise", normalized_eps, 0.10)
+    else:
+        mark_missing("eps_surprise")
     
     if rev_surprise is not None:
         normalized_rev = max(0.0, min(1.0, (rev_surprise + 0.05) / 0.20))
-        components.append(normalized_rev)
-        weights.append(0.08)
+        add_component("revenue_surprise", normalized_rev, 0.08)
+    else:
+        mark_missing("revenue_surprise")
 
     # D. Reacción histórica posterior a earnings - ALTA PRIORIDAD
     post_earnings = median_next_day_return if median_next_day_return is not None else avg_next_day_return
@@ -1005,53 +1036,62 @@ def calculate_earnings_opportunity_score(
         
         normalized_return = max(0.0, min(1.0, (post_earnings + 0.08) / 0.16))
         adjusted_return = max(0.0, normalized_return - volatility_penalty)
-        components.append(adjusted_return)
-        weights.append(0.12)
+        add_component("post_earnings_return", adjusted_return, 0.12)
+    else:
+        mark_missing("post_earnings_return")
 
     # Consistency of positive reactions
     if positive_next_day_rate is not None:
-        components.append(max(0.0, min(1.0, positive_next_day_rate)))
-        weights.append(0.08)
+        add_component("positive_next_day_rate", max(0.0, min(1.0, positive_next_day_rate)), 0.08)
+    else:
+        mark_missing("positive_next_day_rate")
 
     # Correlation surprise-reacción (bonus por evidencia de causalidad)
     if surprise_to_reaction_correlation is not None and surprise_to_reaction_correlation > 0.3:
         # Positive correlation gets bonus up to 0.15
         correlation_bonus = min(0.15, (surprise_to_reaction_correlation - 0.3) * 0.3)
-        components.append(correlation_bonus)
-        weights.append(0.04)
+        add_component("surprise_reaction_correlation", correlation_bonus, 0.04)
+    else:
+        mark_missing("surprise_reaction_correlation")
 
     # E. Crecimiento y aceleración del negocio - PRIORIDAD MEDIA
     if revenue_growth is not None:
         normalized_rev_growth = max(0.0, min(1.0, (revenue_growth + 0.10) / 0.30))
-        components.append(normalized_rev_growth)
-        weights.append(0.06)
+        add_component("revenue_growth", normalized_rev_growth, 0.06)
+    else:
+        mark_missing("revenue_growth")
 
     if eps_growth is not None:
         normalized_eps_growth = max(0.0, min(1.0, (eps_growth + 0.10) / 0.30))
-        components.append(normalized_eps_growth)
-        weights.append(0.05)
+        add_component("eps_growth", normalized_eps_growth, 0.05)
+    else:
+        mark_missing("eps_growth")
 
     # F. Riesgo/volatilidad del evento - PRIORIDAD MEDIA
     if risk is not None:
         # Higher risk reduces score (but not eliminate opportunity)
         risk_component = max(0.0, min(1.0, risk))
         # This is applied as a penalty at the end, not as a component
+    else:
+        mark_missing("risk")
 
     # G. Momentum actual - PRIORIDAD BAJA (no debe dominar)
     if momentum is not None:
         # Much lower weight for momentum - max 3% of total score
         normalized_momentum = max(0.0, min(1.0, (momentum + 0.05) / 0.10))
-        components.append(normalized_momentum)
-        weights.append(0.03)  # Only 3% weight
+        add_component("momentum", normalized_momentum, 0.03)
+    else:
+        mark_missing("momentum")
 
     # Proximidad del earnings (logístico, no predictivo)
     if days_to_earnings is not None and days_to_earnings <= 30:
         prox = max(0.0, min(1.0, (30 - days_to_earnings) / 30.0))
-        components.append(prox)
-        weights.append(0.04)  # Only 4% weight
+        add_component("days_to_earnings", prox, 0.04)
+    else:
+        mark_missing("days_to_earnings")
 
     if not components:
-        return 0.0
+        return (0.0, ScoreBreakdown(0.0, {}, missing, [])) if return_breakdown else 0.0
 
     # Require minimum evidence for meaningful score
     has_earnings_evidence = any(
@@ -1059,11 +1099,11 @@ def calculate_earnings_opportunity_score(
         for metric in (eps_beat_rate, revenue_beat_rate, post_earnings, positive_next_day_rate)
     )
     if not has_earnings_evidence:
-        return 0.0
+        return (0.0, ScoreBreakdown(0.0, {}, missing, [])) if return_breakdown else 0.0
 
-    # Calculate weighted score
-    weighted_sum = sum(component * weight for component, weight in zip(components, weights))
-    total_weight = sum(weights)
+    # Calculate weighted score - renormalize weights based on available components
+    total_weight = sum(weight for _, _, weight in components)
+    weighted_sum = sum(value * weight for _, value, weight in components)
     base = weighted_sum / total_weight * 100.0
 
     # Apply risk penalty at the end
@@ -1071,7 +1111,28 @@ def calculate_earnings_opportunity_score(
         risk_component = max(0.0, min(1.0, risk))
         base -= 10.0 * risk_component  # Reduced from 15% to 10% penalty
     
-    return max(0.0, min(100.0, base))
+    final_score = max(0.0, min(100.0, base))
+    
+    if return_breakdown:
+        # Build breakdown structure
+        components_dict = {}
+        for name, value, weight in components:
+            contribution = value * weight / total_weight * 100.0
+            components_dict[name] = {
+                "value": round(value, 3),
+                "weight": round(weight, 3),
+                "contribution": round(contribution, 2)
+            }
+        
+        breakdown = ScoreBreakdown(
+            total_score=round(final_score, 1),
+            components=components_dict,
+            missing_metrics=missing,
+            used_metrics=used
+        )
+        return final_score, breakdown
+    
+    return final_score
 
 
 def classify_earnings_opportunity(score: float) -> str:
@@ -1655,7 +1716,7 @@ def summarize_earnings_screener_with_ai(
             "mantener disciplina y esperar un catalyst claro de earnings."
         )
     try:
-        cfg = config if config is not None else {}
+        cfg = config if config is not None else load_config()
         prompt = load_prompt("portfolio")
         
         # Cargar portfolio actual del usuario
@@ -1769,26 +1830,52 @@ def summarize_earnings_screener_with_ai(
                     "earnings_date": candidate.earnings_date.isoformat() if candidate.earnings_date else None,
                     "suggested_entry_price": candidate.suggested_entry_price,
                     "suggested_exit_price": candidate.suggested_exit_price,
+                    # EPS metrics
                     "eps_beat_rate": candidate.eps_beat_rate,
-                    "revenue_beat_rate": candidate.revenue_beat_rate,
-                    "beat_probability": candidate.beat_probability,
                     "avg_eps_surprise": candidate.avg_eps_surprise,
                     "median_eps_surprise": candidate.median_eps_surprise,
                     "max_eps_surprise": candidate.max_eps_surprise,
                     "num_eps_beats": candidate.num_eps_beats,
                     "num_eps_misses": candidate.num_eps_misses,
+                    "eps_beat_confidence": candidate.eps_beat_confidence,
+                    # Revenue metrics
+                    "revenue_beat_rate": candidate.revenue_beat_rate,
                     "avg_revenue_surprise": candidate.avg_revenue_surprise,
                     "median_revenue_surprise": candidate.median_revenue_surprise,
                     "max_revenue_surprise": candidate.max_revenue_surprise,
                     "num_revenue_beats": candidate.num_revenue_beats,
                     "num_revenue_misses": candidate.num_revenue_misses,
-                    "expectation_difficulty": candidate.expectation_difficulty,
+                    "revenue_beat_confidence": candidate.revenue_beat_confidence,
+                    # Post-earnings reaction distribution
                     "avg_next_day_return": candidate.avg_next_day_return,
+                    "median_next_day_return": candidate.median_next_day_return,
+                    "best_next_day_return": candidate.best_next_day_return,
+                    "worst_next_day_return": candidate.worst_next_day_return,
+                    "next_day_return_std": candidate.next_day_return_std,
                     "positive_next_day_rate": candidate.positive_next_day_rate,
+                    "earnings_reaction_volatility": candidate.earnings_reaction_volatility,
+                    "avg_2day_return": candidate.avg_2day_return,
+                    "avg_3day_return": candidate.avg_3day_return,
+                    "avg_5day_return": candidate.avg_5day_return,
+                    "avg_positive_return_magnitude": candidate.avg_positive_return_magnitude,
+                    "avg_negative_return_magnitude": candidate.avg_negative_return_magnitude,
+                    # Growth and momentum
                     "revenue_growth": candidate.revenue_growth,
                     "eps_growth": candidate.eps_growth,
                     "momentum": candidate.momentum,
                     "volatility": candidate.volatility,
+                    # Trend and consistency
+                    "eps_beat_streak_4": candidate.eps_beat_streak_4,
+                    "eps_beat_streak_8": candidate.eps_beat_streak_8,
+                    "eps_trend_4": candidate.eps_trend_4,
+                    "eps_trend_8": candidate.eps_trend_8,
+                    "revenue_trend_4": candidate.revenue_trend_4,
+                    "revenue_trend_8": candidate.revenue_trend_8,
+                    # Other metrics
+                    "beat_probability": candidate.beat_probability,
+                    "expectation_difficulty": candidate.expectation_difficulty,
+                    "surprise_to_reaction_correlation": candidate.surprise_to_reaction_correlation,
+                    "num_earnings_observations": candidate.num_earnings_observations,
                     "sector": candidate.sector,
                     "market_cap": candidate.market_cap,
                     "is_current_holding": candidate.ticker in portfolio_holdings,
