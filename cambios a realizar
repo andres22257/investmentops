@@ -1,0 +1,12 @@
+Revisa el Earnings Screener actual y enfócate en una sola cosa: que el score y los Entry/Exit Targets estén realmente respaldados por las estadísticas históricas de cada empresa.
+
+En particular:
+- Revenue Beat Rate sigue siendo n/a para todas. Si existe una fuente fiable para obtenerlo, intégrala.
+- Verifica que Avg Next Day y Positive Rate se calculen únicamente con las reacciones históricas de earnings de cada ticker.
+- El score debe ponderar principalmente EPS Beat Rate, Revenue Beat Rate, Avg Next Day y Positive Rate.
+- Entry Target y Exit Target deben ser coherentes con la volatilidad y distribución histórica de movimientos después de earnings. No generes objetivos de +15%-20% si el histórico normalmente mueve ±1%.
+- No uses valores genéricos ni defaults.
+- Si no hay suficientes datos, muestra n/a y reduce la confianza.
+- Mantén el universo amplio de empresas, incluyendo small/mid caps; no filtres por fama o market cap.
+
+Haz pruebas con DELL, REPL, WOLF y empresas de distintos tamaños para comprobar que los resultados realmente cambian según sus datos históricos.

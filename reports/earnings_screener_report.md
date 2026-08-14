@@ -3,7 +3,7 @@
 | Ticker | Company | Earnings | Days | Score | EPS Beat Rate | Revenue Beat Rate | Avg Next Day | Positive Rate | Revenue Growth | Momentum | Risk | Entry Target | Exit Target |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | REPL | Replimune Group, Inc. | 2026-08-14 | 0 | 34 | 50% | n/a | +1.2% | 46% | n/a | -0.4% | 10.2% | $13.43 | $17.03 |
-| AS | Amer Sports, Inc. | 2026-08-18 | 4 | 58 | 100% | n/a | -0.0% | 49% | -7.4% | -0.4% | 3.1% | $31.32 | $37.11 |
+| AS | Amer Sports, Inc. | 2026-08-18 | 4 | 58 | 100% | n/a | -0.0% | 48% | -7.4% | -0.4% | 3.1% | $31.32 | $37.09 |
 | HSAI | Hesai Group | 2026-08-18 | 4 | 47 | 67% | n/a | -0.0% | 47% | -32.0% | +0.5% | 4.3% | $16.90 | $20.57 |
 | HD | Home Depot, Inc. (The) | 2026-08-18 | 4 | 46 | 50% | n/a | -0.0% | 47% | +9.3% | +0.1% | 1.3% | $319.79 | $382.03 |
 | WOLF | Wolfspeed, Inc. | 2026-08-19 | 5 | 28 | 67% | n/a | +0.5% | 47% | -10.9% | -0.3% | 9.1% | $28.70 | $35.98 |
@@ -34,4 +34,4 @@
 - **Exit Target**: Precio con el que debe vender si se alcanza durante el día (profit-taking)
 
 ## Análisis de IA
-Comprar con enfoque de corto plazo: REPL es la mejor ventana de catalyst actual con score 34. Prioriza entrada con riesgo controlado, fecha de earnings muy cercana, y sólo compra si la reacción esperada respalda la tesis del momento; evita abarcar mucho histórico y concentra el foco en la inversión inmediata.
+IA no disponible. La mejor oportunidad estadística es DELL con score 71 (OPPORTUNITY). EPS Beat: 100%, Avg Next Day: +0.6%. Entry: $469.87, Exit: $558.98.
