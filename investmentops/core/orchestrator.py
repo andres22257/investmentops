@@ -1060,8 +1060,34 @@ def fetch_and_normalize_news(
         Si `provider` no se indica, `config` tampoco, y no se puede
         cargar `config.local.toml`.
     """
-    raw = fetch_raw_news_data(ticker, config=config, provider=provider)
-    return news_from_raw(raw)
+    # If a concrete provider was passed, use it directly.
+    if provider is not None:
+        raw = fetch_raw_news_data(ticker, config=config, provider=provider)
+        return news_from_raw(raw)
+
+    # No explicit provider: try the configured/default provider first.
+    raw = fetch_raw_news_data(ticker, config=config, provider=None)
+    news_items = news_from_raw(raw)
+    if news_items:
+        return news_items
+
+    # Fallback logic: if the default provider returned no news, try
+    # other implemented providers in order to increase recall. Do not
+    # raise on errors here — fallbacks are best-effort.
+    for fallback_name in ("fmp", "finnhub"):
+        try:
+            fallback_provider = build_news_provider(fallback_name, config=config)
+            raw_fb = fetch_raw_news_data(ticker, config=config, provider=fallback_provider)
+            news_fb = news_from_raw(raw_fb)
+            if news_fb:
+                return news_fb
+        except Exception:
+            # Ignore and continue to next fallback
+            continue
+
+    # Nothing found across providers: return the (possibly empty) list
+    # from the configured/default provider.
+    return news_items
 
 # --- Nuevo bloque, insertado después de fetch_and_normalize_news
 #     y antes de _news_relevance_result_to_analysis_result ---
@@ -4294,6 +4320,14 @@ def _summarize_portfolio_with_ai(
             "format_expected": "Ticker: COMPRAR a $XX.XX (entrada) | VENDER a $YY.YY (salida) | Razón: [explicación]",
         }
 
+        # Instrumentation: save payload to disk for inspection before sending
+        try:
+            import json as _json
+            with open('.tmp_last_ai_payload.json', 'w', encoding='utf-8') as _f:
+                _f.write(_json.dumps(data, default=str, ensure_ascii=False, indent=2))
+        except Exception:
+            pass
+
         response = provider.complete(prompt, data=data)
         return response.content
     except Exception as exc:
@@ -4991,6 +5025,39 @@ def review_portfolio(
             if ps.price_confidence is not None:
                 lines.append(f"- Confianza: {ps.price_confidence}")
             lines.append("")
+
+        # Momentum (complementario): calcular a partir de yfinance si está disponible
+        try:
+            try:
+                import yfinance as yf
+            except Exception:
+                yf = None
+
+            if yf is not None:
+                try:
+                    m7, m30, m90, mscore = _portfolio_price_momentum(yf.Ticker(ticker))
+                    if m7 is not None or m30 is not None or m90 is not None:
+                        lines.append("**Momentum:**")
+                        if m7 is not None:
+                            lines.append(f"- Retorno 7d: {m7:+.2%}")
+                        if m30 is not None:
+                            lines.append(f"- Retorno 30d: {m30:+.2%}")
+                        if m90 is not None:
+                            lines.append(f"- Retorno 90d: {m90:+.2%}")
+                        lines.append(f"- Momentum score: {mscore:.2f}")
+                        # breve interpretación
+                        if mscore >= 0.6:
+                            lines.append("Lectura de momentum: Positivo (impulso reciente)")
+                        elif mscore <= 0.25:
+                            lines.append("Lectura de momentum: Débil/negativo")
+                        else:
+                            lines.append("Lectura de momentum: Neutro/moderado")
+                        lines.append("")
+                except Exception:
+                    # Si falla el cálculo de momentum, no detener el reporte
+                    pass
+        except Exception:
+            pass
 
         # Análisis fundamental
         if result and result.analysis_results:
