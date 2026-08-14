@@ -1710,7 +1710,21 @@ def summarize_earnings_screener_with_ai(
             "PRIORIDAD: Si las oportunidades no son claras, recomienda 'ESPERAR - Mejor oportunidad' en lugar de forzar una operación."
         )
         prompt = f"{prompt}{custom_instruction}"
-        selection = resolve_agent_provider("portfolio", cfg)
+        # Try to use portfolio agent, fallback to default if not configured
+        try:
+            selection = resolve_agent_provider("portfolio", cfg)
+        except Exception:
+            # If portfolio agent is not configured, try to use default provider
+            from investmentops.ai_providers.selection import AgentProviderSelectionError
+            try:
+                cfg_default = cfg if cfg else {}
+                provider_name = cfg_default.get("ai_providers", {}).get("default", {}).get("provider")
+                if provider_name:
+                    selection = type('obj', (object,), {'provider': provider_name})()
+                else:
+                    raise AgentProviderSelectionError("No default provider configured")
+            except Exception:
+                raise
         provider = build_ai_provider(selection.provider, config=cfg)
         payload = {
             "screening_type": "earnings_screener",
