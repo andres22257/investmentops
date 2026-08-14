@@ -1434,38 +1434,13 @@ def analyze_ticker_earnings_opportunity(
 
 
 _DEFAULT_EARNINGS_UNIVERSE = [
-    # Large caps (liquid, widely followed)
     "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "AVGO", "AMD",
     "LLY", "COST", "XOM", "CVX", "JPM", "WMT", "PG", "NFLX", "CRM", "NKE",
     "DIS", "CAT", "MCD", "V", "MA", "AXP", "IBM", "ORCL", "SAP", "ASML",
     "INTC", "QCOM", "TXN", "MU", "SMCI", "ABNB", "SHOP", "PLTR", "PYPL",
     "UBER", "PDD", "BABA", "TME", "EA", "SNOW", "AI", "LMT", "RTX", "HON",
-    "ADBE", "COP", "PFE", "ABBV", "UNH", "MRK", "C", "GS", "BLK", "HD", "LOW", "KO", "PEP", "TMUS",
-    # Mid caps (good trading opportunities)
-    "SQ", "RBLX", "COIN", "HOOD", "ZM", "DOCU", "OKTA", "TWLO", "MDB", "ZS",
-    "NET", "FSLY", "DASH", "ETSY", "W", "SNAP", "PINS", "ROKU", "Z", "HOUS",
-    "UPST", "AFRM", "SOFI", "LCID", "RIVN", "NIO", "XPEV", "LI", "PLUG", "BLNK",
-    "FCEL", "SPCE", "RKLB", "ASTS", "NKLA", "GOEV", "HYLN", "QS", "FSR", "LCID",
-    # Small caps (high volatility, can have big moves)
-    "APPS", "RELY", "GDRX", "CLOV", "FUBO", "TRKA", "AMC", "GME", "BB", "NOK",
-    "SNDL", "NIO", "SOFI", "UPST", "HOOD", "COIN", "LCID", "RIVN", "PLUG", "BLNK",
-    "FCEL", "SPCE", "NKLA", "GOEV", "HYLN", "QS", "FSR", "CHWY", "IRBT", "Z",
-    "RH", "LB", "KSS", "M", "JWN", "GPS", "ANF", "AEO", "URBN", "TTWO",
-    # Growth and tech
-    "CRWD", "ZS", "OKTA", "NET", "DDOG", "SPLK", "TEAM", "WDAY", "NOW", "SNOW",
-    "SHOP", "SQ", "PYPL", "INTU", "ADSK", "ANSS", "CDNS", "SNPS", "KEYS", "PTC",
-    # Healthcare
-    "GILD", "BMY", "AMGN", "MRNA", "BIIB", "REGN", "VRTX", "ILMN", "ALXN", "INCY",
-    # Financials
-    "BLK", "SCHW", "MS", "GS", "JPM", "BAC", "WFC", "C", "AXP", "USB",
-    # Energy
-    "SLB", "HAL", "BKR", "OXY", "CVX", "XOM", "COP", "EOG", "PXD", "MRO",
-    # Industrials
-    "CAT", "DE", "GE", "HON", "UNP", "BA", "LMT", "RTX", "NOC", "GD",
-    # Consumer
-    "NKE", "SBUX", "MCD", "KO", "PEP", "PG", "CL", "K", "GIS", "KMB",
-    # International/Latin American
-    "EC", "CNL", "GPRK", "BDR", "ABEV", "PBR", "VALE", "ITUB", "BBAS", "BBDC",
+    "COST", "ADBE", "CRM", "AMD", "AVGO", "COP", "CVX", "XOM", "PFE", "ABBV",
+    "UNH", "MRK", "C", "GS", "BLK", "HD", "LOW", "KO", "PEP", "TMUS",
 ]
 
 
@@ -1501,13 +1476,45 @@ def _trading_universe_from_yahooquery() -> list[str]:
         return []
 
     trading_screeners = [
+        "aggressive_small_caps",
         "day_gainers",
-        "week_gainers",
+        "day_losers",
         "most_actives",
-        "top_analyst_upgrades",
+        "most_watched",
+        "small_cap_gainers",
+        "small_cap_losers",
+        "small_cap_most_actives",
+        "mid_cap_gainers",
+        "mid_cap_losers",
+        "mid_cap_most_actives",
+        "high_growth_stocks",
         "growth_technology_stocks",
-        "software_infrastructure",
-        "semiconductors",
+        "undervalued_growth_stocks",
+        "undervalued_large_caps",
+        "most_shorted_stocks",
+        "high_short_interest",
+        "high_beta_stocks",
+        "high_volatility",
+        "high_volume",
+        "unusual_volume",
+        "52_week_high",
+        "52_week_low",
+        "stocks_near_52_week_high",
+        "stocks_near_52_week_low",
+        "earnings_growth",
+        "earnings_gainers",
+        "earnings_losers",
+        "earnings_surprises",
+        "earnings_today",
+        "earnings_this_week",
+        "earnings_next_week",
+        "upgrades_downgrades",
+        "analyst_strong_buy",
+        "analyst_upgrades",
+        "price_target_upgrades",
+        "most_institutionally_owned",
+        "most_institutionally_bought",
+        "most_institutionally_sold",
     ]
     try:
         screener = Screener()
@@ -1544,6 +1551,8 @@ def resolve_default_earnings_universe(*, market: str = "world") -> list[str]:
     Se prioriza YahooQuery cuando está disponible para buscar impulso y actividad corta,
     luego se amplia con el universo del propio sistema y un fallback de nombres relevantes.
     El objetivo es una búsqueda más útil para event-driven trading sin afectar portfolio ni review.
+    
+    NOTA: No usa resolve_portfolio_universe para evitar mezclar universos de diferentes comandos.
     """
     merged: list[str] = []
     seen: set[str] = set()
@@ -1554,17 +1563,17 @@ def resolve_default_earnings_universe(*, market: str = "world") -> list[str]:
             seen.add(symbol)
             merged.append(symbol)
 
-    try:
-        from investmentops.cli import resolve_portfolio_universe
-
-        tickers, _ = resolve_portfolio_universe(market, config={})
-        for ticker in tickers:
-            symbol = str(ticker).strip().upper()
-            if symbol and symbol not in seen:
-                seen.add(symbol)
-                merged.append(symbol)
-    except Exception:
-        pass
+    # No usar portfolio universe - earnings-screener debe tener su propio universo de trading
+    # try:
+    #     from investmentops.cli import resolve_portfolio_universe
+    #     tickers, _ = resolve_portfolio_universe(market, config={})
+    #     for ticker in tickers:
+    #         symbol = str(ticker).strip().upper()
+    #         if symbol and symbol not in seen:
+    #             seen.add(symbol)
+    #             merged.append(symbol)
+    # except Exception:
+    #     pass
 
     for ticker in _DEFAULT_EARNINGS_UNIVERSE + _load_market_candidate_list():
         symbol = str(ticker).strip().upper()
