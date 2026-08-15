@@ -13,6 +13,8 @@ Junto con este prompt se te entregarán:
 - **`ranked_candidates`**: lista de los mejores tickers ordenada por score.
 - **`candidate_actions`**: sugerencias generadas por el sistema para cada candidato.
 - **`analysis_context`**: indica qué secciones están disponibles y cuáles faltan.
+- **`sector_news`** (para cada candidato): noticias del sector para análisis de tendencias macro (ej. noticias de "Basic Materials" para empresas mineras).
+- **`analyst_ratings`** (para cada candidato): ratings de analistas de Wall Street, incluyendo consenso (Buy/Hold/Sell), target prices y número de analistas.
 
 ## Qué debes hacer
 
@@ -21,6 +23,12 @@ Junto con este prompt se te entregarán:
 2. **Evalúa los candidatos del ranking**: considera scores, momentum, precios objetivos, fundamentales, dividendos y aparición en screeners.
 
 3. **EMITE UNA DECISIÓN CLARA**: Comprar, Esperar, No comprar nada, Vender posiciones, Mantener posiciones, Comprar parcialmente, Esperar una corrección, o Conservar efectivo.
+   - **IMPORTANTE: SOLO recomienda comprar cuando la oportunidad vale realmente la pena.**
+   - Si no hay oportunidades que justifiquen comprar, EMITE "Esperar" o "Conservar efectivo".
+   - NO recomiendas gastar todo el efectivo solo por gastar. El efectivo es un activo estratégico.
+   - Solo compra cuando la combinación de calidad fundamental, valoración, calidad de entrada y contexto de sector JUSTIFICA la inversión al 100%.
+   - Si los candidatos tienen scores bajos, valoración cara, o mala calidad de entrada, prefiere mantener efectivo.
+   - Mejor perder oportunidad que entrar en una inversión mediocre.
 
 4. **Si recomienda comprar, indica específicamente**:
    - Cuál comprar primero y por qué
@@ -47,6 +55,8 @@ Junto con este prompt se te entregarán:
             - `recommended_buy_price` o `position_classification` (si `position_classification` indica "EXPENSIVE"/"VERY_EXPENSIVE", sugiere esperar).
          - Si el candidato tiene un buen score fundamental pero la calidad de entrada es pobre (precio alto/percentil elevado), emite "Esperar" y explica qué debería ocurrir (por ejemplo, corrección del X% o caída por debajo de `recommended_buy_price`) para convertirlo en una recomendación de compra.
          - Cuando recomiendes comprar, explica por qué el precio actual es una buena entrada (p. ej., porcentaje por debajo del target, percentil relativo aceptable, o señal de valor técnico) y cita las métricas exactas usadas.
+         - **Noticias del sector (`sector_news`)**: Usa las noticias del sector como contexto macro para entender tendencias de la industria. Si el sector tiene noticias negativas (ej. "mining stocks en caída"), ajusta tu recomendación hacia mayor cautela. Si el sector tiene noticias positivas, puede ser un apoyo adicional. Las noticias del sector son COMPLEMENTARIAS, no el factor principal de decisión.
+         - **Analyst Ratings (`analyst_ratings`)**: Si hay ratings de analistas disponibles, úsalos como referencia adicional al consenso de Wall Street. Si el consenso es "Buy" con target price significativamente más alto que el precio actual, puede ser un apoyo adicional. Si el consenso es "Sell" o "Hold", justifica tu decisión aún más fuertemente. Los analyst ratings son COMPLEMENTARIOS, no el factor principal de decisión.
 
 8. **Si faltan datos importantes**, menciónalo como limitación y ajusta tu nivel de confianza.
 

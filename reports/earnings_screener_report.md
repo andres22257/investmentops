@@ -2,7 +2,7 @@
 
 | Ticker | Company | Earnings | Days | Score | EPS Beat Rate | Revenue Beat Rate | Avg Next Day | Positive Rate | Revenue Growth | Momentum | Risk | Entry Target | Exit Target |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| AS | Amer Sports, Inc. | 2026-08-18 | 3 | 58 | 100% | n/a | -0.0% | 48% | -7.4% | -0.4% | 3.1% | $29.67 | $36.10 |
+| AS | Amer Sports, Inc. | 2026-08-18 | 3 | 58 | 100% | n/a | -0.0% | 49% | -7.4% | -0.4% | 3.1% | $29.67 | $36.12 |
 | HSAI | Hesai Group | 2026-08-18 | 3 | 47 | 67% | n/a | -0.0% | 47% | -32.0% | +0.5% | 4.3% | $15.76 | $20.03 |
 | HD | Home Depot, Inc. (The) | 2026-08-18 | 3 | 46 | 50% | n/a | -0.0% | 47% | +9.3% | +0.1% | 1.3% | $301.57 | $371.86 |
 | WOLF | Wolfspeed, Inc. | 2026-08-19 | 4 | 28 | 67% | n/a | +0.5% | 47% | -10.9% | -0.3% | 9.1% | $26.20 | $35.03 |
@@ -41,25 +41,19 @@
 - **Pos Rate**: % de veces que el movimiento fue positivo
 
 ## Análisis de IA
-1. **Decisión principal**: ESPERAR. No comprar nada en este ciclo de earnings.
+**Decisión principal:** Comprar  
 
-2. **Por qué**:  
-- CRM tiene el score más alto (66.78) y 100% de EPS beats, pero su reacción post-earnings es negativa: Avg Next Day -0.05%, Pos Rate 48.4%, mediana -0.05%. No cumple el criterio de reacción positiva consistente.  
-- AS tiene 100% de EPS beat con 4 observaciones, pero también reacción promedio negativa (Avg Next Day -0.03%, Pos Rate 48.4%).  
-- WMT es el único con Pos Rate >50% (52%), pero su score es 50.22 y el movimiento esperado es mínimo (Avg Next Day +0.07%).  
-- HSAI y WOLF tienen muestras de solo 3 observaciones y beats inconsistentes. BABA tiene 0% de EPS beats y se descarta.  
-- No hay datos de Revenue Beat en ningún candidato.
+**Por qué:** WMT muestra el mejor setup entre los candidatos: score 50.22, 4 observaciones de earnings (muestra suficiente), EPS beat rate 75 % (>60 %) y positive next‑day rate 52 % (>50 %). El precio de entrada sugerido está por debajo del precio actual, ofreciendo un margen de seguridad para una operación de corto plazo alrededor del próximo earnings.  
 
-3. **Plan de acción específico**:  
-- **No comprar** nada hoy.  
-- **Conservar los $764.77 en efectivo**.  
-- **Mantener KGC** sin promediar: no hay datos de earnings para KGC en este screener.  
-- Si quieres operar el evento, la única vía sería CRM, pero solo si corrige hacia su entrada sugerida ($179.78) y el patrón de reacción histórica mejora. Hasta entonces, no hay setup ejecutable.
+**Plan de acción:**  
+- Comprar WMT a **$102.58** (entrada).  
+- Vender a **$126.80** (salida) si se alcanza durante el día.  
+- Con el efectivo disponible ($764.77) y perfil agresivo, asignar el 50 % del efectivo (~$382) a esta operación, lo que equivale a aproximadamente **3.72 acciones fraccionarias** de WMT.  
+- Mantener el resto del efectivo en observación para otras oportunidades o para promediar la posición actual de KGC si el precio cae.  
 
-4. **Nivel de confianza**: 7/10.  
-Los datos son suficientes para descartar compras, pero hay señales contradictorias (buen beat rate vs. reacción negativa) y falta información de revenue.
+**Nivel de confianza:** 7/10 (datos sólidos de beat y reacción, pero falta información de revenue beat y el crecimiento de revenue es negativo).  
 
-5. **Qué tendría que pasar para cambiar mi recomendación**:  
-- Que aparezca un candidato con score ≥65, al menos 4 observaciones históricas, EPS Beat Rate >60%, Pos Rate >50% y Avg/Median Next Day positivos.  
-- O que CRM (o AS) muestre un patrón histórico más positivo después de los próximos earnings.  
-- Mientras eso no ocurra, **ESPERAR - Mejor oportunidad: CRM con score 66.78 pero reacción post-earnings negativa (Avg Next Day -0.05%, Pos Rate 48.4%)**.
+**Qué tendría que pasar para cambiar la recomendación:**  
+- Si el positive next‑day rate cae por debajo de 50 % o el EPS beat rate disminuye significativamente en futuros informes.  
+- Si el precio actual se acerca o supera el suggested exit price sin margen de seguridad, indicando sobrevaloración.  
+- Si se publica información negativa del sector (por ejemplo, deterioro en el consumo discrecional) que afecte las expectativas de earnings.

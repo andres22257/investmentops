@@ -303,13 +303,13 @@
     },
     {
       "ticker": "INCY",
-      "score": 0.6714988156688614,
+      "score": 0.6706470564490968,
       "current_price": 120.16,
       "target_price": 125.17391,
       "backtest_return": 0.2623174764185272,
       "momentum_7d": -0.0033177994739919114,
-      "momentum_30d": 0.030090030778540333,
-      "momentum_90d": 0.2307693029040072,
+      "momentum_30d": 0.051912808639656305,
+      "momentum_90d": 0.19776718528348192,
       "volume_spike": null,
       "dividend_yield": null,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; fortaleza financiera; momentum favorable sin sobrevaloración extrema; interés institucional; presencia en screeners de calidad",
@@ -319,7 +319,7 @@
         "growth": 0.9684683055014149,
         "quality": 0.6762152630304765,
         "valuation": 0.49509927410581106,
-        "momentum": 0.5881347944843387,
+        "momentum": 0.5774878042372822,
         "risk": 0.6924,
         "consistency": 0.218468305501415
       },
@@ -674,6 +674,99 @@
       ]
     },
     {
+      "ticker": "YB",
+      "score": 0.6603288603375461,
+      "current_price": 13.47,
+      "target_price": 18.015657,
+      "backtest_return": 0.01974141287598785,
+      "momentum_7d": -0.03371587715224089,
+      "momentum_30d": -0.037169371879681834,
+      "momentum_90d": 0.026195511840142682,
+      "volume_spike": null,
+      "dividend_yield": 9.36,
+      "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; fortaleza financiera; valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo",
+      "screener_score": 2.5,
+      "screeners": [],
+      "category_scores": {
+        "growth": 0.75,
+        "quality": 0.7666232200326757,
+        "valuation": 0.8337678947229671,
+        "momentum": 0.30029548838878095,
+        "risk": 0.9623333333333334,
+        "consistency": 0.0
+      },
+      "market_cap": 620700288.0,
+      "revenue": 4373153000.0,
+      "net_income": 1307540000.0,
+      "debt": 7923000.0,
+      "forward_pe": 2.7159564,
+      "return_on_equity": 0.47877,
+      "current_ratio": 3.484,
+      "liquidity_score": 1.0,
+      "free_cashflow": 1476098000.0,
+      "operating_cashflow": 1495138000.0,
+      "profit_margins": 0.29669002,
+      "operating_margins": 0.33228,
+      "return_on_assets": 0.21308,
+      "quality_score": 0.7666232200326757,
+      "profitability_score": 0.8,
+      "consistency_score": 0.0,
+      "margin_consistency": null,
+      "roe_consistency": null,
+      "cashflow_consistency": null,
+      "revenue_growth": 0.356,
+      "earnings_growth": 0.244,
+      "debt_to_equity": 0.113,
+      "institutional_percent": 0.111940004,
+      "institutional_score": 0.7462666933333333,
+      "price_to_sales": 0.13153334,
+      "warnings": [],
+      "recommended_buy_price": null,
+      "recommended_sell_price": null,
+      "current_percentile": null,
+      "position_classification": null,
+      "volatility": null,
+      "drawdown": null,
+      "available_metrics": [
+        "current_price",
+        "target_price",
+        "backtest_return",
+        "momentum_7d",
+        "momentum_30d",
+        "momentum_90d",
+        "dividend_yield",
+        "current_ratio",
+        "liquidity_score",
+        "free_cashflow",
+        "operating_cashflow",
+        "profit_margins",
+        "operating_margins",
+        "return_on_assets",
+        "quality_score",
+        "profitability_score",
+        "consistency_score",
+        "revenue_growth",
+        "earnings_growth",
+        "debt_to_equity",
+        "institutional_percent",
+        "institutional_score",
+        "price_to_sales",
+        "warnings"
+      ],
+      "missing_metrics": [
+        "volume_spike",
+        "margin_consistency",
+        "roe_consistency",
+        "cashflow_consistency",
+        "recommended_buy_price",
+        "recommended_sell_price",
+        "current_percentile",
+        "position_classification",
+        "volatility",
+        "drawdown"
+      ]
+    },
+    {
       "ticker": "ARGX",
       "score": 0.6567561654220603,
       "current_price": 851.29,
@@ -860,99 +953,6 @@
       ]
     },
     {
-      "ticker": "YB",
-      "score": 0.6500813122105661,
-      "current_price": 13.47,
-      "target_price": 18.015657,
-      "backtest_return": 0.01974141287598785,
-      "momentum_7d": -0.03371587715224089,
-      "momentum_30d": -0.06846471428122014,
-      "momentum_90d": -0.07700821492493148,
-      "volume_spike": null,
-      "dividend_yield": 9.36,
-      "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; fortaleza financiera; valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo",
-      "screener_score": 2.5,
-      "screeners": [],
-      "category_scores": {
-        "growth": 0.75,
-        "quality": 0.7666232200326757,
-        "valuation": 0.8337678947229671,
-        "momentum": 0.17220113680153093,
-        "risk": 0.9623333333333334,
-        "consistency": 0.0
-      },
-      "market_cap": 620700288.0,
-      "revenue": 4373153000.0,
-      "net_income": 1307540000.0,
-      "debt": 7923000.0,
-      "forward_pe": 2.7159564,
-      "return_on_equity": 0.47877,
-      "current_ratio": 3.484,
-      "liquidity_score": 1.0,
-      "free_cashflow": 1476098000.0,
-      "operating_cashflow": 1495138000.0,
-      "profit_margins": 0.29669002,
-      "operating_margins": 0.33228,
-      "return_on_assets": 0.21308,
-      "quality_score": 0.7666232200326757,
-      "profitability_score": 0.8,
-      "consistency_score": 0.0,
-      "margin_consistency": null,
-      "roe_consistency": null,
-      "cashflow_consistency": null,
-      "revenue_growth": 0.356,
-      "earnings_growth": 0.244,
-      "debt_to_equity": 0.113,
-      "institutional_percent": 0.111940004,
-      "institutional_score": 0.7462666933333333,
-      "price_to_sales": 0.13153334,
-      "warnings": [],
-      "recommended_buy_price": null,
-      "recommended_sell_price": null,
-      "current_percentile": null,
-      "position_classification": null,
-      "volatility": null,
-      "drawdown": null,
-      "available_metrics": [
-        "current_price",
-        "target_price",
-        "backtest_return",
-        "momentum_7d",
-        "momentum_30d",
-        "momentum_90d",
-        "dividend_yield",
-        "current_ratio",
-        "liquidity_score",
-        "free_cashflow",
-        "operating_cashflow",
-        "profit_margins",
-        "operating_margins",
-        "return_on_assets",
-        "quality_score",
-        "profitability_score",
-        "consistency_score",
-        "revenue_growth",
-        "earnings_growth",
-        "debt_to_equity",
-        "institutional_percent",
-        "institutional_score",
-        "price_to_sales",
-        "warnings"
-      ],
-      "missing_metrics": [
-        "volume_spike",
-        "margin_consistency",
-        "roe_consistency",
-        "cashflow_consistency",
-        "recommended_buy_price",
-        "recommended_sell_price",
-        "current_percentile",
-        "position_classification",
-        "volatility",
-        "drawdown"
-      ]
-    },
-    {
       "ticker": "BZ",
       "score": 0.6493314617910706,
       "current_price": 15.51,
@@ -1049,13 +1049,13 @@
     },
     {
       "ticker": "HWM",
-      "score": 0.6455919957928521,
+      "score": 0.6481516124451386,
       "current_price": 289.18,
       "target_price": 334.428,
       "backtest_return": 0.12580178707823797,
       "momentum_7d": 0.02589750130025581,
-      "momentum_30d": 0.036097232419772585,
-      "momentum_90d": 0.059391363543011444,
+      "momentum_30d": 0.06685273461336672,
+      "momentum_90d": 0.06223082991067863,
       "volume_spike": null,
       "dividend_yield": 0.19,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; consistencia histórica; interés institucional; presencia en screeners de calidad; rendimiento por dividendo",
@@ -1065,7 +1065,7 @@
         "growth": 0.9828615982191213,
         "quality": 0.3510641034092745,
         "valuation": 0.22662372076246906,
-        "momentum": 0.4584629497743237,
+        "momentum": 0.4904581579279059,
         "risk": 0.5152,
         "consistency": 0.8108924634885544
       },
@@ -1142,13 +1142,13 @@
     },
     {
       "ticker": "INTR",
-      "score": 0.637136736286345,
+      "score": 0.6390029693096725,
       "current_price": 5.19,
       "target_price": 8.7668,
       "backtest_return": -0.1082474391510333,
       "momentum_7d": -0.015180251232560726,
-      "momentum_30d": -0.07651242652931944,
-      "momentum_90d": -0.15472309933597705,
+      "momentum_30d": -0.06317687852754061,
+      "momentum_90d": -0.14356433890658404,
       "volume_spike": null,
       "dividend_yield": 2.18,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; fortaleza financiera; valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo",
@@ -1158,7 +1158,7 @@
         "growth": 0.991215667202358,
         "quality": 0.8522304295068003,
         "valuation": 0.7899757105755493,
-        "momentum": 0.10817545038299313,
+        "momentum": 0.13150336317458533,
         "risk": 0.6164000000000001,
         "consistency": 0.24121566720235804
       },
@@ -1699,6 +1699,99 @@
       ]
     },
     {
+      "ticker": "SYK",
+      "score": 0.6287408193349412,
+      "current_price": 339.21,
+      "target_price": 382.03845,
+      "backtest_return": 0.08586793270124082,
+      "momentum_7d": 0.0005309048651427339,
+      "momentum_30d": 0.09046190075641047,
+      "momentum_90d": 0.15508754216137022,
+      "volume_spike": null,
+      "dividend_yield": 1.04,
+      "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; consistencia histórica; interés institucional; presencia en screeners de calidad; rendimiento por dividendo",
+      "screener_score": 3.0,
+      "screeners": [],
+      "category_scores": {
+        "growth": 0.8648405977912332,
+        "quality": 0.3878487147634974,
+        "valuation": 0.4187955759066589,
+        "momentum": 0.5772193788408794,
+        "risk": 0.6916,
+        "consistency": 0.6131725469659137
+      },
+      "market_cap": 130111815680.0,
+      "revenue": 25116000000.0,
+      "net_income": 3246000000.0,
+      "debt": 15859000000.0,
+      "forward_pe": 20.237774,
+      "return_on_equity": 0.16508,
+      "current_ratio": 2.157,
+      "liquidity_score": 1.0,
+      "free_cashflow": 4107624960.0,
+      "operating_cashflow": 5525000192.0,
+      "profit_margins": 0.14433,
+      "operating_margins": 0.27015,
+      "return_on_assets": 0.08162,
+      "quality_score": 0.3878487147634974,
+      "profitability_score": 0.6825755050015461,
+      "consistency_score": 0.6131725469659137,
+      "margin_consistency": null,
+      "roe_consistency": null,
+      "cashflow_consistency": null,
+      "revenue_growth": 0.094,
+      "earnings_growth": 0.441,
+      "debt_to_equity": 64.391,
+      "institutional_percent": 0.83041,
+      "institutional_score": 1.0,
+      "price_to_sales": 5.0358715,
+      "warnings": [],
+      "recommended_buy_price": null,
+      "recommended_sell_price": null,
+      "current_percentile": null,
+      "position_classification": null,
+      "volatility": null,
+      "drawdown": null,
+      "available_metrics": [
+        "current_price",
+        "target_price",
+        "backtest_return",
+        "momentum_7d",
+        "momentum_30d",
+        "momentum_90d",
+        "dividend_yield",
+        "current_ratio",
+        "liquidity_score",
+        "free_cashflow",
+        "operating_cashflow",
+        "profit_margins",
+        "operating_margins",
+        "return_on_assets",
+        "quality_score",
+        "profitability_score",
+        "consistency_score",
+        "revenue_growth",
+        "earnings_growth",
+        "debt_to_equity",
+        "institutional_percent",
+        "institutional_score",
+        "price_to_sales",
+        "warnings"
+      ],
+      "missing_metrics": [
+        "volume_spike",
+        "margin_consistency",
+        "roe_consistency",
+        "cashflow_consistency",
+        "recommended_buy_price",
+        "recommended_sell_price",
+        "current_percentile",
+        "position_classification",
+        "volatility",
+        "drawdown"
+      ]
+    },
+    {
       "ticker": "LRCX",
       "score": 0.6277996039228121,
       "current_price": 332.36,
@@ -1885,99 +1978,6 @@
       ]
     },
     {
-      "ticker": "SYK",
-      "score": 0.6205051343696145,
-      "current_price": 339.21,
-      "target_price": 382.03845,
-      "backtest_return": 0.08586793270124082,
-      "momentum_7d": 0.0005309048651427339,
-      "momentum_30d": 0.024184719060456716,
-      "momentum_90d": 0.113271358687411,
-      "volume_spike": null,
-      "dividend_yield": 1.04,
-      "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; consistencia histórica; interés institucional; presencia en screeners de calidad; rendimiento por dividendo",
-      "screener_score": 3.0,
-      "screeners": [],
-      "category_scores": {
-        "growth": 0.8648405977912332,
-        "quality": 0.3878487147634974,
-        "valuation": 0.4187955759066589,
-        "momentum": 0.4742733167742957,
-        "risk": 0.6916,
-        "consistency": 0.6131725469659137
-      },
-      "market_cap": 130111815680.0,
-      "revenue": 25116000000.0,
-      "net_income": 3246000000.0,
-      "debt": 15859000000.0,
-      "forward_pe": 20.237774,
-      "return_on_equity": 0.16508,
-      "current_ratio": 2.157,
-      "liquidity_score": 1.0,
-      "free_cashflow": 4107624960.0,
-      "operating_cashflow": 5525000192.0,
-      "profit_margins": 0.14433,
-      "operating_margins": 0.27015,
-      "return_on_assets": 0.08162,
-      "quality_score": 0.3878487147634974,
-      "profitability_score": 0.6825755050015461,
-      "consistency_score": 0.6131725469659137,
-      "margin_consistency": null,
-      "roe_consistency": null,
-      "cashflow_consistency": null,
-      "revenue_growth": 0.094,
-      "earnings_growth": 0.441,
-      "debt_to_equity": 64.391,
-      "institutional_percent": 0.83041,
-      "institutional_score": 1.0,
-      "price_to_sales": 5.0358715,
-      "warnings": [],
-      "recommended_buy_price": null,
-      "recommended_sell_price": null,
-      "current_percentile": null,
-      "position_classification": null,
-      "volatility": null,
-      "drawdown": null,
-      "available_metrics": [
-        "current_price",
-        "target_price",
-        "backtest_return",
-        "momentum_7d",
-        "momentum_30d",
-        "momentum_90d",
-        "dividend_yield",
-        "current_ratio",
-        "liquidity_score",
-        "free_cashflow",
-        "operating_cashflow",
-        "profit_margins",
-        "operating_margins",
-        "return_on_assets",
-        "quality_score",
-        "profitability_score",
-        "consistency_score",
-        "revenue_growth",
-        "earnings_growth",
-        "debt_to_equity",
-        "institutional_percent",
-        "institutional_score",
-        "price_to_sales",
-        "warnings"
-      ],
-      "missing_metrics": [
-        "volume_spike",
-        "margin_consistency",
-        "roe_consistency",
-        "cashflow_consistency",
-        "recommended_buy_price",
-        "recommended_sell_price",
-        "current_percentile",
-        "position_classification",
-        "volatility",
-        "drawdown"
-      ]
-    },
-    {
       "ticker": "INTU",
       "score": 0.6176562636827576,
       "current_price": 345.66,
@@ -2072,13 +2072,13 @@
     },
     {
       "ticker": "ONC",
-      "score": 0.6162799822257697,
+      "score": 0.6143010269774843,
       "current_price": 347.48,
       "target_price": 433.01593,
       "backtest_return": 0.1855744492409548,
       "momentum_7d": -0.002268291992603255,
-      "momentum_30d": 0.14317680206173367,
-      "momentum_90d": 0.11819794364063752,
+      "momentum_30d": 0.09470101533291442,
+      "momentum_90d": 0.1406999427357103,
       "volume_spike": null,
       "dividend_yield": null,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; interés institucional; presencia en screeners de calidad",
@@ -2088,7 +2088,7 @@
         "growth": 0.9145184089346883,
         "quality": 0.3881724660880814,
         "valuation": 0.340193309447775,
-        "momentum": 0.5896251940093028,
+        "momentum": 0.5648882534057348,
         "risk": 0.8,
         "consistency": 0.5
       },
@@ -2395,7 +2395,16 @@
         "margin_consistency",
         "roe_consistency",
         "cashflow_consistency"
-      ]
+      ],
+      "sector_news": {
+        "count": 3,
+        "headlines": [
+          "5 Best Mining Stocks for 2026 and How to Invest - The Motley Fool",
+          "Basic Materials Stocks Investing - MarketBeat"
+        ],
+        "context": "Noticias del sector para análisis macro"
+      },
+      "analyst_ratings": {}
     },
     {
       "ticker": "FICO",
@@ -2439,7 +2448,16 @@
         "margin_consistency",
         "roe_consistency",
         "cashflow_consistency"
-      ]
+      ],
+      "sector_news": {
+        "count": 3,
+        "headlines": [
+          "As Chip Stocks Sell Off, Hints of a Rotation Into Software - Morningstar",
+          "Software’s Big Sell-Off: Structural Risk or Narrative Noise? - AllianceBernstein"
+        ],
+        "context": "Noticias del sector para análisis macro"
+      },
+      "analyst_ratings": {}
     },
     {
       "ticker": "SKKAF",
@@ -2483,18 +2501,27 @@
         "margin_consistency",
         "roe_consistency",
         "cashflow_consistency"
-      ]
+      ],
+      "sector_news": {
+        "count": 3,
+        "headlines": [
+          "Is Air Products and Chemicals (APD) Outperforming Other Basic Materials Stocks This Year? - Yahoo Finance",
+          "4 Chemical Specialty Stocks to Gain From Demand Rebound - theglobeandmail.com"
+        ],
+        "context": "Noticias del sector para análisis macro"
+      },
+      "analyst_ratings": {}
     },
     {
       "ticker": "INCY",
-      "score": 0.6714988156688614,
+      "score": 0.6706470564490968,
       "current_price": 120.16,
       "target_price": 125.17391,
       "backtest_return": 0.2623174764185272,
       "recommendation_key": null,
       "momentum_7d": -0.0033177994739919114,
-      "momentum_30d": 0.030090030778540333,
-      "momentum_90d": 0.2307693029040072,
+      "momentum_30d": 0.051912808639656305,
+      "momentum_90d": 0.19776718528348192,
       "volume_spike": null,
       "margin_consistency": null,
       "roe_consistency": null,
@@ -2504,7 +2531,7 @@
         "growth": 0.9684683055014149,
         "quality": 0.6762152630304765,
         "valuation": 0.49509927410581106,
-        "momentum": 0.5881347944843387,
+        "momentum": 0.5774878042372822,
         "risk": 0.6924,
         "consistency": 0.218468305501415
       },
@@ -2527,7 +2554,16 @@
         "margin_consistency",
         "roe_consistency",
         "cashflow_consistency"
-      ]
+      ],
+      "sector_news": {
+        "count": 3,
+        "headlines": [
+          "Biotechnology vs. Pharmaceuticals: What Are the Differences? - The Motley Fool",
+          "Biotech Stocks Are Projected to Extend Rally amid Innovation and M&A - Goldman Sachs"
+        ],
+        "context": "Noticias del sector para análisis macro"
+      },
+      "analyst_ratings": {}
     },
     {
       "ticker": "GOOGL",
@@ -2571,7 +2607,16 @@
         "margin_consistency",
         "roe_consistency",
         "cashflow_consistency"
-      ]
+      ],
+      "sector_news": {
+        "count": 3,
+        "headlines": [
+          "Baidu, Inc. (BIDU.VI) Stock Price, News, Quote & History - Yahoo! Finance Canada",
+          "Communication Services Sector: Stocks List & How to Invest - Encyclopedia Britannica"
+        ],
+        "context": "Noticias del sector para análisis macro"
+      },
+      "analyst_ratings": {}
     },
     {
       "ticker": "TDG",
@@ -2615,7 +2660,16 @@
         "margin_consistency",
         "roe_consistency",
         "cashflow_consistency"
-      ]
+      ],
+      "sector_news": {
+        "count": 3,
+        "headlines": [
+          "2026 Aerospace and Defense Industry Outlook: Midyear update - Deloitte",
+          "State of the Ramp: Aerospace and defense production ramp readiness - PwC"
+        ],
+        "context": "Noticias del sector para análisis macro"
+      },
+      "analyst_ratings": {}
     },
     {
       "ticker": "MSFT",
@@ -2659,7 +2713,69 @@
         "margin_consistency",
         "roe_consistency",
         "cashflow_consistency"
-      ]
+      ],
+      "sector_news": {
+        "count": 3,
+        "headlines": [
+          "The Best AI Stocks to Buy Now - Morningstar",
+          "Software stocks wrap up best month since 2001 as talk of 'SaaSpocalypse' subsides - CNBC"
+        ],
+        "context": "Noticias del sector para análisis macro"
+      },
+      "analyst_ratings": {}
+    },
+    {
+      "ticker": "YB",
+      "score": 0.6603288603375461,
+      "current_price": 13.47,
+      "target_price": 18.015657,
+      "backtest_return": 0.01974141287598785,
+      "recommendation_key": null,
+      "momentum_7d": -0.03371587715224089,
+      "momentum_30d": -0.037169371879681834,
+      "momentum_90d": 0.026195511840142682,
+      "volume_spike": null,
+      "margin_consistency": null,
+      "roe_consistency": null,
+      "cashflow_consistency": null,
+      "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; fortaleza financiera; valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo",
+      "category_scores": {
+        "growth": 0.75,
+        "quality": 0.7666232200326757,
+        "valuation": 0.8337678947229671,
+        "momentum": 0.30029548838878095,
+        "risk": 0.9623333333333334,
+        "consistency": 0.0
+      },
+      "market_cap": 620700288.0,
+      "revenue": 4373153000.0,
+      "net_income": 1307540000.0,
+      "debt": 7923000.0,
+      "forward_pe": 2.7159564,
+      "return_on_equity": 0.47877,
+      "available_metrics": [
+        "current_price",
+        "target_price",
+        "backtest_return",
+        "momentum_7d",
+        "momentum_30d",
+        "momentum_90d"
+      ],
+      "missing_metrics": [
+        "volume_spike",
+        "margin_consistency",
+        "roe_consistency",
+        "cashflow_consistency"
+      ],
+      "sector_news": {
+        "count": 3,
+        "headlines": [
+          "As Chip Stocks Sell Off, Hints of a Rotation Into Software - Morningstar",
+          "Software’s Big Sell-Off: Structural Risk or Narrative Noise? - AllianceBernstein"
+        ],
+        "context": "Noticias del sector para análisis macro"
+      },
+      "analyst_ratings": {}
     },
     {
       "ticker": "ARGX",
@@ -2703,7 +2819,16 @@
         "margin_consistency",
         "roe_consistency",
         "cashflow_consistency"
-      ]
+      ],
+      "sector_news": {
+        "count": 3,
+        "headlines": [
+          "Biotechnology vs. Pharmaceuticals: What Are the Differences? - The Motley Fool",
+          "Biotech Stocks Are Projected to Extend Rally amid Innovation and M&A - Goldman Sachs"
+        ],
+        "context": "Noticias del sector para análisis macro"
+      },
+      "analyst_ratings": {}
     },
     {
       "ticker": "RDDT",
@@ -2747,51 +2872,16 @@
         "margin_consistency",
         "roe_consistency",
         "cashflow_consistency"
-      ]
-    },
-    {
-      "ticker": "YB",
-      "score": 0.6500813122105661,
-      "current_price": 13.47,
-      "target_price": 18.015657,
-      "backtest_return": 0.01974141287598785,
-      "recommendation_key": null,
-      "momentum_7d": -0.03371587715224089,
-      "momentum_30d": -0.06846471428122014,
-      "momentum_90d": -0.07700821492493148,
-      "volume_spike": null,
-      "margin_consistency": null,
-      "roe_consistency": null,
-      "cashflow_consistency": null,
-      "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; fortaleza financiera; valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo",
-      "category_scores": {
-        "growth": 0.75,
-        "quality": 0.7666232200326757,
-        "valuation": 0.8337678947229671,
-        "momentum": 0.17220113680153093,
-        "risk": 0.9623333333333334,
-        "consistency": 0.0
-      },
-      "market_cap": 620700288.0,
-      "revenue": 4373153000.0,
-      "net_income": 1307540000.0,
-      "debt": 7923000.0,
-      "forward_pe": 2.7159564,
-      "return_on_equity": 0.47877,
-      "available_metrics": [
-        "current_price",
-        "target_price",
-        "backtest_return",
-        "momentum_7d",
-        "momentum_30d",
-        "momentum_90d"
       ],
-      "missing_metrics": [
-        "volume_spike",
-        "margin_consistency",
-        "roe_consistency",
-        "cashflow_consistency"
-      ]
+      "sector_news": {
+        "count": 3,
+        "headlines": [
+          "Baidu, Inc. (BIDU.VI) Stock Price, News, Quote & History - Yahoo! Finance Canada",
+          "Communication Services Sector: Stocks List & How to Invest - Encyclopedia Britannica"
+        ],
+        "context": "Noticias del sector para análisis macro"
+      },
+      "analyst_ratings": {}
     },
     {
       "ticker": "BZ",
@@ -2835,18 +2925,24 @@
         "margin_consistency",
         "roe_consistency",
         "cashflow_consistency"
-      ]
+      ],
+      "sector_news": {
+        "count": 0,
+        "headlines": [],
+        "context": "Noticias del sector para análisis macro"
+      },
+      "analyst_ratings": {}
     },
     {
       "ticker": "HWM",
-      "score": 0.6455919957928521,
+      "score": 0.6481516124451386,
       "current_price": 289.18,
       "target_price": 334.428,
       "backtest_return": 0.12580178707823797,
       "recommendation_key": null,
       "momentum_7d": 0.02589750130025581,
-      "momentum_30d": 0.036097232419772585,
-      "momentum_90d": 0.059391363543011444,
+      "momentum_30d": 0.06685273461336672,
+      "momentum_90d": 0.06223082991067863,
       "volume_spike": null,
       "margin_consistency": null,
       "roe_consistency": null,
@@ -2856,7 +2952,7 @@
         "growth": 0.9828615982191213,
         "quality": 0.3510641034092745,
         "valuation": 0.22662372076246906,
-        "momentum": 0.4584629497743237,
+        "momentum": 0.4904581579279059,
         "risk": 0.5152,
         "consistency": 0.8108924634885544
       },
@@ -2879,18 +2975,24 @@
         "margin_consistency",
         "roe_consistency",
         "cashflow_consistency"
-      ]
+      ],
+      "sector_news": {
+        "count": 0,
+        "headlines": [],
+        "context": "Noticias del sector para análisis macro"
+      },
+      "analyst_ratings": {}
     },
     {
       "ticker": "INTR",
-      "score": 0.637136736286345,
+      "score": 0.6390029693096725,
       "current_price": 5.19,
       "target_price": 8.7668,
       "backtest_return": -0.1082474391510333,
       "recommendation_key": null,
       "momentum_7d": -0.015180251232560726,
-      "momentum_30d": -0.07651242652931944,
-      "momentum_90d": -0.15472309933597705,
+      "momentum_30d": -0.06317687852754061,
+      "momentum_90d": -0.14356433890658404,
       "volume_spike": null,
       "margin_consistency": null,
       "roe_consistency": null,
@@ -2900,7 +3002,7 @@
         "growth": 0.991215667202358,
         "quality": 0.8522304295068003,
         "valuation": 0.7899757105755493,
-        "momentum": 0.10817545038299313,
+        "momentum": 0.13150336317458533,
         "risk": 0.6164000000000001,
         "consistency": 0.24121566720235804
       },
@@ -2923,7 +3025,13 @@
         "margin_consistency",
         "roe_consistency",
         "cashflow_consistency"
-      ]
+      ],
+      "sector_news": {
+        "count": 0,
+        "headlines": [],
+        "context": "Noticias del sector para análisis macro"
+      },
+      "analyst_ratings": {}
     },
     {
       "ticker": "ZM",
@@ -2967,7 +3075,13 @@
         "margin_consistency",
         "roe_consistency",
         "cashflow_consistency"
-      ]
+      ],
+      "sector_news": {
+        "count": 0,
+        "headlines": [],
+        "context": "Noticias del sector para análisis macro"
+      },
+      "analyst_ratings": {}
     },
     {
       "ticker": "FTNT",
@@ -3011,7 +3125,13 @@
         "margin_consistency",
         "roe_consistency",
         "cashflow_consistency"
-      ]
+      ],
+      "sector_news": {
+        "count": 0,
+        "headlines": [],
+        "context": "Noticias del sector para análisis macro"
+      },
+      "analyst_ratings": {}
     },
     {
       "ticker": "TSM",
@@ -3055,7 +3175,13 @@
         "margin_consistency",
         "roe_consistency",
         "cashflow_consistency"
-      ]
+      ],
+      "sector_news": {
+        "count": 0,
+        "headlines": [],
+        "context": "Noticias del sector para análisis macro"
+      },
+      "analyst_ratings": {}
     },
     {
       "ticker": "APH",
@@ -3099,7 +3225,13 @@
         "margin_consistency",
         "roe_consistency",
         "cashflow_consistency"
-      ]
+      ],
+      "sector_news": {
+        "count": 0,
+        "headlines": [],
+        "context": "Noticias del sector para análisis macro"
+      },
+      "analyst_ratings": {}
     },
     {
       "ticker": "TOST",
@@ -3143,7 +3275,63 @@
         "margin_consistency",
         "roe_consistency",
         "cashflow_consistency"
-      ]
+      ],
+      "sector_news": {
+        "count": 0,
+        "headlines": [],
+        "context": "Noticias del sector para análisis macro"
+      },
+      "analyst_ratings": {}
+    },
+    {
+      "ticker": "SYK",
+      "score": 0.6287408193349412,
+      "current_price": 339.21,
+      "target_price": 382.03845,
+      "backtest_return": 0.08586793270124082,
+      "recommendation_key": null,
+      "momentum_7d": 0.0005309048651427339,
+      "momentum_30d": 0.09046190075641047,
+      "momentum_90d": 0.15508754216137022,
+      "volume_spike": null,
+      "margin_consistency": null,
+      "roe_consistency": null,
+      "cashflow_consistency": null,
+      "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; consistencia histórica; interés institucional; presencia en screeners de calidad; rendimiento por dividendo",
+      "category_scores": {
+        "growth": 0.8648405977912332,
+        "quality": 0.3878487147634974,
+        "valuation": 0.4187955759066589,
+        "momentum": 0.5772193788408794,
+        "risk": 0.6916,
+        "consistency": 0.6131725469659137
+      },
+      "market_cap": 130111815680.0,
+      "revenue": 25116000000.0,
+      "net_income": 3246000000.0,
+      "debt": 15859000000.0,
+      "forward_pe": 20.237774,
+      "return_on_equity": 0.16508,
+      "available_metrics": [
+        "current_price",
+        "target_price",
+        "backtest_return",
+        "momentum_7d",
+        "momentum_30d",
+        "momentum_90d"
+      ],
+      "missing_metrics": [
+        "volume_spike",
+        "margin_consistency",
+        "roe_consistency",
+        "cashflow_consistency"
+      ],
+      "sector_news": {
+        "count": 0,
+        "headlines": [],
+        "context": "Noticias del sector para análisis macro"
+      },
+      "analyst_ratings": {}
     },
     {
       "ticker": "LRCX",
@@ -3187,7 +3375,13 @@
         "margin_consistency",
         "roe_consistency",
         "cashflow_consistency"
-      ]
+      ],
+      "sector_news": {
+        "count": 0,
+        "headlines": [],
+        "context": "Noticias del sector para análisis macro"
+      },
+      "analyst_ratings": {}
     },
     {
       "ticker": "TWLO",
@@ -3231,51 +3425,13 @@
         "margin_consistency",
         "roe_consistency",
         "cashflow_consistency"
-      ]
-    },
-    {
-      "ticker": "SYK",
-      "score": 0.6205051343696145,
-      "current_price": 339.21,
-      "target_price": 382.03845,
-      "backtest_return": 0.08586793270124082,
-      "recommendation_key": null,
-      "momentum_7d": 0.0005309048651427339,
-      "momentum_30d": 0.024184719060456716,
-      "momentum_90d": 0.113271358687411,
-      "volume_spike": null,
-      "margin_consistency": null,
-      "roe_consistency": null,
-      "cashflow_consistency": null,
-      "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; consistencia histórica; interés institucional; presencia en screeners de calidad; rendimiento por dividendo",
-      "category_scores": {
-        "growth": 0.8648405977912332,
-        "quality": 0.3878487147634974,
-        "valuation": 0.4187955759066589,
-        "momentum": 0.4742733167742957,
-        "risk": 0.6916,
-        "consistency": 0.6131725469659137
-      },
-      "market_cap": 130111815680.0,
-      "revenue": 25116000000.0,
-      "net_income": 3246000000.0,
-      "debt": 15859000000.0,
-      "forward_pe": 20.237774,
-      "return_on_equity": 0.16508,
-      "available_metrics": [
-        "current_price",
-        "target_price",
-        "backtest_return",
-        "momentum_7d",
-        "momentum_30d",
-        "momentum_90d"
       ],
-      "missing_metrics": [
-        "volume_spike",
-        "margin_consistency",
-        "roe_consistency",
-        "cashflow_consistency"
-      ]
+      "sector_news": {
+        "count": 0,
+        "headlines": [],
+        "context": "Noticias del sector para análisis macro"
+      },
+      "analyst_ratings": {}
     },
     {
       "ticker": "INTU",
@@ -3319,18 +3475,24 @@
         "margin_consistency",
         "roe_consistency",
         "cashflow_consistency"
-      ]
+      ],
+      "sector_news": {
+        "count": 0,
+        "headlines": [],
+        "context": "Noticias del sector para análisis macro"
+      },
+      "analyst_ratings": {}
     },
     {
       "ticker": "ONC",
-      "score": 0.6162799822257697,
+      "score": 0.6143010269774843,
       "current_price": 347.48,
       "target_price": 433.01593,
       "backtest_return": 0.1855744492409548,
       "recommendation_key": null,
       "momentum_7d": -0.002268291992603255,
-      "momentum_30d": 0.14317680206173367,
-      "momentum_90d": 0.11819794364063752,
+      "momentum_30d": 0.09470101533291442,
+      "momentum_90d": 0.1406999427357103,
       "volume_spike": null,
       "margin_consistency": null,
       "roe_consistency": null,
@@ -3340,7 +3502,7 @@
         "growth": 0.9145184089346883,
         "quality": 0.3881724660880814,
         "valuation": 0.340193309447775,
-        "momentum": 0.5896251940093028,
+        "momentum": 0.5648882534057348,
         "risk": 0.8,
         "consistency": 0.5
       },
@@ -3363,7 +3525,13 @@
         "margin_consistency",
         "roe_consistency",
         "cashflow_consistency"
-      ]
+      ],
+      "sector_news": {
+        "count": 0,
+        "headlines": [],
+        "context": "Noticias del sector para análisis macro"
+      },
+      "analyst_ratings": {}
     },
     {
       "ticker": "PBR",
@@ -3407,7 +3575,13 @@
         "margin_consistency",
         "roe_consistency",
         "cashflow_consistency"
-      ]
+      ],
+      "sector_news": {
+        "count": 0,
+        "headlines": [],
+        "context": "Noticias del sector para análisis macro"
+      },
+      "analyst_ratings": {}
     },
     {
       "ticker": "CDE",
@@ -3451,7 +3625,13 @@
         "margin_consistency",
         "roe_consistency",
         "cashflow_consistency"
-      ]
+      ],
+      "sector_news": {
+        "count": 0,
+        "headlines": [],
+        "context": "Noticias del sector para análisis macro"
+      },
+      "analyst_ratings": {}
     }
   ],
   "candidate_actions": [
@@ -3561,6 +3741,21 @@
       "reason": "Aparece bien rankeado y el precio actual aún está por debajo de un objetivo definido."
     },
     {
+      "ticker": "YB",
+      "action": "buy",
+      "held_shares": 0.0,
+      "average_cost": null,
+      "market_value": 0.0,
+      "unrealized_pnl": null,
+      "unrealized_pnl_pct": null,
+      "current_price": 13.47,
+      "target_price": 18.015657,
+      "buy_price": 17.11487415,
+      "sell_price": 18.916439850000003,
+      "suggested_shares": 25,
+      "reason": "Aparece bien rankeado y el precio actual aún está por debajo de un objetivo definido."
+    },
+    {
       "ticker": "ARGX",
       "action": "buy",
       "held_shares": 0.0,
@@ -3588,21 +3783,6 @@
       "buy_price": 204.84375,
       "sell_price": 226.40625,
       "suggested_shares": 1,
-      "reason": "Aparece bien rankeado y el precio actual aún está por debajo de un objetivo definido."
-    },
-    {
-      "ticker": "YB",
-      "action": "buy",
-      "held_shares": 0.0,
-      "average_cost": null,
-      "market_value": 0.0,
-      "unrealized_pnl": null,
-      "unrealized_pnl_pct": null,
-      "current_price": 13.47,
-      "target_price": 18.015657,
-      "buy_price": 17.11487415,
-      "sell_price": 18.916439850000003,
-      "suggested_shares": 25,
       "reason": "Aparece bien rankeado y el precio actual aún está por debajo de un objetivo definido."
     },
     {
@@ -3726,6 +3906,21 @@
       "reason": "Aparece bien rankeado y el precio actual aún está por debajo de un objetivo definido."
     },
     {
+      "ticker": "SYK",
+      "action": "buy",
+      "held_shares": 0.0,
+      "average_cost": null,
+      "market_value": 0.0,
+      "unrealized_pnl": null,
+      "unrealized_pnl_pct": null,
+      "current_price": 339.21,
+      "target_price": 382.03845,
+      "buy_price": 362.9365275,
+      "sell_price": 401.1403725,
+      "suggested_shares": 1,
+      "reason": "Aparece bien rankeado y el precio actual aún está por debajo de un objetivo definido."
+    },
+    {
       "ticker": "LRCX",
       "action": "buy",
       "held_shares": 0.0,
@@ -3754,21 +3949,6 @@
       "sell_price": 259.263963,
       "suggested_shares": 1,
       "reason": "Falta un objetivo de precio claro o no hay suficiente evidencia para una acción más directa."
-    },
-    {
-      "ticker": "SYK",
-      "action": "buy",
-      "held_shares": 0.0,
-      "average_cost": null,
-      "market_value": 0.0,
-      "unrealized_pnl": null,
-      "unrealized_pnl_pct": null,
-      "current_price": 339.21,
-      "target_price": 382.03845,
-      "buy_price": 362.9365275,
-      "sell_price": 401.1403725,
-      "suggested_shares": 1,
-      "reason": "Aparece bien rankeado y el precio actual aún está por debajo de un objetivo definido."
     },
     {
       "ticker": "INTU",

@@ -1157,6 +1157,170 @@ def _fetch_yfinance_news(ticker: str) -> list[News]:
         return []
 
 
+def _fetch_sector_news(ticker: str, max_news: int = 5) -> list[dict[str, Any]]:
+    """Obtiene noticias del sector de un ticker usando Google News RSS.
+    
+    Parameters
+    ----------
+    ticker:
+        Ticker de la empresa para obtener su sector.
+    max_news:
+        Máximo número de noticias del sector a retornar.
+        
+    Returns
+    -------
+    list[dict[str, Any]]
+        Lista de noticias del sector con title, link, published_date, source.
+    """
+    import yfinance as yf
+    import requests
+    from datetime import datetime
+    import xml.etree.ElementTree as ET
+    from html.parser import HTMLParser
+    
+    try:
+        # Obtener sector e industria del ticker
+        ticker_obj = yf.Ticker(ticker)
+        info = ticker_obj.info
+        sector = info.get("sector", "")
+        industry = info.get("industry", "")
+        
+        if not sector and not industry:
+            return []
+        
+        # Construir keywords de búsqueda
+        # Ej: "Basic Materials gold mining stocks"
+        keywords = []
+        if sector:
+            keywords.append(sector)
+        if industry:
+            keywords.append(industry)
+        keywords.append("stocks")
+        
+        search_query = " ".join(keywords).replace(" ", "+")
+        
+        # Usar Google News RSS
+        url = f"https://news.google.com/rss/search?q={search_query}&hl=en-US&gl=US&ceid=US:en"
+        
+        response = requests.get(url, timeout=10)
+        if response.status_code != 200:
+            return []
+        
+        # Parsear RSS feed manualmente
+        root = ET.fromstring(response.content)
+        
+        # Google News RSS namespace
+        ns = {"atom": "http://www.w3.org/2005/Atom"}
+        
+        sector_news = []
+        for item in root.findall(".//item")[:max_news]:
+            try:
+                title_elem = item.find("title")
+                title = title_elem.text if title_elem is not None else "Sin título"
+                
+                link_elem = item.find("link")
+                link = link_elem.text if link_elem is not None else ""
+                
+                pub_date_elem = item.find("pubDate")
+                published_date = None
+                if pub_date_elem is not None and pub_date_elem.text:
+                    try:
+                        # Parsear RFC 2822 date
+                        from email.utils import parsedate_to_datetime
+                        published_date = parsedate_to_datetime(pub_date_elem.text)
+                    except Exception:
+                        published_date = datetime.now()
+                else:
+                    published_date = datetime.now()
+                
+                source_elem = item.find("source")
+                source = source_elem.text if source_elem is not None else "Google News"
+                
+                description_elem = item.find("description")
+                summary = ""
+                if description_elem is not None and description_elem.text:
+                    # Remover tags HTML del summary
+                    class HTMLStripper(HTMLParser):
+                        def __init__(self):
+                            super().__init__()
+                            self.reset()
+                            self.strict = False
+                            self.convert_charrefs = True
+                            self.text = []
+                        def handle_data(self, d):
+                            self.text.append(d)
+                        def get_data(self):
+                            return ''.join(self.text)
+                    
+                    stripper = HTMLStripper()
+                    stripper.feed(description_elem.text)
+                    summary = stripper.get_data()[:200]
+                
+                sector_news.append({
+                    "title": title,
+                    "link": link,
+                    "published_date": published_date,
+                    "source": source,
+                    "summary": summary,
+                })
+            except Exception:
+                continue
+        
+        return sector_news
+    except Exception:
+        return []
+
+
+def _fetch_analyst_ratings(ticker: str, *, config: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Obtiene ratings de analistas de FMP para un ticker.
+    
+    Parameters
+    ----------
+    ticker:
+        Ticker de la empresa.
+    config:
+        Configuración del proyecto.
+        
+    Returns
+    -------
+    dict[str, Any]
+        Diccionario con rating, ratingDetails, targetPrice, etc.
+    """
+    from investmentops.config import load_config
+    
+    try:
+        cfg = config if config is not None else load_config()
+        api_key = cfg.get("data_providers", {}).get("fundamentals", {}).get("api_key", "")
+        if not api_key:
+            return {}
+        
+        base_url = "https://financialmodelingprep.com/api/v3"
+        url = f"{base_url}/analyst-ratings/{ticker}?apikey={api_key}"
+        
+        response = requests.get(url, timeout=10)
+        if response.status_code != 200:
+            return {}
+        
+        data = response.json()
+        if not isinstance(data, list) or len(data) == 0:
+            return {}
+        
+        rating = data[0]
+        
+        # Extraer solo datos útiles, filtrando redundancias
+        return {
+            "rating": rating.get("rating"),
+            "ratingRecommended": rating.get("ratingRecommended"),
+            "ratingDetails": rating.get("ratingDetailsDC", {}),
+            "targetPrice": rating.get("targetPrice"),
+            "targetPriceUp": rating.get("targetPriceUp"),
+            "targetPriceDown": rating.get("targetPriceDown"),
+            "numberOfAnalysts": rating.get("numberOfAnalysts"),
+        }
+    except Exception:
+        return {}
+
+
 def _fetch_fmp_basic_data(ticker: str, *, config: dict[str, Any] | None = None) -> dict[str, Any]:
     """Obtiene datos básicos de FMP como fallback cuando yfinance falla.
     
@@ -4182,9 +4346,26 @@ def _build_portfolio_summary_data(
     *,
     all_entries: Sequence[DiscoveryEntry] | None = None,
     universe_size: int | None = None,
+    config: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     selected_by_ticker = {entry.ticker: entry for entry in selected}
     full_entries = all_entries if all_entries is not None else selected
+
+    # Obtener noticias por sector y analyst ratings para los top candidatos
+    from investmentops.core.orchestrator import _fetch_sector_news, _fetch_analyst_ratings
+    sector_news_cache: dict[str, list[dict[str, Any]]] = {}
+    analyst_ratings_cache: dict[str, dict[str, Any]] = {}
+    
+    # Limitar a top 10 candidatos para no saturar
+    top_tickers = [ticker for ticker, _ in ranked_candidates[:10]]
+    for ticker in top_tickers:
+        try:
+            # Noticias del sector (máximo 3 por ticker)
+            sector_news_cache[ticker] = _fetch_sector_news(ticker, max_news=3)
+            # Analyst ratings
+            analyst_ratings_cache[ticker] = _fetch_analyst_ratings(ticker, config=config)
+        except Exception:
+            continue
 
     candidates: list[dict[str, Any]] = []
     has_target_prices = False
@@ -4236,6 +4417,10 @@ def _build_portfolio_summary_data(
             else:
                 missing_metrics.append(metric_name)
 
+        # Agregar noticias de sector y analyst ratings
+        ticker_sector_news = sector_news_cache.get(ticker, [])
+        ticker_analyst_ratings = analyst_ratings_cache.get(ticker, {})
+
         candidates.append(
             {
                 "ticker": ticker,
@@ -4268,6 +4453,13 @@ def _build_portfolio_summary_data(
                 "return_on_equity": metrics.get("return_on_equity"),
                 "available_metrics": available_metrics,
                 "missing_metrics": missing_metrics,
+                # Nuevos: noticias de sector y analyst ratings
+                "sector_news": {
+                    "count": len(ticker_sector_news),
+                    "headlines": [n["title"] for n in ticker_sector_news[:2]],
+                    "context": "Noticias del sector para análisis macro"
+                },
+                "analyst_ratings": ticker_analyst_ratings,
             }
         )
 
@@ -4744,7 +4936,9 @@ def _summarize_review_with_ai(
             "Si el precio actual está en nivel de alerta, marca con ***. "
             "El objetivo es que el trader sepa exactamente cuándo mantener y cuándo liquidar cada posición."
             "\n\nIMPORTANTE SOBRE NOTICIAS: "
-            "Se proporcionará análisis de noticias para cada posición como INFORMACIÓN COMPLEMENTARIA. "
+            "Se proporcionan DOS tipos de noticias para cada posición: "
+            "1) Noticias de la EMPRESA: información específica de la empresa. "
+            "2) Noticias del SECTOR: tendencias macro de la industria (contexto indirecto). "
             "Las noticias casi siempre afectan a las empresas de manera INDIRECTA (ej. noticias del sector, competidores, macroeconomía). "
             "Tu trabajo es INTERPRETAR este impacto indirecto, no tomar las noticias al pie de la letra. "
             "Pregúntate: ¿Cómo afecta esta noticia al sector? ¿Es algo específico de la empresa o es una tendencia de la industria? "
@@ -4765,17 +4959,18 @@ def _summarize_review_with_ai(
         provider = build_ai_provider(selection.provider, config=cfg)
         
         # Obtener noticias para las posiciones como información complementaria
-        from investmentops.core.orchestrator import fetch_and_normalize_news
+        from investmentops.core.orchestrator import fetch_and_normalize_news, _fetch_sector_news
         from investmentops.analysis_engines.price_statistics import calculate_price_statistics as calc_price_stats
         from investmentops.discovery import _volume_spike, _fetch_price_history
         import yfinance as yf
         
         news_analysis: dict[str, dict[str, Any]] = {}
+        sector_news_analysis: dict[str, dict[str, Any]] = {}
         technical_metrics: dict[str, dict[str, Any]] = {}
         
         for position in portfolio_positions:
             try:
-                # Obtener noticias
+                # Obtener noticias de la empresa
                 news_list = fetch_and_normalize_news(position.ticker, config=cfg)
                 if news_list:
                     news_analysis[position.ticker] = {
@@ -4787,6 +4982,19 @@ def _summarize_review_with_ai(
                     }
                 else:
                     news_analysis[position.ticker] = {"recent_news_count": 0, "headlines": [], "sentiment_summary": "No disponible"}
+                
+                # Obtener noticias del sector (contexto macro)
+                sector_news_list = _fetch_sector_news(position.ticker, max_news=3)
+                if sector_news_list:
+                    sector_news_analysis[position.ticker] = {
+                        "sector_news_count": len(sector_news_list),
+                        "headlines": [n["title"] for n in sector_news_list],
+                        "published_dates": [str(n["published_date"]) for n in sector_news_list],
+                        "sources": [n["source"] for n in sector_news_list],
+                        "context": "Noticias del sector para análisis de tendencias macro"
+                    }
+                else:
+                    sector_news_analysis[position.ticker] = {"sector_news_count": 0, "headlines": [], "context": "No disponible"}
                 
                 # Calcular métricas técnicas
                 try:
@@ -4815,6 +5023,7 @@ def _summarize_review_with_ai(
             except Exception:
                 # Si falla obtener noticias o métricas, continuar sin ellas
                 news_analysis[position.ticker] = {"recent_news_count": 0, "headlines": [], "sentiment_summary": "No disponible"}
+                sector_news_analysis[position.ticker] = {"sector_news_count": 0, "headlines": [], "context": "No disponible"}
                 technical_metrics[position.ticker] = {}
         
         positions_data: list[dict[str, Any]] = []
@@ -4827,7 +5036,18 @@ def _summarize_review_with_ai(
                 pnl_pct = ((current_price - position.average_cost) / position.average_cost) * 100
             
             position_news = news_analysis.get(position.ticker, {"recent_news_count": 0, "headlines": [], "sentiment_summary": "No disponible"})
+            position_sector_news = sector_news_analysis.get(position.ticker, {"sector_news_count": 0, "headlines": [], "context": "No disponible"})
             position_tech = technical_metrics.get(position.ticker, {})
+            
+            # Filtrar technical_metrics para portfolio review: solo datos útiles para posiciones existentes
+            # NO incluir recommended_buy_price/sell_price porque son para NUEVAS entradas, no para posiciones existentes
+            position_tech_filtered = {
+                "current_percentile": position_tech.get("current_percentile"),
+                "position_classification": position_tech.get("position_classification"),
+                "volatility": position_tech.get("volatility"),
+                "drawdown": position_tech.get("drawdown"),
+                "volume_spike": position_tech.get("volume_spike"),
+            }
             
             positions_data.append({
                 "ticker": position.ticker,
@@ -4842,8 +5062,10 @@ def _summarize_review_with_ai(
                 "suggested_exit_price": getattr(position, "suggested_exit_price", None),
                 # Add news analysis as complementary information
                 "news_analysis": position_news,
-                # Add technical metrics for better price recommendations
-                "technical_metrics": position_tech,
+                # Add sector news for macro context
+                "sector_news_analysis": position_sector_news,
+                # Add technical metrics for better price recommendations (FILTRADO para portfolio review)
+                "technical_metrics": position_tech_filtered,
             })
         
         data = {
@@ -5870,14 +6092,16 @@ def review_portfolio(
         
         # Agregar sección de noticias como información complementaria
         try:
-            from investmentops.core.orchestrator import fetch_and_normalize_news
+            from investmentops.core.orchestrator import fetch_and_normalize_news, _fetch_sector_news
             news_section_added = False
             news_available = False
+            sector_news_available = False
             for position in portfolio.positions:
                 try:
                     news_list = fetch_and_normalize_news(position.ticker, config=config)
-                    if news_list:
-                        news_available = True
+                    sector_news_list = _fetch_sector_news(position.ticker, max_news=3)
+                    
+                    if news_list or sector_news_list:
                         if not news_section_added:
                             lines.append("## Noticias Recientes (Información Complementaria)")
                             lines.append("")
@@ -5885,26 +6109,29 @@ def review_portfolio(
                             lines.append("")
                             news_section_added = True
                         
-                        lines.append(f"### {position.ticker} - Últimas Noticias")
-                        lines.append("")
-                        for news in news_list[:3]:  # Mostrar solo las 3 más recientes
-                            lines.append(f"- **{news.title}**")
-                            lines.append(f"  *Fecha: {news.published_at}*")
-                            lines.append(f"  *Fuente: {news.source}*")
+                        if news_list:
+                            news_available = True
+                            lines.append(f"### {position.ticker} - Últimas Noticias")
                             lines.append("")
-                            
-                        # También agregar al payload de IA
-                        position_news = {
-                            "recent_news_count": len(news_list),
-                            "headlines": [n.title for n in news_list[:5]],
-                            "published_dates": [str(n.published_at) for n in news_list[:5]],
-                            "sources": [n.source for n in news_list[:5]],
-                            "sentiment_summary": "Noticias disponibles para análisis complementario"
-                        }
+                            for news in news_list[:3]:  # Mostrar solo las 3 más recientes
+                                lines.append(f"- **{news.title}**")
+                                lines.append(f"  *Fecha: {news.published_at}*")
+                                lines.append(f"  *Fuente: {news.source}*")
+                                lines.append("")
+                        
+                        if sector_news_list:
+                            sector_news_available = True
+                            lines.append(f"### {position.ticker} - Noticias del Sector (Contexto Macro)")
+                            lines.append("")
+                            for news in sector_news_list[:3]:
+                                lines.append(f"- **{news['title']}**")
+                                lines.append(f"  *Fecha: {news['published_date']}*")
+                                lines.append(f"  *Fuente: {news['source']}*")
+                                lines.append("")
                 except Exception:
                     continue
             
-            if news_section_added and not news_available:
+            if news_section_added and not news_available and not sector_news_available:
                 lines.append("*No hay noticias recientes disponibles para las posiciones del portafolio.*")
                 lines.append("")
         except Exception:
