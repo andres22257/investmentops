@@ -316,7 +316,7 @@ class GeminiAIProvider:
         self._api_key = api_key
         self._base_url = (base_url or DEFAULT_BASE_URL).rstrip("/")
         self._model = model or DEFAULT_MODEL
-        self._timeout = timeout
+        self._timeout = 120.0  # Aumentar timeout a 120 segundos para Gemini
         #: Modelos ya intentados por `complete` en este proveedor. Evita
         #: que el fallback por 404 entre en un ciclo infinito volviendo a
         #: un modelo que ya falló.
@@ -361,18 +361,17 @@ class GeminiAIProvider:
             message_content = f"{prompt}\n\nDatos:\n{serialized_data}"
 
         url = f"{self._base_url}/models/{self._model}:generateContent"
-        params = {"key": self._api_key}
-        headers = {"content-type": "application/json"}
+        headers = {
+            "content-type": "application/json",
+            "X-goog-api-key": self._api_key
+        }
         body = {
-            "temperature": 0.0,
-            "top_p": 1,
             "contents": [{"parts": [{"text": message_content}]}],
         }
 
         try:
             response = requests.post(
                 url,
-                params=params,
                 headers=headers,
                 json=body,
                 timeout=self._timeout,

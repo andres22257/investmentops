@@ -1214,6 +1214,23 @@ def analyze_ticker_earnings_opportunity(
             closes = pd.to_numeric(history["Close"], errors="coerce").dropna()
             if not closes.empty:
                 current_price = float(closes.iloc[-1])
+    
+    # Fallback: si yfinance no tiene datos básicos, intentar con FMP
+    if not company_name or company_name == normalized or not sector or market_cap is None or current_price is None:
+        try:
+            from investmentops.core.orchestrator import _fetch_fmp_basic_data
+            fmp_data = _fetch_fmp_basic_data(normalized)
+            if fmp_data:
+                if not company_name or company_name == normalized:
+                    company_name = fmp_data.get("company_name") or company_name
+                if not sector:
+                    sector = fmp_data.get("sector") or sector
+                if market_cap is None:
+                    market_cap = _to_float(fmp_data.get("market_cap"))
+                if current_price is None:
+                    current_price = _to_float(fmp_data.get("current_price"))
+        except Exception:
+            pass
 
     earnings_dates = _extract_earnings_dates(asset)
     if not earnings_dates:

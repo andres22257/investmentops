@@ -1080,14 +1080,138 @@ def fetch_and_normalize_news(
             raw_fb = fetch_raw_news_data(ticker, config=config, provider=fallback_provider)
             news_fb = news_from_raw(raw_fb)
             if news_fb:
-                return news_fb
+                news_items.extend(news_fb)
         except Exception:
             # Ignore and continue to next fallback
             continue
+    
+    # Try yfinance as additional source
+    try:
+        yf_news = _fetch_yfinance_news(ticker)
+        if yf_news:
+            news_items.extend(yf_news)
+    except Exception:
+        pass
+    
+    # Deduplicate by URL and sort by date
+    seen_urls = set()
+    unique_news = []
+    for news in news_items:
+        if news.url not in seen_urls:
+            seen_urls.add(news.url)
+            unique_news.append(news)
+    
+    # Sort by date (most recent first)
+    unique_news.sort(key=lambda n: n.published_at, reverse=True)
+    
+    return unique_news[:20]  # Return max 20 news combined from all sources
 
-    # Nothing found across providers: return the (possibly empty) list
-    # from the configured/default provider.
-    return news_items
+
+def _fetch_yfinance_news(ticker: str) -> list[News]:
+    """Obtiene noticias de yfinance para un ticker."""
+    from investmentops.data_layer.news import News
+    from datetime import datetime
+    
+    try:
+        import yfinance as yf
+    except Exception:
+        return []
+    
+    try:
+        ticker_obj = yf.Ticker(ticker)
+        news_data = ticker_obj.news
+        
+        if not news_data:
+            return []
+        
+        news_list = []
+        for news_item in news_data:
+            try:
+                # yfinance devuelve un dict con campos: title, link, providerPublishTime, etc.
+                title = news_item.get("title", "Sin título")
+                link = news_item.get("link", "")
+                provider_publish_time = news_item.get("providerPublishTime")
+                
+                if provider_publish_time:
+                    # Convertir timestamp Unix a datetime
+                    published_at = datetime.fromtimestamp(provider_publish_time)
+                else:
+                    published_at = datetime.now()
+                
+                # Extraer source si está disponible
+                source = news_item.get("publisher", "yfinance") or "yfinance"
+                
+                news = News(
+                    title=title,
+                    summary=news_item.get("summary", "") or "",
+                    source=source,
+                    published_at=published_at,
+                    url=link,
+                )
+                news_list.append(news)
+            except Exception:
+                continue
+        
+        return news_list
+    except Exception:
+        return []
+
+
+def _fetch_fmp_basic_data(ticker: str, *, config: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Obtiene datos básicos de FMP como fallback cuando yfinance falla.
+    
+    Parameters
+    ----------
+    ticker:
+        Ticker de la empresa.
+    config:
+        Configuración del proyecto.
+        
+    Returns
+    -------
+    dict[str, Any]
+        Diccionario con datos básicos: current_price, market_cap, sector, etc.
+    """
+    from investmentops.data_providers.fundamentals import FMPFundamentalsProvider
+    from investmentops.config import load_config
+    
+    try:
+        cfg = config if config is not None else load_config()
+        api_key = cfg.get("data_providers", {}).get("fundamentals", {}).get("api_key", "")
+        if not api_key:
+            return {}
+        
+        provider = FMPFundamentalsProvider(api_key=api_key)
+        raw_data = provider.fetch(ticker)
+        
+        if not raw_data or not raw_data.profile:
+            return {}
+        
+        profile = raw_data.profile[0] if isinstance(raw_data.profile, list) else raw_data.profile
+        
+        result = {
+            "current_price": profile.get("price"),
+            "market_cap": profile.get("mktCap"),
+            "sector": profile.get("sector"),
+            "industry": profile.get("industry"),
+            "company_name": profile.get("companyName"),
+            "source": "fmp",
+        }
+        
+        # Agregar métricas financieras básicas si están disponibles
+        if raw_data.financials and raw_data.financials.income_statement:
+            income = raw_data.financials.income_statement[0] if isinstance(raw_data.financials.income_statement, list) else raw_data.financials.income_statement
+            result["revenue"] = income.get("revenue")
+            result["net_income"] = income.get("netIncome")
+        
+        if raw_data.financials and raw_data.financials.balance_sheet:
+            balance = raw_data.financials.balance_sheet[0] if isinstance(raw_data.financials.balance_sheet, list) else raw_data.financials.balance_sheet
+            result["total_debt"] = balance.get("totalDebt")
+            result["total_assets"] = balance.get("totalAssets")
+        
+        return result
+    except Exception:
+        return {}
 
 # --- Nuevo bloque, insertado después de fetch_and_normalize_news
 #     y antes de _news_relevance_result_to_analysis_result ---
@@ -3426,16 +3550,135 @@ def _portfolio_price_momentum(asset: Any) -> tuple[float | None, float | None, f
     return momentum_7d, momentum_30d, momentum_90d, momentum_score
 
 
+def _portfolio_preanalysis_from_fmp(
+    ticker: str,
+    *,
+    screener_score: float = 0.0,
+    screener_names: Sequence[str] = (),
+    config: dict[str, Any] | None = None,
+) -> tuple[dict[str, Any], float, str]:
+    """Obtiene métricas de preanálisis desde FMP como fallback de yfinance."""
+    from investmentops.data_providers.fundamentals import FMPFundamentalsProvider
+    from investmentops.config import load_config
+    
+    try:
+        cfg = config if config is not None else load_config()
+        api_key = cfg.get("data_providers", {}).get("fundamentals", {}).get("api_key", "")
+        if not api_key:
+            return {}, 0.0, "No se pudo obtener API key de FMP."
+        
+        provider = FMPFundamentalsProvider(api_key=api_key)
+        raw_data = provider.fetch(ticker)
+        
+        if not raw_data or not raw_data.profile:
+            return {}, 0.0, "No se encontraron datos en FMP."
+        
+        profile = raw_data.profile[0] if isinstance(raw_data.profile, list) else raw_data.profile
+        
+        # Extraer métricas básicas del profile
+        current_price = _safe_portfolio_metric(profile.get("price"))
+        market_cap = _safe_portfolio_metric(profile.get("mktCap"))
+        sector = profile.get("sector", "")
+        industry = profile.get("industry", "")
+        
+        # Extraer métricas financieras de los estados financieros
+        revenue = None
+        net_income = None
+        debt = None
+        free_cashflow = None
+        operating_cashflow = None
+        
+        if raw_data.financials and raw_data.financials.income_statement:
+            income = raw_data.financials.income_statement[0] if isinstance(raw_data.financials.income_statement, list) else raw_data.financials.income_statement
+            revenue = _safe_portfolio_metric(income.get("revenue"))
+            net_income = _safe_portfolio_metric(income.get("netIncome"))
+        
+        if raw_data.financials and raw_data.financials.balance_sheet:
+            balance = raw_data.financials.balance_sheet[0] if isinstance(raw_data.financials.balance_sheet, list) else raw_data.financials.balance_sheet
+            debt = _safe_portfolio_metric(balance.get("totalDebt"))
+        
+        if raw_data.financials and raw_data.financials.cash_flow:
+            cf = raw_data.financials.cash_flow[0] if isinstance(raw_data.financials.cash_flow, list) else raw_data.financials.cash_flow
+            free_cashflow = _safe_portfolio_metric(cf.get("freeCashFlow"))
+            operating_cashflow = _safe_portfolio_metric(cf.get("operatingCashFlow"))
+        
+        # Calcular métricas derivadas
+        profit_margins = None
+        if revenue and revenue > 0 and net_income is not None:
+            profit_margins = net_income / revenue
+        
+        # Ratio deuda/ingresos
+        debt_to_equity = None
+        if revenue and revenue > 0 and debt is not None:
+            debt_to_equity = debt / revenue
+        
+        # Construir métricas de consistencia (limitado porque FMP no tiene series históricas en el mismo formato)
+        revenue_consistency = None
+        margin_consistency = None
+        roe_consistency = None
+        cashflow_consistency = None
+        
+        # Calcular score básico
+        score = screener_score
+        if profit_margins and profit_margins > 0.15:
+            score += 1.0
+        if debt_to_equity and debt_to_equity < 0.5:
+            score += 0.5
+        if free_cashflow and free_cashflow > 0:
+            score += 0.5
+        
+        metrics = {
+            "current_price": current_price,
+            "target_mean_price": None,  # FMP no tiene target prices
+            "market_cap": market_cap,
+            "market_cap_source": "fmp" if market_cap else None,
+            "revenue_growth": None,  # Requiere series históricas
+            "earnings_growth": None,
+            "profit_margins": profit_margins,
+            "operating_margins": None,
+            "return_on_assets": None,
+            "return_on_equity": None,
+            "debt_to_equity": debt_to_equity,
+            "current_ratio": None,
+            "forward_pe": None,
+            "price_to_book": None,
+            "price_to_sales": None,
+            "dividend_yield": None,
+            "institutional_percent": None,
+            "beta": None,
+            "free_cashflow": free_cashflow,
+            "operating_cashflow": operating_cashflow,
+            "revenue": revenue,
+            "net_income": net_income,
+            "debt": debt,
+            "revenue_consistency": revenue_consistency,
+            "margin_consistency": margin_consistency,
+            "roe_consistency": roe_consistency,
+            "cashflow_consistency": cashflow_consistency,
+            "sector": sector,
+            "industry": industry,
+            "source": "fmp",
+        }
+        
+        reason = f"Datos obtenidos desde FMP (fallback de yfinance). Screener score: {screener_score:.2f}"
+        
+        return metrics, score, reason
+    except Exception as exc:
+        return {}, 0.0, f"Error obteniendo datos de FMP: {str(exc)}"
+
+
 def _portfolio_preanalysis_from_yfinance(
     ticker: str,
     *,
     screener_score: float = 0.0,
     screener_names: Sequence[str] = (),
+    config: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], float, str]:
     try:
         import yfinance as yf
     except Exception:
-        return {}, 0.0, "No se pudieron consultar métricas de yfinance."
+        # Fallback to FMP if yfinance is not available
+        return _portfolio_preanalysis_from_fmp(ticker, screener_score=screener_score, screener_names=screener_names, config=config)
 
     try:
         asset = yf.Ticker(ticker)
@@ -3443,7 +3686,8 @@ def _portfolio_preanalysis_from_yfinance(
         if not isinstance(info, dict):
             info = {}
     except Exception:
-        return {}, 0.0, "No se pudieron consultar métricas de yfinance."
+        # Fallback to FMP if yfinance fails
+        return _portfolio_preanalysis_from_fmp(ticker, screener_score=screener_score, screener_names=screener_names, config=config)
 
     current_price = _safe_portfolio_metric(info.get("currentPrice") or info.get("regularMarketPrice"))
     target_mean_price = _safe_portfolio_metric(info.get("targetMeanPrice"))
@@ -4489,7 +4733,10 @@ def _summarize_review_with_ai(
         prompt = load_prompt("portfolio")
         custom_instruction = (
             "\n\nINSTRUCCIÓN PARA PORTFOLIO REVIEW: "
-            "Analiza las posiciones ACTUALES del portafolio y proporciona recomendaciones de mantenimiento. "
+            "Este es un PORTFOLIO REVIEW, NO una búsqueda de nuevas inversiones. "
+            "Analiza únicamente las posiciones ACTUALES del portafolio y proporciona recomendaciones de mantenimiento. "
+            "NO menciones 'ranking de candidatos', 'universe', o 'nuevas inversiones' porque NO están disponibles. "
+            "Solo analiza las posiciones existentes que se proporcionan en el campo 'positions'. "
             "Para CADA posición, proporciona SIEMPRE dos precios clave: "
             "1) HOLD ABOVE (precio mínimo): mantener la posición si el precio está por ENCIMA de este nivel. "
             "2) SELL IF BELOW (precio de salida): VENDER si el precio cae DEBAJO de este nivel. "
@@ -4498,11 +4745,20 @@ def _summarize_review_with_ai(
             "El objetivo es que el trader sepa exactamente cuándo mantener y cuándo liquidar cada posición."
             "\n\nIMPORTANTE SOBRE NOTICIAS: "
             "Se proporcionará análisis de noticias para cada posición como INFORMACIÓN COMPLEMENTARIA. "
+            "Las noticias casi siempre afectan a las empresas de manera INDIRECTA (ej. noticias del sector, competidores, macroeconomía). "
+            "Tu trabajo es INTERPRETAR este impacto indirecto, no tomar las noticias al pie de la letra. "
+            "Pregúntate: ¿Cómo afecta esta noticia al sector? ¿Es algo específico de la empresa o es una tendencia de la industria? "
+            "¿El impacto es directo o indirecto? "
             "Las noticias NO deben ser el factor principal para tomar decisiones, sino un complemento. "
             "Si hay noticias negativas, puede mencionarlas como contexto adicional, pero la decisión "
             "debe basarse principalmente en fundamentales, precios técnicos y perfil de riesgo del portafolio. "
             "Si hay noticias muy negativas que sugieran un cambio fundamental, puedes mencionarlo como "
             "un factor adicional a considerar, pero mantén el foco en HOLD ABOVE y SELL IF BELOW."
+            "\n\nDATOS TÉCNICOS DISPONIBLES: "
+            "Se proporcionan métricas técnicas para cada posición: percentil histórico, clasificación de precio, "
+            "volatilidad, drawdown, y volume_spike. Úsalos para fundamentar tus recomendaciones de HOLD ABOVE y SELL IF BELOW. "
+            "Un drawdown alto o volatilidad elevada puede justificar niveles de salida más conservadores. "
+            "Un volume_spike alto puede indicar cambios importantes en el sentimiento del mercado."
         )
         prompt = f"{prompt}{custom_instruction}"
         selection = resolve_agent_provider("portfolio", cfg)
@@ -4510,19 +4766,56 @@ def _summarize_review_with_ai(
         
         # Obtener noticias para las posiciones como información complementaria
         from investmentops.core.orchestrator import fetch_and_normalize_news
+        from investmentops.analysis_engines.price_statistics import calculate_price_statistics as calc_price_stats
+        from investmentops.discovery import _volume_spike, _fetch_price_history
+        import yfinance as yf
+        
         news_analysis: dict[str, dict[str, Any]] = {}
+        technical_metrics: dict[str, dict[str, Any]] = {}
+        
         for position in portfolio_positions:
             try:
+                # Obtener noticias
                 news_list = fetch_and_normalize_news(position.ticker, config=cfg)
                 if news_list:
                     news_analysis[position.ticker] = {
                         "recent_news_count": len(news_list),
-                        "headlines": [n.headline for n in news_list[:5]],  # Últimas 5 noticias
+                        "headlines": [n.title for n in news_list[:5]],  # Últimas 5 noticias
+                        "published_dates": [str(n.published_at) for n in news_list[:5]],
+                        "sources": [n.source for n in news_list[:5]],
                         "sentiment_summary": "Noticias disponibles para análisis complementario"
                     }
+                else:
+                    news_analysis[position.ticker] = {"recent_news_count": 0, "headlines": [], "sentiment_summary": "No disponible"}
+                
+                # Calcular métricas técnicas
+                try:
+                    price_stats = calc_price_stats(position.ticker, years=5)
+                    if price_stats:
+                        technical_metrics[position.ticker] = {
+                            "current_percentile": price_stats.current_percentile,
+                            "position_classification": price_stats.position_classification,
+                            "recommended_buy_price": price_stats.recommended_buy_price,
+                            "recommended_sell_price": price_stats.recommended_sell_price,
+                            "volatility": price_stats.volatility,
+                            "drawdown": price_stats.drawdown,
+                        }
+                except Exception:
+                    technical_metrics[position.ticker] = {}
+                
+                # Calcular volume_spike
+                try:
+                    df_60 = _fetch_price_history(position.ticker, days=60)
+                    vs = _volume_spike(df_60)
+                    if vs is not None and position.ticker in technical_metrics:
+                        technical_metrics[position.ticker]["volume_spike"] = vs
+                except Exception:
+                    pass
+                    
             except Exception:
-                # Si falla obtener noticias, continuar sin ellas
+                # Si falla obtener noticias o métricas, continuar sin ellas
                 news_analysis[position.ticker] = {"recent_news_count": 0, "headlines": [], "sentiment_summary": "No disponible"}
+                technical_metrics[position.ticker] = {}
         
         positions_data: list[dict[str, Any]] = []
         for position in portfolio_positions:
@@ -4534,6 +4827,7 @@ def _summarize_review_with_ai(
                 pnl_pct = ((current_price - position.average_cost) / position.average_cost) * 100
             
             position_news = news_analysis.get(position.ticker, {"recent_news_count": 0, "headlines": [], "sentiment_summary": "No disponible"})
+            position_tech = technical_metrics.get(position.ticker, {})
             
             positions_data.append({
                 "ticker": position.ticker,
@@ -4548,6 +4842,8 @@ def _summarize_review_with_ai(
                 "suggested_exit_price": getattr(position, "suggested_exit_price", None),
                 # Add news analysis as complementary information
                 "news_analysis": position_news,
+                # Add technical metrics for better price recommendations
+                "technical_metrics": position_tech,
             })
         
         data = {
@@ -4569,6 +4865,10 @@ def _summarize_review_with_ai(
                 "holdings_count": len(portfolio_positions),
                 "holdings_tickers": [p.ticker for p in portfolio_positions],
             },
+            # Explicitly indicate NO universe or candidates for review mode
+            "universe": [],
+            "ranked_candidates": [],
+            "universe_size": 0,
         }
 
         response = provider.complete(prompt, data=data)
@@ -5588,9 +5888,19 @@ def review_portfolio(
                         lines.append(f"### {position.ticker} - Últimas Noticias")
                         lines.append("")
                         for news in news_list[:3]:  # Mostrar solo las 3 más recientes
-                            lines.append(f"- **{news.headline}**")
-                            lines.append(f"  *Fecha: {news.published_date}*")
+                            lines.append(f"- **{news.title}**")
+                            lines.append(f"  *Fecha: {news.published_at}*")
+                            lines.append(f"  *Fuente: {news.source}*")
                             lines.append("")
+                            
+                        # También agregar al payload de IA
+                        position_news = {
+                            "recent_news_count": len(news_list),
+                            "headlines": [n.title for n in news_list[:5]],
+                            "published_dates": [str(n.published_at) for n in news_list[:5]],
+                            "sources": [n.source for n in news_list[:5]],
+                            "sentiment_summary": "Noticias disponibles para análisis complementario"
+                        }
                 except Exception:
                     continue
             
