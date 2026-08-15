@@ -1033,6 +1033,7 @@ def calculate_earnings_opportunity_score(
         mark_missing("revenue_surprise")
 
     # D. Reacción histórica posterior a earnings - ALTA PRIORIDAD
+    # Priorizar Median Next Day sobre Avg Next Day para evitar inflación por outliers
     post_earnings = median_next_day_return if median_next_day_return is not None else avg_next_day_return
     if post_earnings is not None:
         # Adjust return by volatility - high volatility with good returns is less reliable
@@ -1048,11 +1049,26 @@ def calculate_earnings_opportunity_score(
     else:
         mark_missing("post_earnings_return")
 
-    # Consistency of positive reactions
+    # Consistency of positive reactions (Positive Rate)
     if positive_next_day_rate is not None:
         add_component("positive_next_day_rate", max(0.0, min(1.0, positive_next_day_rate)), 0.08)
     else:
         mark_missing("positive_next_day_rate")
+
+    # Sample size confidence (Obs) - reducir score si pocas observaciones
+    if num_earnings_observations is not None:
+        # Penalize small sample sizes: < 4 obs = low confidence
+        if num_earnings_observations < 4:
+            sample_confidence = 0.3  # Muy baja confianza
+        elif num_earnings_observations < 8:
+            sample_confidence = 0.5  # Baja confianza
+        elif num_earnings_observations < 12:
+            sample_confidence = 0.7  # Media confianza
+        else:
+            sample_confidence = 1.0  # Alta confianza
+        add_component("sample_size_confidence", sample_confidence, 0.05)
+    else:
+        mark_missing("sample_size_confidence")
 
     # Correlation surprise-reacción (bonus por evidencia de causalidad)
     if surprise_to_reaction_correlation is not None and surprise_to_reaction_correlation > 0.3:
@@ -2058,8 +2074,8 @@ def render_earnings_screener_report(
     lines = [
         "# Earnings Screener",
         "",
-        "| Ticker | Company | Earnings | Days | Score | EPS Beat Rate | Revenue Beat Rate | Avg Next Day | Positive Rate | Revenue Growth | Momentum | Risk | Entry Target | Exit Target |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Ticker | Company | Earnings | Days | Score | EPS Beat Rate | Revenue Beat Rate | Avg Next Day | Median Next Day | Best Next Day | Worst Next Day | Positive Rate | Obs | Revenue Growth | Momentum | Risk | Entry Target | Exit Target |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
 
     for candidate in candidates:
@@ -2068,14 +2084,18 @@ def render_earnings_screener_report(
         eps = "n/a" if candidate.eps_beat_rate is None else f"{candidate.eps_beat_rate:.0%}"
         revenue = "n/a" if candidate.revenue_beat_rate is None else f"{candidate.revenue_beat_rate:.0%}"
         next_day = "n/a" if candidate.avg_next_day_return is None else f"{candidate.avg_next_day_return:+.1%}"
+        median_next = "n/a" if candidate.median_next_day_return is None else f"{candidate.median_next_day_return:+.1%}"
+        best_next = "n/a" if candidate.best_next_day_return is None else f"{candidate.best_next_day_return:+.1%}"
+        worst_next = "n/a" if candidate.worst_next_day_return is None else f"{candidate.worst_next_day_return:+.1%}"
         positive = "n/a" if candidate.positive_next_day_rate is None else f"{candidate.positive_next_day_rate:.0%}"
+        obs = "n/a" if candidate.num_earnings_observations is None else str(candidate.num_earnings_observations)
         revenue_growth = "n/a" if candidate.revenue_growth is None else f"{candidate.revenue_growth:+.1%}"
         momentum = "n/a" if candidate.momentum is None else f"{candidate.momentum:+.1%}"
         risk = "n/a" if candidate.volatility is None else f"{candidate.volatility:.1%}"
         entry_price = "n/a" if candidate.suggested_entry_price is None else f"${candidate.suggested_entry_price:.2f}"
         exit_price = "n/a" if candidate.suggested_exit_price is None else f"${candidate.suggested_exit_price:.2f}"
         lines.append(
-            f"| {candidate.ticker} | {candidate.company_name} | {earnings_text} | {days_text} | {candidate.score:.0f} | {eps} | {revenue} | {next_day} | {positive} | {revenue_growth} | {momentum} | {risk} | {entry_price} | {exit_price} |"
+            f"| {candidate.ticker} | {candidate.company_name} | {earnings_text} | {days_text} | {candidate.score:.0f} | {eps} | {revenue} | {next_day} | {median_next} | {best_next} | {worst_next} | {positive} | {obs} | {revenue_growth} | {momentum} | {risk} | {entry_price} | {exit_price} |"
         )
 
     lines.append("")
