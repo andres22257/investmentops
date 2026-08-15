@@ -1272,7 +1272,7 @@ def _fetch_sector_news(ticker: str, max_news: int = 5) -> list[dict[str, Any]]:
 
 
 def _fetch_analyst_ratings(ticker: str, *, config: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Obtiene ratings de analistas de FMP para un ticker.
+    """Obtiene ratings de analistas de FMP o Alpha Vantage como fallback.
     
     Parameters
     ----------
@@ -1290,33 +1290,97 @@ def _fetch_analyst_ratings(ticker: str, *, config: dict[str, Any] | None = None)
     
     try:
         cfg = config if config is not None else load_config()
-        api_key = cfg.get("data_providers", {}).get("fundamentals", {}).get("api_key", "")
-        if not api_key:
-            return {}
         
-        base_url = "https://financialmodelingprep.com/api/v3"
-        url = f"{base_url}/analyst-ratings/{ticker}?apikey={api_key}"
+        # Intentar FMP primero (proveedor principal)
+        fmp_api_key = cfg.get("data_providers", {}).get("fundamentals", {}).get("api_key", "")
+        if fmp_api_key:
+            try:
+                base_url = "https://financialmodelingprep.com/api/v3"
+                url = f"{base_url}/analyst-ratings/{ticker}?apikey={fmp_api_key}"
+                
+                response = requests.get(url, timeout=10)
+                if response.status_code == 200:
+                    data = response.json()
+                    if isinstance(data, list) and len(data) > 0:
+                        rating = data[0]
+                        return {
+                            "source": "fmp",
+                            "rating": rating.get("rating"),
+                            "ratingRecommended": rating.get("ratingRecommended"),
+                            "ratingDetails": rating.get("ratingDetailsDC", {}),
+                            "targetPrice": rating.get("targetPrice"),
+                            "targetPriceUp": rating.get("targetPriceUp"),
+                            "targetPriceDown": rating.get("targetPriceDown"),
+                            "numberOfAnalysts": rating.get("numberOfAnalysts"),
+                        }
+            except Exception:
+                pass  # Fallback a Alpha Vantage
         
-        response = requests.get(url, timeout=10)
-        if response.status_code != 200:
-            return {}
+        # Fallback a Alpha Vantage
+        try:
+            from investmentops.data_providers.alpha_vantage import AlphaVantageEarningsProvider
+            av_provider = AlphaVantageEarningsProvider()
+            av_data = av_provider.fetch_analyst_ratings(ticker)
+            
+            if av_data and av_data.payload:
+                payload = av_data.payload
+                # Función local para convertir a float
+                def to_float(val):
+                    if val is None:
+                        return None
+                    try:
+                        return float(val)
+                    except (ValueError, TypeError):
+                        return None
+                
+                # Extraer datos de analyst ratings del payload completo
+                strong_buy = to_float(payload.get("AnalystRatingStrongBuy"))
+                buy = to_float(payload.get("AnalystRatingBuy"))
+                hold = to_float(payload.get("AnalystRatingHold"))
+                sell = to_float(payload.get("AnalystRatingSell"))
+                strong_sell = to_float(payload.get("AnalystRatingStrongSell"))
+                
+                strong_buy = int(strong_buy) if strong_buy is not None else 0
+                buy = int(buy) if buy is not None else 0
+                hold = int(hold) if hold is not None else 0
+                sell = int(sell) if sell is not None else 0
+                strong_sell = int(strong_sell) if strong_sell is not None else 0
+                
+                total = strong_buy + buy + hold + sell + strong_sell
+                if total > 0:
+                    # Determinar rating basado en consenso
+                    buy_weight = strong_buy + buy
+                    sell_weight = sell + strong_sell
+                    
+                    if buy_weight >= total * 0.6:
+                        rating = "Buy"
+                    elif sell_weight >= total * 0.6:
+                        rating = "Sell"
+                    else:
+                        rating = "Hold"
+                else:
+                    rating = "Hold"
+                
+                return {
+                    "source": "alpha_vantage",
+                    "rating": rating,
+                    "ratingRecommended": rating,
+                    "ratingDetails": {
+                        "strongBuy": strong_buy,
+                        "buy": buy,
+                        "hold": hold,
+                        "sell": sell,
+                        "strongSell": strong_sell,
+                    },
+                    "targetPrice": to_float(payload.get("AnalystTargetPrice")),
+                    "targetPriceUp": None,
+                    "targetPriceDown": None,
+                    "numberOfAnalysts": total,
+                }
+        except Exception:
+            pass
         
-        data = response.json()
-        if not isinstance(data, list) or len(data) == 0:
-            return {}
-        
-        rating = data[0]
-        
-        # Extraer solo datos útiles, filtrando redundancias
-        return {
-            "rating": rating.get("rating"),
-            "ratingRecommended": rating.get("ratingRecommended"),
-            "ratingDetails": rating.get("ratingDetailsDC", {}),
-            "targetPrice": rating.get("targetPrice"),
-            "targetPriceUp": rating.get("targetPriceUp"),
-            "targetPriceDown": rating.get("targetPriceDown"),
-            "numberOfAnalysts": rating.get("numberOfAnalysts"),
-        }
+        return {}
     except Exception:
         return {}
 
