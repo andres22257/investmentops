@@ -2,26 +2,8 @@
 
 | Ticker | Company | Earnings | Days | Score | EPS Beat Rate | Revenue Beat Rate | Avg Next Day | Positive Rate | Revenue Growth | Momentum | Risk | Entry Target | Exit Target |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| REPL | Replimune Group, Inc. | 2026-08-14 | 0 | 34 | 50% | n/a | +1.2% | 46% | n/a | -0.4% | 10.2% | $13.43 | $16.58 |
-| AS | Amer Sports, Inc. | 2026-08-18 | 4 | 58 | 100% | n/a | -0.0% | 48% | -7.4% | -0.4% | 3.1% | $31.32 | $36.10 |
-| HSAI | Hesai Group | 2026-08-18 | 4 | 47 | 67% | n/a | -0.0% | 47% | -32.0% | +0.5% | 4.3% | $16.90 | $20.03 |
-| HD | Home Depot, Inc. (The) | 2026-08-18 | 4 | 46 | 50% | n/a | -0.0% | 47% | +9.3% | +0.1% | 1.3% | $319.79 | $371.86 |
-| WOLF | Wolfspeed, Inc. | 2026-08-19 | 5 | 28 | 67% | n/a | +0.5% | 47% | -10.9% | -0.3% | 9.1% | $28.70 | $35.03 |
-| LOW | Lowe's Companies, Inc. | 2026-08-19 | 5 | 57 | 100% | n/a | -0.0% | 48% | +12.1% | +0.1% | 1.2% | $210.60 | $239.96 |
-| VIK | Viking Holdings Ltd | 2026-08-19 | 5 | 40 | 50% | n/a | +0.2% | 49% | -38.9% | -0.0% | 1.6% | $92.28 | $107.79 |
-| WMT | Walmart Inc. | 2026-08-20 | 6 | 50 | 75% | n/a | +0.1% | 52% | -6.8% | +0.1% | 1.3% | $111.08 | $126.80 |
-| BABA | Alibaba Group Holding Limited | 2026-08-20 | 6 | 24 | 0% | n/a | +0.1% | 42% | -14.6% | +1.3% | 3.6% | $115.37 | $136.05 |
-| PDD | PDD Holdings Inc. | 2026-08-25 | 11 | 39 | 50% | n/a | -0.1% | 47% | -14.3% | +0.3% | 1.8% | $79.80 | $93.17 |
-| CRM | Salesforce, Inc. | 2026-08-26 | 12 | 67 | 100% | n/a | -0.0% | 48% | -0.6% | +0.0% | 1.7% | $188.64 | $215.55 |
-| NVDA | NVIDIA Corporation | 2026-08-26 | 12 | 61 | 100% | n/a | +0.1% | 52% | +19.8% | -0.0% | 1.9% | $216.23 | $247.68 |
-| P | Everpure, Inc. | 2026-08-26 | 12 | 49 | 75% | n/a | +0.4% | 55% | -0.6% | +1.3% | 6.2% | $110.94 | $131.79 |
-| STDN | Standard Nuclear, Inc. | 2026-08-26 | 12 | 40 | n/a | n/a | +0.9% | 43% | +57.1% | +0.9% | 10.3% | $11.96 | $14.72 |
-| IREN | IREN LIMITED | 2026-08-27 | 13 | 29 | 50% | n/a | +0.6% | 47% | -21.6% | +2.9% | 6.8% | $40.36 | $49.22 |
-| CRDO | Credo Technology Group Holding  | 2026-09-01 | 18 | 55 | 100% | n/a | +0.5% | 53% | +7.4% | +0.8% | 4.5% | $246.32 | $289.04 |
-| SNOW | Snowflake Inc. | 2026-09-02 | 19 | 54 | 100% | n/a | +0.3% | 52% | +8.3% | +0.5% | 4.2% | $312.21 | $364.08 |
-| AEO | American Eagle Outfitters, Inc. | 2026-09-02 | 19 | 41 | 75% | n/a | +0.2% | 50% | -34.0% | +1.4% | 7.7% | $15.06 | $17.93 |
-| AVGO | Broadcom Inc. | 2026-09-02 | 19 | 55 | 100% | n/a | +0.1% | 52% | +14.9% | +0.4% | 3.0% | $375.21 | $432.29 |
-| DELL | Dell Technologies Inc. | 2026-09-03 | 20 | 71 | 100% | n/a | +0.6% | 53% | +31.3% | -0.2% | 2.4% | $469.87 | $544.26 |
+| AS | Amer Sports, Inc. | 2026-08-18 | 3 | 58 | 100% | n/a | -0.0% | 48% | -7.4% | -0.4% | 3.1% | $29.67 | $36.10 |
+| HSAI | Hesai Group | 2026-08-18 | 3 | 47 | 67% | n/a | -0.0% | 47% | -32.0% | +0.5% | 4.3% | $15.76 | $20.03 |
 
 ## Criterio de clasificación
 - STRONG_OPPORTUNITY: score >= 80
@@ -33,5 +15,12 @@
 - **Entry Target**: Precio único con el que vale la pena comprar (disciplina de entrada)
 - **Exit Target**: Precio con el que debe vender si se alcanza durante el día (profit-taking)
 
+## Métricas Clave para Trading
+- **Avg Next**: Promedio de movimiento al día siguiente a earnings
+- **Median Next**: Mediana de movimiento (más robusta que promedio)
+- **Best/Worst**: Mejor y peor movimiento histórico
+- **Obs**: Número de observaciones históricas (más alto = más confiable)
+- **Pos Rate**: % de veces que el movimiento fue positivo
+
 ## Análisis de IA
-IA no disponible. La mejor oportunidad estadística es DELL con score 71 (OPPORTUNITY). EPS Beat: 100%, Avg Next Day: +0.6%. Entry: $469.87, Exit: $544.26.
+ESPERAR - Mejor oportunidad: AS con score 57.72 pero reacción post‑earnings negativa (positive_next_day_rate 48.4 % y avg_next_day_return ‑0.03 %) y crecimiento de revenue negativo.

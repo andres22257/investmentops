@@ -73,6 +73,7 @@ from investmentops.ai_providers.deepseek_provider import DeepSeekAIProvider
 from investmentops.ai_providers.gemini_provider import GeminiAIProvider
 from investmentops.ai_providers.ollama_provider import OllamaAIProvider
 from investmentops.ai_providers.openai_provider import OpenAIAIProvider
+from investmentops.ai_providers.openrouter_provider import OpenRouterAIProvider
 
 #: Mapeo de nombre de proveedor (tal como lo devuelve
 #: `resolve_agent_provider`, y tal como se configura en
@@ -86,6 +87,7 @@ _PROVIDER_FACTORIES: Mapping[str, Callable[..., AIProvider]] = {
     "gemini": GeminiAIProvider,
     "ollama": OllamaAIProvider,
     "deepseek": DeepSeekAIProvider,
+    "openrouter": OpenRouterAIProvider,
 }
 
 

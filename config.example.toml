@@ -103,7 +103,7 @@ base_url = "http://localhost:11434"
 [ai_providers.default]
 # Proveedor usado por cualquier agente que no tenga una asignación
 # específica en [agents].
-provider = ""          # anthropic | gemini | openai | deepseek | ollama
+provider = ""          # anthropic | gemini | openai | deepseek | ollama | openrouter
 # Modelo del proveedor indicado arriba. Solo se aplica a ese proveedor:
 # los demás usan el `model` de su propia sección (o su valor por
 # defecto). Con un único proveedor configurado, basta con este campo.

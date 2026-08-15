@@ -4457,6 +4457,7 @@ def _summarize_review_with_ai(
     portfolio_positions: Sequence[PortfolioPosition],
     current_prices: dict[str, float],
     portfolio_value: float,
+    portfolio_cash: float,
     risk_profile: str,
     *,
     config: dict[str, Any] | None = None,
@@ -4471,6 +4472,8 @@ def _summarize_review_with_ai(
         Diccionario de precios actuales por ticker.
     portfolio_value:
         Valor total del portafolio.
+    portfolio_cash:
+        Efectivo disponible en el portafolio.
     risk_profile:
         Perfil de riesgo del portafolio.
     config:
@@ -4493,10 +4496,33 @@ def _summarize_review_with_ai(
             "Formato esperado: 'Ticker: MANTENER si está > $XX.XX | VENDER si cae < $YY.YY | Razón: [breve explicación]'. "
             "Si el precio actual está en nivel de alerta, marca con ***. "
             "El objetivo es que el trader sepa exactamente cuándo mantener y cuándo liquidar cada posición."
+            "\n\nIMPORTANTE SOBRE NOTICIAS: "
+            "Se proporcionará análisis de noticias para cada posición como INFORMACIÓN COMPLEMENTARIA. "
+            "Las noticias NO deben ser el factor principal para tomar decisiones, sino un complemento. "
+            "Si hay noticias negativas, puede mencionarlas como contexto adicional, pero la decisión "
+            "debe basarse principalmente en fundamentales, precios técnicos y perfil de riesgo del portafolio. "
+            "Si hay noticias muy negativas que sugieran un cambio fundamental, puedes mencionarlo como "
+            "un factor adicional a considerar, pero mantén el foco en HOLD ABOVE y SELL IF BELOW."
         )
         prompt = f"{prompt}{custom_instruction}"
         selection = resolve_agent_provider("portfolio", cfg)
         provider = build_ai_provider(selection.provider, config=cfg)
+        
+        # Obtener noticias para las posiciones como información complementaria
+        from investmentops.core.orchestrator import fetch_and_normalize_news
+        news_analysis: dict[str, dict[str, Any]] = {}
+        for position in portfolio_positions:
+            try:
+                news_list = fetch_and_normalize_news(position.ticker, config=cfg)
+                if news_list:
+                    news_analysis[position.ticker] = {
+                        "recent_news_count": len(news_list),
+                        "headlines": [n.headline for n in news_list[:5]],  # Últimas 5 noticias
+                        "sentiment_summary": "Noticias disponibles para análisis complementario"
+                    }
+            except Exception:
+                # Si falla obtener noticias, continuar sin ellas
+                news_analysis[position.ticker] = {"recent_news_count": 0, "headlines": [], "sentiment_summary": "No disponible"}
         
         positions_data: list[dict[str, Any]] = []
         for position in portfolio_positions:
@@ -4507,6 +4533,8 @@ def _summarize_review_with_ai(
             if current_price and position.average_cost and position.average_cost > 0:
                 pnl_pct = ((current_price - position.average_cost) / position.average_cost) * 100
             
+            position_news = news_analysis.get(position.ticker, {"recent_news_count": 0, "headlines": [], "sentiment_summary": "No disponible"})
+            
             positions_data.append({
                 "ticker": position.ticker,
                 "shares": position.shares,
@@ -4515,6 +4543,11 @@ def _summarize_review_with_ai(
                 "position_value": position_value,
                 "weight": weight,
                 "pnl_pct": pnl_pct,
+                # Add entry/exit prices if available
+                "suggested_entry_price": getattr(position, "suggested_entry_price", None),
+                "suggested_exit_price": getattr(position, "suggested_exit_price", None),
+                # Add news analysis as complementary information
+                "news_analysis": position_news,
             })
         
         data = {
@@ -4528,10 +4561,17 @@ def _summarize_review_with_ai(
                 "sell_if_below": "Precio en el que debe VENDER si cae",
                 "format_expected": "Ticker: MANTENER si > $XX.XX | VENDER si < $YY.YY | Razón: [explicación]",
             },
+            # Add portfolio context similar to portfolio command
+            "portfolio_profile": {
+                "cash": portfolio_cash,
+                "risk_profile": risk_profile,
+                "portfolio_value": portfolio_value,
+                "holdings_count": len(portfolio_positions),
+                "holdings_tickers": [p.ticker for p in portfolio_positions],
+            },
         }
 
-        ai_payload = _build_ai_signal_payload(data)
-        response = provider.complete(prompt, data=ai_payload)
+        response = provider.complete(prompt, data=data)
         return response.content
     except Exception as exc:
         import logging
@@ -5528,6 +5568,38 @@ def review_portfolio(
         except Exception:
             pass
         
+        # Agregar sección de noticias como información complementaria
+        try:
+            from investmentops.core.orchestrator import fetch_and_normalize_news
+            news_section_added = False
+            news_available = False
+            for position in portfolio.positions:
+                try:
+                    news_list = fetch_and_normalize_news(position.ticker, config=config)
+                    if news_list:
+                        news_available = True
+                        if not news_section_added:
+                            lines.append("## Noticias Recientes (Información Complementaria)")
+                            lines.append("")
+                            lines.append("*Nota: Las noticias se proporcionan como información complementaria. No deben ser el factor principal para tomar decisiones de inversión.*")
+                            lines.append("")
+                            news_section_added = True
+                        
+                        lines.append(f"### {position.ticker} - Últimas Noticias")
+                        lines.append("")
+                        for news in news_list[:3]:  # Mostrar solo las 3 más recientes
+                            lines.append(f"- **{news.headline}**")
+                            lines.append(f"  *Fecha: {news.published_date}*")
+                            lines.append("")
+                except Exception:
+                    continue
+            
+            if news_section_added and not news_available:
+                lines.append("*No hay noticias recientes disponibles para las posiciones del portafolio.*")
+                lines.append("")
+        except Exception:
+            pass
+        
         # Clasificar para resumen
         if status == "MANTENER" and confidence == "Alta":
             strong_positions.append(ticker)
@@ -5597,6 +5669,7 @@ def review_portfolio(
         portfolio.positions,
         current_prices,
         portfolio_value,
+        portfolio.cash,
         portfolio.risk_profile,
         config=config,
     )

@@ -368,9 +368,8 @@ def _estimate_suggested_entry_price(
 ) -> float | None:
     """Calcula un precio de entrada estratégico para trading alrededor de earnings.
     
-    Entry price es un descuento del precio actual que refleja una entrada
-    disciplinada. Se basa en volatilidad (mayor volatilidad = descuento mayor),
-    momentum (negativo = descuento), y tasa histórica de beats (alta = descuento menor).
+    Entry price es un descuento agresivo del precio actual para evitar sobrevaloración.
+    El objetivo es "raspar un poco el precio" para comprar con margen de seguridad.
     """
     if current_price is None or current_price <= 0:
         if market_cap is not None and market_cap > 0:
@@ -378,17 +377,26 @@ def _estimate_suggested_entry_price(
         else:
             return None
 
-    discount = 0.05
+    # Descuento base más agresivo para evitar sobrevaloración
+    discount = 0.10  # 10% descuento base (era 5%)
+    
+    # Aumentar descuento si hay volatilidad (permite entrar más barato)
     if volatility is not None:
-        discount += min(0.15, volatility * 0.5)
+        discount += min(0.20, volatility * 0.8)  # Más sensible a volatilidad
+    
+    # Momentum negativo = mejor oportunidad de entrar más barato
     if momentum is not None and momentum < 0:
-        discount += min(0.10, abs(momentum) * 0.5)
-    if eps_beat_rate is not None and eps_beat_rate > 0.7:
-        discount -= 0.02
-    if revenue_beat_rate is not None and revenue_beat_rate > 0.7:
-        discount -= 0.02
+        discount += min(0.15, abs(momentum) * 0.8)
+    
+    # Si beats muy altos, podemos ser un poco menos agresivos pero seguir bajo precio actual
+    if eps_beat_rate is not None and eps_beat_rate > 0.8:
+        discount -= 0.03
+    if revenue_beat_rate is not None and revenue_beat_rate > 0.8:
+        discount -= 0.03
 
-    discount = max(0.02, min(0.25, discount))
+    # Descuento más agresivo: mínimo 5%, máximo 35% (era 2%-25%)
+    discount = max(0.05, min(0.35, discount))
+    
     entry_price = current_price * (1.0 - discount)
     return round(entry_price, 2)
 
@@ -1724,51 +1732,61 @@ def summarize_earnings_screener_with_ai(
         portfolio_holdings = {pos.ticker: pos for pos in portfolio.positions}
         
         custom_instruction = (
-            "\n\nINSTRUCIÓN DE CONTEXTO PARA EARNINGS SCREENER: "
-            "Esto es un análisis de TRADING CORTO PLAZO alrededor del próximo earnings. "
-            "No evalúes calidad de negocio, valor intrínseco ni inversión de largo plazo. "
-            "Tu tarea es identificar si existe un PATRÓN HISTÓRICO FAVORABLE antes del "
-            "reporte trimestral. IMPORTANTE: Siempre debes responder con DOS precios clave: "
-            "1) PRECIO DE ENTRADA: el único precio con el que vale la pena COMPRAR (o AUMENTAR si ya tienes posición) "
+            "\n\nINSTRUCIÓN DE CONTEXTO PARA EARNINGS SCREENER - TRADING CORTO PLAZO: "
+            "Este es un análisis de TRADING CORTO PLAZO alrededor del próximo earnings. "
+            "NO evalúes calidad de negocio, valor intrínseco ni inversión de largo plazo. "
+            "Tu tarea es identificar si existe un PATRÓN HISTÓRICO FAVORABLE antes del reporte trimestral. "
+            "\n\nPRIORIDAD ABSOLUTA EN TU ANÁLISIS: "
+            "1. **Score alto es la prioridad principal** - Solo recomienda como 'mejor oportunidad' la empresa con el SCORE más alto. "
+            "2. **Muestra histórica suficiente es crítica** - NO recomiendas una empresa con num_earnings_observations < 4 como mejor oportunidad, aunque tenga 100% de beats. "
+            "3. **Alta tasa de beats es necesaria** - EPS Beat Rate y Revenue Beat Rate deben ser altos (idealmente > 60%). "
+            "4. **Reacción post-earnings positiva y consistente** - Avg Next Day y Median Next deben ser positivos, Pos Rate debe ser > 50%. "
+            "5. **Crecimiento positivo es importante** - Revenue Growth y EPS Growth deben ser positivos si están disponibles. "
+            "6. **Riesgo razonable** - No recomiendas empresas extremadamente volátiles sin evidencia fuerte. "
+            "\n\nSI NO HAY SUFICIENTE EVIDENCIA: "
+            "Si ninguna empresa cumple con estos criterios (score bajo, muestra pequeña, beats inconsistentes, reacción negativa), "
+            "recomienda ESPERAR en lugar de forzar una operación. ES MEJOR NO OPERAR QUE ARRIESGAR CAPITAL EN SETUP DÉBIL. "
+            "\n\nFORMATO DE RESPUESTA: "
+            "Siempre debes responder con DOS precios clave: "
+            "1) PRECIO DE ENTRADA: el precio al que vale la pena COMPRAR o AUMENTAR posición. "
+            "IMPORTANTE: El precio de entrada debe ser INFERIOR al precio actual de la acción. "
+            "El objetivo es 'raspar un poco el precio' para evitar comprar sobrevalorado. "
+            "Si el precio actual es $100, el precio de entrada debe ser significativamente menor (ej. $85-$95). "
+            "NO recomiences comprar al precio actual o más alto. "
             "2) PRECIO DE SALIDA: el precio con el que debe VENDER si se alcanza durante el día. "
+            "Formato: 'COMPRAR a $XX.XX (entrada) | VENDER a $YY.YY (salida) | Razón: [explicación corta de sorpresa, reacción, setup y riesgo]'. "
+            "Si recomiendas ESPERAR: 'ESPERAR - Mejor oportunidad: [ticker] con score [X] pero [razón: muestra pequeña / beats inconsistentes / reacción negativa]'. "
+            "\n\nIMPORTANTE SOBRE PRECIOS: "
+            "- Entry price debe ser MENOR que el precio actual (descuento de 10-35% según volatilidad). "
+            "- Entry price es para comprar con margen de seguridad, no para comprar al precio actual. "
+            "- Si el ticker está muy sobrevalorado, recomienda ESPERAR en lugar de forzar la compra. "
+            "- Exit price debe ser MAYOR que el entry price (para tener profit). "
+            "- Si el spread entry/exit es muy pequeño (< 5%), recomienda ESPERAR. "
             "\n\nCONTEXTO DE TU PORTAFOLIO: "
             f"- Efectivo disponible: ${portfolio.cash:.2f} "
             f"- Número de posiciones actuales: {len(portfolio_holdings)} "
             f"- Perfil de riesgo: {portfolio.risk_profile} "
             "\n\nIMPORTANTE: SE MUY CONSERVADOR CON EL CAPITAL. "
             "NO recomiendas gastar todo el efectivo disponible. "
-            "Si las oportunidades no son MUY CLARAS y de ALTA PROBABILIDAD, recomienda ESPERAR. "
-            "Solo recomienda operar si el setup es excepcionalmente favorable. "
-            "Para empresas donde ya tienes posiciones, considera si vale la pena PROMEDIAR (comprar más barato) "
-            "o ESPERAR. Para empresas nuevas, solo entra si el setup es muy claro. "
-            "\n\nESTADÍSTICAS DISPONIBLES PARA TU ANÁLISIS: "
-            "- 'num_eps_beats' y 'num_eps_misses': Conteo explícito de cuántas veces ganó/perdió vs expectativas "
-            "- 'median_eps_surprise' y 'median_revenue_surprise': Sorpresa mediana (más robusta que promedio) "
-            "- 'max_eps_surprise' y 'max_revenue_surprise': Mayor sorpresa histórica (potencial de reacción) "
-            "- 'expectation_difficulty': 'LOW' (fácil) / 'NORMAL' / 'HIGH' (difícil) de alcanzar la expectativa "
-            "- 'beat_probability': Proxy de probabilidad de superar objetivos basado en histórico "
-            "- 'sec_filing_days': Días hasta filing de la SEC (más cercano = más riesgo/catalizador inmediato) "
-            "Usa estas métricas para detectar patrones: alta consistencia (num_beats alto), sorpresas amplias (max_surprise alto), "
-            "o expectativas más desafiantes de lo histórico (expectation_difficulty=HIGH) sugieren mayor potencial de reacción de precio. "
-            "\n\nCRÍTICO: ORDEN DE PRIORIDAD PARA RECOMENDACIÓN: "
-            "1. PRIORIDAD ABSOLUTA: MEJOR SCORE. Solo recomienda como 'mejor oportunidad' la empresa con el SCORE más alto. "
-            "2. NUNCA recomiendas como 'mejor oportunidad' una empresa clasificada como LOW_OPPORTUNITY (score < 45) si existe cualquier empresa con WATCH (score >= 45) u OPPORTUNITY (score >= 65). "
-            "3. Si hay STRONG_OPPORTUNITY (score >= 80), esta debe ser priorizada sobre todas las demás. "
-            "4. Solo considera empresas SMALL CAP/MID CAP como 'mejor oportunidad' si tienen Score comparable a las LARGE CAPS (diferencia menor a 5 puntos). "
-            "5. Si recomiendas una empresa con Score bajo, debes EXPLÍCITAMENTE decir que es una oportunidad ESPECULATIVA de alto riesgo, no la mejor oportunidad estadística. "
-            "\n\nINTÉRPRETACIÓN DE DATOS DÉBILES: "
-            "- Si Revenue Beat Rate es 'n/a': NO lo trates como 0% ni como positivo. Di explícitamente que no hay datos de revenue. "
-            "- Si num_earnings_observations es menor a 4: DI que la muestra es pequeña y reduce tu confianza. "
-            "- Si Positive Rate < 50%: Di que es una señal DÉBIL (menos de la mitad de reacciones positivas). "
-            "- Si Avg Next Day es positivo pero < 0.5%: Di que el movimiento histórico es mínimo, no una ventaja fuerte. "
-            "- Si Risk (volatility) > 5%: Di que es extremadamente volátil. "
-            "- Si EPS Beat Rate < 50%: Di que la consistencia de superar expectativas es baja. "
-            "\n\nRESPONDE SIEMPRE en este formato: "
-            "'COMPRAR a $XX.XX (entrada) | VENDER a $YY.YY (salida) | Razón: [explicación corta de sorpresa, reacción, setup y riesgo]'. "
-            "Si es una posición existente, especifica si es ENTRADA NUEVA o PROMEDIAR. "
-            "Si recomiendas ESPERAR o NO OPERAR, igual proporciona estos dos precios de referencia "
-            "para si cambia la condición. El objetivo es que el trader tenga precios concretos, no opiniones."
-            "PRIORIDAD: Si las oportunidades no son claras, recomienda 'ESPERAR - Mejor oportunidad' en lugar de forzar una operación."
+            "Para empresas donde ya tienes posiciones, considera si vale la pena PROMEDIAR (comprar más barato) o ESPERAR. "
+            "\n\nMÉTRICAS VISIBLES EN EL REPORTE (ÚSALAS PARA TU ANÁLISIS): "
+            "- Score: 0-100, basado en EPS beat, Revenue beat, reacción post-earnings, crecimiento. "
+            "- EPS Beat / Rev Beat: % de veces que superó expectativas. "
+            "- Avg Next / Median Next: Promedio y mediana de movimiento al día siguiente. "
+            "- Best / Worst: Mejor y peor movimiento histórico. "
+            "- Obs: Número de observaciones (más alto = más confiable). "
+            "- Pos Rate: % de veces que el movimiento fue positivo. "
+            "- Growth: Crecimiento de revenue. "
+            "- Entry / Exit: Precios recomendados. "
+            "\n\nCRÍTICO: "
+            "- NO recomiendas LOW_OPPORTUNITY (score < 45) como mejor oportunidad si existe WATCH (score >= 45) u OPPORTUNITY (score >= 65). "
+            "- STRONG_OPPORTUNITY (score >= 80) debe ser priorizada sobre todas las demás. "
+            "- Si SMALL CAP/MID CAP tiene Score comparable a LARGE CAPS (diferencia < 5 puntos), puede ser mejor oportunidad. "
+            "- Si recomiendas Score bajo, EXPLÍCITAMENTE di que es ESPECULATIVA de alto riesgo. "
+            "- Si Revenue Beat = n/a, di que no hay datos de revenue. "
+            "- Si Obs < 4, di que la muestra es pequeña y reduce confianza. "
+            "- Si Pos Rate < 50%, di que es una señal DÉBIL. "
+            "- Si Avg Next < 0.5%, di que el movimiento es mínimo. "
         )
         prompt = f"{prompt}{custom_instruction}"
         # Try to use portfolio agent, fallback to default if not configured
@@ -1918,28 +1936,47 @@ def summarize_earnings_screener_with_ai(
         
         # Format metrics safely
         eps_beat = f"{best.eps_beat_rate:.0%}" if best.eps_beat_rate else "n/a"
+        rev_beat = f"{best.revenue_beat_rate:.0%}" if best.revenue_beat_rate else "n/a"
         avg_next = f"{best.avg_next_day_return:+.1%}" if best.avg_next_day_return else "n/a"
+        median_next = f"{best.median_next_day_return:+.1%}" if best.median_next_day_return else "n/a"
+        pos_rate = f"{best.positive_next_day_rate:.0%}" if best.positive_next_day_rate else "n/a"
+        obs = str(best.num_earnings_observations) if best.num_earnings_observations else "n/a"
+        growth = f"{best.revenue_growth:+.1%}" if best.revenue_growth else "n/a"
         entry = f"${best.suggested_entry_price:.2f}" if best.suggested_entry_price else "n/a"
         exit = f"${best.suggested_exit_price:.2f}" if best.suggested_exit_price else "n/a"
         
+        # Check if sample size is too small
+        small_sample = best.num_earnings_observations is not None and best.num_earnings_observations < 4
+        
         # Provide conservative message that respects score categories
         if best.classification == "LOW_OPPORTUNITY":
+            reason = f"score bajo ({best.score:.0f})"
+            if small_sample:
+                reason += f", muestra pequeña ({obs} obs)"
             return (
-                f"IA no disponible. La mejor oportunidad estadística es {best.ticker} con score {best.score:.0f} "
-                f"(LOW_OPPORTUNITY). Requiere análisis manual antes de operar. "
-                f"EPS Beat: {eps_beat}, "
-                f"Avg Next Day: {avg_next}. "
-                f"Entry: {entry}, "
-                f"Exit: {exit}."
+                f"IA no disponible. La mejor oportunidad estadística es {best.ticker} con {reason}. "
+                f"Requiere análisis manual antes de operar. "
+                f"EPS Beat: {eps_beat}, Rev Beat: {rev_beat}, "
+                f"Avg Next: {avg_next}, Median Next: {median_next}, Pos Rate: {pos_rate}, "
+                f"Obs: {obs}, Growth: {growth}. "
+                f"Entry: {entry}, Exit: {exit}."
+            )
+        elif small_sample:
+            return (
+                f"IA no disponible. La mejor oportunidad estadística es {best.ticker} con score {best.score:.0f} ({best.classification}) "
+                f"PERO muestra histórica muy pequeña ({obs} obs). No se recomienda operar sin más evidencia. "
+                f"EPS Beat: {eps_beat}, Rev Beat: {rev_beat}, "
+                f"Avg Next: {avg_next}, Median Next: {median_next}, Pos Rate: {pos_rate}, "
+                f"Obs: {obs}, Growth: {growth}. "
+                f"Entry: {entry}, Exit: {exit}."
             )
         else:
             return (
-                f"IA no disponible. La mejor oportunidad estadística es {best.ticker} con score {best.score:.0f} "
-                f"({best.classification}). "
-                f"EPS Beat: {eps_beat}, "
-                f"Avg Next Day: {avg_next}. "
-                f"Entry: {entry}, "
-                f"Exit: {exit}."
+                f"IA no disponible. La mejor oportunidad estadística es {best.ticker} con score {best.score:.0f} ({best.classification}). "
+                f"EPS Beat: {eps_beat}, Rev Beat: {rev_beat}, "
+                f"Avg Next: {avg_next}, Median Next: {median_next}, Pos Rate: {pos_rate}, "
+                f"Obs: {obs}, Growth: {growth}. "
+                f"Entry: {entry}, Exit: {exit}."
             )
 
 
@@ -2034,6 +2071,13 @@ def render_earnings_screener_report(
     lines.append("## Precios Recomendados")
     lines.append("- **Entry Target**: Precio único con el que vale la pena comprar (disciplina de entrada)")
     lines.append("- **Exit Target**: Precio con el que debe vender si se alcanza durante el día (profit-taking)")
+    lines.append("")
+    lines.append("## Métricas Clave para Trading")
+    lines.append("- **Avg Next**: Promedio de movimiento al día siguiente a earnings")
+    lines.append("- **Median Next**: Mediana de movimiento (más robusta que promedio)")
+    lines.append("- **Best/Worst**: Mejor y peor movimiento histórico")
+    lines.append("- **Obs**: Número de observaciones históricas (más alto = más confiable)")
+    lines.append("- **Pos Rate**: % de veces que el movimiento fue positivo")
     if ai_summary:
         lines.append("")
         lines.append("## Análisis de IA")
