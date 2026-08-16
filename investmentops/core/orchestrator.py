@@ -496,6 +496,7 @@ Fuera de alcance de este módulo (aún):
 from __future__ import annotations
 
 import json
+import requests
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from math import isfinite
@@ -1272,7 +1273,12 @@ def _fetch_sector_news(ticker: str, max_news: int = 5) -> list[dict[str, Any]]:
 
 
 def _fetch_analyst_ratings(ticker: str, *, config: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Obtiene ratings de analistas de FMP o Alpha Vantage como fallback.
+    """Obtiene ratings de analistas de FMP, yfinance o Alpha Vantage (en orden de prioridad).
+    
+    Orden de prioridad:
+    1. FMP (proveedor principal cuando hay API key)
+    2. yfinance (primer fallback, datos muy completos)
+    3. Alpha Vantage (último fallback, cuando FMP/yfinance no tienen datos)
     
     Parameters
     ----------
@@ -1291,32 +1297,174 @@ def _fetch_analyst_ratings(ticker: str, *, config: dict[str, Any] | None = None)
     try:
         cfg = config if config is not None else load_config()
         
-        # Intentar FMP primero (proveedor principal)
+        # 1. FMP primero (proveedor principal)
         fmp_api_key = cfg.get("data_providers", {}).get("fundamentals", {}).get("api_key", "")
         if fmp_api_key:
             try:
-                base_url = "https://financialmodelingprep.com/api/v3"
-                url = f"{base_url}/analyst-ratings/{ticker}?apikey={fmp_api_key}"
+                # Usar el nuevo endpoint /stable/grades-consensus (el antiguo /analyst-ratings ya no está soportado)
+                url = f"https://financialmodelingprep.com/stable/grades-consensus?symbol={ticker}&apikey={fmp_api_key}"
                 
                 response = requests.get(url, timeout=10)
                 if response.status_code == 200:
                     data = response.json()
                     if isinstance(data, list) and len(data) > 0:
-                        rating = data[0]
+                        consensus = data[0]
+                        # Mapear datos del nuevo endpoint al formato esperado
+                        strong_buy = consensus.get("strongBuy", 0)
+                        buy = consensus.get("buy", 0)
+                        hold = consensus.get("hold", 0)
+                        sell = consensus.get("sell", 0)
+                        strong_sell = consensus.get("strongSell", 0)
+                        
+                        total = strong_buy + buy + hold + sell + strong_sell
+                        if total > 0:
+                            # Determinar rating basado en consenso
+                            buy_weight = strong_buy + buy
+                            sell_weight = sell + strong_sell
+                            
+                            if buy_weight >= total * 0.6:
+                                rating = "Buy"
+                            elif sell_weight >= total * 0.6:
+                                rating = "Sell"
+                            else:
+                                rating = "Hold"
+                        else:
+                            rating = "Hold"
+                        
                         return {
                             "source": "fmp",
-                            "rating": rating.get("rating"),
-                            "ratingRecommended": rating.get("ratingRecommended"),
-                            "ratingDetails": rating.get("ratingDetailsDC", {}),
-                            "targetPrice": rating.get("targetPrice"),
-                            "targetPriceUp": rating.get("targetPriceUp"),
-                            "targetPriceDown": rating.get("targetPriceDown"),
-                            "numberOfAnalysts": rating.get("numberOfAnalysts"),
+                            "rating": rating,
+                            "ratingRecommended": consensus.get("consensus", rating),
+                            "ratingDetails": {
+                                "strongBuy": strong_buy,
+                                "buy": buy,
+                                "hold": hold,
+                                "sell": sell,
+                                "strongSell": strong_sell,
+                            },
+                            "targetPrice": None,  # El nuevo endpoint no tiene target price
+                            "targetPriceUp": None,
+                            "targetPriceDown": None,
+                            "numberOfAnalysts": total,
                         }
             except Exception:
-                pass  # Fallback a Alpha Vantage
+                pass  # Fallback a yfinance
         
-        # Fallback a Alpha Vantage
+        # 2. yfinance como fallback (tiene target prices completos)
+        try:
+            import yfinance as yf
+            ticker_obj = yf.Ticker(ticker)
+            info = ticker_obj.info
+            
+            if info and 'recommendationKey' in info:
+                # Mapear datos de yfinance al formato esperado
+                def to_float(val):
+                    if val is None:
+                        return None
+                    try:
+                        return float(val)
+                    except (ValueError, TypeError):
+                        return None
+                
+                recommendation_key = info.get("recommendationKey", "").lower()
+                # Mapear recommendationKey a rating estándar
+                rating_map = {
+                    "buy": "Buy",
+                    "strong buy": "Buy",
+                    "hold": "Hold",
+                    "sell": "Sell",
+                    "strong sell": "Sell",
+                }
+                rating = rating_map.get(recommendation_key, "Hold")
+                
+                # Crear ratingDetails basado en recommendationMean
+                recommendation_mean = to_float(info.get("recommendationMean"))
+                if recommendation_mean is not None:
+                    # Mapear escala 1-5 a categorías
+                    if recommendation_mean >= 4:
+                        rating_details = {"strongBuy": 5, "buy": 0, "hold": 0, "sell": 0, "strongSell": 0}
+                    elif recommendation_mean >= 3:
+                        rating_details = {"strongBuy": 0, "buy": 5, "hold": 0, "sell": 0, "strongSell": 0}
+                    elif recommendation_mean >= 2:
+                        rating_details = {"strongBuy": 0, "buy": 0, "hold": 5, "sell": 0, "strongSell": 0}
+                    elif recommendation_mean >= 1:
+                        rating_details = {"strongBuy": 0, "buy": 0, "hold": 0, "sell": 5, "strongSell": 0}
+                    else:
+                        rating_details = {"strongBuy": 0, "buy": 0, "hold": 0, "sell": 0, "strongSell": 5}
+                else:
+                    rating_details = {}
+                
+                return {
+                    "source": "yfinance",
+                    "rating": rating,
+                    "ratingRecommended": rating,
+                    "ratingDetails": rating_details,
+                    "targetPrice": to_float(info.get("targetMeanPrice")),
+                    "targetPriceUp": to_float(info.get("targetHighPrice")),
+                    "targetPriceDown": to_float(info.get("targetLowPrice")),
+                    "numberOfAnalysts": to_float(info.get("numberOfAnalystOpinions")),
+                }
+        except Exception:
+            pass  # Fallback a Alpha Vantage
+        
+        # 2. Fallback a yfinance (datos muy completos)
+        try:
+            import yfinance as yf
+            ticker_obj = yf.Ticker(ticker)
+            info = ticker_obj.info
+            
+            if info and 'recommendationKey' in info:
+                # Mapear datos de yfinance al formato esperado
+                def to_float(val):
+                    if val is None:
+                        return None
+                    try:
+                        return float(val)
+                    except (ValueError, TypeError):
+                        return None
+                
+                recommendation_key = info.get("recommendationKey", "").lower()
+                # Mapear recommendationKey a rating estándar
+                rating_map = {
+                    "buy": "Buy",
+                    "strong buy": "Buy",
+                    "hold": "Hold",
+                    "sell": "Sell",
+                    "strong sell": "Sell",
+                }
+                rating = rating_map.get(recommendation_key, "Hold")
+                
+                # Crear ratingDetails basado en recommendationMean
+                recommendation_mean = to_float(info.get("recommendationMean"))
+                if recommendation_mean is not None:
+                    # Mapear escala 1-5 a categorías
+                    if recommendation_mean >= 4:
+                        rating_details = {"strongBuy": 5, "buy": 0, "hold": 0, "sell": 0, "strongSell": 0}
+                    elif recommendation_mean >= 3:
+                        rating_details = {"strongBuy": 0, "buy": 5, "hold": 0, "sell": 0, "strongSell": 0}
+                    elif recommendation_mean >= 2:
+                        rating_details = {"strongBuy": 0, "buy": 0, "hold": 5, "sell": 0, "strongSell": 0}
+                    elif recommendation_mean >= 1:
+                        rating_details = {"strongBuy": 0, "buy": 0, "hold": 0, "sell": 5, "strongSell": 0}
+                    else:
+                        rating_details = {"strongBuy": 0, "buy": 0, "hold": 0, "sell": 0, "strongSell": 5}
+                else:
+                    rating_details = {}
+                
+                return {
+                    "source": "yfinance",
+                    "rating": rating,
+                    "ratingRecommended": rating,
+                    "ratingDetails": rating_details,
+                    "targetPrice": to_float(info.get("targetMeanPrice")),
+                    "targetPriceUp": to_float(info.get("targetHighPrice")),
+                    "targetPriceDown": to_float(info.get("targetLowPrice")),
+                    "numberOfAnalysts": to_float(info.get("numberOfAnalystOpinions")),
+                }
+        except Exception:
+            pass  # Fallback a Alpha Vantage
+        
+        # 3. Fallback a Alpha Vantage (último recurso)
         try:
             from investmentops.data_providers.alpha_vantage import AlphaVantageEarningsProvider
             av_provider = AlphaVantageEarningsProvider()
@@ -3809,30 +3957,104 @@ def _portfolio_preanalysis_from_fmp(
         sector = profile.get("sector", "")
         industry = profile.get("industry", "")
         
-        # Extraer métricas financieras de los estados financieros
-        revenue = None
-        net_income = None
-        debt = None
-        free_cashflow = None
-        operating_cashflow = None
+        # Usar sistema de fallback para maximizar coverage de estadísticas
+        try:
+            from investmentops.data_providers.statistics_fallback import (
+                fetch_company_statistics,
+                get_statistics_value,
+                get_statistics_source,
+            )
+            
+            fallback_stats = fetch_company_statistics(entry.ticker, config=config)
+            
+            # Usar datos del sistema de fallback si los datos originales no están disponibles
+            revenue = _safe_portfolio_metric(
+                getattr(statement, "revenue", None)
+            ) or get_statistics_value(fallback_stats, "revenue")
+            net_income = _safe_portfolio_metric(
+                getattr(statement, "net_income", None)
+            ) or get_statistics_value(fallback_stats, "net_income")
+            debt = _safe_portfolio_metric(
+                getattr(statement, "debt", None)
+            ) or get_statistics_value(fallback_stats, "total_debt")
+            forward_pe = _portfolio_metric_from_info(metrics, "forward_pe", "forwardPE")
+            if forward_pe is None:
+                forward_pe = get_statistics_value(fallback_stats, "forward_pe")
+            return_on_equity = _safe_portfolio_metric(
+                getattr(statement, "return_on_equity", None)
+            ) or get_statistics_value(fallback_stats, "return_on_equity")
+            profit_margins = _safe_portfolio_metric(
+                getattr(statement, "profit_margins", None)
+            ) or get_statistics_value(fallback_stats, "profit_margins")
+            operating_margins = get_statistics_value(fallback_stats, "operating_margins")
+            revenue_growth = _safe_portfolio_metric(
+                getattr(statement, "revenue_growth", None)
+            ) or get_statistics_value(fallback_stats, "revenue_growth")
+            earnings_growth = _safe_portfolio_metric(
+                getattr(statement, "earnings_growth", None)
+            ) or get_statistics_value(fallback_stats, "earnings_growth")
+            dividend_yield = _safe_portfolio_metric(
+                getattr(statement, "dividend_yield", None)
+            ) or get_statistics_value(fallback_stats, "dividend_yield")
+            beta = _safe_portfolio_metric(
+                getattr(statement, "beta", None)
+            ) or get_statistics_value(fallback_stats, "beta")
+            price_to_book = _safe_portfolio_metric(
+                getattr(statement, "price_to_book", None)
+            ) or get_statistics_value(fallback_stats, "price_to_book")
+            free_cashflow = _safe_portfolio_metric(
+                getattr(statement, "free_cashflow", None)
+            ) or get_statistics_value(fallback_stats, "free_cashflow")
+            operating_cashflow = _safe_portfolio_metric(
+                getattr(statement, "operating_cashflow", None)
+            ) or get_statistics_value(fallback_stats, "operating_cashflow")
+            
+            # Actualizar market_cap si no está disponible
+            if market_cap is None:
+                market_cap = get_statistics_value(fallback_stats, "market_cap")
+            
+        except Exception:
+            # Fallback al sistema original si falla el sistema de fallback
+            # Extraer métricas financieras de los estados financieros
+            revenue = None
+            net_income = None
+            debt = None
+            free_cashflow = None
+            operating_cashflow = None
+            
+            if raw_data.financials and raw_data.financials.income_statement:
+                income = raw_data.financials.income_statement[0] if isinstance(raw_data.financials.income_statement, list) else raw_data.financials.income_statement
+                revenue = _safe_portfolio_metric(income.get("revenue"))
+                net_income = _safe_portfolio_metric(income.get("netIncome"))
+            
+            if raw_data.financials and raw_data.financials.balance_sheet:
+                balance = raw_data.financials.balance_sheet[0] if isinstance(raw_data.financials.balance_sheet, list) else raw_data.financials.balance_sheet
+                debt = _safe_portfolio_metric(balance.get("totalDebt"))
+            
+            if raw_data.financials and raw_data.financials.cash_flow:
+                cf = raw_data.financials.cash_flow[0] if isinstance(raw_data.financials.cash_flow, list) else raw_data.financials.cash_flow
+                free_cashflow = _safe_portfolio_metric(cf.get("freeCashFlow"))
+                operating_cashflow = _safe_portfolio_metric(cf.get("operatingCashFlow"))
+            
+            forward_pe = _portfolio_metric_from_info(metrics, "forward_pe", "forwardPE")
+            if forward_pe is None and market_data is not None:
+                forward_pe = _portfolio_metric_from_info(
+                    market_data.multiples if market_data is not None else {},
+                    "forward_pe",
+                    "forwardPE",
+                )
+            
+            return_on_equity = None
+            profit_margins = None
+            operating_margins = None
+            revenue_growth = None
+            earnings_growth = None
+            dividend_yield = None
+            beta = None
+            price_to_book = None
         
-        if raw_data.financials and raw_data.financials.income_statement:
-            income = raw_data.financials.income_statement[0] if isinstance(raw_data.financials.income_statement, list) else raw_data.financials.income_statement
-            revenue = _safe_portfolio_metric(income.get("revenue"))
-            net_income = _safe_portfolio_metric(income.get("netIncome"))
-        
-        if raw_data.financials and raw_data.financials.balance_sheet:
-            balance = raw_data.financials.balance_sheet[0] if isinstance(raw_data.financials.balance_sheet, list) else raw_data.financials.balance_sheet
-            debt = _safe_portfolio_metric(balance.get("totalDebt"))
-        
-        if raw_data.financials and raw_data.financials.cash_flow:
-            cf = raw_data.financials.cash_flow[0] if isinstance(raw_data.financials.cash_flow, list) else raw_data.financials.cash_flow
-            free_cashflow = _safe_portfolio_metric(cf.get("freeCashFlow"))
-            operating_cashflow = _safe_portfolio_metric(cf.get("operatingCashFlow"))
-        
-        # Calcular métricas derivadas
-        profit_margins = None
-        if revenue and revenue > 0 and net_income is not None:
+        # Calcular métricas derivadas si no están disponibles
+        if profit_margins is None and revenue and revenue > 0 and net_income is not None:
             profit_margins = net_income / revenue
         
         # Ratio deuda/ingresos
