@@ -290,9 +290,18 @@ def resolve_portfolio_universe(
         return [], {}
 
     screener_names = [
+        # Value & Growth (todas las caps)
         "undervalued_growth_stocks",
         "strong_undervalued_stocks",
         "growth_technology_stocks",
+        # Small & Mid Cap (agregados para diversidad)
+        "aggressive_small_caps",
+        "small_cap_gainers",
+        "mid_cap_gainers",
+        "small_cap_most_actives",
+        "mid_cap_most_actives",
+        "high_growth_stocks",
+        # Sector específico (diversidad)
         "semiconductor_equipment_materials",
         "semiconductors",
         "software_infrastructure",
@@ -301,26 +310,41 @@ def resolve_portfolio_universe(
         "medical_devices",
         "biotechnology",
         "aerospace_defense",
+        # Calidad (institucional)
         "morningstar_five_star_stocks",
         "most_institutionally_bought_large_cap_stocks",
         "stocks_with_most_institutional_buyers",
         "analyst_strong_buy_stocks",
+        # Famosos/Institucionales (NO eliminar - buenas oportunidades)
         "top_stocks_owned_by_warren_buffet",
         "top_stocks_owned_by_ray_dalio",
         "top_stocks_owned_by_goldman_sachs",
         "largest_market_cap",
+        # Momentum & Actividad
         "high_yield_high_return",
         "most_watched_tickers",
         "portfolio_actions_most_added",
         "stocks_most_bought_by_hedge_funds",
         "undervalued_large_caps",
         "latest_analyst_upgraded_stocks",
+        # Catalysts recientes
+        "earnings_growth",
+        "earnings_gainers",
+        "price_target_upgrades",
     ]
     screener_weights = {
         "undervalued_growth_stocks": 5.0,
         "strong_undervalued_stocks": 5.0,
-        "morningstar_five_star_stocks": 4.0,
+        "morningstar_five_star_stars": 4.0,
         "growth_technology_stocks": 3.0,
+        # Small & Mid Cap (agregados para diversidad)
+        "aggressive_small_caps": 4.0,
+        "small_cap_gainers": 3.0,
+        "mid_cap_gainers": 3.0,
+        "small_cap_most_actives": 2.0,
+        "mid_cap_most_actives": 2.0,
+        "high_growth_stocks": 4.0,
+        # Sector específico (diversidad)
         "semiconductor_equipment_materials": 3.0,
         "semiconductors": 2.0,
         "software_infrastructure": 3.0,
@@ -329,19 +353,26 @@ def resolve_portfolio_universe(
         "medical_devices": 3.0,
         "biotechnology": 3.0,
         "aerospace_defense": 2.0,
+        # Calidad (institucional)
         "analyst_strong_buy_stocks": 4.0,
         "most_institutionally_bought_large_cap_stocks": 3.0,
         "stocks_with_most_institutional_buyers": 3.0,
+        # Famosos/Institucionales (mantener pesos originales)
         "top_stocks_owned_by_warren_buffet": 4.0,
         "top_stocks_owned_by_ray_dalio": 3.0,
         "top_stocks_owned_by_goldman_sachs": 3.0,
         "largest_market_cap": 0.5,
-        "high_yield_high_return":2.5,
-        "most_watched_tickers":2.0,
-        "portfolio_actions_most_added":3.0,
-        "stocks_most_bought_by_hedge_funds":4.0,
-        "undervalued_large_caps":4.0,
-        "latest_analyst_upgraded_stocks":3.0,
+        # Momentum & Actividad
+        "high_yield_high_return": 2.5,
+        "most_watched_tickers": 2.0,
+        "portfolio_actions_most_added": 3.0,
+        "stocks_most_bought_by_hedge_funds": 4.0,
+        "undervalued_large_caps": 4.0,
+        "latest_analyst_upgraded_stocks": 3.0,
+        # Catalysts recientes
+        "earnings_growth": 3.0,
+        "earnings_gainers": 3.0,
+        "price_target_upgrades": 3.0,
     }
 
     ticker_map: dict[str, dict[str, Any]] = {}
