@@ -75,6 +75,8 @@
       "current_percentile": null,
       "position_classification": null,
       "volatility": null,
+      "sector": null,
+      "beta": null,
       "drawdown": null,
       "available_metrics": [
         "current_price",
@@ -170,6 +172,8 @@
       "current_percentile": null,
       "position_classification": null,
       "volatility": null,
+      "sector": null,
+      "beta": null,
       "drawdown": null,
       "available_metrics": [
         "current_price",
@@ -267,6 +271,8 @@
       "current_percentile": null,
       "position_classification": null,
       "volatility": null,
+      "sector": null,
+      "beta": null,
       "drawdown": null,
       "available_metrics": [
         "current_price",
@@ -362,6 +368,8 @@
       "current_percentile": null,
       "position_classification": null,
       "volatility": null,
+      "sector": null,
+      "beta": null,
       "drawdown": null,
       "available_metrics": [
         "current_price",
@@ -458,6 +466,8 @@
       "current_percentile": null,
       "position_classification": null,
       "volatility": null,
+      "sector": null,
+      "beta": null,
       "drawdown": null,
       "available_metrics": [
         "current_price",
@@ -553,6 +563,8 @@
       "current_percentile": null,
       "position_classification": null,
       "volatility": null,
+      "sector": null,
+      "beta": null,
       "drawdown": null,
       "available_metrics": [
         "current_price",
@@ -650,6 +662,8 @@
       "current_percentile": null,
       "position_classification": null,
       "volatility": null,
+      "sector": null,
+      "beta": null,
       "drawdown": null,
       "available_metrics": [
         "current_price",
@@ -745,6 +759,8 @@
       "current_percentile": null,
       "position_classification": null,
       "volatility": null,
+      "sector": null,
+      "beta": null,
       "drawdown": null,
       "available_metrics": [
         "current_price",
@@ -787,13 +803,13 @@
     },
     {
       "ticker": "ARGX",
-      "score": 0.6567561654220603,
+      "score": 0.656037579635765,
       "current_price": 851.29,
       "target_price": 1100.0,
       "backtest_return": 0.09665571756604141,
       "momentum_7d": -0.015895219121959903,
-      "momentum_30d": -0.007785811746192972,
-      "momentum_90d": 0.03546881025062176,
+      "momentum_30d": -0.028485046473787468,
+      "momentum_90d": 0.046736606533090974,
       "volume_spike": null,
       "dividend_yield": null,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; fortaleza financiera; interés institucional; presencia en screeners de calidad",
@@ -805,7 +821,7 @@
         "growth": 0.75,
         "quality": 0.6658016392029628,
         "valuation": 0.2759372514045438,
-        "momentum": 0.35408359941187517,
+        "momentum": 0.3451012770831844,
         "risk": 1.0,
         "consistency": 0.5
       },
@@ -840,6 +856,8 @@
       "current_percentile": null,
       "position_classification": null,
       "volatility": null,
+      "sector": null,
+      "beta": null,
       "drawdown": null,
       "available_metrics": [
         "current_price",
@@ -935,6 +953,8 @@
       "current_percentile": null,
       "position_classification": null,
       "volatility": null,
+      "sector": null,
+      "beta": null,
       "drawdown": null,
       "available_metrics": [
         "current_price",
@@ -1032,6 +1052,8 @@
       "current_percentile": null,
       "position_classification": null,
       "volatility": null,
+      "sector": null,
+      "beta": null,
       "drawdown": null,
       "available_metrics": [
         "current_price",
@@ -1127,6 +1149,8 @@
       "current_percentile": null,
       "position_classification": null,
       "volatility": null,
+      "sector": null,
+      "beta": null,
       "drawdown": null,
       "available_metrics": [
         "current_price",
@@ -1169,13 +1193,13 @@
     },
     {
       "ticker": "INTR",
-      "score": 0.6390029693096725,
+      "score": 0.637136736286345,
       "current_price": 5.19,
       "target_price": 8.7668,
       "backtest_return": -0.1082474391510333,
       "momentum_7d": -0.015180251232560726,
-      "momentum_30d": -0.06317687852754061,
-      "momentum_90d": -0.14356433890658404,
+      "momentum_30d": -0.07651242652931944,
+      "momentum_90d": -0.15472309933597705,
       "volume_spike": null,
       "dividend_yield": 2.18,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; fortaleza financiera; valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo",
@@ -1187,7 +1211,7 @@
         "growth": 0.991215667202358,
         "quality": 0.8522304295068003,
         "valuation": 0.7899757105755493,
-        "momentum": 0.13150336317458533,
+        "momentum": 0.10817545038299313,
         "risk": 0.6164000000000001,
         "consistency": 0.24121566720235804
       },
@@ -1222,6 +1246,8 @@
       "current_percentile": null,
       "position_classification": null,
       "volatility": null,
+      "sector": null,
+      "beta": null,
       "drawdown": null,
       "available_metrics": [
         "current_price",
@@ -1317,6 +1343,8 @@
       "current_percentile": null,
       "position_classification": null,
       "volatility": null,
+      "sector": null,
+      "beta": null,
       "drawdown": null,
       "available_metrics": [
         "current_price",
@@ -1412,6 +1440,8 @@
       "current_percentile": null,
       "position_classification": null,
       "volatility": null,
+      "sector": null,
+      "beta": null,
       "drawdown": null,
       "available_metrics": [
         "current_price",
@@ -1507,6 +1537,8 @@
       "current_percentile": null,
       "position_classification": null,
       "volatility": null,
+      "sector": null,
+      "beta": null,
       "drawdown": null,
       "available_metrics": [
         "current_price",
@@ -1604,6 +1636,8 @@
       "current_percentile": null,
       "position_classification": null,
       "volatility": null,
+      "sector": null,
+      "beta": null,
       "drawdown": null,
       "available_metrics": [
         "current_price",
@@ -1699,6 +1733,8 @@
       "current_percentile": null,
       "position_classification": null,
       "volatility": null,
+      "sector": null,
+      "beta": null,
       "drawdown": null,
       "available_metrics": [
         "current_price",
@@ -1795,6 +1831,8 @@
       "current_percentile": null,
       "position_classification": null,
       "volatility": null,
+      "sector": null,
+      "beta": null,
       "drawdown": null,
       "available_metrics": [
         "current_price",
@@ -1890,6 +1928,8 @@
       "current_percentile": null,
       "position_classification": null,
       "volatility": null,
+      "sector": null,
+      "beta": null,
       "drawdown": null,
       "available_metrics": [
         "current_price",
@@ -1985,6 +2025,8 @@
       "current_percentile": null,
       "position_classification": null,
       "volatility": null,
+      "sector": null,
+      "beta": null,
       "drawdown": null,
       "available_metrics": [
         "current_price",
@@ -2080,6 +2122,8 @@
       "current_percentile": null,
       "position_classification": null,
       "volatility": null,
+      "sector": null,
+      "beta": null,
       "drawdown": null,
       "available_metrics": [
         "current_price",
@@ -2122,13 +2166,13 @@
     },
     {
       "ticker": "ONC",
-      "score": 0.6162799822257697,
+      "score": 0.6143010269774843,
       "current_price": 347.48,
       "target_price": 433.01593,
       "backtest_return": 0.1855744492409548,
       "momentum_7d": -0.002268291992603255,
-      "momentum_30d": 0.14317680206173367,
-      "momentum_90d": 0.11819794364063752,
+      "momentum_30d": 0.09470101533291442,
+      "momentum_90d": 0.1406999427357103,
       "volume_spike": null,
       "dividend_yield": null,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; interés institucional; presencia en screeners de calidad",
@@ -2140,7 +2184,7 @@
         "growth": 0.9145184089346883,
         "quality": 0.3881724660880814,
         "valuation": 0.340193309447775,
-        "momentum": 0.5896251940093028,
+        "momentum": 0.5648882534057348,
         "risk": 0.8,
         "consistency": 0.5
       },
@@ -2175,6 +2219,8 @@
       "current_percentile": null,
       "position_classification": null,
       "volatility": null,
+      "sector": null,
+      "beta": null,
       "drawdown": null,
       "available_metrics": [
         "current_price",
@@ -2272,6 +2318,8 @@
       "current_percentile": null,
       "position_classification": null,
       "volatility": null,
+      "sector": null,
+      "beta": null,
       "drawdown": null,
       "available_metrics": [
         "current_price",
@@ -2368,6 +2416,8 @@
       "current_percentile": null,
       "position_classification": null,
       "volatility": null,
+      "sector": null,
+      "beta": null,
       "drawdown": null,
       "available_metrics": [
         "current_price",
@@ -2477,9 +2527,9 @@
         "targetPriceDown": 9.3,
         "numberOfAnalysts": 10.0
       },
-      "volatility": null,
-      "sector": null,
-      "beta": null,
+      "volatility": 0.5289147359411607,
+      "sector": "Basic Materials",
+      "beta": 1.413,
       "screeners": [
         "undervalued_large_caps"
       ],
@@ -2552,9 +2602,9 @@
         "targetPriceDown": 707.0,
         "numberOfAnalysts": 19.0
       },
-      "volatility": null,
-      "sector": null,
-      "beta": null,
+      "volatility": 0.5418077845987409,
+      "sector": "Technology",
+      "beta": 1.321,
       "screeners": [
         "software_application"
       ],
@@ -2621,9 +2671,9 @@
         "targetPriceDown": null,
         "numberOfAnalysts": null
       },
-      "volatility": null,
-      "sector": null,
-      "beta": null,
+      "volatility": 1.4229425898215795,
+      "sector": "Basic Materials",
+      "beta": 0.131,
       "screeners": [
         "high_yield_high_return"
       ],
@@ -2696,9 +2746,9 @@
         "targetPriceDown": 86.0,
         "numberOfAnalysts": 23.0
       },
-      "volatility": null,
-      "sector": null,
-      "beta": null,
+      "volatility": 0.3284267869533504,
+      "sector": "Healthcare",
+      "beta": 0.769,
       "screeners": [
         "biotechnology"
       ],
@@ -2771,9 +2821,9 @@
         "targetPriceDown": null,
         "numberOfAnalysts": 83
       },
-      "volatility": null,
-      "sector": null,
-      "beta": null,
+      "volatility": 0.32820502315821154,
+      "sector": "Communication Services",
+      "beta": 1.237,
       "screeners": [
         "internet_content_information",
         "largest_market_cap"
@@ -2847,9 +2897,9 @@
         "targetPriceDown": 1350.0,
         "numberOfAnalysts": 19.0
       },
-      "volatility": null,
-      "sector": null,
-      "beta": null,
+      "volatility": 0.2712857678861197,
+      "sector": "Industrials",
+      "beta": 0.906,
       "screeners": [
         "aerospace_defense"
       ],
@@ -2922,9 +2972,9 @@
         "targetPriceDown": null,
         "numberOfAnalysts": 82
       },
-      "volatility": null,
-      "sector": null,
-      "beta": null,
+      "volatility": 0.3219826414848754,
+      "sector": "Technology",
+      "beta": 1.099,
       "screeners": [
         "software_infrastructure",
         "largest_market_cap",
@@ -2993,8 +3043,8 @@
         "targetPriceDown": 18.015657,
         "numberOfAnalysts": 1.0
       },
-      "volatility": null,
-      "sector": null,
+      "volatility": 0.582677423831701,
+      "sector": "Technology",
       "beta": null,
       "screeners": [
         "high_yield_high_return"
@@ -3003,14 +3053,14 @@
     },
     {
       "ticker": "ARGX",
-      "score": 0.6567561654220603,
+      "score": 0.656037579635765,
       "current_price": 851.29,
       "target_price": 1100.0,
       "backtest_return": 0.09665571756604141,
       "recommendation_key": null,
       "momentum_7d": -0.015895219121959903,
-      "momentum_30d": -0.007785811746192972,
-      "momentum_90d": 0.03546881025062176,
+      "momentum_30d": -0.028485046473787468,
+      "momentum_90d": 0.046736606533090974,
       "volume_spike": null,
       "margin_consistency": null,
       "roe_consistency": null,
@@ -3020,7 +3070,7 @@
         "growth": 0.75,
         "quality": 0.6658016392029628,
         "valuation": 0.2759372514045438,
-        "momentum": 0.35408359941187517,
+        "momentum": 0.3451012770831844,
         "risk": 1.0,
         "consistency": 0.5
       },
@@ -3068,9 +3118,9 @@
         "targetPriceDown": 1100.0,
         "numberOfAnalysts": 1.0
       },
-      "volatility": null,
-      "sector": null,
-      "beta": null,
+      "volatility": 0.30629885477085333,
+      "sector": "Healthcare",
+      "beta": -0.04,
       "screeners": [
         "biotechnology"
       ],
@@ -3143,9 +3193,9 @@
         "targetPriceDown": 120.0,
         "numberOfAnalysts": 32.0
       },
-      "volatility": null,
-      "sector": null,
-      "beta": null,
+      "volatility": 0.7109864183899464,
+      "sector": "Communication Services",
+      "beta": 2.034,
       "screeners": [
         "internet_content_information"
       ],
@@ -3200,9 +3250,9 @@
         "context": "Noticias del sector para análisis macro"
       },
       "analyst_ratings": {},
-      "volatility": null,
-      "sector": null,
-      "beta": null,
+      "volatility": 0.36943585143824936,
+      "sector": "Communication Services",
+      "beta": 0.467,
       "screeners": [
         "internet_content_information"
       ],
@@ -3257,9 +3307,9 @@
         "context": "Noticias del sector para análisis macro"
       },
       "analyst_ratings": {},
-      "volatility": null,
-      "sector": null,
-      "beta": null,
+      "volatility": 0.3066419439849317,
+      "sector": "Industrials",
+      "beta": 1.212,
       "screeners": [
         "aerospace_defense"
       ],
@@ -3267,14 +3317,14 @@
     },
     {
       "ticker": "INTR",
-      "score": 0.6390029693096725,
+      "score": 0.637136736286345,
       "current_price": 5.19,
       "target_price": 8.7668,
       "backtest_return": -0.1082474391510333,
       "recommendation_key": null,
       "momentum_7d": -0.015180251232560726,
-      "momentum_30d": -0.06317687852754061,
-      "momentum_90d": -0.14356433890658404,
+      "momentum_30d": -0.07651242652931944,
+      "momentum_90d": -0.15472309933597705,
       "volume_spike": null,
       "margin_consistency": null,
       "roe_consistency": null,
@@ -3284,7 +3334,7 @@
         "growth": 0.991215667202358,
         "quality": 0.8522304295068003,
         "valuation": 0.7899757105755493,
-        "momentum": 0.13150336317458533,
+        "momentum": 0.10817545038299313,
         "risk": 0.6164000000000001,
         "consistency": 0.24121566720235804
       },
@@ -3314,9 +3364,9 @@
         "context": "Noticias del sector para análisis macro"
       },
       "analyst_ratings": {},
-      "volatility": null,
-      "sector": null,
-      "beta": null,
+      "volatility": 0.48408723117273966,
+      "sector": "Financial Services",
+      "beta": 0.959,
       "screeners": [
         "undervalued_growth_stocks"
       ],
@@ -3371,9 +3421,9 @@
         "context": "Noticias del sector para análisis macro"
       },
       "analyst_ratings": {},
-      "volatility": null,
-      "sector": null,
-      "beta": null,
+      "volatility": 0.4405671618160634,
+      "sector": "Technology",
+      "beta": 1.04,
       "screeners": [
         "software_application"
       ],
@@ -3428,9 +3478,9 @@
         "context": "Noticias del sector para análisis macro"
       },
       "analyst_ratings": {},
-      "volatility": null,
-      "sector": null,
-      "beta": null,
+      "volatility": 0.3981690976208875,
+      "sector": "Technology",
+      "beta": 1.058,
       "screeners": [
         "software_infrastructure"
       ],
@@ -3485,9 +3535,9 @@
         "context": "Noticias del sector para análisis macro"
       },
       "analyst_ratings": {},
-      "volatility": null,
-      "sector": null,
-      "beta": null,
+      "volatility": 0.44432895791050797,
+      "sector": "Technology",
+      "beta": 1.251,
       "screeners": [
         "growth_technology_stocks"
       ],
@@ -3542,9 +3592,9 @@
         "context": "Noticias del sector para análisis macro"
       },
       "analyst_ratings": {},
-      "volatility": null,
-      "sector": null,
-      "beta": null,
+      "volatility": 0.4049333654836493,
+      "sector": "Technology",
+      "beta": 1.258,
       "screeners": [
         "growth_technology_stocks",
         "semiconductors",
@@ -3601,9 +3651,9 @@
         "context": "Noticias del sector para análisis macro"
       },
       "analyst_ratings": {},
-      "volatility": null,
-      "sector": null,
-      "beta": null,
+      "volatility": 0.4643408107057645,
+      "sector": "Technology",
+      "beta": 1.725,
       "screeners": [
         "software_infrastructure"
       ],
@@ -3658,9 +3708,9 @@
         "context": "Noticias del sector para análisis macro"
       },
       "analyst_ratings": {},
-      "volatility": null,
-      "sector": null,
-      "beta": null,
+      "volatility": 0.632634942122702,
+      "sector": "Technology",
+      "beta": 1.865,
       "screeners": [
         "growth_technology_stocks",
         "semiconductor_equipment_materials"
@@ -3716,9 +3766,9 @@
         "context": "Noticias del sector para análisis macro"
       },
       "analyst_ratings": {},
-      "volatility": null,
-      "sector": null,
-      "beta": null,
+      "volatility": 0.6112844169281182,
+      "sector": "Technology",
+      "beta": 1.383,
       "screeners": [
         "software_infrastructure"
       ],
@@ -3773,9 +3823,9 @@
         "context": "Noticias del sector para análisis macro"
       },
       "analyst_ratings": {},
-      "volatility": null,
-      "sector": null,
-      "beta": null,
+      "volatility": 0.274246274643656,
+      "sector": "Healthcare",
+      "beta": 0.771,
       "screeners": [
         "medical_devices"
       ],
@@ -3830,9 +3880,9 @@
         "context": "Noticias del sector para análisis macro"
       },
       "analyst_ratings": {},
-      "volatility": null,
-      "sector": null,
-      "beta": null,
+      "volatility": 0.4787293373338669,
+      "sector": "Technology",
+      "beta": 0.959,
       "screeners": [
         "software_application"
       ],
@@ -3840,14 +3890,14 @@
     },
     {
       "ticker": "ONC",
-      "score": 0.6162799822257697,
+      "score": 0.6143010269774843,
       "current_price": 347.48,
       "target_price": 433.01593,
       "backtest_return": 0.1855744492409548,
       "recommendation_key": null,
       "momentum_7d": -0.002268291992603255,
-      "momentum_30d": 0.14317680206173367,
-      "momentum_90d": 0.11819794364063752,
+      "momentum_30d": 0.09470101533291442,
+      "momentum_90d": 0.1406999427357103,
       "volume_spike": null,
       "margin_consistency": null,
       "roe_consistency": null,
@@ -3857,7 +3907,7 @@
         "growth": 0.9145184089346883,
         "quality": 0.3881724660880814,
         "valuation": 0.340193309447775,
-        "momentum": 0.5896251940093028,
+        "momentum": 0.5648882534057348,
         "risk": 0.8,
         "consistency": 0.5
       },
@@ -3887,9 +3937,9 @@
         "context": "Noticias del sector para análisis macro"
       },
       "analyst_ratings": {},
-      "volatility": null,
-      "sector": null,
-      "beta": null,
+      "volatility": 0.39415732512613405,
+      "sector": "Healthcare",
+      "beta": 0.5,
       "screeners": [
         "biotechnology"
       ],
@@ -3944,9 +3994,9 @@
         "context": "Noticias del sector para análisis macro"
       },
       "analyst_ratings": {},
-      "volatility": null,
-      "sector": null,
-      "beta": null,
+      "volatility": 0.319391512617616,
+      "sector": "Energy",
+      "beta": -0.218,
       "screeners": [
         "undervalued_growth_stocks"
       ],
@@ -4001,9 +4051,9 @@
         "context": "Noticias del sector para análisis macro"
       },
       "analyst_ratings": {},
-      "volatility": null,
-      "sector": null,
-      "beta": null,
+      "volatility": 0.7403174831181214,
+      "sector": "Basic Materials",
+      "beta": 1.343,
       "screeners": [
         "undervalued_growth_stocks",
         "undervalued_large_caps"
