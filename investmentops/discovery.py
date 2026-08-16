@@ -28,6 +28,9 @@ class DiscoveryEntry:
     score: float
     metrics: Dict[str, Any]
     backtest_return: Optional[float] = None
+    volatility: Optional[float] = None  # NEW: Volatilidad histórica anualizada
+    sector: Optional[str] = None  # NEW: Sector de la empresa
+    beta: Optional[float] = None  # NEW: Beta del ticker
 
 
 def _safe_last_close(series) -> Optional[float]:
@@ -124,6 +127,28 @@ def score_ticker(ticker: str, *, config=None) -> DiscoveryEntry:
     m90 = _momentum(df_180, 90)
     vs = _volume_spike(df_60)
 
+    # NEW: Calculate volatility from price history
+    volatility = None
+    if df_180 is not None and not df_180.empty:
+        try:
+            returns = df_180['Close'].pct_change().dropna()
+            if len(returns) > 10:
+                volatility = returns.std() * (252 ** 0.5)  # Annualized volatility
+        except Exception:
+            pass
+
+    # NEW: Get sector and beta from yfinance
+    sector = None
+    beta = None
+    if yf is not None:
+        try:
+            ticker_obj = yf.Ticker(ticker)
+            info = ticker_obj.info
+            sector = info.get('sector')
+            beta = info.get('beta')
+        except Exception:
+            pass
+
     # Normaliza métricas inválidas para que el ranking no termine con `nan`.
     for name, value in [('momentum_7d', m7), ('momentum_30d', m30), ('momentum_90d', m90), ('volume_spike', vs)]:
         if value is None or not isfinite(float(value)):
@@ -160,7 +185,8 @@ def score_ticker(ticker: str, *, config=None) -> DiscoveryEntry:
     else:
         score = 0.0
 
-    return DiscoveryEntry(ticker=ticker, score=score, metrics=metrics)
+    return DiscoveryEntry(ticker=ticker, score=score, metrics=metrics, 
+                        volatility=volatility, sector=sector, beta=beta)
 
 
 def backtest_portfolio(tickers: Iterable[str], *, days: int = 90) -> Dict[str, float]:

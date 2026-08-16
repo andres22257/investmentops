@@ -4433,6 +4433,10 @@ def _build_portfolio_preanalysis_rows(
             screener_score=screener_score,
             screener_names=screener_names,
         )
+        # IMPORTANT: Ensure screeners are included in metrics for later use
+        metrics["screeners"] = screener_names
+        metrics["screener_score"] = screener_score
+        
         rows.append(
             {
                 "ticker": ticker,
@@ -4706,6 +4710,39 @@ def _build_portfolio_summary_data(
         # Agregar noticias de sector y analyst ratings
         ticker_sector_news = sector_news_cache.get(ticker, [])
         ticker_analyst_ratings = analyst_ratings_cache.get(ticker, {})
+        
+        # NEW: Get volatility, sector, beta directly from yfinance if not in DiscoveryEntry
+        volatility = getattr(entry, "volatility", None)
+        sector = getattr(entry, "sector", None)
+        beta = getattr(entry, "beta", None)
+        
+        # Fallback: Get directly from yfinance if missing
+        if volatility is None or sector is None or beta is None:
+            try:
+                import yfinance as yf
+                ticker_obj = yf.Ticker(ticker)
+                info = ticker_obj.info
+                
+                if volatility is None:
+                    # Calculate volatility from price history
+                    hist = ticker_obj.history(period="1y")
+                    if not hist.empty:
+                        returns = hist['Close'].pct_change().dropna()
+                        if len(returns) > 10:
+                            volatility = returns.std() * (252 ** 0.5)
+                
+                if sector is None:
+                    sector = info.get('sector')
+                
+                if beta is None:
+                    beta = info.get('beta')
+                    
+            except Exception:
+                pass
+        
+        # NEW: Get screeners from preanalysis data
+        screeners = metrics.get("screeners", [])
+        screener_score = metrics.get("screener_score", 0)
 
         candidates.append(
             {
@@ -4746,6 +4783,12 @@ def _build_portfolio_summary_data(
                     "context": "Noticias del sector para análisis macro"
                 },
                 "analyst_ratings": ticker_analyst_ratings,
+                # NEW: volatility, sector, beta, screeners
+                "volatility": volatility,
+                "sector": sector,
+                "beta": beta,
+                "screeners": screeners,
+                "screener_score": screener_score,
             }
         )
 
@@ -4822,6 +4865,11 @@ def _build_portfolio_summary_data(
         screener_info = metrics.get("screener_score")
         screeners = metrics.get("screeners", [])
         
+        # NEW: Get volatility, sector, beta from DiscoveryEntry
+        volatility = getattr(entry, "volatility", None)
+        sector = getattr(entry, "sector", None)
+        beta = getattr(entry, "beta", None)
+        
         # Si screeners está vacío, agregar nota explicativa
         if not screeners:
             screeners_note = "Los screeners no están disponibles en el universo de discover(). El universo de 244 tickers viene de filtros de Yahoo Query, pero esa información no se incluye en el payload actual. Solo se envían los datos fundamentales de los tickers rankeados."
@@ -4877,7 +4925,7 @@ def _build_portfolio_summary_data(
             ("recommended_sell_price", metrics.get("recommended_sell_price")),
             ("current_percentile", metrics.get("current_percentile")),
             ("position_classification", metrics.get("position_classification")),
-            ("volatility", metrics.get("volatility")),
+            ("volatility", volatility),  # NEW: Use volatility from DiscoveryEntry
             ("drawdown", metrics.get("drawdown")),
         ):
             # Skip explanatory note entries from availability lists
@@ -4952,7 +5000,10 @@ def _build_portfolio_summary_data(
                 "recommended_sell_price": metrics.get("recommended_sell_price"),
                 "current_percentile": metrics.get("current_percentile"),
                 "position_classification": metrics.get("position_classification"),
-                "volatility": metrics.get("volatility"),
+                # NEW: Use volatility, sector, beta from DiscoveryEntry (not from metrics)
+                "volatility": volatility,
+                "sector": sector,
+                "beta": beta,
                 "drawdown": metrics.get("drawdown"),
                 "available_metrics": available_metrics,
                 "missing_metrics": missing_metrics,
@@ -5066,6 +5117,10 @@ def _build_ai_signal_payload(data: dict[str, Any]) -> dict[str, Any]:
             "screeners": item.get("screeners") or [],
             "available_metrics": item.get("available_metrics") or [],
             "missing_metrics": item.get("missing_metrics") or [],
+            # NEW: Include volatility, sector, beta
+            "volatility": item.get("volatility"),
+            "sector": item.get("sector"),
+            "beta": item.get("beta"),
         })
 
     action_items = data.get("candidate_actions") or []
@@ -5165,6 +5220,8 @@ def _summarize_portfolio_with_ai(
             pass
 
         ai_payload = _build_ai_signal_payload(data)
+        # NEW: Add command type indicator to help AI distinguish portfolio vs portfolio-review
+        ai_payload["command_type"] = "portfolio"  # This is portfolio command, should recommend buys
         response = provider.complete(prompt, data=ai_payload)
         return response.content
     except Exception as exc:
@@ -5818,6 +5875,26 @@ def save_portfolio_report(
         # Presence of screeners improves confidence slightly
         screener_presence = any((ev.get('screener_score') or 0) > 0 for ev in recommendation.shortlist_evidence or ())
         if screener_presence:
+            confidence_score += 1
+
+        # NEW: Check volatility metrics availability for confidence
+        volatility_available = False
+        for a in recommendation.actions:
+            if hasattr(a, 'candidate') and hasattr(a.candidate, 'volatility'):
+                if a.candidate.volatility is not None:
+                    volatility_available = True
+                    break
+        if volatility_available:
+            confidence_score += 1
+
+        # NEW: Check sector information availability for confidence
+        sector_available = False
+        for a in recommendation.actions:
+            if hasattr(a, 'candidate') and hasattr(a.candidate, 'sector'):
+                if a.candidate.sector is not None:
+                    sector_available = True
+                    break
+        if sector_available:
             confidence_score += 1
 
         # Cap at 10

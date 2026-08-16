@@ -30,10 +30,12 @@
       "momentum_30d": 0.19153574934709505,
       "momentum_90d": -0.1146577292573665,
       "volume_spike": null,
-      "dividend_yield": 0.6,
+      "dividend_yield": 0.59,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; consistencia histórica; interés institucional; presencia en screeners de calidad; rendimiento por dividendo",
       "screener_score": 4.0,
-      "screeners": [],
+      "screeners": [
+        "undervalued_large_caps"
+      ],
       "category_scores": {
         "growth": 0.956067098320955,
         "quality": 0.47491585710031065,
@@ -64,7 +66,7 @@
       "revenue_growth": 0.295,
       "earnings_growth": 0.648,
       "debt_to_equity": 7.727,
-      "institutional_percent": 0.70991,
+      "institutional_percent": 0.68541,
       "institutional_score": 1.0,
       "price_to_sales": 3.8244147,
       "warnings": [],
@@ -115,23 +117,25 @@
     },
     {
       "ticker": "FICO",
-      "score": 0.6822203533486778,
+      "score": 0.6852112233353895,
       "current_price": 1085.78,
       "target_price": 1476.3184,
       "backtest_return": -0.08126442381832755,
       "momentum_7d": 0.04261571331130187,
-      "momentum_30d": -0.15057302617103463,
-      "momentum_90d": -0.005695943867330633,
+      "momentum_30d": -0.12523158269697876,
+      "momentum_90d": 0.008217781234205246,
       "volume_spike": null,
       "dividend_yield": null,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; consistencia histórica; interés institucional; presencia en screeners de calidad",
       "screener_score": 3.0,
-      "screeners": [],
+      "screeners": [
+        "software_application"
+      ],
       "category_scores": {
         "growth": 0.984549137346145,
         "quality": 0.49024132614953575,
         "valuation": 0.4160406852972247,
-        "momentum": 0.23461594597422533,
+        "momentum": 0.27200182080812224,
         "risk": 0.4716,
         "consistency": 0.8421862568432776
       },
@@ -208,7 +212,7 @@
     },
     {
       "ticker": "SKKAF",
-      "score": 0.6783653727426056,
+      "score": 0.6783632403326962,
       "current_price": 57.32,
       "target_price": null,
       "backtest_return": -0.1363568280434323,
@@ -219,11 +223,13 @@
       "dividend_yield": 1.99,
       "preanalysis_reason": "crecimiento sólido; valoración razonable; consistencia histórica; interés institucional; presencia en screeners de calidad; rendimiento por dividendo [Alertas: momentum extremadamente bajo]",
       "screener_score": 2.5,
-      "screeners": [],
+      "screeners": [
+        "high_yield_high_return"
+      ],
       "category_scores": {
         "growth": 0.9660048826981708,
         "quality": 0.5165416366625041,
-        "valuation": 0.8700045642663603,
+        "valuation": 0.8699893327670073,
         "momentum": 0.0,
         "risk": 0.9476,
         "consistency": 0.605182710625947
@@ -314,7 +320,9 @@
       "dividend_yield": null,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; fortaleza financiera; momentum favorable sin sobrevaloración extrema; interés institucional; presencia en screeners de calidad",
       "screener_score": 3.0,
-      "screeners": [],
+      "screeners": [
+        "biotechnology"
+      ],
       "category_scores": {
         "growth": 0.9684683055014149,
         "quality": 0.6762152630304765,
@@ -345,7 +353,7 @@
       "revenue_growth": 0.377,
       "earnings_growth": 0.377,
       "debt_to_equity": 0.603,
-      "institutional_percent": 1.03439,
+      "institutional_percent": 1.03872,
       "institutional_score": 1.0,
       "price_to_sales": 4.1852455,
       "warnings": [],
@@ -398,7 +406,7 @@
       "ticker": "GOOGL",
       "score": 0.6620030750621266,
       "current_price": 345.9,
-      "target_price": 428.04056,
+      "target_price": 427.52,
       "backtest_return": -0.12806321574784107,
       "momentum_7d": -0.02370870501241118,
       "momentum_30d": -0.024149404065193614,
@@ -407,7 +415,10 @@
       "dividend_yield": 0.25,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; consistencia histórica; interés institucional; presencia en screeners de calidad; rendimiento por dividendo",
       "screener_score": 3.5,
-      "screeners": [],
+      "screeners": [
+        "internet_content_information",
+        "largest_market_cap"
+      ],
       "category_scores": {
         "growth": 0.9826419691457071,
         "quality": 0.35208786450730983,
@@ -438,7 +449,7 @@
       "revenue_growth": 0.242,
       "earnings_growth": 2.94,
       "debt_to_equity": 18.859,
-      "institutional_percent": 0.81172997,
+      "institutional_percent": 0.81176,
       "institutional_score": 1.0,
       "price_to_sales": 9.4879055,
       "warnings": [],
@@ -500,7 +511,9 @@
       "dividend_yield": null,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; fortaleza financiera; consistencia histórica; interés institucional; presencia en screeners de calidad",
       "screener_score": 2.0,
-      "screeners": [],
+      "screeners": [
+        "aerospace_defense"
+      ],
       "category_scores": {
         "growth": 0.7275733700380564,
         "quality": 0.5825147195108142,
@@ -531,7 +544,7 @@
       "revenue_growth": 0.225,
       "earnings_growth": 0.109,
       "debt_to_equity": null,
-      "institutional_percent": 0.96252,
+      "institutional_percent": 0.97322,
       "institutional_score": 1.0,
       "price_to_sales": 6.9435406,
       "warnings": [],
@@ -584,7 +597,7 @@
       "ticker": "MSFT",
       "score": 0.6608901892179238,
       "current_price": 495.4,
-      "target_price": 567.1998,
+      "target_price": 569.5583,
       "backtest_return": 0.17219849132383036,
       "momentum_7d": -0.00918017645861069,
       "momentum_30d": 0.2351034314585172,
@@ -593,7 +606,11 @@
       "dividend_yield": 0.73,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; consistencia histórica; interés institucional; presencia en screeners de calidad; rendimiento por dividendo",
       "screener_score": 5.5,
-      "screeners": [],
+      "screeners": [
+        "software_infrastructure",
+        "largest_market_cap",
+        "most_watched_tickers"
+      ],
       "category_scores": {
         "growth": 0.9636828472259449,
         "quality": 0.2216200076543143,
@@ -686,7 +703,9 @@
       "dividend_yield": 9.36,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; fortaleza financiera; valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo",
       "screener_score": 2.5,
-      "screeners": [],
+      "screeners": [
+        "high_yield_high_return"
+      ],
       "category_scores": {
         "growth": 0.75,
         "quality": 0.7666232200326757,
@@ -770,7 +789,7 @@
       "ticker": "ARGX",
       "score": 0.6567561654220603,
       "current_price": 851.29,
-      "target_price": 1085.7826,
+      "target_price": 1100.0,
       "backtest_return": 0.09665571756604141,
       "momentum_7d": -0.015895219121959903,
       "momentum_30d": -0.007785811746192972,
@@ -779,7 +798,9 @@
       "dividend_yield": null,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; fortaleza financiera; interés institucional; presencia en screeners de calidad",
       "screener_score": 3.0,
-      "screeners": [],
+      "screeners": [
+        "biotechnology"
+      ],
       "category_scores": {
         "growth": 0.75,
         "quality": 0.6658016392029628,
@@ -810,7 +831,7 @@
       "revenue_growth": 0.593,
       "earnings_growth": 0.952,
       "debt_to_equity": 0.558,
-      "institutional_percent": 0.48167,
+      "institutional_percent": 0.46203,
       "institutional_score": 1.0,
       "price_to_sales": 9.959578,
       "warnings": [],
@@ -863,7 +884,7 @@
       "ticker": "RDDT",
       "score": 0.6550910368228354,
       "current_price": 178.09,
-      "target_price": 215.625,
+      "target_price": 215.3125,
       "backtest_return": 0.1192885152079135,
       "momentum_7d": 0.1013605423560684,
       "momentum_30d": -0.038702355508710484,
@@ -872,7 +893,9 @@
       "dividend_yield": null,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; fortaleza financiera; interés institucional; presencia en screeners de calidad",
       "screener_score": 3.0,
-      "screeners": [],
+      "screeners": [
+        "internet_content_information"
+      ],
       "category_scores": {
         "growth": 0.8661036480205428,
         "quality": 0.6987319039716073,
@@ -954,7 +977,7 @@
     },
     {
       "ticker": "BZ",
-      "score": 0.6493314617910706,
+      "score": 0.6493327473977378,
       "current_price": 15.51,
       "target_price": 20.868683,
       "backtest_return": 0.09533901101817133,
@@ -965,11 +988,13 @@
       "dividend_yield": 1.08,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; fortaleza financiera; valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo [Alertas: consistencia histórica muy baja]",
       "screener_score": 3.0,
-      "screeners": [],
+      "screeners": [
+        "internet_content_information"
+      ],
       "category_scores": {
         "growth": 0.7949525911872666,
         "quality": 0.7632280521325882,
-        "valuation": 0.6563567637716123,
+        "valuation": 0.6563659466763786,
         "momentum": 0.3876806065706334,
         "risk": 0.8131999999999999,
         "consistency": 0.19995259118726655
@@ -978,7 +1003,7 @@
       "revenue": 8267518000.0,
       "net_income": 2735340000.0,
       "debt": 158043000.0,
-      "forward_pe": 10.674395,
+      "forward_pe": 10.673099,
       "return_on_equity": 0.18156,
       "current_ratio": 4.328,
       "liquidity_score": 1.0,
@@ -1051,7 +1076,7 @@
       "ticker": "HWM",
       "score": 0.6481516124451386,
       "current_price": 289.18,
-      "target_price": 334.428,
+      "target_price": 335.328,
       "backtest_return": 0.12580178707823797,
       "momentum_7d": 0.02589750130025581,
       "momentum_30d": 0.06685273461336672,
@@ -1060,7 +1085,9 @@
       "dividend_yield": 0.19,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; consistencia histórica; interés institucional; presencia en screeners de calidad; rendimiento por dividendo",
       "screener_score": 2.0,
-      "screeners": [],
+      "screeners": [
+        "aerospace_defense"
+      ],
       "category_scores": {
         "growth": 0.9828615982191213,
         "quality": 0.3510641034092745,
@@ -1153,7 +1180,9 @@
       "dividend_yield": 2.18,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; fortaleza financiera; valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo",
       "screener_score": 5.0,
-      "screeners": [],
+      "screeners": [
+        "undervalued_growth_stocks"
+      ],
       "category_scores": {
         "growth": 0.991215667202358,
         "quality": 0.8522304295068003,
@@ -1246,7 +1275,9 @@
       "dividend_yield": null,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; fortaleza financiera; momentum favorable sin sobrevaloración extrema; interés institucional; presencia en screeners de calidad",
       "screener_score": 3.0,
-      "screeners": [],
+      "screeners": [
+        "software_application"
+      ],
       "category_scores": {
         "growth": 0.7716977954599558,
         "quality": 0.7351955384752628,
@@ -1277,7 +1308,7 @@
       "revenue_growth": 0.055,
       "earnings_growth": 0.742,
       "debt_to_equity": 0.604,
-      "institutional_percent": 0.79570997,
+      "institutional_percent": 0.79199,
       "institutional_score": 1.0,
       "price_to_sales": 6.2985015,
       "warnings": [],
@@ -1339,7 +1370,9 @@
       "dividend_yield": null,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; consistencia histórica; interés institucional; presencia en screeners de calidad",
       "screener_score": 3.0,
-      "screeners": [],
+      "screeners": [
+        "software_infrastructure"
+      ],
       "category_scores": {
         "growth": 0.9791921351874786,
         "quality": 0.3247314085142263,
@@ -1420,52 +1453,54 @@
       ]
     },
     {
-      "ticker": "TSM",
-      "score": 0.6314951315471906,
-      "current_price": 426.35,
-      "target_price": 547.09375,
-      "backtest_return": 0.07929897744754255,
-      "momentum_7d": 0.015022372703144438,
-      "momentum_30d": 0.04053794178019965,
-      "momentum_90d": 0.023050016077336366,
+      "ticker": "APH",
+      "score": 0.6313636917117591,
+      "current_price": 167.11,
+      "target_price": 198.05882,
+      "backtest_return": 0.37497626341560353,
+      "momentum_7d": -0.012235442458001788,
+      "momentum_30d": 0.09122372519512645,
+      "momentum_90d": 0.29547263835780235,
       "volume_spike": null,
-      "dividend_yield": 1.01,
+      "dividend_yield": 0.6,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo",
-      "screener_score": 5.5,
-      "screeners": [],
+      "screener_score": 3.0,
+      "screeners": [
+        "growth_technology_stocks"
+      ],
       "category_scores": {
-        "growth": 0.8900702649797212,
-        "quality": 0.39800887862375706,
-        "valuation": 0.47893486890688447,
-        "momentum": 0.41772412434350525,
-        "risk": 0.4968,
-        "consistency": 0.4115852280903849
+        "growth": 0.8660627034792932,
+        "quality": 0.3697785164561566,
+        "valuation": 0.3264898360356711,
+        "momentum": 0.6994865915189781,
+        "risk": 0.49960000000000004,
+        "consistency": 0.5370279864601288
       },
-      "market_cap": 2211253321728.0,
-      "revenue": 3809054300000.0,
-      "net_income": 1697604000000.0,
-      "debt": 1064582700000.0,
-      "forward_pe": 19.574158,
-      "return_on_equity": 0.39969003,
-      "current_ratio": 2.458,
-      "liquidity_score": 1.0,
-      "free_cashflow": 739057991680.0,
-      "operating_cashflow": 2634678796288.0,
-      "profit_margins": 0.49923,
-      "operating_margins": 0.60344005,
-      "return_on_assets": 0.19014,
-      "quality_score": 0.39800887862375706,
-      "profitability_score": 0.8987459852442654,
-      "consistency_score": 0.4115852280903849,
+      "market_cap": 206043856896.0,
+      "revenue": 23094700000.0,
+      "net_income": 4270300000.0,
+      "debt": 15502000000.0,
+      "forward_pe": 25.916885,
+      "return_on_equity": 0.38115,
+      "current_ratio": 1.888,
+      "liquidity_score": 0.944,
+      "free_cashflow": 3818374912.0,
+      "operating_cashflow": 5871699968.0,
+      "profit_margins": 0.17729001,
+      "operating_margins": 0.29779,
+      "return_on_assets": 0.14473,
+      "quality_score": 0.3697785164561566,
+      "profitability_score": 0.8904061231923344,
+      "consistency_score": 0.5370279864601288,
       "margin_consistency": null,
       "roe_consistency": null,
       "cashflow_consistency": null,
-      "revenue_growth": 0.36,
-      "earnings_growth": 0.774,
-      "debt_to_equity": 15.174,
-      "institutional_percent": 0.1548,
+      "revenue_growth": 0.55,
+      "earnings_growth": 0.593,
+      "debt_to_equity": 120.415,
+      "institutional_percent": 0.98337,
       "institutional_score": 1.0,
-      "price_to_sales": 0.4979748,
+      "price_to_sales": 7.10212,
       "warnings": [],
       "recommended_buy_price": null,
       "recommended_sell_price": null,
@@ -1513,52 +1548,56 @@
       ]
     },
     {
-      "ticker": "APH",
-      "score": 0.6313636917117591,
-      "current_price": 167.11,
-      "target_price": 198.05882,
-      "backtest_return": 0.37497626341560353,
-      "momentum_7d": -0.012235442458001788,
-      "momentum_30d": 0.09122372519512645,
-      "momentum_90d": 0.29547263835780235,
+      "ticker": "TSM",
+      "score": 0.6313606712641557,
+      "current_price": 426.35,
+      "target_price": 547.09375,
+      "backtest_return": 0.07929897744754255,
+      "momentum_7d": 0.015022372703144438,
+      "momentum_30d": 0.04053794178019965,
+      "momentum_90d": 0.023050016077336366,
       "volume_spike": null,
-      "dividend_yield": 0.6,
+      "dividend_yield": 1.02,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo",
-      "screener_score": 3.0,
-      "screeners": [],
+      "screener_score": 5.5,
+      "screeners": [
+        "growth_technology_stocks",
+        "semiconductors",
+        "largest_market_cap"
+      ],
       "category_scores": {
-        "growth": 0.8660627034792932,
-        "quality": 0.3697785164561566,
-        "valuation": 0.3264898360356711,
-        "momentum": 0.6994865915189781,
-        "risk": 0.49960000000000004,
-        "consistency": 0.5370279864601288
+        "growth": 0.8900702649797212,
+        "quality": 0.39728849185478926,
+        "valuation": 0.47893486890688447,
+        "momentum": 0.41772412434350525,
+        "risk": 0.4968,
+        "consistency": 0.4115852280903849
       },
-      "market_cap": 206043856896.0,
-      "revenue": 23094700000.0,
-      "net_income": 4270300000.0,
-      "debt": 15502000000.0,
-      "forward_pe": 25.916885,
-      "return_on_equity": 0.38115,
-      "current_ratio": 1.888,
-      "liquidity_score": 0.944,
-      "free_cashflow": 3818374912.0,
-      "operating_cashflow": 5871699968.0,
-      "profit_margins": 0.17729001,
-      "operating_margins": 0.29779,
-      "return_on_assets": 0.14473,
-      "quality_score": 0.3697785164561566,
-      "profitability_score": 0.8904061231923344,
-      "consistency_score": 0.5370279864601288,
+      "market_cap": 2211253321728.0,
+      "revenue": 3809054300000.0,
+      "net_income": 1697604000000.0,
+      "debt": 1064582700000.0,
+      "forward_pe": 19.574158,
+      "return_on_equity": 0.39969003,
+      "current_ratio": 2.458,
+      "liquidity_score": 1.0,
+      "free_cashflow": 730826014720.0,
+      "operating_cashflow": 2634679058432.0,
+      "profit_margins": 0.49923,
+      "operating_margins": 0.60344005,
+      "return_on_assets": 0.19002001,
+      "quality_score": 0.39728849185478926,
+      "profitability_score": 0.8986259952442655,
+      "consistency_score": 0.4115852280903849,
       "margin_consistency": null,
       "roe_consistency": null,
       "cashflow_consistency": null,
-      "revenue_growth": 0.55,
-      "earnings_growth": 0.593,
-      "debt_to_equity": 120.415,
-      "institutional_percent": 0.97880995,
+      "revenue_growth": 0.36,
+      "earnings_growth": 0.774,
+      "debt_to_equity": 16.504,
+      "institutional_percent": 0.15472999,
       "institutional_score": 1.0,
-      "price_to_sales": 7.10212,
+      "price_to_sales": 0.4979748,
       "warnings": [],
       "recommended_buy_price": null,
       "recommended_sell_price": null,
@@ -1609,7 +1648,7 @@
       "ticker": "TOST",
       "score": 0.630055558394191,
       "current_price": 34.75,
-      "target_price": 38.38462,
+      "target_price": 38.61538,
       "backtest_return": 0.5348940343120572,
       "momentum_7d": 0.007830639830285868,
       "momentum_30d": 0.145730302915011,
@@ -1618,7 +1657,9 @@
       "dividend_yield": null,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; interés institucional; presencia en screeners de calidad",
       "screener_score": 3.0,
-      "screeners": [],
+      "screeners": [
+        "software_infrastructure"
+      ],
       "category_scores": {
         "growth": 0.9535286559808848,
         "quality": 0.5390459938241509,
@@ -1711,7 +1752,10 @@
       "dividend_yield": 0.31,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; consistencia histórica; interés institucional; presencia en screeners de calidad; rendimiento por dividendo",
       "screener_score": 6.0,
-      "screeners": [],
+      "screeners": [
+        "growth_technology_stocks",
+        "semiconductor_equipment_materials"
+      ],
       "category_scores": {
         "growth": 0.8839710667565759,
         "quality": 0.37767436716683833,
@@ -1795,7 +1839,7 @@
       "ticker": "TWLO",
       "score": 0.6260798405005069,
       "current_price": 238.2,
-      "target_price": 246.91806,
+      "target_price": 250.07935,
       "backtest_return": 0.20497777101256065,
       "momentum_7d": -0.012765259642893212,
       "momentum_30d": 0.1523947772862697,
@@ -1804,7 +1848,9 @@
       "dividend_yield": null,
       "preanalysis_reason": "crecimiento sólido; consistencia histórica; interés institucional; presencia en screeners de calidad",
       "screener_score": 3.0,
-      "screeners": [],
+      "screeners": [
+        "software_infrastructure"
+      ],
       "category_scores": {
         "growth": 0.9828421626090305,
         "quality": 0.3961340664111683,
@@ -1888,7 +1934,7 @@
       "ticker": "SYK",
       "score": 0.6205051343696145,
       "current_price": 339.21,
-      "target_price": 382.03845,
+      "target_price": 382.88,
       "backtest_return": 0.08586793270124082,
       "momentum_7d": 0.0005309048651427339,
       "momentum_30d": 0.024184719060456716,
@@ -1897,7 +1943,9 @@
       "dividend_yield": 1.04,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; consistencia histórica; interés institucional; presencia en screeners de calidad; rendimiento por dividendo",
       "screener_score": 3.0,
-      "screeners": [],
+      "screeners": [
+        "medical_devices"
+      ],
       "category_scores": {
         "growth": 0.8648405977912332,
         "quality": 0.3878487147634974,
@@ -1990,7 +2038,9 @@
       "dividend_yield": 1.39,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; consistencia histórica; interés institucional; presencia en screeners de calidad; rendimiento por dividendo",
       "screener_score": 3.0,
-      "screeners": [],
+      "screeners": [
+        "software_application"
+      ],
       "category_scores": {
         "growth": 0.6150157088558899,
         "quality": 0.33477991078540703,
@@ -2072,23 +2122,25 @@
     },
     {
       "ticker": "ONC",
-      "score": 0.6143010269774843,
+      "score": 0.6162799822257697,
       "current_price": 347.48,
       "target_price": 433.01593,
       "backtest_return": 0.1855744492409548,
       "momentum_7d": -0.002268291992603255,
-      "momentum_30d": 0.09470101533291442,
-      "momentum_90d": 0.1406999427357103,
+      "momentum_30d": 0.14317680206173367,
+      "momentum_90d": 0.11819794364063752,
       "volume_spike": null,
       "dividend_yield": null,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; interés institucional; presencia en screeners de calidad",
       "screener_score": 3.0,
-      "screeners": [],
+      "screeners": [
+        "biotechnology"
+      ],
       "category_scores": {
         "growth": 0.9145184089346883,
         "quality": 0.3881724660880814,
         "valuation": 0.340193309447775,
-        "momentum": 0.5648882534057348,
+        "momentum": 0.5896251940093028,
         "risk": 0.8,
         "consistency": 0.5
       },
@@ -2167,7 +2219,7 @@
       "ticker": "PBR",
       "score": 0.6136019665865713,
       "current_price": 17.88,
-      "target_price": 22.18836,
+      "target_price": 22.00543,
       "backtest_return": -0.12958294068659582,
       "momentum_7d": -0.004454338963481241,
       "momentum_30d": 0.023468795851565583,
@@ -2176,7 +2228,9 @@
       "dividend_yield": 9.45,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo [Alertas: consistencia histórica muy baja]",
       "screener_score": 5.0,
-      "screeners": [],
+      "screeners": [
+        "undervalued_growth_stocks"
+      ],
       "category_scores": {
         "growth": 0.8337422521178208,
         "quality": 0.4756666666666667,
@@ -2271,7 +2325,10 @@
       "dividend_yield": 0.21,
       "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; valoración razonable; momentum favorable sin sobrevaloración extrema; interés institucional; presencia en screeners de calidad; rendimiento por dividendo",
       "screener_score": 9.0,
-      "screeners": [],
+      "screeners": [
+        "undervalued_growth_stocks",
+        "undervalued_large_caps"
+      ],
       "category_scores": {
         "growth": 0.6016799071320992,
         "quality": 0.46263200082185013,
@@ -2404,18 +2461,40 @@
         ],
         "context": "Noticias del sector para análisis macro"
       },
-      "analyst_ratings": {}
+      "analyst_ratings": {
+        "source": "yfinance",
+        "rating": "Buy",
+        "ratingRecommended": "Buy",
+        "ratingDetails": {
+          "strongBuy": 0,
+          "buy": 0,
+          "hold": 0,
+          "sell": 5,
+          "strongSell": 0
+        },
+        "targetPrice": 35.93,
+        "targetPriceUp": 54.0,
+        "targetPriceDown": 9.3,
+        "numberOfAnalysts": 10.0
+      },
+      "volatility": null,
+      "sector": null,
+      "beta": null,
+      "screeners": [
+        "undervalued_large_caps"
+      ],
+      "screener_score": 4.0
     },
     {
       "ticker": "FICO",
-      "score": 0.6822203533486778,
+      "score": 0.6852112233353895,
       "current_price": 1085.78,
       "target_price": 1476.3184,
       "backtest_return": -0.08126442381832755,
       "recommendation_key": null,
       "momentum_7d": 0.04261571331130187,
-      "momentum_30d": -0.15057302617103463,
-      "momentum_90d": -0.005695943867330633,
+      "momentum_30d": -0.12523158269697876,
+      "momentum_90d": 0.008217781234205246,
       "volume_spike": null,
       "margin_consistency": null,
       "roe_consistency": null,
@@ -2425,7 +2504,7 @@
         "growth": 0.984549137346145,
         "quality": 0.49024132614953575,
         "valuation": 0.4160406852972247,
-        "momentum": 0.23461594597422533,
+        "momentum": 0.27200182080812224,
         "risk": 0.4716,
         "consistency": 0.8421862568432776
       },
@@ -2452,16 +2531,38 @@
       "sector_news": {
         "count": 3,
         "headlines": [
-          "As Chip Stocks Sell Off, Hints of a Rotation Into Software - Morningstar",
+          "The Best Tech Stocks to Buy - Morningstar",
           "Software’s Big Sell-Off: Structural Risk or Narrative Noise? - AllianceBernstein"
         ],
         "context": "Noticias del sector para análisis macro"
       },
-      "analyst_ratings": {}
+      "analyst_ratings": {
+        "source": "yfinance",
+        "rating": "Buy",
+        "ratingRecommended": "Buy",
+        "ratingDetails": {
+          "strongBuy": 0,
+          "buy": 0,
+          "hold": 0,
+          "sell": 5,
+          "strongSell": 0
+        },
+        "targetPrice": 1476.3184,
+        "targetPriceUp": 1750.0,
+        "targetPriceDown": 707.0,
+        "numberOfAnalysts": 19.0
+      },
+      "volatility": null,
+      "sector": null,
+      "beta": null,
+      "screeners": [
+        "software_application"
+      ],
+      "screener_score": 3.0
     },
     {
       "ticker": "SKKAF",
-      "score": 0.6783653727426056,
+      "score": 0.6783632403326962,
       "current_price": 57.32,
       "target_price": null,
       "backtest_return": -0.1363568280434323,
@@ -2477,7 +2578,7 @@
       "category_scores": {
         "growth": 0.9660048826981708,
         "quality": 0.5165416366625041,
-        "valuation": 0.8700045642663603,
+        "valuation": 0.8699893327670073,
         "momentum": 0.0,
         "risk": 0.9476,
         "consistency": 0.605182710625947
@@ -2506,11 +2607,27 @@
         "count": 3,
         "headlines": [
           "Is Air Products and Chemicals (APD) Outperforming Other Basic Materials Stocks This Year? - Yahoo Finance",
-          "4 Chemical Specialty Stocks to Gain From Demand Rebound - theglobeandmail.com"
+          "4 Chemical Specialty Stocks to Gain From Demand Rebound - The Globe and Mail"
         ],
         "context": "Noticias del sector para análisis macro"
       },
-      "analyst_ratings": {}
+      "analyst_ratings": {
+        "source": "yfinance",
+        "rating": "Hold",
+        "ratingRecommended": "Hold",
+        "ratingDetails": {},
+        "targetPrice": null,
+        "targetPriceUp": null,
+        "targetPriceDown": null,
+        "numberOfAnalysts": null
+      },
+      "volatility": null,
+      "sector": null,
+      "beta": null,
+      "screeners": [
+        "high_yield_high_return"
+      ],
+      "screener_score": 2.5
     },
     {
       "ticker": "INCY",
@@ -2563,13 +2680,35 @@
         ],
         "context": "Noticias del sector para análisis macro"
       },
-      "analyst_ratings": {}
+      "analyst_ratings": {
+        "source": "yfinance",
+        "rating": "Buy",
+        "ratingRecommended": "Buy",
+        "ratingDetails": {
+          "strongBuy": 0,
+          "buy": 0,
+          "hold": 5,
+          "sell": 0,
+          "strongSell": 0
+        },
+        "targetPrice": 125.17391,
+        "targetPriceUp": 155.0,
+        "targetPriceDown": 86.0,
+        "numberOfAnalysts": 23.0
+      },
+      "volatility": null,
+      "sector": null,
+      "beta": null,
+      "screeners": [
+        "biotechnology"
+      ],
+      "screener_score": 3.0
     },
     {
       "ticker": "GOOGL",
       "score": 0.6620030750621266,
       "current_price": 345.9,
-      "target_price": 428.04056,
+      "target_price": 427.52,
       "backtest_return": -0.12806321574784107,
       "recommendation_key": null,
       "momentum_7d": -0.02370870501241118,
@@ -2616,7 +2755,30 @@
         ],
         "context": "Noticias del sector para análisis macro"
       },
-      "analyst_ratings": {}
+      "analyst_ratings": {
+        "source": "fmp",
+        "rating": "Buy",
+        "ratingRecommended": "Buy",
+        "ratingDetails": {
+          "strongBuy": 2,
+          "buy": 69,
+          "hold": 11,
+          "sell": 1,
+          "strongSell": 0
+        },
+        "targetPrice": null,
+        "targetPriceUp": null,
+        "targetPriceDown": null,
+        "numberOfAnalysts": 83
+      },
+      "volatility": null,
+      "sector": null,
+      "beta": null,
+      "screeners": [
+        "internet_content_information",
+        "largest_market_cap"
+      ],
+      "screener_score": 3.5
     },
     {
       "ticker": "TDG",
@@ -2669,13 +2831,35 @@
         ],
         "context": "Noticias del sector para análisis macro"
       },
-      "analyst_ratings": {}
+      "analyst_ratings": {
+        "source": "yfinance",
+        "rating": "Buy",
+        "ratingRecommended": "Buy",
+        "ratingDetails": {
+          "strongBuy": 0,
+          "buy": 0,
+          "hold": 0,
+          "sell": 5,
+          "strongSell": 0
+        },
+        "targetPrice": 1522.7894,
+        "targetPriceUp": 1972.0,
+        "targetPriceDown": 1350.0,
+        "numberOfAnalysts": 19.0
+      },
+      "volatility": null,
+      "sector": null,
+      "beta": null,
+      "screeners": [
+        "aerospace_defense"
+      ],
+      "screener_score": 2.0
     },
     {
       "ticker": "MSFT",
       "score": 0.6608901892179238,
       "current_price": 495.4,
-      "target_price": 567.1998,
+      "target_price": 569.5583,
       "backtest_return": 0.17219849132383036,
       "recommendation_key": null,
       "momentum_7d": -0.00918017645861069,
@@ -2722,7 +2906,31 @@
         ],
         "context": "Noticias del sector para análisis macro"
       },
-      "analyst_ratings": {}
+      "analyst_ratings": {
+        "source": "fmp",
+        "rating": "Buy",
+        "ratingRecommended": "Buy",
+        "ratingDetails": {
+          "strongBuy": 0,
+          "buy": 66,
+          "hold": 16,
+          "sell": 0,
+          "strongSell": 0
+        },
+        "targetPrice": null,
+        "targetPriceUp": null,
+        "targetPriceDown": null,
+        "numberOfAnalysts": 82
+      },
+      "volatility": null,
+      "sector": null,
+      "beta": null,
+      "screeners": [
+        "software_infrastructure",
+        "largest_market_cap",
+        "most_watched_tickers"
+      ],
+      "screener_score": 5.5
     },
     {
       "ticker": "YB",
@@ -2770,18 +2978,34 @@
       "sector_news": {
         "count": 3,
         "headlines": [
-          "As Chip Stocks Sell Off, Hints of a Rotation Into Software - Morningstar",
+          "The Best Tech Stocks to Buy - Morningstar",
           "Software’s Big Sell-Off: Structural Risk or Narrative Noise? - AllianceBernstein"
         ],
         "context": "Noticias del sector para análisis macro"
       },
-      "analyst_ratings": {}
+      "analyst_ratings": {
+        "source": "yfinance",
+        "rating": "Hold",
+        "ratingRecommended": "Hold",
+        "ratingDetails": {},
+        "targetPrice": 18.015657,
+        "targetPriceUp": 18.015657,
+        "targetPriceDown": 18.015657,
+        "numberOfAnalysts": 1.0
+      },
+      "volatility": null,
+      "sector": null,
+      "beta": null,
+      "screeners": [
+        "high_yield_high_return"
+      ],
+      "screener_score": 2.5
     },
     {
       "ticker": "ARGX",
       "score": 0.6567561654220603,
       "current_price": 851.29,
-      "target_price": 1085.7826,
+      "target_price": 1100.0,
       "backtest_return": 0.09665571756604141,
       "recommendation_key": null,
       "momentum_7d": -0.015895219121959903,
@@ -2828,13 +3052,35 @@
         ],
         "context": "Noticias del sector para análisis macro"
       },
-      "analyst_ratings": {}
+      "analyst_ratings": {
+        "source": "yfinance",
+        "rating": "Hold",
+        "ratingRecommended": "Hold",
+        "ratingDetails": {
+          "strongBuy": 0,
+          "buy": 0,
+          "hold": 0,
+          "sell": 5,
+          "strongSell": 0
+        },
+        "targetPrice": 1100.0,
+        "targetPriceUp": 1100.0,
+        "targetPriceDown": 1100.0,
+        "numberOfAnalysts": 1.0
+      },
+      "volatility": null,
+      "sector": null,
+      "beta": null,
+      "screeners": [
+        "biotechnology"
+      ],
+      "screener_score": 3.0
     },
     {
       "ticker": "RDDT",
       "score": 0.6550910368228354,
       "current_price": 178.09,
-      "target_price": 215.625,
+      "target_price": 215.3125,
       "backtest_return": 0.1192885152079135,
       "recommendation_key": null,
       "momentum_7d": 0.1013605423560684,
@@ -2881,11 +3127,33 @@
         ],
         "context": "Noticias del sector para análisis macro"
       },
-      "analyst_ratings": {}
+      "analyst_ratings": {
+        "source": "yfinance",
+        "rating": "Buy",
+        "ratingRecommended": "Buy",
+        "ratingDetails": {
+          "strongBuy": 0,
+          "buy": 0,
+          "hold": 0,
+          "sell": 5,
+          "strongSell": 0
+        },
+        "targetPrice": 215.3125,
+        "targetPriceUp": 300.0,
+        "targetPriceDown": 120.0,
+        "numberOfAnalysts": 32.0
+      },
+      "volatility": null,
+      "sector": null,
+      "beta": null,
+      "screeners": [
+        "internet_content_information"
+      ],
+      "screener_score": 3.0
     },
     {
       "ticker": "BZ",
-      "score": 0.6493314617910706,
+      "score": 0.6493327473977378,
       "current_price": 15.51,
       "target_price": 20.868683,
       "backtest_return": 0.09533901101817133,
@@ -2901,7 +3169,7 @@
       "category_scores": {
         "growth": 0.7949525911872666,
         "quality": 0.7632280521325882,
-        "valuation": 0.6563567637716123,
+        "valuation": 0.6563659466763786,
         "momentum": 0.3876806065706334,
         "risk": 0.8131999999999999,
         "consistency": 0.19995259118726655
@@ -2910,7 +3178,7 @@
       "revenue": 8267518000.0,
       "net_income": 2735340000.0,
       "debt": 158043000.0,
-      "forward_pe": 10.674395,
+      "forward_pe": 10.673099,
       "return_on_equity": 0.18156,
       "available_metrics": [
         "current_price",
@@ -2931,13 +3199,20 @@
         "headlines": [],
         "context": "Noticias del sector para análisis macro"
       },
-      "analyst_ratings": {}
+      "analyst_ratings": {},
+      "volatility": null,
+      "sector": null,
+      "beta": null,
+      "screeners": [
+        "internet_content_information"
+      ],
+      "screener_score": 3.0
     },
     {
       "ticker": "HWM",
       "score": 0.6481516124451386,
       "current_price": 289.18,
-      "target_price": 334.428,
+      "target_price": 335.328,
       "backtest_return": 0.12580178707823797,
       "recommendation_key": null,
       "momentum_7d": 0.02589750130025581,
@@ -2981,7 +3256,14 @@
         "headlines": [],
         "context": "Noticias del sector para análisis macro"
       },
-      "analyst_ratings": {}
+      "analyst_ratings": {},
+      "volatility": null,
+      "sector": null,
+      "beta": null,
+      "screeners": [
+        "aerospace_defense"
+      ],
+      "screener_score": 2.0
     },
     {
       "ticker": "INTR",
@@ -3031,7 +3313,14 @@
         "headlines": [],
         "context": "Noticias del sector para análisis macro"
       },
-      "analyst_ratings": {}
+      "analyst_ratings": {},
+      "volatility": null,
+      "sector": null,
+      "beta": null,
+      "screeners": [
+        "undervalued_growth_stocks"
+      ],
+      "screener_score": 5.0
     },
     {
       "ticker": "ZM",
@@ -3081,7 +3370,14 @@
         "headlines": [],
         "context": "Noticias del sector para análisis macro"
       },
-      "analyst_ratings": {}
+      "analyst_ratings": {},
+      "volatility": null,
+      "sector": null,
+      "beta": null,
+      "screeners": [
+        "software_application"
+      ],
+      "screener_score": 3.0
     },
     {
       "ticker": "FTNT",
@@ -3131,57 +3427,14 @@
         "headlines": [],
         "context": "Noticias del sector para análisis macro"
       },
-      "analyst_ratings": {}
-    },
-    {
-      "ticker": "TSM",
-      "score": 0.6314951315471906,
-      "current_price": 426.35,
-      "target_price": 547.09375,
-      "backtest_return": 0.07929897744754255,
-      "recommendation_key": null,
-      "momentum_7d": 0.015022372703144438,
-      "momentum_30d": 0.04053794178019965,
-      "momentum_90d": 0.023050016077336366,
-      "volume_spike": null,
-      "margin_consistency": null,
-      "roe_consistency": null,
-      "cashflow_consistency": null,
-      "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo",
-      "category_scores": {
-        "growth": 0.8900702649797212,
-        "quality": 0.39800887862375706,
-        "valuation": 0.47893486890688447,
-        "momentum": 0.41772412434350525,
-        "risk": 0.4968,
-        "consistency": 0.4115852280903849
-      },
-      "market_cap": 2211253321728.0,
-      "revenue": 3809054300000.0,
-      "net_income": 1697604000000.0,
-      "debt": 1064582700000.0,
-      "forward_pe": 19.574158,
-      "return_on_equity": 0.39969003,
-      "available_metrics": [
-        "current_price",
-        "target_price",
-        "backtest_return",
-        "momentum_7d",
-        "momentum_30d",
-        "momentum_90d"
+      "analyst_ratings": {},
+      "volatility": null,
+      "sector": null,
+      "beta": null,
+      "screeners": [
+        "software_infrastructure"
       ],
-      "missing_metrics": [
-        "volume_spike",
-        "margin_consistency",
-        "roe_consistency",
-        "cashflow_consistency"
-      ],
-      "sector_news": {
-        "count": 0,
-        "headlines": [],
-        "context": "Noticias del sector para análisis macro"
-      },
-      "analyst_ratings": {}
+      "screener_score": 3.0
     },
     {
       "ticker": "APH",
@@ -3231,13 +3484,79 @@
         "headlines": [],
         "context": "Noticias del sector para análisis macro"
       },
-      "analyst_ratings": {}
+      "analyst_ratings": {},
+      "volatility": null,
+      "sector": null,
+      "beta": null,
+      "screeners": [
+        "growth_technology_stocks"
+      ],
+      "screener_score": 3.0
+    },
+    {
+      "ticker": "TSM",
+      "score": 0.6313606712641557,
+      "current_price": 426.35,
+      "target_price": 547.09375,
+      "backtest_return": 0.07929897744754255,
+      "recommendation_key": null,
+      "momentum_7d": 0.015022372703144438,
+      "momentum_30d": 0.04053794178019965,
+      "momentum_90d": 0.023050016077336366,
+      "volume_spike": null,
+      "margin_consistency": null,
+      "roe_consistency": null,
+      "cashflow_consistency": null,
+      "preanalysis_reason": "crecimiento sólido; rentabilidad saludable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo",
+      "category_scores": {
+        "growth": 0.8900702649797212,
+        "quality": 0.39728849185478926,
+        "valuation": 0.47893486890688447,
+        "momentum": 0.41772412434350525,
+        "risk": 0.4968,
+        "consistency": 0.4115852280903849
+      },
+      "market_cap": 2211253321728.0,
+      "revenue": 3809054300000.0,
+      "net_income": 1697604000000.0,
+      "debt": 1064582700000.0,
+      "forward_pe": 19.574158,
+      "return_on_equity": 0.39969003,
+      "available_metrics": [
+        "current_price",
+        "target_price",
+        "backtest_return",
+        "momentum_7d",
+        "momentum_30d",
+        "momentum_90d"
+      ],
+      "missing_metrics": [
+        "volume_spike",
+        "margin_consistency",
+        "roe_consistency",
+        "cashflow_consistency"
+      ],
+      "sector_news": {
+        "count": 0,
+        "headlines": [],
+        "context": "Noticias del sector para análisis macro"
+      },
+      "analyst_ratings": {},
+      "volatility": null,
+      "sector": null,
+      "beta": null,
+      "screeners": [
+        "growth_technology_stocks",
+        "semiconductors",
+        "largest_market_cap"
+      ],
+      "screener_score": 5.5
     },
     {
       "ticker": "TOST",
       "score": 0.630055558394191,
       "current_price": 34.75,
-      "target_price": 38.38462,
+      "target_price": 38.61538,
       "backtest_return": 0.5348940343120572,
       "recommendation_key": null,
       "momentum_7d": 0.007830639830285868,
@@ -3281,7 +3600,14 @@
         "headlines": [],
         "context": "Noticias del sector para análisis macro"
       },
-      "analyst_ratings": {}
+      "analyst_ratings": {},
+      "volatility": null,
+      "sector": null,
+      "beta": null,
+      "screeners": [
+        "software_infrastructure"
+      ],
+      "screener_score": 3.0
     },
     {
       "ticker": "LRCX",
@@ -3331,13 +3657,21 @@
         "headlines": [],
         "context": "Noticias del sector para análisis macro"
       },
-      "analyst_ratings": {}
+      "analyst_ratings": {},
+      "volatility": null,
+      "sector": null,
+      "beta": null,
+      "screeners": [
+        "growth_technology_stocks",
+        "semiconductor_equipment_materials"
+      ],
+      "screener_score": 6.0
     },
     {
       "ticker": "TWLO",
       "score": 0.6260798405005069,
       "current_price": 238.2,
-      "target_price": 246.91806,
+      "target_price": 250.07935,
       "backtest_return": 0.20497777101256065,
       "recommendation_key": null,
       "momentum_7d": -0.012765259642893212,
@@ -3381,13 +3715,20 @@
         "headlines": [],
         "context": "Noticias del sector para análisis macro"
       },
-      "analyst_ratings": {}
+      "analyst_ratings": {},
+      "volatility": null,
+      "sector": null,
+      "beta": null,
+      "screeners": [
+        "software_infrastructure"
+      ],
+      "screener_score": 3.0
     },
     {
       "ticker": "SYK",
       "score": 0.6205051343696145,
       "current_price": 339.21,
-      "target_price": 382.03845,
+      "target_price": 382.88,
       "backtest_return": 0.08586793270124082,
       "recommendation_key": null,
       "momentum_7d": 0.0005309048651427339,
@@ -3431,7 +3772,14 @@
         "headlines": [],
         "context": "Noticias del sector para análisis macro"
       },
-      "analyst_ratings": {}
+      "analyst_ratings": {},
+      "volatility": null,
+      "sector": null,
+      "beta": null,
+      "screeners": [
+        "medical_devices"
+      ],
+      "screener_score": 3.0
     },
     {
       "ticker": "INTU",
@@ -3481,18 +3829,25 @@
         "headlines": [],
         "context": "Noticias del sector para análisis macro"
       },
-      "analyst_ratings": {}
+      "analyst_ratings": {},
+      "volatility": null,
+      "sector": null,
+      "beta": null,
+      "screeners": [
+        "software_application"
+      ],
+      "screener_score": 3.0
     },
     {
       "ticker": "ONC",
-      "score": 0.6143010269774843,
+      "score": 0.6162799822257697,
       "current_price": 347.48,
       "target_price": 433.01593,
       "backtest_return": 0.1855744492409548,
       "recommendation_key": null,
       "momentum_7d": -0.002268291992603255,
-      "momentum_30d": 0.09470101533291442,
-      "momentum_90d": 0.1406999427357103,
+      "momentum_30d": 0.14317680206173367,
+      "momentum_90d": 0.11819794364063752,
       "volume_spike": null,
       "margin_consistency": null,
       "roe_consistency": null,
@@ -3502,7 +3857,7 @@
         "growth": 0.9145184089346883,
         "quality": 0.3881724660880814,
         "valuation": 0.340193309447775,
-        "momentum": 0.5648882534057348,
+        "momentum": 0.5896251940093028,
         "risk": 0.8,
         "consistency": 0.5
       },
@@ -3531,13 +3886,20 @@
         "headlines": [],
         "context": "Noticias del sector para análisis macro"
       },
-      "analyst_ratings": {}
+      "analyst_ratings": {},
+      "volatility": null,
+      "sector": null,
+      "beta": null,
+      "screeners": [
+        "biotechnology"
+      ],
+      "screener_score": 3.0
     },
     {
       "ticker": "PBR",
       "score": 0.6136019665865713,
       "current_price": 17.88,
-      "target_price": 22.18836,
+      "target_price": 22.00543,
       "backtest_return": -0.12958294068659582,
       "recommendation_key": null,
       "momentum_7d": -0.004454338963481241,
@@ -3581,7 +3943,14 @@
         "headlines": [],
         "context": "Noticias del sector para análisis macro"
       },
-      "analyst_ratings": {}
+      "analyst_ratings": {},
+      "volatility": null,
+      "sector": null,
+      "beta": null,
+      "screeners": [
+        "undervalued_growth_stocks"
+      ],
+      "screener_score": 5.0
     },
     {
       "ticker": "CDE",
@@ -3631,7 +4000,15 @@
         "headlines": [],
         "context": "Noticias del sector para análisis macro"
       },
-      "analyst_ratings": {}
+      "analyst_ratings": {},
+      "volatility": null,
+      "sector": null,
+      "beta": null,
+      "screeners": [
+        "undervalued_growth_stocks",
+        "undervalued_large_caps"
+      ],
+      "screener_score": 9.0
     }
   ],
   "candidate_actions": [
@@ -3704,9 +4081,9 @@
       "unrealized_pnl": null,
       "unrealized_pnl_pct": null,
       "current_price": 345.9,
-      "target_price": 428.04056,
-      "buy_price": 406.638532,
-      "sell_price": 449.44258800000006,
+      "target_price": 427.52,
+      "buy_price": 406.14399999999995,
+      "sell_price": 448.896,
       "suggested_shares": 1,
       "reason": "Aparece bien rankeado y el precio actual aún está por debajo de un objetivo definido."
     },
@@ -3734,9 +4111,9 @@
       "unrealized_pnl": null,
       "unrealized_pnl_pct": null,
       "current_price": 495.4,
-      "target_price": 567.1998,
-      "buy_price": 538.8398099999999,
-      "sell_price": 595.55979,
+      "target_price": 569.5583,
+      "buy_price": 541.080385,
+      "sell_price": 598.0362150000001,
       "suggested_shares": 0,
       "reason": "Aparece bien rankeado y el precio actual aún está por debajo de un objetivo definido."
     },
@@ -3764,9 +4141,9 @@
       "unrealized_pnl": null,
       "unrealized_pnl_pct": null,
       "current_price": 851.29,
-      "target_price": 1085.7826,
-      "buy_price": 1031.49347,
-      "sell_price": 1140.0717300000001,
+      "target_price": 1100.0,
+      "buy_price": 1045.0,
+      "sell_price": 1155.0,
       "suggested_shares": 0,
       "reason": "Aparece bien rankeado y el precio actual aún está por debajo de un objetivo definido."
     },
@@ -3779,9 +4156,9 @@
       "unrealized_pnl": null,
       "unrealized_pnl_pct": null,
       "current_price": 178.09,
-      "target_price": 215.625,
-      "buy_price": 204.84375,
-      "sell_price": 226.40625,
+      "target_price": 215.3125,
+      "buy_price": 204.546875,
+      "sell_price": 226.078125,
       "suggested_shares": 1,
       "reason": "Aparece bien rankeado y el precio actual aún está por debajo de un objetivo definido."
     },
@@ -3809,9 +4186,9 @@
       "unrealized_pnl": null,
       "unrealized_pnl_pct": null,
       "current_price": 289.18,
-      "target_price": 334.428,
-      "buy_price": 317.7066,
-      "sell_price": 351.1494,
+      "target_price": 335.328,
+      "buy_price": 318.56159999999994,
+      "sell_price": 352.0944,
       "suggested_shares": 1,
       "reason": "Aparece bien rankeado y el precio actual aún está por debajo de un objetivo definido."
     },
@@ -3861,21 +4238,6 @@
       "reason": "Falta un objetivo de precio claro o no hay suficiente evidencia para una acción más directa."
     },
     {
-      "ticker": "TSM",
-      "action": "buy",
-      "held_shares": 0.0,
-      "average_cost": null,
-      "market_value": 0.0,
-      "unrealized_pnl": null,
-      "unrealized_pnl_pct": null,
-      "current_price": 426.35,
-      "target_price": 547.09375,
-      "buy_price": 519.7390624999999,
-      "sell_price": 574.4484375000001,
-      "suggested_shares": 0,
-      "reason": "Aparece bien rankeado y el precio actual aún está por debajo de un objetivo definido."
-    },
-    {
       "ticker": "APH",
       "action": "buy",
       "held_shares": 0.0,
@@ -3891,6 +4253,21 @@
       "reason": "Aparece bien rankeado y el precio actual aún está por debajo de un objetivo definido."
     },
     {
+      "ticker": "TSM",
+      "action": "buy",
+      "held_shares": 0.0,
+      "average_cost": null,
+      "market_value": 0.0,
+      "unrealized_pnl": null,
+      "unrealized_pnl_pct": null,
+      "current_price": 426.35,
+      "target_price": 547.09375,
+      "buy_price": 519.7390624999999,
+      "sell_price": 574.4484375000001,
+      "suggested_shares": 0,
+      "reason": "Aparece bien rankeado y el precio actual aún está por debajo de un objetivo definido."
+    },
+    {
       "ticker": "TOST",
       "action": "buy",
       "held_shares": 0.0,
@@ -3899,9 +4276,9 @@
       "unrealized_pnl": null,
       "unrealized_pnl_pct": null,
       "current_price": 34.75,
-      "target_price": 38.38462,
-      "buy_price": 36.465388999999995,
-      "sell_price": 40.303851,
+      "target_price": 38.61538,
+      "buy_price": 36.684611,
+      "sell_price": 40.54614900000001,
       "suggested_shares": 10,
       "reason": "Aparece bien rankeado y el precio actual aún está por debajo de un objetivo definido."
     },
@@ -3929,9 +4306,9 @@
       "unrealized_pnl": null,
       "unrealized_pnl_pct": null,
       "current_price": 238.2,
-      "target_price": 246.91806,
-      "buy_price": 234.57215699999998,
-      "sell_price": 259.263963,
+      "target_price": 250.07935,
+      "buy_price": 237.5753825,
+      "sell_price": 262.5833175,
       "suggested_shares": 1,
       "reason": "Falta un objetivo de precio claro o no hay suficiente evidencia para una acción más directa."
     },
@@ -3944,9 +4321,9 @@
       "unrealized_pnl": null,
       "unrealized_pnl_pct": null,
       "current_price": 339.21,
-      "target_price": 382.03845,
-      "buy_price": 362.9365275,
-      "sell_price": 401.1403725,
+      "target_price": 382.88,
+      "buy_price": 363.736,
+      "sell_price": 402.024,
       "suggested_shares": 1,
       "reason": "Aparece bien rankeado y el precio actual aún está por debajo de un objetivo definido."
     },
@@ -3989,9 +4366,9 @@
       "unrealized_pnl": null,
       "unrealized_pnl_pct": null,
       "current_price": 17.88,
-      "target_price": 22.18836,
-      "buy_price": 21.078941999999998,
-      "sell_price": 23.297778,
+      "target_price": 22.00543,
+      "buy_price": 20.9051585,
+      "sell_price": 23.105701500000002,
       "suggested_shares": 19,
       "reason": "Aparece bien rankeado y el precio actual aún está por debajo de un objetivo definido."
     },
