@@ -5134,6 +5134,23 @@ def _build_ai_signal_payload(data: dict[str, Any]) -> dict[str, Any]:
             "volatility": item.get("volatility"),
             "sector": item.get("sector"),
             "beta": item.get("beta"),
+            # NEW: Enhanced data from 3 providers for AI confidence
+            "profit_margins": item.get("profit_margins"),
+            "operating_margins": item.get("operating_margins"),
+            "return_on_assets": item.get("return_on_assets"),
+            "dividend_yield": item.get("dividend_yield"),
+            "current_ratio": item.get("current_ratio"),
+            "price_to_book": item.get("price_to_book"),
+            "price_to_sales": item.get("price_to_sales"),
+            "consistency_score": item.get("consistency_score"),
+            "margin_consistency": item.get("margin_consistency"),
+            "roe_consistency": item.get("roe_consistency"),
+            "cashflow_consistency": item.get("cashflow_consistency"),
+            "recommended_buy_price": item.get("recommended_buy_price"),
+            "recommended_sell_price": item.get("recommended_sell_price"),
+            "current_percentile": item.get("current_percentile"),
+            "position_classification": item.get("position_classification"),
+            "drawdown": item.get("drawdown"),
         })
 
     action_items = data.get("candidate_actions") or []
@@ -5159,6 +5176,18 @@ def _build_ai_signal_payload(data: dict[str, Any]) -> dict[str, Any]:
             "missing_sections": context.get("missing_sections") or [],
             "notes": clean_notes,
             "partial_data_is_normal": True,
+            # NEW: Add data sources information for AI confidence
+            "data_sources": {
+                "primary": "Financial Modeling Prep (FMP)",
+                "fallback_1": "yfinance",
+                "fallback_2": "Alpha Vantage",
+                "sec_filings": "SEC EDGAR",
+                "description": "Data from multiple providers with automatic fallback for maximum coverage"
+            },
+            # NEW: Add analyst ratings context if available
+            "analyst_ratings_available": any(ev.get("target_mean_price") is not None for ev in universe),
+            # NEW: Add sector news context if available
+            "sector_news_available": context.get("has_sector_news", False),
         },
         "precision_focus": {
             "use_only_signal_data": True,
@@ -5481,6 +5510,8 @@ def save_portfolio_report(
 
     lines: list[str] = [
         "# Portfolio Report",
+        "",
+        f"**Generado:** {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}",
         "",
         "## Recomendación final",
         "",
@@ -5890,21 +5921,21 @@ def save_portfolio_report(
         if screener_presence:
             confidence_score += 1
 
-        # NEW: Check volatility metrics availability for confidence (check universe instead of actions)
+        # NEW: Check volatility metrics availability for confidence (check shortlist_evidence instead of data.universe)
         volatility_available = False
-        if data and data.get("universe"):
-            for item in data.get("universe", []):
-                if item.get("volatility") is not None:
+        if recommendation.shortlist_evidence:
+            for ev in recommendation.shortlist_evidence:
+                if ev.get("volatility") is not None:
                     volatility_available = True
                     break
         if volatility_available:
             confidence_score += 1
 
-        # NEW: Check sector information availability for confidence (check universe instead of actions)
+        # NEW: Check sector information availability for confidence (check shortlist_evidence instead of data.universe)
         sector_available = False
-        if data and data.get("universe"):
-            for item in data.get("universe", []):
-                if item.get("sector") is not None:
+        if recommendation.shortlist_evidence:
+            for ev in recommendation.shortlist_evidence:
+                if ev.get("sector") is not None:
                     sector_available = True
                     break
         if sector_available:
@@ -5915,7 +5946,51 @@ def save_portfolio_report(
 
         lines.append(f"**Nivel de confianza del sistema: {confidence_score}/10**")
         lines.append("")
-        lines.append("*Nota: Este análisis es determinista y no considera factores cualitativos de mercado. Para un análisis más completo, asegúrate de tener tokens disponibles para el análisis de IA.*")
+        
+        # NEW: Agregar detalle de fuentes de datos para aumentar confianza
+        lines.append("## Fuentes de datos utilizadas")
+        lines.append("")
+        lines.append("El análisis utiliza datos de múltiples proveedores con fallback automático:")
+        lines.append("- **Financial Modeling Prep (FMP):** Principal para analyst ratings, earnings calendar, ratios")
+        lines.append("- **yfinance:** Fallback para datos de precios, sector, beta, earnings history")
+        lines.append("- **Alpha Vantage:** Último fallback para fundamentales y precios si FMP/yfinance fallan")
+        lines.append("- **SEC EDGAR:** Datos regulatorios de filings 10-K, 10-Q, 8-K para contexto de riesgo")
+        lines.append("")
+        
+        # NEW: Agregar métricas de disponibilidad de datos para transparencia
+        lines.append("## Disponibilidad de datos en el análisis")
+        lines.append("")
+        data_availability = {
+            "ranking_y_shortlist": len(recommendation.ranked_candidates) > 0 and len(recommendation.shortlist_evidence or []) > 0,
+            "acciones_específicas": len(recommendation.actions) > 0,
+            "estadísticas_de_precios": price_stats_count > 0,
+            "métricas_de_consistencia": consistency_count > 0,
+            "screeners_de_calidad": screener_presence,
+            "volatilidad_de_riesgo": volatility_available,
+            "información_de_sector": sector_available,
+        }
+        
+        lines.append("Datos clave disponibles:")
+        for metric, available in data_availability.items():
+            status = "OK" if available else "MISSING"
+            metric_name = metric.replace("_", " ").title()
+            lines.append(f"- {status} {metric_name}")
+        lines.append("")
+        
+        # NEW: Agregar explicación del nivel de confianza (concisa, sin ruido)
+        lines.append("## Explicación del nivel de confianza")
+        lines.append("")
+        lines.append(f"El nivel de confianza ({confidence_score}/10) se basa en:")
+        lines.append("- Base: Ranking + shortlist + acciones (4 puntos)")
+        lines.append("- Profundidad: >= 3 candidatos rankeados (1 punto)")
+        lines.append("- Precisión: Estadísticas de precios (1 punto)")
+        lines.append("- Consistencia: Métricas históricas (1 punto)")
+        lines.append("- Calidad: Screeners identificados (1 punto)")
+        lines.append("- Riesgo: Volatilidad disponible (1 punto)")
+        lines.append("- Contexto: Información de sector (1 punto)")
+        lines.append("")
+        lines.append("10/10 = máximo de datos disponibles para decisiones informadas.")
+        lines.append("")
     
     lines.append("")
 

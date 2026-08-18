@@ -2,26 +2,26 @@
 
 | Ticker | Company | Earnings | Days | Score | EPS Beat Rate | Revenue Beat Rate | Avg Next Day | Median Next Day | Best Next Day | Worst Next Day | Positive Rate | Obs | Revenue Growth | Momentum | Risk | Entry Target | Exit Target |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| AS | Amer Sports, Inc. | 2026-08-18 | 2 | 57 | 100% | n/a | -0.0% | -0.0% | +11.5% | -6.4% | 48% | 4 | -7.4% | -0.4% | 3.1% | $29.67 | $36.10 |
-| HSAI | Hesai Group | 2026-08-18 | 2 | 46 | 67% | n/a | -0.0% | -0.2% | +18.1% | -14.2% | 47% | 3 | -32.0% | +0.5% | 4.3% | $15.76 | $20.03 |
-| HD | Home Depot, Inc. (The) | 2026-08-18 | 2 | 47 | 50% | n/a | -0.0% | -0.2% | +5.7% | -6.0% | 47% | 4 | +9.3% | +0.1% | 1.3% | $301.57 | $371.86 |
-| WOLF | Wolfspeed, Inc. | 2026-08-19 | 3 | 29 | 67% | n/a | +0.5% | -0.4% | +29.4% | -18.2% | 47% | 3 | -10.9% | -0.3% | 9.1% | $26.20 | $35.03 |
-| LOW | Lowe's Companies, Inc. | 2026-08-19 | 3 | 57 | 100% | n/a | -0.0% | -0.1% | +5.2% | -5.6% | 48% | 4 | +12.1% | +0.1% | 1.2% | $201.07 | $239.96 |
-| VIK | Viking Holdings Ltd | 2026-08-19 | 3 | 40 | 50% | n/a | +0.2% | -0.1% | +9.0% | -7.7% | 49% | 4 | -38.9% | -0.0% | 1.6% | $86.89 | $107.79 |
-| WMT | Walmart Inc. | 2026-08-20 | 4 | 50 | 75% | n/a | +0.1% | +0.1% | +6.5% | -7.3% | 52% | 4 | -6.8% | +0.1% | 1.3% | $102.58 | $126.80 |
-| BABA | Alibaba Group Holding Limited | 2026-08-20 | 4 | 26 | 0% | n/a | +0.1% | -0.3% | +12.9% | -8.4% | 42% | 4 | -14.6% | +1.3% | 3.6% | $107.83 | $136.05 |
-| PDD | PDD Holdings Inc. | 2026-08-25 | 9 | 40 | 50% | n/a | -0.1% | -0.1% | +8.2% | -10.4% | 47% | 4 | -14.3% | +0.3% | 1.8% | $75.11 | $93.17 |
-| CRM | Salesforce, Inc. | 2026-08-26 | 10 | 66 | 100% | n/a | -0.0% | -0.1% | +9.7% | -8.7% | 48% | 4 | -0.6% | +0.0% | 1.7% | $179.78 | $215.55 |
-| NVDA | NVIDIA Corporation | 2026-08-26 | 10 | 61 | 100% | n/a | +0.1% | +0.1% | +7.9% | -6.2% | 52% | 4 | +19.8% | -0.0% | 1.9% | $205.92 | $247.68 |
-| STDN | Standard Nuclear, Inc. | 2026-08-26 | 10 | 39 | n/a | n/a | +0.9% | -1.2% | +35.7% | -15.4% | 43% | 0 | +57.1% | +0.9% | 10.3% | $10.88 | $14.72 |
-| IREN | IREN LIMITED | 2026-08-27 | 11 | 30 | 50% | n/a | +0.6% | -0.6% | +30.5% | -17.4% | 47% | 4 | -21.6% | +2.9% | 6.8% | $37.26 | $49.22 |
-| SNOW | Snowflake Inc. | 2026-09-02 | 17 | 54 | 100% | n/a | +0.3% | +0.1% | +36.5% | -11.8% | 52% | 4 | +8.3% | +0.5% | 4.2% | $294.95 | $364.08 |
-| AEO | American Eagle Outfitters, Inc. | 2026-09-02 | 17 | 42 | 75% | n/a | +0.2% | +0.1% | +38.0% | -13.9% | 50% | 4 | -34.0% | +1.4% | 7.7% | $13.55 | $17.93 |
-| AVGO | Broadcom Inc. | 2026-09-02 | 17 | 55 | 100% | n/a | +0.1% | +0.1% | +11.1% | -12.6% | 52% | 4 | +14.9% | +0.4% | 3.0% | $355.90 | $432.29 |
-| DELL | Dell Technologies Inc. | 2026-09-03 | 18 | 70 | 100% | n/a | +0.6% | +0.2% | +32.8% | -9.8% | 53% | 4 | +31.3% | -0.2% | 2.4% | $446.51 | $544.26 |
-| ASAN | Asana, Inc. | 2026-09-03 | 18 | 55 | 100% | n/a | -0.1% | -0.2% | +17.8% | -10.3% | 46% | 4 | -0.2% | +0.1% | 2.9% | $8.29 | $10.02 |
-| PATH | UiPath, Inc. | 2026-09-03 | 18 | 41 | 75% | n/a | +0.2% | +0.0% | +24.4% | -11.1% | 50% | 4 | -13.0% | +0.4% | 2.9% | $14.04 | $17.68 |
-| CPRT | Copart, Inc. | 2026-09-03 | 18 | 46 | 75% | n/a | -0.1% | -0.0% | +7.6% | -8.0% | 47% | 4 | +10.3% | -0.2% | 1.4% | $28.06 | $34.67 |
+| AS | Amer Sports, Inc. | 2026-08-18 | 0 | 69 | 100% | n/a | -0.0% | +0.0% | +11.5% | -8.4% | 49% | 4 | -7.4% | -0.2% | 3.0% | $30.61 | $37.24 |
+| BIDU | Baidu, Inc. | 2026-08-18 | 0 | 56 | 100% | n/a | +0.1% | -0.1% | +15.0% | -9.7% | 48% | 4 | -2.0% | +1.5% | 3.7% | $84.86 | $103.64 |
+| KLAR | Klarna Group plc | 2026-08-18 | 0 | 35 | 100% | n/a | -0.3% | -0.3% | +20.3% | -26.9% | 45% | 4 | -6.6% | -0.6% | 3.5% | $13.91 | $16.98 |
+| HD | Home Depot, Inc. (The) | 2026-08-18 | 0 | 51 | 75% | n/a | -0.0% | -0.2% | +5.7% | -6.0% | 47% | 4 | +9.3% | +0.1% | 1.2% | $303.09 | $373.85 |
+| VNET | VNET Group, Inc. | 2026-08-18 | 0 | 54 | 25% | n/a | +0.1% | -0.3% | +25.1% | -11.2% | 46% | 4 | +0.2% | +1.2% | 5.9% | $6.07 | $7.85 |
+| WOLF | Wolfspeed, Inc. | 2026-08-19 | 1 | 26 | 67% | n/a | +0.5% | -0.4% | +29.4% | -18.2% | 48% | 3 | -10.9% | -0.3% | 9.1% | $27.29 | $36.49 |
+| LOW | Lowe's Companies, Inc. | 2026-08-19 | 1 | 57 | 100% | n/a | -0.0% | -0.1% | +5.2% | -5.6% | 48% | 4 | +12.1% | +0.0% | 1.2% | $200.42 | $239.21 |
+| WMT | Walmart Inc. | 2026-08-20 | 2 | 51 | 75% | n/a | +0.1% | +0.1% | +6.5% | -7.3% | 52% | 4 | -6.8% | +0.1% | 1.3% | $102.63 | $126.86 |
+| BABA | Alibaba Group Holding Limited | 2026-08-20 | 2 | 32 | 0% | n/a | +0.1% | -0.3% | +12.9% | -8.4% | 42% | 4 | -14.6% | +1.4% | 3.7% | $111.00 | $140.23 |
+| FORTY | Formula Systems (1985) Ltd. | 2026-08-20 | 2 | 35 | n/a | n/a | +0.1% | +0.0% | +13.2% | -20.1% | 28% | 0 | +4.2% | +0.2% | 2.2% | $102.52 | $125.41 |
+| PDD | PDD Holdings Inc. | 2026-08-24 | 6 | 41 | 50% | n/a | -0.1% | -0.1% | +8.2% | -10.4% | 48% | 4 | -14.3% | +0.4% | 1.8% | $76.96 | $95.51 |
+| INTU | Intuit Inc. | 2026-08-25 | 7 | 62 | 100% | n/a | -0.2% | -0.2% | +7.0% | -20.0% | 46% | 4 | +84.0% | -0.1% | 1.4% | $325.12 | $388.47 |
+| CRM | Salesforce, Inc. | 2026-08-26 | 8 | 62 | 100% | n/a | -0.0% | -0.1% | +9.7% | -8.7% | 48% | 4 | -0.6% | +0.0% | 1.7% | $180.87 | $216.87 |
+| NVDA | NVIDIA Corporation | 2026-08-26 | 8 | 61 | 100% | n/a | +0.1% | +0.1% | +7.9% | -6.2% | 51% | 4 | +19.8% | +0.0% | 1.9% | $200.43 | $241.08 |
+| BBWI | Bath & Body Works, Inc. | 2026-08-26 | 8 | 48 | 50% | n/a | -0.1% | -0.2% | +11.1% | -24.8% | 47% | 4 | -49.4% | -0.4% | 3.1% | $17.31 | $21.79 |
+| ULTA | Ulta Beauty, Inc. | 2026-08-27 | 9 | 43 | 75% | n/a | +0.0% | -0.1% | +12.7% | -14.2% | 49% | 4 | -18.8% | +0.3% | 2.4% | $457.26 | $570.80 |
+| IREN | IREN LIMITED | 2026-08-27 | 9 | 32 | 50% | n/a | +0.5% | -0.6% | +30.5% | -17.4% | 47% | 4 | -21.6% | +3.0% | 6.9% | $36.65 | $48.48 |
+| CRDO | Credo Technology Group Holding  | 2026-09-01 | 14 | 50 | 100% | n/a | +0.5% | +0.4% | +18.7% | -14.8% | 53% | 4 | +7.4% | +0.8% | 4.5% | $230.14 | $286.06 |
+| SNOW | Snowflake Inc. | 2026-09-02 | 15 | 50 | 100% | n/a | +0.3% | +0.1% | +36.5% | -11.8% | 52% | 4 | +8.3% | +0.5% | 4.2% | $290.37 | $358.44 |
+| AEO | American Eagle Outfitters, Inc. | 2026-09-02 | 15 | 43 | 75% | n/a | +0.2% | +0.1% | +38.0% | -13.9% | 51% | 4 | -34.0% | +1.3% | 7.8% | $13.84 | $18.32 |
 
 ## Criterio de clasificación
 - STRONG_OPPORTUNITY: score >= 80
@@ -41,19 +41,4 @@
 - **Pos Rate**: % de veces que el movimiento fue positivo
 
 ## Análisis de IA
-**Decisión principal:** Comprar  
-
-**Por qué:** WMT tiene el mejor combinación de muestra suficiente (4 observaciones), alta tasa de beat de EPS (75 %), mediana de retorno positivo el día siguiente y una tasa de días positivos >50 % (52 %). Su score (50.35) es el más alto entre los candidatos que cumplen esos criterios, aunque el crecimiento de ingresos es negativo, el crecimiento de EPS es positivo y la reacción histórica post‑earnings es favorable.
-
-**Plan de acción:**  
-- Usar aproximadamente el 50 % del efectivo disponible para ser conservador: **$382.38**.  
-- Precio de entrada máximo: **$102.58** (precio sugerido de entrada).  
-- Cantidad a comprar: **3.73 acciones** de WMT (382.38 ÷ 102.58 ≈ 3.73).  
-- Precio de salida objetivo (intradía post‑earnings): **$126.80** (precio sugerido de salida).  
-
-**Nivel de confianza:** 6/10 (datos sólidos de beat y reacción, pero score moderado y crecimiento de ingresos negativo).  
-
-**Qué tendría que pasar para cambiar la recomendación:**  
-- Si la tasa de beat de EPS cae por debajo del 60 % o la tasa de días positivos post‑earnings cae bajo 50 %.  
-- Si el score cae por debajo de 45 o se observa una deterioro significativo en el momentum o volatilidad antes del earnings.  
-- Si aparecen noticias sectoriales negativas que sugieran una reacción adversa al earnings.
+ESPERAR - NO HAY OPORTUNIDADES SUFICIENTEMENTE FORTES | Mejor oportunidad: AS con score 69.35 pero muestra de solo 4 observaciones (<8), revenue_beat_rate no disponible y avg_next_day_return ≈ 0% (<2%).
