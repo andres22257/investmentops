@@ -5099,6 +5099,8 @@ def _build_ai_signal_payload(data: dict[str, Any]) -> dict[str, Any]:
             "category_scores": item.get("category_scores") or {},
             "preanalysis_reason": item.get("preanalysis_reason"),
             "warnings": item.get("warnings"),
+            "screeners": item.get("screeners") or [],
+            "screener_score": item.get("screener_score"),  # NEW: Add explicit screener_score
             "available_metrics": item.get("available_metrics") or [],
             "missing_metrics": item.get("missing_metrics") or [],
         }
@@ -5128,6 +5130,7 @@ def _build_ai_signal_payload(data: dict[str, Any]) -> dict[str, Any]:
             "debt_to_equity": item.get("debt_to_equity"),
             "institutional_percent": item.get("institutional_percent"),
             "screeners": item.get("screeners") or [],
+            "screener_score": item.get("screener_score"),  # NEW: Add explicit screener_score
             "available_metrics": item.get("available_metrics") or [],
             "missing_metrics": item.get("missing_metrics") or [],
             # NEW: Include volatility, sector, beta

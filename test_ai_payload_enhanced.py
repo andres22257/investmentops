@@ -72,6 +72,8 @@ data = {
             },
             "preanalysis_reason": "Strong fundamentals",
             "warnings": [],
+            "screeners": ["technology", "large_cap"],
+            "screener_score": 4.0,  # NEW: Add explicit screener_score
             "available_metrics": ["volatility", "sector", "beta"],
             "missing_metrics": [],
         }
@@ -96,6 +98,7 @@ data = {
             "debt_to_equity": 0.15,
             "institutional_percent": 0.60,
             "screeners": ["technology", "large_cap"],
+            "screener_score": 4.0,  # NEW: Add explicit screener_score
             "available_metrics": ["volatility", "sector", "beta"],
             "missing_metrics": [],
             "volatility": 0.27,
@@ -192,8 +195,14 @@ if universe:
     ])
     print(f"  OK Datos de precio recomendado: {'OK' if has_price_stats else 'MISSING'}")
     
-    if all([has_basic, has_enhanced, has_consistency, has_price_stats]):
-        print("\nOK: Payload tiene todos los datos mejorados para IA")
+    # Datos de screener (nuevo - explícito)
+    has_screener_score = first_universe.get("screener_score") is not None
+    has_screeners = first_universe.get("screeners") is not None and len(first_universe.get("screeners", [])) > 0
+    print(f"  OK Screener score explícito: {'OK' if has_screener_score else 'MISSING'}")
+    print(f"  OK Screeners list: {'OK' if has_screeners else 'MISSING'}")
+    
+    if all([has_basic, has_enhanced, has_consistency, has_price_stats, has_screener_score, has_screeners]):
+        print("\nOK: Payload tiene todos los datos mejorados para IA (incluyendo screener_score explícito)")
     else:
         print("\nERROR: Faltan datos mejorados en el payload")
 else:
