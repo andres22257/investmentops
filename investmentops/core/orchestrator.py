@@ -3828,6 +3828,9 @@ def _build_portfolio_shortlist_evidence(
                 "position_classification": position_classification,
                 "volatility": volatility,
                 "drawdown": drawdown,
+                # NEW: Add analyst ratings for confidence (FMP provides high-quality analyst data)
+                "target_mean_price": metrics.get("target_mean_price"),
+                "analyst_count": metrics.get("analyst_count"),
             }
         )
     return evidence_entries
@@ -5101,6 +5104,11 @@ def _build_ai_signal_payload(data: dict[str, Any]) -> dict[str, Any]:
             "warnings": item.get("warnings"),
             "screeners": item.get("screeners") or [],
             "screener_score": item.get("screener_score"),  # NEW: Add explicit screener_score
+            # NEW: Add analyst ratings for confidence
+            "target_mean_price": item.get("target_mean_price"),
+            "analyst_count": item.get("analyst_count"),
+            # NEW: Add volume spike for confidence
+            "volume_spike": item.get("volume_spike"),
             "available_metrics": item.get("available_metrics") or [],
             "missing_metrics": item.get("missing_metrics") or [],
         }
@@ -5111,6 +5119,35 @@ def _build_ai_signal_payload(data: dict[str, Any]) -> dict[str, Any]:
     for item in universe[:AI_SUMMARY_SHORTLIST_LIMIT]:
         if not isinstance(item, dict):
             continue
+        
+        # NEW: Get SEC Edgar data for regulatory context
+        ticker = item.get("ticker")
+        sec_data = None
+        if ticker:
+            try:
+                from investmentops.sec_edgar import fetch_filings_metadata, analyze_filings_for_insights
+                
+                # Get recent filings metadata (limit to 3 for context)
+                filings_meta = fetch_filings_metadata(ticker, limit=3)
+                if filings_meta:
+                    latest_filing = filings_meta[0]
+                    sec_data = {
+                        "latest_filing_form": latest_filing.get("form"),
+                        "latest_filing_date": latest_filing.get("filing_date"),
+                        "latest_filing_href": latest_filing.get("filing_href"),
+                    }
+                    
+                    # Get insights for risk assessment (only if available)
+                    insights = analyze_filings_for_insights(ticker, limit=1)
+                    if insights:
+                        ins = insights[0]
+                        sec_data["has_material_8k"] = ins.get("material_8k", False)
+                        sec_data["guidance_change"] = ins.get("guidance_change")
+                        # Don't include MD&A excerpt in AI payload to avoid noise
+            except Exception:
+                # Don't block AI if SEC data fails - financial data is sufficient
+                sec_data = None
+        
         clean_universe.append({
             "ticker": item.get("ticker"),
             "score": item.get("score"),
@@ -5154,6 +5191,8 @@ def _build_ai_signal_payload(data: dict[str, Any]) -> dict[str, Any]:
             "current_percentile": item.get("current_percentile"),
             "position_classification": item.get("position_classification"),
             "drawdown": item.get("drawdown"),
+            # NEW: SEC Edgar data for regulatory context (complements financial data)
+            "sec_data": sec_data,
         })
 
     action_items = data.get("candidate_actions") or []
@@ -5942,6 +5981,36 @@ def save_portfolio_report(
                     sector_available = True
                     break
         if sector_available:
+            confidence_score += 1
+
+        # NEW: Check SEC data availability for confidence (regulatory context complements financial data)
+        sec_data_available = False
+        if recommendation.shortlist_evidence:
+            for ev in recommendation.shortlist_evidence:
+                if ev.get("sec_data") is not None:
+                    sec_data_available = True
+                    break
+        if sec_data_available:
+            confidence_score += 1
+
+        # NEW: Check analyst ratings availability for confidence (FMP analyst ratings are high-quality data)
+        analyst_ratings_available = False
+        if recommendation.shortlist_evidence:
+            for ev in recommendation.shortlist_evidence:
+                if ev.get("target_mean_price") is not None or ev.get("analyst_count") is not None:
+                    analyst_ratings_available = True
+                    break
+        if analyst_ratings_available:
+            confidence_score += 1
+
+        # NEW: Check volume spike availability for confidence (volume data adds conviction)
+        volume_spike_available = False
+        if recommendation.shortlist_evidence:
+            for ev in recommendation.shortlist_evidence:
+                if ev.get("volume_spike") is not None:
+                    volume_spike_available = True
+                    break
+        if volume_spike_available:
             confidence_score += 1
 
         # Cap at 10

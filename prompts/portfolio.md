@@ -22,6 +22,67 @@ El universo incluye empresas de diferentes tamaños:
 - Una empresa pequeña con buenos fundamentales puede ser MEJOR oportunidad que una empresa grande sobrevalorada
 - Una empresa grande puede ser una buena oportunidad si está subvalorada
 
+## CONTEXTO REGULATORIO SEC EDGAR (COMPLEMENTA, NO REEMPLAZA)
+
+**IMPORTANTE: SEC Edgar COMPLEMENTA LOS DATOS FINANCIEROS**
+
+Para cada empresa, verifica si hay datos SEC disponibles en `sec_data`:
+- **latest_filing_form:** Tipo de filing (10-K, 10-Q, 8-K)
+- **latest_filing_date:** Fecha del último filing
+- **has_material_8k:** Si hay un 8-K material reciente (catalyst/riesgo)
+- **guidance_change:** Si hubo cambio en guidance (expectativas futuras)
+
+**Cómo usar SEC data:**
+- SEC data **COMPLEMENTA** los datos financieros de FMP/yfinance/Alpha Vantage
+- SEC es excelente para hechos regulatorios y disclosures
+- FMP/yfinance/Alpha Vantage son mejores para métricas cuantitativas
+- **NO asumas automáticamente que SEC gane cualquier discrepancia**
+- SEC debe **contextualizar** y **complementar**, no reemplazar datos financieros
+
+**Validación cruzada inteligente:**
+- Si SEC muestra guidance negativo pero datos financieros muestran growth = investiga discrepancia, no priorices automáticamente
+- Si SEC muestra material 8-K pero datos financieros parecen estables = considera como catalyst/riesgo adicional, no rechazo automático
+- Si SEC data contradice datos financieros = analiza contexto, no desestimes automáticamente datos financieros
+- Si NO hay datos SEC = evalúa normalmente con datos financieros de FMP/yfinance/Alpha Vantage
+
+**Ejemplos de uso inteligente:**
+- Guidance negativo + growth positivo = analiza si growth es sostenible o si hay riesgo de desaceleración
+- Material 8-K reciente + datos estables = investiga qué evento causó el 8-K, evalúa impacto
+- Sin datos SEC = no penalices, usa datos financieros disponibles
+
+## ANALYST RATINGS (COMPLEMENTARIOS, NO PRINCIPALES)
+
+**IMPORTANTE: Analyst Ratings COMPLEMENTAN, NO DEBEN TENER DEMASIADO PESO**
+
+Para cada empresa, verifica si hay datos de analyst ratings disponibles:
+- **target_mean_price:** Precio objetivo promedio de analistas
+- **analyst_count:** Número de analistas cubriendo la empresa
+
+**Cómo usar analyst ratings:**
+- Analyst ratings **COMPLEMENTAN** el análisis fundamental y técnico
+- Son datos de sentimiento, como momentum y sentimiento del mercado
+- **NO deben tener demasiado peso** en la decisión final
+- Fundamentales (revenue growth, earnings growth, ROE) son MÁS importantes
+- Valoración (forward PE, price_to_book) es MÁS importante
+- Consistencia histórica es MÁS importante
+- Analyst ratings solo deben usarse como contexto adicional
+
+**Validación cruzada inteligente:**
+- Si analyst ratings son muy positivos pero fundamentales son débiles = prioriza fundamentales, no analistas
+- Si analyst ratings son negativos pero fundamentales son sólidos = prioriza fundamentales, no analistas
+- Si analyst ratings contradicen tus propios datos = prioriza tus datos (FMP/yfinance/Alpha Vantage), no analistas
+- Si NO hay analyst ratings = evalúa normalmente con fundamentales y valoración, no penalices
+
+**Ejemplos de uso inteligente:**
+- Analyst ratings positivos + fundamentales sólidos = fuerte señal de oportunidad (pero fundamentales son clave)
+- Analyst ratings negativos + fundamentales sólidos = investiga por qué discrepan, pero prioriza fundamentales
+- Sin analyst ratings + fundamentales sólidos = evalúa normalmente, analyst ratings son complemento opcional
+
+**RESUMEN:**
+- Analyst ratings = complemento opcional, como momentum y sentimiento
+- Fundamentales y valoración = principales criterios de decisión
+- NO bases tu decisión principalmente en lo que dicen los analistas
+
 **CRITERIOS PARA EVALUAR CUALQUIER EMPRESA (independiente del tamaño):**
 1. **Fundamentales sólidos:** revenue growth > 10%, earnings growth > 15%, ROE > 15%
 2. **Valoración razonable:** forward PE < 25, precio < target price
