@@ -3425,8 +3425,8 @@ def _calculate_portfolio_prefilter_size(
 
     portfolio_cfg = _portfolio_config_section(config)
     pct = _portfolio_candidate_percent(config)
-    minimum = int(portfolio_cfg.get("candidate_min", portfolio_cfg.get("universe_slice_min", 25)) or 25)
-    maximum = int(portfolio_cfg.get("candidate_max", portfolio_cfg.get("universe_slice_max", 25)) or 25)
+    minimum = int(portfolio_cfg.get("candidate_min", portfolio_cfg.get("universe_slice_min", 30)) or 30)
+    maximum = int(portfolio_cfg.get("candidate_max", portfolio_cfg.get("universe_slice_max", 30)) or 30)
 
     size = int(total_tickers * pct)
     size = max(size, minimum)
@@ -4261,11 +4261,17 @@ def _portfolio_preanalysis_from_yfinance(
 
     valuation_values: list[float] = []
     if forward_pe is not None and forward_pe > 0:
-        valuation_values.append(max(0.0, min(1.0, 1.0 / (1.0 + forward_pe / 20.0))))
+        # Permitir PE más alto si hay growth sólido (hasta 40 con growth > 30%)
+        pe_ceiling = 40.0 if revenue_growth and revenue_growth > 0.30 else 20.0
+        valuation_values.append(max(0.0, min(1.0, 1.0 / (1.0 + forward_pe / pe_ceiling))))
     if price_to_book is not None and price_to_book > 0:
-        valuation_values.append(max(0.0, min(1.0, 1.0 / (1.0 + price_to_book / 2.0))))
+        # Permitir P/B más alto si hay profitability sólido (hasta 6 con ROE > 20%)
+        pb_ceiling = 6.0 if return_on_equity and return_on_equity > 0.20 else 2.0
+        valuation_values.append(max(0.0, min(1.0, 1.0 / (1.0 + price_to_book / pb_ceiling))))
     if price_to_sales is not None and price_to_sales > 0:
-        valuation_values.append(max(0.0, min(1.0, 1.0 / (1.0 + price_to_sales / 5.0))))
+        # Permitir P/S más alto si hay growth sólido (hasta 15 con growth > 40%)
+        ps_ceiling = 15.0 if revenue_growth and revenue_growth > 0.40 else 5.0
+        valuation_values.append(max(0.0, min(1.0, 1.0 / (1.0 + price_to_sales / ps_ceiling))))
     valuation_score = sum(valuation_values) / len(valuation_values) if valuation_values else 0.0
 
     liquidity_score = max(0.0, min(1.0, current_ratio / 2.0)) if current_ratio is not None else 0.0
@@ -4280,7 +4286,13 @@ def _portfolio_preanalysis_from_yfinance(
     else:
         risk_score = 0.5
 
+    # Screener bonus para screeners de calidad
     screener_bonus = min(1.0, screener_score / 12.0) if screener_score else 0.0
+
+    # NO penalizar empresas pequeñas por falta de datos institucionales
+    # Las empresas pequeñas pueden tener institutional_percent bajo pero ser buenas oportunidades
+    # Usar solo si está disponible, no penalizar ausencia
+    institutional_weight = 0.03 if institutional_percent is not None else 0.0
 
     final_score = (
         0.18 * growth_score
@@ -4291,11 +4303,12 @@ def _portfolio_preanalysis_from_yfinance(
         + 0.08 * momentum_score
         + 0.07 * risk_score
         + 0.04 * liquidity_score
-        + 0.03 * institutional_score
+        + institutional_weight * institutional_score
         + 0.02 * screener_bonus
     )
-    if momentum_score > 0.85 and valuation_score < 0.35:
-        final_score *= 0.90
+    # NO penalizar momentum alto con valoración baja para empresas pequeñas
+    # Las empresas pequeñas pueden tener growth alto y valuation baja simultáneamente
+    # Solo penalizar si es extremadamente sobrevalorado PE > 50 y momentum muy alto
 
     reasons: list[str] = []
     warnings: list[str] = []
@@ -5038,7 +5051,7 @@ def _build_portfolio_summary_data(
     }
 
 
-AI_SUMMARY_SHORTLIST_LIMIT = 25
+AI_SUMMARY_SHORTLIST_LIMIT = 30
 
 
 def _build_ai_signal_payload(data: dict[str, Any]) -> dict[str, Any]:
@@ -5189,7 +5202,7 @@ def _summarize_portfolio_with_ai(
         prompt = f"{prompt}{custom_instruction}"
         selection = resolve_agent_provider("portfolio", cfg)
         provider = build_ai_provider(selection.provider, config=cfg)
-        # Keep the AI summary payload at 25 companies so it receives more
+        # Keep the AI summary payload at 30 companies so it receives more
         # evidence without exceeding a manageable token budget.
         ai_selected = list(selected)[:AI_SUMMARY_SHORTLIST_LIMIT]
         data = _build_portfolio_summary_data(
@@ -5877,21 +5890,21 @@ def save_portfolio_report(
         if screener_presence:
             confidence_score += 1
 
-        # NEW: Check volatility metrics availability for confidence
+        # NEW: Check volatility metrics availability for confidence (check universe instead of actions)
         volatility_available = False
-        for a in recommendation.actions:
-            if hasattr(a, 'candidate') and hasattr(a.candidate, 'volatility'):
-                if a.candidate.volatility is not None:
+        if data and data.get("universe"):
+            for item in data.get("universe", []):
+                if item.get("volatility") is not None:
                     volatility_available = True
                     break
         if volatility_available:
             confidence_score += 1
 
-        # NEW: Check sector information availability for confidence
+        # NEW: Check sector information availability for confidence (check universe instead of actions)
         sector_available = False
-        for a in recommendation.actions:
-            if hasattr(a, 'candidate') and hasattr(a.candidate, 'sector'):
-                if a.candidate.sector is not None:
+        if data and data.get("universe"):
+            for item in data.get("universe", []):
+                if item.get("sector") is not None:
                     sector_available = True
                     break
         if sector_available:

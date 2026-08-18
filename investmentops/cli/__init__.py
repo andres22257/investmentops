@@ -718,7 +718,7 @@ def build_parser() -> argparse.ArgumentParser:
     portfolio_parser.add_argument(
         "--top",
         type=int,
-        default=25,
+        default=30,
         help="Número máximo de candidatos a rankear en la recomendación final.",
     )
     portfolio_parser.add_argument(
@@ -1008,7 +1008,7 @@ def dispatch(
         recommendation = recommend_portfolio(
             combined_tickers,
             config=cfg,
-            top_n=getattr(args, "top", 25),
+            top_n=getattr(args, "top", 30),
             backtest_days=getattr(args, "backtest_days", 0) or None,
             portfolio=portfolio,
             use_ai_summary=True,

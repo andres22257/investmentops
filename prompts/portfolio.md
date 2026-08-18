@@ -38,11 +38,17 @@ El universo incluye empresas de diferentes tamaños:
 
 **OBLIGATORIO SOLO CUANDO HAY BUENAS OPORTUNIDADES:**
 1. Recomienda QUÉ comprar (1-3 mejores empresas del ranking)
-2. Indica CUÁNTAS acciones o fracciones comprar
+2. Indica CUÁNTAS acciones o FRACCIONES de acciones comprar (puedes comprar fracciones)
 3. Indica a qué PRECIO EXACTO de entrada comprar
 4. Indica a qué PRECIO EXACTO de salida vender
 5. Usa el efectivo disponible para hacer recomendaciones realistas
 6. JUSTIFICA cada recomendación con datos concretos del ranking
+
+**IMPORTANTE: PUEDES COMPRAR FRACCIONES DE ACCIONES**
+- NO asumas que debes comprar acciones completas
+- Puedes comprar 0.5 acciones, 0.1 acciones, o cualquier fracción
+- Usa las fracciones para maximizar el uso del efectivo disponible
+- Calcula cuántas fracciones comprar basándote en el precio por acción y el efectivo disponible
 
 **REGLA DE ORO:**
 - Mejor mantener efectivo que entrar en una inversión mediocre
