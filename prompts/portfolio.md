@@ -87,9 +87,15 @@ Para cada empresa, verifica si hay datos de analyst ratings disponibles:
 1. **Fundamentales sólidos:** revenue growth > 10%, earnings growth > 15%, ROE > 15%
 2. **Valoración razonable:** forward PE < 25, precio < target price
 3. **Calidad de entrada:** current_percentile < 70 (no comprar en máximos)
-4. **Momentum positivo:** momentum_30d > 0
+4. **Momentum positivo:** momentum_30d > 0 (CRÍTICO: NO comprar si momentum es negativo)
 5. **Consistencia histórica:** consistency_score > 0.5
 6. **Screeners de calidad:** screener_score > 3
+
+**CRÍTICO: MOMENTUM NEGATIVO = NO COMPRAR**
+- Si momentum_30d < 0 (negativo), NO recomendes comprar esa empresa
+- Si momentum_30d < -0.10 (fuerte negativo), ESPECIALMENTE NO la recomendes
+- Momentum negativo indica que el precio está cayendo y es arriesgado comprar
+- Espera a que el momentum se vuelva positivo antes de considerar la compra
 
 **SI LOS CANDIDADOS NO CUMPLEN ESTOS CRITERIOS:**
 - Recomienda "ESPERAR" 

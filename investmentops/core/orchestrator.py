@@ -6166,10 +6166,20 @@ def review_portfolio(
     lines = [
         "# Review del Portafolio",
         "",
-        f"**Fecha:** {__import__('datetime').date.today().isoformat()}",
+        f"**Fecha y hora de generación:** {__import__('datetime').datetime.now().isoformat()}",
         f"**Perfil de riesgo:** {portfolio.risk_profile}",
         f"**Efectivo disponible:** ${portfolio.cash:,.2f}",
         f"**Número de posiciones:** {len(portfolio.positions)}",
+        "",
+        "## Fuentes de Datos Utilizadas",
+        "",
+        "**Datos financieros:**",
+        "- Financial Modeling Prep (FMP): fundamentales, ratios, analyst ratings",
+        "- yfinance: precios, momentum, datos de mercado",
+        "- Alpha Vantage: datos financieros complementarios",
+        "",
+        "**Datos regulatorios:**",
+        "- SEC EDGAR: filings (10-K, 10-Q, 8-K), guidance, material events",
         "",
         "## Análisis por Posición",
         "",
@@ -6191,6 +6201,9 @@ def review_portfolio(
     # Analizar cada posición
     strong_positions: list[str] = []
     weak_positions: list[str] = []
+    
+    # NEW: Store recommendations for executive summary
+    position_recommendations: list[dict[str, str]] = []
     
     for position in portfolio.positions:
         ticker = position.ticker
@@ -6297,53 +6310,201 @@ def review_portfolio(
         except Exception:
             pass
 
+        # NEW: SEC Edgar Data (contexto regulatorio complementario)
+        try:
+            from investmentops.sec_edgar import fetch_filings_metadata, analyze_filings_for_insights
+            
+            filings_meta = fetch_filings_metadata(ticker, limit=3)
+            if filings_meta:
+                latest_filing = filings_meta[0]
+                lines.append("**Contexto Regulatorio SEC Edgar:**")
+                lines.append(f"- Último filing: {latest_filing.get('form')} ({latest_filing.get('filing_date')})")
+                if latest_filing.get("filing_href"):
+                    lines.append(f"- Enlace: {latest_filing.get('filing_href')}")
+                
+                insights = analyze_filings_for_insights(ticker, limit=1)
+                if insights:
+                    ins = insights[0]
+                    if ins.get("material_8k"):
+                        lines.append("- ⚠️ Material 8-K detectado (catalyst/riesgo importante)")
+                    if ins.get("guidance_change"):
+                        lines.append(f"- Cambio en guidance: {ins.get('guidance_change')}")
+                lines.append("- (SEC data complementa datos financieros, no los reemplaza)")
+                lines.append("")
+        except Exception:
+            pass  # No bloquear si SEC falla
+
         # Análisis fundamental
         if result and result.analysis_results:
             lines.append("**Análisis disponible:**")
             for analysis in result.analysis_results:
                 lines.append(f"- {analysis.analysis_id}: {analysis.findings[:200]}...")
-                # Detectar sentimiento en noticias relevantes, si el análisis de noticias está presente
-                try:
-                    pos_tokens = ["positivo", "optimista", "fuerte", "sólido", "saludable", "confianza", "mejora", "crecimiento", "aumento", "superó", "rentable"]
-                    neg_tokens = ["negativo", "pesimista", "débil", "preocupación", "incertidumbre", "reto", "caída", "debilidad", "disminuye", "falla", "recorte", "miedo", "venta", "deterioro", "declive", "problema", "riesgo"]
-                    total_pos = 0
-                    total_neg = 0
-                    for analysis in result.analysis_results:
-                        sm = getattr(analysis, "supporting_metrics", None)
-                        if not sm or not isinstance(sm, dict):
-                            continue
-                        relevant = sm.get("relevant_news")
-                        if not relevant:
-                            continue
-                        for item in relevant:
-                            text = f"{item.get('title','')} {item.get('summary','') or ''}".lower()
-                            for t in pos_tokens:
-                                if t in text:
-                                    total_pos += 1
-                            for t in neg_tokens:
-                                if t in text:
-                                    total_neg += 1
-
-                    sentiment = None
-                    if total_pos + total_neg > 0:
-                        if total_pos > total_neg:
-                            sentiment = "positive"
-                            lines.append("Noticias recientes muestran sentimiento positivo.")
-                            lines.append("Sentimiento estimado del mercado: Positivo.")
-                        elif total_neg > total_pos:
-                            sentiment = "negative"
-                            lines.append("Noticias recientes muestran sentimiento negativo.")
-                            lines.append("Sentimiento estimado del mercado: Negativo.")
-                        else:
-                            sentiment = "neutral"
-                            lines.append("Noticias recientes muestran sentimiento neutral.")
-                            lines.append("Sentimiento estimado del mercado: Neutral.")
+        else:
+            lines.append("**Análisis disponible:**")
+            lines.append("- Análisis no disponible o falló")
+        lines.append("")
+        
+        # NEW: Add analyst ratings as complement (not primary)
+        analyst_ratings_available = False
+        target_mean_price = None
+        analyst_count = None
+        if result and result.analysis_results:
+            for analysis in result.analysis_results:
+                metrics = getattr(analysis, "supporting_metrics", None)
+                if metrics and isinstance(metrics, dict):
+                    target_mean_price = metrics.get("target_mean_price")
+                    analyst_count = metrics.get("analyst_count")
+                    if target_mean_price is not None or analyst_count is not None:
+                        analyst_ratings_available = True
+                        break
+        
+        if analyst_ratings_available:
+            lines.append("")
+            lines.append("**Analyst Ratings (complementario):**")
+            if target_mean_price is not None:
+                lines.append(f"- Precio objetivo promedio: ${target_mean_price:.2f}")
+            if analyst_count is not None:
+                lines.append(f"- Número de analistas: {analyst_count}")
+            lines.append("- (Analyst ratings son complemento, no criterio principal)")
+            lines.append("- Fundamentales y valoración son más importantes que analistas")
+            lines.append("")
+        
+        # NEW: Add screener score as quality context
+        screener_score = None
+        if result and result.analysis_results:
+            for analysis in result.analysis_results:
+                metrics = getattr(analysis, "supporting_metrics", None)
+                if metrics and isinstance(metrics, dict):
+                    screener_score = metrics.get("screener_score")
+                    if screener_score is not None:
+                        break
+        
+        if screener_score is not None:
+            lines.append("")
+            lines.append(f"**Screener Score:** {screener_score:.1f}")
+            lines.append("- (Indica calidad basada en screeners de valor y crecimiento)")
+            lines.append("- Screeners institucionales: undervalued_growth, strong_undervalued, morningstar_five_star")
+            lines.append("")
+        
+        # Detectar sentimiento en noticias relevantes, si el análisis de noticias está presente
+        # NEW: Prioritize most recent news with higher weight
+        weighted_pos = 0.0
+        weighted_neg = 0.0
+        sentiment = None  # Declare outside try block for later use
+        
+        try:
+            pos_tokens = ["positivo", "optimista", "fuerte", "sólido", "saludable", "confianza", "mejora", "crecimiento", "aumento", "superó", "rentable"]
+            neg_tokens = ["negativo", "pesimista", "débil", "preocupación", "incertidumbre", "reto", "caída", "debilidad", "disminuye", "falla", "recorte", "miedo", "venta", "deterioro", "declive", "problema", "riesgo"]
+            
+            news_items_with_dates = []
+            
+            for analysis in result.analysis_results:
+                sm = getattr(analysis, "supporting_metrics", None)
+                if not sm or not isinstance(sm, dict):
+                    continue
+                relevant = sm.get("relevant_news")
+                if not relevant:
+                    continue
+                
+                # Collect all news items with their dates
+                for item in relevant:
+                    news_date = item.get("published_at") or item.get("date") or item.get("published")
+                    news_items_with_dates.append({
+                        "item": item,
+                        "date": news_date,
+                    })
+            
+            # Sort by date (most recent first)
+            if news_items_with_dates:
+                from datetime import datetime, timezone
+                now = datetime.now(timezone.utc)
+                
+                def parse_date(date_str):
+                    if not date_str:
+                        return None
+                    try:
+                        # Try common date formats
+                        for fmt in ["%Y-%m-%dT%H:%M:%SZ", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d", "%Y-%m-%d %H:%M:%S"]:
+                            try:
+                                return datetime.strptime(date_str, fmt)
+                            except ValueError:
+                                continue
+                        return None
+                    except Exception:
+                        return None
+                
+                news_items_with_dates.sort(
+                    key=lambda x: parse_date(x["date"]) or datetime.min,
+                    reverse=True
+                )
+                
+                # Calculate weighted sentiment (more recent = higher weight)
+                for idx, news_item in enumerate(news_items_with_dates):
+                    item = news_item["item"]
+                    date_str = news_item["date"]
+                    parsed_date = parse_date(date_str)
+                    
+                    # Weight decreases with age (most recent = weight 1.0, older = lower)
+                    if parsed_date:
+                        days_old = (now - parsed_date).days if parsed_date.tzinfo else (now - parsed_date.replace(tzinfo=timezone.utc)).days
+                        weight = max(0.1, 1.0 - (days_old / 30.0))  # Decay over 30 days
                     else:
-                        # no añadir nada si no hay tokens que determinar
-                        pass
-                except Exception:
-                    pass
+                        weight = 0.5  # Default weight if no date
+                    
+                    text = f"{item.get('title','')} {item.get('summary','') or ''}".lower()
+                    for t in pos_tokens:
+                        if t in text:
+                            weighted_pos += weight
+                    for t in neg_tokens:
+                        if t in text:
+                            weighted_neg += weight
+
+            sentiment = None
+            if weighted_pos + weighted_neg > 0:
+                if weighted_pos > weighted_neg:
+                    sentiment = "positive"
+                    lines.append("Noticias recientes muestran sentimiento positivo (ponderado por fecha, más recientes tienen más peso).")
+                    lines.append("Sentimiento estimado del mercado: Positivo.")
+                elif weighted_neg > weighted_pos:
+                    sentiment = "negative"
+                    lines.append("Noticias recientes muestran sentimiento negativo (ponderado por fecha, más recientes tienen más peso).")
+                    lines.append("Sentimiento estimado del mercado: Negativo.")
+                else:
+                    sentiment = "neutral"
+                    lines.append("Noticias recientes muestran sentimiento neutral (ponderado por fecha, más recientes tienen más peso).")
+                    lines.append("Sentimiento estimado del mercado: Neutral.")
+            else:
+                # no añadir nada si no hay tokens que determinar
+                pass
+        except Exception:
+            pass
+        lines.append("")
+        
+        # NEW: Add Key Risks section based on negative news
+        try:
+            if sentiment == "negative" and weighted_neg > 2.0:
+                lines.append("**⚠️ Riesgos Clave Identificados:**")
+                lines.append("- Noticias negativas recientes sugieren riesgos potenciales")
+                lines.append("- Monitorear de cerca los catalysts negativos identificados")
+                lines.append("- Considerar reducción de exposición si el sentimiento empeora")
                 lines.append("")
+        except Exception:
+            pass
+        
+        # NEW: Add temporal notes based on news catalysts
+        try:
+            if sentiment == "positive" and weighted_pos > 2.0:
+                lines.append("**📈 Nota Temporal:**")
+                lines.append("- Catalysts positivos recientes pueden impulsar el precio a corto plazo")
+                lines.append("- Considerar aprovechar momentum si fundamentales lo justifican")
+                lines.append("")
+            elif sentiment == "negative" and weighted_neg > 2.0:
+                lines.append("**📉 Nota Temporal:**")
+                lines.append("- Catalysts negativos recientes pueden presionar el precio a corto plazo")
+                lines.append("- Considerar proteger posición o reducir exposición si persiste")
+                lines.append("")
+        except Exception:
+            pass
 
         if failures:
             lines.append("**Errores en el análisis:**")
@@ -6360,6 +6521,231 @@ def review_portfolio(
         sell_condition = None
         change_conditions = []
         review_timeline = "30 días"
+        
+        # NEW: Calculate numerical confidence score for transparency (0-5 scale)
+        position_confidence_score = 0
+        if result and result.price_statistics is not None:
+            ps = result.price_statistics
+            if ps.current_price is not None:
+                position_confidence_score += 1
+            if ps.current_percentile is not None:
+                position_confidence_score += 1
+            if ps.recommended_buy_price is not None:
+                position_confidence_score += 1
+            if ps.recommended_sell_price is not None:
+                position_confidence_score += 1
+        
+        # Add fundamental data availability (updated fundamentals)
+        has_fundamentals = False
+        if result and result.analysis_results:
+            for analysis in result.analysis_results:
+                if analysis.analysis_id in ["quality", "value", "growth"]:
+                    has_fundamentals = True
+                    break
+        if has_fundamentals:
+            position_confidence_score += 1
+        
+        # Add SEC data availability (already fetched above, check if available)
+        try:
+            from investmentops.sec_edgar import fetch_filings_metadata
+            filings_meta = fetch_filings_metadata(ticker, limit=1)
+            if filings_meta:
+                position_confidence_score += 1
+        except Exception:
+            pass
+        
+        # Add news/sentiment availability
+        has_news = False
+        if result and result.analysis_results:
+            for analysis in result.analysis_results:
+                metrics = getattr(analysis, "supporting_metrics", None)
+                if metrics and isinstance(metrics, dict):
+                    relevant_news = metrics.get("relevant_news")
+                    if relevant_news and len(relevant_news) > 0:
+                        has_news = True
+                        break
+        if has_news:
+            position_confidence_score += 1
+        
+        # Cap at 7 for improved scale (was 5, now 7 with fundamentals and news)
+        position_confidence_score = min(7, position_confidence_score)
+        
+        # NEW: Tactical Analysis Section (price vs fundamentals, momentum, volatility, historical behavior)
+        tactical_analysis = {
+            "price_vs_fundamentals": None,
+            "momentum_signal": None,
+            "volatility_assessment": None,
+            "historical_behavior": None,
+            "tactical_recommendation": None,
+            "probability_risk": None,
+        }
+        
+        if result and result.price_statistics is not None:
+            ps = result.price_statistics
+            
+            # Price vs fundamentals assessment
+            if ps.current_percentile is not None and ps.current_price is not None:
+                if ps.current_percentile > 80:
+                    tactical_analysis["price_vs_fundamentals"] = "Sobrevalorado temporalmente (percentil > 80)"
+                elif ps.current_percentile < 20:
+                    tactical_analysis["price_vs_fundamentals"] = "Infravalorado temporalmente (percentil < 20)"
+                else:
+                    tactical_analysis["price_vs_fundamentals"] = "Valoración razonable (percentil 20-80)"
+            
+            # Momentum signal
+            if result and result.analysis_results:
+                for analysis in result.analysis_results:
+                    metrics = getattr(analysis, "supporting_metrics", None)
+                    if metrics and isinstance(metrics, dict):
+                        momentum_30d = metrics.get("momentum_30d")
+                        if momentum_30d is not None:
+                            if momentum_30d > 0.15:
+                                tactical_analysis["momentum_signal"] = "Momentum fuerte positivo (>15%)"
+                            elif momentum_30d > 0.05:
+                                tactical_analysis["momentum_signal"] = "Momentum moderado positivo (5-15%)"
+                            elif momentum_30d < -0.15:
+                                tactical_analysis["momentum_signal"] = "Momentum fuerte negativo (<-15%)"
+                            elif momentum_30d < -0.05:
+                                tactical_analysis["momentum_signal"] = "Momentum moderado negativo (-5% a -15%)"
+                            else:
+                                tactical_analysis["momentum_signal"] = "Momentum neutro (-5% a 5%)"
+                            break
+            
+            # Volatility assessment
+            if result and result.analysis_results:
+                for analysis in result.analysis_results:
+                    metrics = getattr(analysis, "supporting_metrics", None)
+                    if metrics and isinstance(metrics, dict):
+                        volatility = metrics.get("volatility")
+                        if volatility is not None:
+                            if volatility > 0.40:
+                                tactical_analysis["volatility_assessment"] = "Volatilidad alta (>40%) - riesgo elevado"
+                            elif volatility > 0.25:
+                                tactical_analysis["volatility_assessment"] = "Volatilidad moderada (25-40%)"
+                            elif volatility > 0.15:
+                                tactical_analysis["volatility_assessment"] = "Volatilidad normal (15-25%)"
+                            else:
+                                tactical_analysis["volatility_assessment"] = "Volatilidad baja (<15%) - riesgo reducido"
+                            break
+            
+            # Historical behavior (drawdown)
+            if ps.drawdown is not None:
+                if ps.drawdown > 0.30:
+                    tactical_analysis["historical_behavior"] = "Drawdown histórico alto (>30%) - alta volatilidad"
+                elif ps.drawdown > 0.15:
+                    tactical_analysis["historical_behavior"] = "Drawdown histórico moderado (15-30%)"
+                else:
+                    tactical_analysis["historical_behavior"] = "Drawdown histórico bajo (<15%) - comportamiento estable"
+        
+        # Tactical recommendation based on combined analysis
+        if tactical_analysis["price_vs_fundamentals"] and tactical_analysis["momentum_signal"]:
+            price_fund = tactical_analysis["price_vs_fundamentals"]
+            momentum = tactical_analysis["momentum_signal"]
+            
+            if "Sobrevalorado" in price_fund and "positivo" in momentum:
+                tactical_analysis["tactical_recommendation"] = "Considerar VENDER PARCIALMENTE/TOMAR GANANCIAS (precio alto + momentum fuerte)"
+                tactical_analysis["probability_risk"] = "Probabilidad media de corrección, riesgo moderado de perder ganancias"
+            elif "Sobrevalorado" in price_fund and "negativo" in momentum:
+                tactical_analysis["tactical_recommendation"] = "Considerar VENDER (precio alto + momentum negativo = señal de venta)"
+                tactical_analysis["probability_risk"] = "Probabilidad alta de caída, riesgo elevado"
+            elif "Infravalorado" in price_fund and "positivo" in momentum:
+                tactical_analysis["tactical_recommendation"] = "Oportunidad táctica de COMPRAR/AUMENTAR (precio bajo + momentum positivo)"
+                tactical_analysis["probability_risk"] = "Probabilidad alta de subida, riesgo moderado"
+            elif "Infravalorado" in price_fund and "negativo" in momentum:
+                tactical_analysis["tactical_recommendation"] = "ESPERAR (precio bajo pero momentum negativo = entrada riesgosa)"
+                tactical_analysis["probability_risk"] = "Probabilidad incierta, riesgo de caer más antes de subir"
+            elif "razonable" in price_fund and "positivo" in momentum:
+                tactical_analysis["tactical_recommendation"] = "MANTENER con monitoreo (valoración razonable + momentum positivo)"
+                tactical_analysis["probability_risk"] = "Probabilidad favorable, riesgo bajo"
+            else:
+                tactical_analysis["tactical_recommendation"] = "MANTENER (sin señal táctica clara)"
+                tactical_analysis["probability_risk"] = "Probabilidad neutra, riesgo moderado"
+        
+        # NEW: Add Tactical Analysis section to report
+        if any(tactical_analysis.values()):
+            lines.append("**Análisis Táctico (Precio vs Fundamentales, Momentum, Volatilidad):**")
+            if tactical_analysis["price_vs_fundamentals"]:
+                lines.append(f"- {tactical_analysis['price_vs_fundamentals']}")
+            if tactical_analysis["momentum_signal"]:
+                lines.append(f"- {tactical_analysis['momentum_signal']}")
+            if tactical_analysis["volatility_assessment"]:
+                lines.append(f"- {tactical_analysis['volatility_assessment']}")
+            if tactical_analysis["historical_behavior"]:
+                lines.append(f"- {tactical_analysis['historical_behavior']}")
+            if tactical_analysis["tactical_recommendation"]:
+                lines.append(f"- **Recomendación Táctica:** {tactical_analysis['tactical_recommendation']}")
+            if tactical_analysis["probability_risk"]:
+                lines.append(f"- **Probabilidad/Riesgo:** {tactical_analysis['probability_risk']}")
+            lines.append("- *Nota: Análisis táctico complementa análisis fundamental a largo plazo. No asumir inversiones a largo plazo obligatorias. Tomar ganancias cuando la oportunidad sea muy rentable.*")
+            lines.append("")
+        
+        # NEW: Add SEC Insider Trading data if available (Form 4 - insider buys/sells)
+        try:
+            from investmentops.sec_edgar import fetch_filings_metadata
+            # Try to get Form 4 filings (insider trading)
+            insider_filings = fetch_filings_metadata(ticker, limit=5)
+            if insider_filings:
+                form_4_count = sum(1 for f in insider_filings if f.get("form") == "4")
+                if form_4_count > 0:
+                    lines.append("**Actividad de Insider Trading (SEC Form 4):**")
+                    lines.append(f"- {form_4_count} filing(s) de insider trading recientes")
+                    lines.append("- (Analizar insider buys/sells para señales de confianza)")
+                    lines.append("")
+        except Exception:
+            pass
+        
+        # NEW: Add Alpha Vantage technical indicators if available
+        try:
+            if result and result.analysis_results:
+                for analysis in result.analysis_results:
+                    metrics = getattr(analysis, "supporting_metrics", None)
+                    if metrics and isinstance(metrics, dict):
+                        # Check for Alpha Vantage technical data
+                        rsi = metrics.get("rsi")
+                        macd = metrics.get("macd")
+                        if rsi or macd:
+                            lines.append("**Indicadores Técnicos (Alpha Vantage):**")
+                            if rsi is not None:
+                                if rsi > 70:
+                                    lines.append(f"- RSI: {rsi:.1f} (Sobrecompra - posible corrección)")
+                                elif rsi < 30:
+                                    lines.append(f"- RSI: {rsi:.1f} (Sobreventa - posible rebote)")
+                                else:
+                                    lines.append(f"- RSI: {rsi:.1f} (Neutro)")
+                            if macd is not None:
+                                if macd > 0:
+                                    lines.append(f"- MACD: {macd:.2f} (Positivo - tendencia alcista)")
+                                else:
+                                    lines.append(f"- MACD: {macd:.2f} (Negativo - tendencia bajista)")
+                            lines.append("")
+                            break
+        except Exception:
+            pass
+        
+        # NEW: Add FMP insider trading data if available
+        try:
+            if result and result.analysis_results:
+                for analysis in result.analysis_results:
+                    metrics = getattr(analysis, "supporting_metrics", None)
+                    if metrics and isinstance(metrics, dict):
+                        # Check for FMP insider trading data
+                        insider_purchases = metrics.get("insider_purchases")
+                        insider_sales = metrics.get("insider_sales")
+                        if insider_purchases is not None or insider_sales is not None:
+                            lines.append("**Insider Trading (FMP):**")
+                            if insider_purchases is not None:
+                                lines.append(f"- Compras de insiders: ${insider_purchases:,.0f}")
+                            if insider_sales is not None:
+                                lines.append(f"- Ventas de insiders: ${insider_sales:,.0f}")
+                            if insider_purchases and insider_sales:
+                                if insider_purchases > insider_sales:
+                                    lines.append("- Net: Insiders comprando más que vendiendo (señal positiva)")
+                                else:
+                                    lines.append("- Net: Insiders vendiendo más que comprando (señal cautelosa)")
+                            lines.append("")
+                            break
+        except Exception:
+            pass
         
         # Extraer señales del análisis fundamental
         fundamental_signals = {
@@ -6565,7 +6951,8 @@ def review_portfolio(
             review_timeline = "21 días"
         
         lines.append(f"**Estado:** {status}")
-        lines.append(f"**Confianza:** {confidence}")
+        lines.append(f"**Confianza (cualitativa):** {confidence}")
+        lines.append(f"**Confianza (datos disponibles):** {position_confidence_score}/5")
         lines.append("")
         lines.append("**Razones:**")
         for reason in reasons:
@@ -6589,6 +6976,16 @@ def review_portfolio(
         
         lines.append(f"- **Próxima revisión:** {review_timeline}")
         lines.append("")
+        
+        # NEW: Store recommendation for executive summary
+        position_recommendations.append({
+            "ticker": ticker,
+            "status": status,
+            "confidence": confidence,
+            "action": action,
+            "position_weight": f"{position_weight:.1f}%",
+        })
+        
         # Incluir insights SEC/EDGAR de forma concisa y solo si hay alertas
         try:
             from investmentops.sec_edgar import analyze_filings_for_insights
@@ -6636,10 +7033,61 @@ def review_portfolio(
                             news_available = True
                             lines.append(f"### {position.ticker} - Últimas Noticias")
                             lines.append("")
-                            for news in news_list[:3]:  # Mostrar solo las 3 más recientes
-                                lines.append(f"- **{news.title}**")
-                                lines.append(f"  *Fecha: {news.published_at}*")
-                                lines.append(f"  *Fuente: {news.source}*")
+                            
+                            # NEW: Filter news by relevance keywords
+                            relevant_keywords = ["earnings", "guidance", "merger", "acquisition", "regulation", "lawsuit", "product", "revenue", "profit", "dividend", "guidance", "fda", "approval", "launch", "expansion", "contract", "partnership"]
+                            filtered_news = [news for news in news_list if any(kw in news.title.lower() for kw in relevant_keywords)]
+                            
+                            # Show filtered news if available, otherwise show top 3
+                            display_news = filtered_news[:3] if filtered_news else news_list[:3]
+                            
+                            # NEW: Consolidate news by sentiment
+                            pos_tokens_news = ["positivo", "optimista", "fuerte", "sólido", "saludable", "confianza", "mejora", "crecimiento", "aumento", "superó", "rentable", "beat", "exceed", "strong", "growth", "profit", "gain", "up", "rally"]
+                            neg_tokens_news = ["negativo", "pesimista", "débil", "preocupación", "incertidumbre", "reto", "caída", "debilidad", "disminuye", "falla", "recorte", "miedo", "venta", "deterioro", "declive", "problema", "riesgo", "miss", "down", "loss", "drop", "concern", "risk"]
+                            
+                            positive_news = []
+                            negative_news = []
+                            neutral_news = []
+                            
+                            for news in display_news:
+                                title_lower = news.title.lower()
+                                has_pos = any(kw in title_lower for kw in pos_tokens_news)
+                                has_neg = any(kw in title_lower for kw in neg_tokens_news)
+                                
+                                if has_pos and not has_neg:
+                                    positive_news.append(news)
+                                elif has_neg and not has_pos:
+                                    negative_news.append(news)
+                                else:
+                                    neutral_news.append(news)
+                            
+                            # Display consolidated news by sentiment
+                            if positive_news:
+                                lines.append("**📈 Noticias Positivas Recientes:**")
+                                for news in positive_news:
+                                    lines.append(f"- **{news.title}**")
+                                    lines.append(f"  *Fecha: {news.published_at}*")
+                                    lines.append(f"  *Fuente: {news.source}*")
+                                    lines.append("")
+                            
+                            if negative_news:
+                                lines.append("**📉 Noticias Negativas Recientes:**")
+                                for news in negative_news:
+                                    lines.append(f"- **{news.title}**")
+                                    lines.append(f"  *Fecha: {news.published_at}*")
+                                    lines.append(f"  *Fuente: {news.source}*")
+                                    lines.append("")
+                            
+                            if neutral_news:
+                                lines.append("**⚪ Noticias Neutras Recientes:**")
+                                for news in neutral_news:
+                                    lines.append(f"- **{news.title}**")
+                                    lines.append(f"  *Fecha: {news.published_at}*")
+                                    lines.append(f"  *Fuente: {news.source}*")
+                                    lines.append("")
+                            
+                            if filtered_news:
+                                lines.append("*Noticias filtradas por relevancia y consolidadas por sentimiento*")
                                 lines.append("")
                         
                         if sector_news_list:
@@ -6714,6 +7162,56 @@ def review_portfolio(
         for ticker in weak_positions:
             lines.append(f"- {ticker}")
         lines.append("")
+    
+    # NEW: Add immediate actions summary
+    lines.append("## Acciones Inmediatas a Tomar")
+    lines.append("")
+    lines.append("*Resumen de qué hacer con cada posición (priorizado por urgencia)*")
+    lines.append("")
+    
+    # Sort by urgency: VENDER COMPLETAMENTE > VENDER PARCIALMENTE > REDUCIR > REVISAR > MANTENER
+    urgency_order = {
+        "VENDER COMPLETAMENTE": 0,
+        "VENDER PARCIALMENTE": 1,
+        "REDUCIR": 2,
+        "REVISAR": 3,
+        "MANTENER": 4,
+    }
+    
+    sorted_recommendations = sorted(
+        position_recommendations,
+        key=lambda x: urgency_order.get(x["status"], 99)
+    )
+    
+    for rec in sorted_recommendations:
+        ticker = rec["ticker"]
+        status = rec["status"]
+        confidence = rec["confidence"]
+        action = rec["action"]
+        weight = rec["position_weight"]
+        
+        # Add emoji for quick visual identification
+        emoji = ""
+        if status == "VENDER COMPLETAMENTE":
+            emoji = "🔴"
+        elif status == "VENDER PARCIALMENTE":
+            emoji = "🟠"
+        elif status == "REDUCIR":
+            emoji = "🟡"
+        elif status == "REVISAR":
+            emoji = "🟡"
+        elif status == "MANTENER":
+            emoji = "🟢"
+        
+        lines.append(f"### {emoji} {ticker} - {status}")
+        lines.append("")
+        lines.append(f"**Peso en portafolio:** {weight}")
+        lines.append(f"**Confianza:** {confidence}")
+        lines.append(f"**Acción:** {action}")
+        lines.append("")
+    
+    lines.append("---")
+    lines.append("")
     
     lines.append("**Riesgos principales:**")
     lines.append("- Concentración excesiva en posiciones individuales")
