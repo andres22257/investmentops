@@ -141,13 +141,15 @@ La IA ahora tiene:
 - Sin información de fuentes de datos
 - Sin datos de consistencia histórica
 - Sin datos de precio recomendado
+- Sin screener_score explícito
 
 ### Después:
-- Universe: 39 campos (+17 campos, +77%)
+- Universe: 40 campos (+18 campos, +82%)
 - Contexto: 7 campos (+3 campos)
 - Información completa de fuentes de datos (FMP, yfinance, Alpha Vantage, SEC EDGAR)
 - Datos de consistencia histórica (4 campos)
 - Datos de precio recomendado (5 campos)
+- Screener_score explícito en universe y ranked_candidates
 
 ---
 
