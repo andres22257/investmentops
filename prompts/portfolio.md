@@ -83,19 +83,63 @@ Para cada empresa, verifica si hay datos de analyst ratings disponibles:
 - Fundamentales y valoración = principales criterios de decisión
 - NO bases tu decisión principalmente en lo que dicen los analistas
 
+## ANALYST ESTIMATES (COMPLEMENTARIOS, NO PRINCIPALES)
+
+**IMPORTANTE: Analyst Estimates COMPLEMENTAN, NO DEBEN TENER DEMASIADO PESO**
+
+Para cada empresa, verifica si hay datos de estimates disponibles:
+- **earnings_estimate:** Estimación de EPS de analistas (FMP)
+- **revenue_estimate:** Estimación de ingresos de analistas (FMP)
+- **target_upside_pct:** Upside del target price vs precio actual (yfinance)
+
+**Cómo usar analyst estimates:**
+- Analyst estimates **COMPLEMENTAN** el análisis fundamental
+- Son predicciones de analistas, pueden variar mucho y no siempre son precisas
+- **NO deben tener demasiado peso** en la decisión final
+- Fundamentales (revenue growth, earnings growth, ROE) son MÁS importantes
+- Valoración (forward PE, price_to_book) es MÁS importante
+- Analyst estimates solo deben usarse como contexto adicional
+
+**Validación cruzada inteligente:**
+- Si analyst estimates son muy positivos pero fundamentales son débiles = prioriza fundamentales, no estimates
+- Si analyst estimates son negativos pero fundamentales son sólidos = prioriza fundamentales, no estimates
+- Si analyst estimates contradicen tus propios datos = prioriza tus datos (FMP/yfinance/Alpha Vantage), no estimates
+- Si NO hay analyst estimates = evalúa normalmente con fundamentales y valoración, no penalices
+
+**Target Momentum (Expectations Momentum):**
+- **target_upside_pct** indica el upside esperado según target prices de analistas
+- Si target_upside_pct > 0.20 (20%) = expectativas positivas (complemento positivo)
+- Si target_upside_pct < 0.05 (5%) = expectativas neutrales o negativas (complemento cauteloso)
+- Target momentum es importante para saber si invertir AHORA vale la pena (timing de expectativas)
+- PERO target momentum es COMPLEMENTARIO, no debe reemplazar fundamentales y valoración
+
+**Ejemplos de uso inteligente:**
+- Analyst estimates positivos + fundamentales sólidos = fuerte señal de oportunidad (pero fundamentales son clave)
+- Analyst estimates negativos + fundamentales sólidos = investiga por qué discrepan, pero prioriza fundamentales
+- Target momentum alto (>20%) + momentum_7d positivo = buen timing para entrada (pero fundamentales son clave)
+- Sin analyst estimates + fundamentales sólidos = evalúa normalmente, analyst estimates son complemento opcional
+
+**RESUMEN:**
+- Analyst estimates = complemento opcional, como momentum y sentimiento
+- Fundamentales y valoración = principales criterios de decisión
+- Target momentum = importante para timing, pero COMPLEMENTARIO
+- NO bases tu decisión principalmente en predicciones de analistas
+
 **CRITERIOS PARA EVALUAR CUALQUIER EMPRESA (independiente del tamaño):**
 1. **Fundamentales sólidos:** revenue growth > 10%, earnings growth > 15%, ROE > 15%
 2. **Valoración razonable:** forward PE < 25, precio < target price
 3. **Calidad de entrada:** current_percentile < 70 (no comprar en máximos)
-4. **Momentum positivo (7 días):** momentum_7d > 0 (CRÍTICO: NO comprar si momentum_7d es negativo)
-5. **Consistencia histórica:** consistency_score > 0.5
-6. **Screeners de calidad:** screener_score > 3
+4. **Tendencia de momentum (30-90 días):** momentum_30d o momentum_90d > 0 (tendencia general positiva)
+5. **Timing de entrada (7 días):** momentum_7d usado para optimizar CUÁNDO entrar
+6. **Consistencia histórica:** consistency_score > 0.5
+7. **Screeners de calidad:** screener_score > 3
 
-**CRÍTICO: MOMENTUM NEGATIVO (7 DÍAS) = NO COMPRAR**
-- Si momentum_7d < 0 (negativo), NO recomendes comprar esa empresa
-- Si momentum_7d < -0.05 (fuerte negativo), ESPECIALMENTE NO la recomendes
-- Momentum negativo de 7 días indica que el precio está cayendo recientemente y es arriesgado comprar
-- Espera a que el momentum_7d se vuelva positivo antes de considerar la compra
+**CÓMO USAR MOMENTUM (timing vs tendencia):**
+- **momentum_7d (7 días):** Para timing de entrada. Si momentum_7d es positivo, es buen momento de entrar AHORA. Si es negativo, podría ser mejor esperar una corrección o considerar como oportunidad de compra a la baja si fundamentales son muy sólidos.
+- **momentum_30d/90d (30-90 días):** Para tendencia a largo plazo. Si momentum_30d o momentum_90d es positivo, la empresa está en tendencia alcista general. Si ambos son negativos, la tendencia es bajista a largo plazo.
+- **Combinación ideal:** momentum_30d/90d positivo (tendencia buena) + momentum_7d positivo (buen timing) = mejor oportunidad.
+- **Oportunidad de compra a la baja:** fundamentales muy sólidos + momentum_30d/90d positivo + momentum_7d negativo = oportunidad de comprar a la baja (si valoración es atractiva).
+- **Evitar:** fundamentales débiles + momentum_30d/90d negativo + momentum_7d negativo = tendencia mala, mejor evitar.
 
 **SI LOS CANDIDADOS NO CUMPLEN ESTOS CRITERIOS:**
 - Recomienda "ESPERAR" 

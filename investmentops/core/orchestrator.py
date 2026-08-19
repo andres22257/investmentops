@@ -1533,6 +1533,165 @@ def _fetch_analyst_ratings(ticker: str, *, config: dict[str, Any] | None = None)
         return {}
 
 
+def _fetch_yfinance_target_momentum(ticker: str) -> dict[str, Any]:
+    """Obtiene momentum de expectativas de analistas (target price changes) de yfinance.
+    
+    Si yfinance falla, intenta fallback a Alpha Vantage (si disponible).
+
+    Parameters
+    ----------
+    ticker:
+        Ticker de la empresa.
+        
+    Returns
+    -------
+    dict[str, Any]
+        Diccionario con target_momentum: target_mean_price, target_high_price, target_low_price, etc.
+    """
+    try:
+        import yfinance as yf
+        
+        ticker_obj = yf.Ticker(ticker)
+        info = ticker_obj.info
+        
+        if not info:
+            return {}
+        
+        def to_float(val):
+            if val is None:
+                return None
+            try:
+                return float(val)
+            except (ValueError, TypeError):
+                return None
+        
+        result = {
+            "target_mean_price": to_float(info.get("targetMeanPrice")),
+            "target_high_price": to_float(info.get("targetHighPrice")),
+            "target_low_price": to_float(info.get("targetLowPrice")),
+            "current_price": to_float(info.get("currentPrice")),
+            "number_of_analysts": to_float(info.get("numberOfAnalystOpinions")),
+        }
+        
+        # Calcular momentum de expectativas (upside/downside vs current price)
+        if result["target_mean_price"] and result["current_price"]:
+            upside = (result["target_mean_price"] - result["current_price"]) / result["current_price"]
+            result["target_upside_pct"] = upside
+        
+        if result and result.get("target_mean_price"):
+            result["source"] = "yfinance"
+            return result
+        
+        # Fallback: Si yfinance no tiene target prices, intentar Alpha Vantage
+        # Alpha Vantage tiene analyst rating data con target prices
+        from investmentops.config import load_config
+        cfg = load_config()
+        av_api_key = cfg.get("data_providers", {}).get("technical", {}).get("api_key", "")
+        
+        if av_api_key:
+            try:
+                import requests
+                url = f"https://www.alphavantage.co/query?function=ANALYST_RATINGS&symbol={ticker}&apikey={av_api_key}"
+                response = requests.get(url, timeout=10)
+                if response.status_code == 200:
+                    data = response.json()
+                    if data.get("AnalystRatings"):
+                        ratings = data["AnalystRatings"]
+                        # Alpha Vantage analyst ratings have target price info
+                        if isinstance(ratings, list) and len(ratings) > 0:
+                            latest = ratings[0]
+                            result["target_mean_price"] = to_float(latest.get("targetPrice"))
+                            result["number_of_analysts"] = to_float(latest.get("numberOfAnalysts"))
+                            if result.get("target_mean_price") and result.get("current_price"):
+                                upside = (result["target_mean_price"] - result["current_price"]) / result["current_price"]
+                                result["target_upside_pct"] = upside
+                            if result.get("target_mean_price"):
+                                result["source"] = "alpha_vantage"
+                                return result
+            except Exception:
+                pass
+        
+        return {}  # No data available from any provider
+    except Exception:
+        return {}
+
+
+def _fetch_fmp_estimates(ticker: str, *, config: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Obtiene earnings estimates y revenue estimates de FMP como complemento.
+    
+    Si FMP falla, intenta fallback a yfinance.
+
+    Parameters
+    ----------
+    ticker:
+        Ticker de la empresa.
+    config:
+        Configuración del proyecto.
+        
+    Returns
+    -------
+    dict[str, Any]
+        Diccionario con estimates: earnings_estimate, revenue_estimate, etc.
+    """
+    from investmentops.config import load_config
+    import requests
+    
+    try:
+        cfg = config if config is None else load_config()
+        api_key = cfg.get("data_providers", {}).get("fundamentals", {}).get("api_key", "")
+        
+        result = {}
+        
+        # 1. Try FMP first (has detailed estimates)
+        if api_key:
+            try:
+                # Earnings Estimates (EPS estimates)
+                url = f"https://financialmodelingprep.com/stable/analyst-earnings-estimates?symbol={ticker}&apikey={api_key}"
+                response = requests.get(url, timeout=10)
+                if response.status_code == 200:
+                    data = response.json()
+                    if isinstance(data, list) and len(data) > 0:
+                        latest = data[0]
+                        result["earnings_estimate"] = latest.get("estimatedEPS")
+                        result["earnings_estimate_date"] = latest.get("date")
+            except Exception:
+                pass
+            
+            # Revenue Estimates
+            try:
+                url = f"https://financialmodelingprep.com/stable/analyst-revenue-estimates?symbol={ticker}&apikey={api_key}"
+                response = requests.get(url, timeout=10)
+                if response.status_code == 200:
+                    data = response.json()
+                    if isinstance(data, list) and len(data) > 0:
+                        latest = data[0]
+                        result["revenue_estimate"] = latest.get("estimatedRevenue")
+                        result["revenue_estimate_date"] = latest.get("date")
+            except Exception:
+                pass
+        
+        # 2. Fallback to yfinance if FMP didn't return results
+        if not result:
+            try:
+                import yfinance as yf
+                ticker_obj = yf.Ticker(ticker)
+                info = ticker_obj.info
+                
+                if info:
+                    # yfinance has earnings estimates in different fields
+                    result["earnings_estimate"] = info.get("earningsEstimate")
+                    result["revenue_estimate"] = info.get("revenueEstimate")
+            except Exception:
+                pass
+        
+        if result:
+            result["source"] = "fmp" if api_key and result else "yfinance"
+        
+        return result
+    except Exception:
+        return {}
+
+
 def _fetch_fmp_basic_data(ticker: str, *, config: dict[str, Any] | None = None) -> dict[str, Any]:
     """Obtiene datos básicos de FMP como fallback cuando yfinance falla.
     
@@ -3520,14 +3679,14 @@ def _build_portfolio_category_scores(
     momentum_7d = _safe_portfolio_metric(metrics.get("momentum_7d"))
     score_based = _safe_portfolio_metric(entry.score) or 0.0
 
-    # PRIORITIZE momentum_7d over momentum_90d to align with prompt requirement that momentum_7d is CRITICAL
+    # momentum_90d/30d for long-term trend (primary ranking factor), momentum_7d for timing (used in prompt)
     momentum_value = (
-        momentum_7d
-        if momentum_7d is not None
+        momentum_90d
+        if momentum_90d is not None
         else momentum_30d
         if momentum_30d is not None
-        else momentum_90d
-        if momentum_90d is not None
+        else momentum_7d
+        if momentum_7d is not None
         else score_based
     )
     momentum_score = max(0.0, min(1.0, (momentum_value + 0.25) / 0.50))
@@ -3752,6 +3911,13 @@ def _build_portfolio_shortlist_evidence(
         momentum_30d = _safe_portfolio_metric(metrics.get("momentum_30d"))
         volume_spike = _safe_portfolio_metric(metrics.get("volume_spike"))
         
+        # Agregar estimates de analistas (earnings, revenue) como complemento
+        earnings_estimate = _safe_portfolio_metric(metrics.get("earnings_estimate"))
+        revenue_estimate = _safe_portfolio_metric(metrics.get("revenue_estimate"))
+        
+        # Agregar momentum de expectativas de analistas (target price changes)
+        target_upside_pct = _safe_portfolio_metric(metrics.get("target_upside_pct"))
+        
         # Agregar nuevas métricas calculadas
         current_ratio = _safe_portfolio_metric(metrics.get("current_ratio"))
         liquidity_score = _safe_portfolio_metric(metrics.get("liquidity_score"))
@@ -3834,6 +4000,11 @@ def _build_portfolio_shortlist_evidence(
                 # NEW: Add analyst ratings for confidence (FMP provides high-quality analyst data)
                 "target_mean_price": metrics.get("target_mean_price"),
                 "analyst_count": metrics.get("analyst_count"),
+                # NEW: Add analyst estimates (earnings, revenue) as COMPLEMENTARY
+                "earnings_estimate": earnings_estimate,
+                "revenue_estimate": revenue_estimate,
+                # NEW: Add target momentum (expectations momentum) as COMPLEMENTARY
+                "target_upside_pct": target_upside_pct,
             }
         )
     return evidence_entries
@@ -6133,6 +6304,28 @@ def review_portfolio(
     for ticker in portfolio_tickers:
         try:
             result = investigate(ticker, config=config)
+            
+            # Fetch analyst estimates and target momentum as COMPLEMENTARY
+            try:
+                fmp_estimates = _fetch_fmp_estimates(ticker, config=config)
+                if fmp_estimates and result.company:
+                    # Add estimates to company metadata or metrics
+                    if not hasattr(result.company, 'metadata'):
+                        result.company.metadata = {}
+                    result.company.metadata['earnings_estimate'] = fmp_estimates.get("earnings_estimate")
+                    result.company.metadata['revenue_estimate'] = fmp_estimates.get("revenue_estimate")
+            except Exception:
+                pass
+            
+            try:
+                target_momentum = _fetch_yfinance_target_momentum(ticker)
+                if target_momentum and result.company:
+                    if not hasattr(result.company, 'metadata'):
+                        result.company.metadata = {}
+                    result.company.metadata['target_upside_pct'] = target_momentum.get("target_upside_pct")
+            except Exception:
+                pass
+            
             ticker_results[ticker] = (result, [])
         except Exception as exc:
             ticker_results[ticker] = (
@@ -7398,6 +7591,28 @@ def recommend_portfolio(
                             logging.info(f"Volume spike calculado para {entry.ticker}: {vs:.2f}x")
                     except Exception as e:
                         logging.warning(f"Error calculando volume_spike para {entry.ticker}: {e}")
+            
+            # Fetch analyst estimates (earnings, revenue) as COMPLEMENTARY (SIEMPRE ejecutar, no depende de compute_price_statistics)
+            if entry.metrics is not None:
+                try:
+                    fmp_estimates = _fetch_fmp_estimates(entry.ticker, config=config)
+                    if fmp_estimates:
+                        entry.metrics["earnings_estimate"] = fmp_estimates.get("earnings_estimate")
+                        entry.metrics["revenue_estimate"] = fmp_estimates.get("revenue_estimate")
+                        logging.info(f"FMP estimates obtenidas para {entry.ticker}")
+                except Exception as e:
+                    logging.warning(f"Error obteniendo FMP estimates para {entry.ticker}: {e}")
+                
+                # Fetch target momentum (expectations momentum) as COMPLEMENTARY (SIEMPRE ejecutar)
+                try:
+                    target_momentum = _fetch_yfinance_target_momentum(entry.ticker)
+                    if target_momentum:
+                        entry.metrics["target_upside_pct"] = target_momentum.get("target_upside_pct")
+                        logging.info(f"Target momentum obtenido para {entry.ticker}: {target_momentum.get('target_upside_pct')}")
+                except Exception as e:
+                    logging.warning(f"Error obteniendo target momentum para {entry.ticker}: {e}")
+                except Exception as e:
+                    logging.warning(f"Error obteniendo target momentum para {entry.ticker}: {e}")
             
             # Calcular métricas de consistencia específicas vía yfinance SI está activado en configuración.
             # Por defecto este comportamiento está desactivado para preservar determinismo en tests.
