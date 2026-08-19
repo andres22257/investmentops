@@ -3520,13 +3520,14 @@ def _build_portfolio_category_scores(
     momentum_7d = _safe_portfolio_metric(metrics.get("momentum_7d"))
     score_based = _safe_portfolio_metric(entry.score) or 0.0
 
+    # PRIORITIZE momentum_7d over momentum_90d to align with prompt requirement that momentum_7d is CRITICAL
     momentum_value = (
-        momentum_90d
-        if momentum_90d is not None
+        momentum_7d
+        if momentum_7d is not None
         else momentum_30d
         if momentum_30d is not None
-        else momentum_7d
-        if momentum_7d is not None
+        else momentum_90d
+        if momentum_90d is not None
         else score_based
     )
     momentum_score = max(0.0, min(1.0, (momentum_value + 0.25) / 0.50))
@@ -3747,6 +3748,7 @@ def _build_portfolio_shortlist_evidence(
             )
         
         # Agregar momentum y volume_spike desde metrics
+        momentum_7d = _safe_portfolio_metric(metrics.get("momentum_7d"))
         momentum_30d = _safe_portfolio_metric(metrics.get("momentum_30d"))
         volume_spike = _safe_portfolio_metric(metrics.get("volume_spike"))
         
@@ -3795,6 +3797,7 @@ def _build_portfolio_shortlist_evidence(
                 "price_to_book": price_to_book,
                 "earnings_growth": earnings_growth,
                 "dividend_yield": dividend_yield,
+                "momentum_7d": momentum_7d,
                 "momentum_30d": momentum_30d,
                 "volume_spike": volume_spike,
                 # Nuevas métricas de liquidez
