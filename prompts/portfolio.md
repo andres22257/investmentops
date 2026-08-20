@@ -83,6 +83,64 @@ Para cada empresa, verifica si hay datos de analyst ratings disponibles:
 - Fundamentales y valoración = principales criterios de decisión
 - NO bases tu decisión principalmente en lo que dicen los analistas
 
+## MÉTRICAS DE SOBREVALORACIÓN Y SEÑALES DE VENTA
+
+**IMPORTANTE: Usa estas métricas para determinar cuándo VENDER o MANTENER**
+
+Para cada empresa, verifica las siguientes métricas de sobrevaloración disponibles:
+
+- **per_z_score:** Z-Score del PER actual vs histórico de 10 años
+  - Si `per_z_score > 2.0`: La acción está >2 desviaciones estándar por encima de su media histórica (sobrevaloración extrema)
+  - Si `per_z_score > 1.5`: Sobrevaloración significativa, cautela adicional
+
+- **erp_inverse:** Prima de Riesgo de la Acción (Earnings Yield - Tasa Libre de Riesgo)
+  - Si `erp_inverse <= 0`: La acción ofrece menos que un bono libre de riesgo (muy cara)
+  - Si `erp_inverse < 0.01`: Muy poco margen de seguridad sobre bonos
+
+- **ev_ebitda_vs_sector:** EV/EBITDA actual vs promedio del sector (diferencia porcentual)
+  - Si `ev_ebitda_vs_sector > 0.20` (+20%): La acción cuesta significativamente más que el sector
+  - Si `ev_ebitda_vs_sector > 0.30` (+30%): Sobrevaloración vs sector
+
+- **price_margin_divergence:** Divergencia entre cambio de precio y cambio de margen operativo
+  - Si `price_margin_divergence > 0.30` (+30%): El precio sube mientras el margen cae (desconexión peligrosa)
+  - Si `price_margin_divergence > 0.50` (+50%): Señal fuerte de deterioro fundamental vs precio
+
+- **roic_vs_wacc:** Diferencia entre ROIC y WACC
+  - Si `roic_vs_wacc < 0`: ROIC < WACC, la empresa está destruyendo valor
+  - Si `roic_vs_wacc < -0.02`: ROIC significativamente menor que WACC (muy negativo)
+
+- **rsi_weekly / rsi_monthly:** RSI semanal y mensual
+  - Si `rsi_weekly > 80` o `rsi_monthly > 80`: Sobrecompra extrema, posible corrección
+  - Si `rsi_weekly > 70` o `rsi_monthly > 70`: Sobrecompra, cautela adicional
+
+- **ema_breakdown:** Ruptura de EMA de 21 o 50 días
+  - Si `ema_breakdown == True`: Ruptura técnica, posible distribución institucional
+
+**Cómo usar estas métricas para decisiones de VENTA/HOLD:**
+
+1. **Portfolio-review (posiciones existentes):**
+   - Si múltiples métricas de sobrevaloración están presentes (per_z_score > 2.0, erp_inverse <= 0, price_margin_divergence > 0.30) → VENDER o TRIM fuerte
+   - Si ROIC < WACC (roic_vs_wacc < 0) + deterioro de márgenes → VENDER
+   - Si RSI > 80 + ruptura de EMA → VENDER
+   - Si solo hay una señal de sobrevaloración pero fundamentales sólidos → MANTENER con monitoreo
+
+2. **Portfolio (nuevas compras):**
+   - Si per_z_score > 2.0 → NO comprar, sobrevaloración extrema
+   - Si erp_inverse <= 0 → NO comprar, mejor retorno en bonos
+   - Si price_margin_divergence > 0.30 → NO comprar, desconexión precio/fundamental
+   - Si roic_vs_wacc < 0 → NO comprar, empresa destruyendo valor
+   - Si ev_ebitda_vs_sector > 0.30 → Cautela, preferir sector más barato
+
+**IMPORTANTE: La valoración alta NO es automáticamente una razón para vender**
+- Alta valoración + crecimiento sólido + ROIC > WACC + márgenes estables → PUEDE MANTENERSE
+- Alta valoración + deterioro de márgenes + ROIC < WACC + RSI alto → VENDER/TRIM
+- La clave es la TENDENCIA de fundamentales, no solo el nivel de valoración
+
+**Si faltan estas métricas:**
+- No penalices por falta de datos
+- Usa las métricas disponibles (fundamentales, valoración existente, técnicos)
+- Menciónalo como limitación en tu análisis
+
 ## ANALYST ESTIMATES (COMPLEMENTARIOS, NO PRINCIPALES)
 
 **IMPORTANTE: Analyst Estimates COMPLEMENTAN, NO DEBEN TENER DEMASIADO PESO**
@@ -202,20 +260,73 @@ Además de los criterios principales, tienes acceso a estas métricas adicionale
 Este comando es para VER LA SALUD DEL PORTAFOLIO y ver qué acciones tomar sobre posiciones EXISTENTES.
 NO es para comprar nuevas posiciones. Si recomienda agregar más a una posición existente, debe ser muy conservador y solo si la oportunidad es excepcional.
 
+**IMPORTANTE: Usa las métricas de sobrevaloración (ver sección "MÉTRICAS DE SOBREVALORACIÓN Y SEÑALES DE VENTA") para decidir HOLD/TRIM/SELL**
+
 Para CADA posición existente, proporciona:
 1. **HOLD ABOVE**: precio mínimo para mantener la posición
 2. **SELL IF BELOW**: precio de salida para vender
 3. **DECISIÓN**: MANTENER / VENDER PARCIALMENTE / VENDER TODO
 4. **CANTIDAD a vender** si aplica (número exacto de acciones)
-5. **RAZÓN**: fundamentada en técnicos, fundamentales y noticias
+5. **RAZÓN**: fundamentada en técnicos, fundamentales, noticias Y MÉTRICAS DE SOBREVALORACIÓN
+
+**Ejemplos de decisiones:**
+- `current_percentile >= 90` + noticias positivas → VENDER PARCIALMENTE (pico por emoción)
+- `current_percentile >= 85` + momentum muy alto → VENDER PARCIALMENTE (subida exagerada)
+- `current_percentile` 50-75 + momentum positivo → MANTENER (subida saludable)
+- `current_percentile < 50` + fundamentales sólidos → AGREGAR (espacio para subir)
+- `recommended_buy_price` cercano al precio actual + momentum positivo → BUENA ENTRADA (similar a RSI 30-70 + tendencia)
+- `drawdown` bajo + momentum positivo → TENDENCIA FUERTE (similar a Precio > EMA)
+- `volatility` moderada + momentum positivo → PRECIO ESTABLE (similar a RVOL razonable)
+
+**REGLA SIMPLE:**
+- `current_percentile >= 85` → NO COMPRAR (pico)
+- `current_percentile < 70` + momentum positivo → POTENCIAL COMPRA
+- `position_classification` "VERY_EXPENSIVE" → NO COMPRAR
+- `recommended_buy_price` cercano al precio actual → BUENA ENTRADA
+
+**Métricas disponibles para análisis:**
+- `current_percentile`: Posición histórica del precio (equivalente a RSI para identificar sobrecompra/sobreventa)
+- `momentum_score`: Momentum general
+- `momentum_7d`, `momentum_30d`, `momentum_90d`: Momentum por período
+- `drawdown`: Caída máxima desde pico (equivalente a distancia de EMA)
+- `volatility`: Volatilidad del precio (equivalente a RVOL)
+- `recommended_buy_price`: Precio recomendado de compra según análisis técnico
+- `recommended_sell_price`: Precio recomendado de venta según análisis técnico
+- `forward_pe`: PER forward
+- `quality_score`, `growth_score`, `valuation_score`: Scores por categoría
+- `revenue_growth`, `earnings_growth`: Crecimiento
+- `debt_to_equity`: Apalancamiento
+- `institutional_percent`: Propiedad institucional
 
 NO recomiendas comprar nuevas posiciones en portfolio-review.
 
 ## Comando específico: portfolio (normal)
-Este comando ES para recomendar COMPRAS NUEVAS cuando vale la pena comprar, si no vale la pena comprar acciones en ninguna empresa no recomiendas nada.
+Este comando ES para recomendar COMPRAS NUEVAS para MEDIANO/LARGO PLAZO (meses a años), no trading de corto plazo. Si no vale la pena comprar acciones en ninguna empresa no recomiendas nada.
+
+**IMPORTANTE: ENFOQUE EN MEDIANO/LARGO PLAZO**
+- Prioriza fundamentales (quality_score, growth_score, valuation_score) sobre técnicos de corto plazo
+- Usa momentum_30d y momentum_90d (tendencia estable) más que momentum_7d (ruido corto plazo)
+- volume_spike y volatility de corto plazo tienen MENOS peso que fundamentales y tendencia a 30-90 días
+- current_percentile y drawdown son importantes para identificar buen punto de entrada a largo plazo
+
+**CRÍTICO: NO COMPRAR EN PICOS POR EMOCIÓN DE NOTICIAS**
+- Si `current_percentile >= 90`: Pico histórico (top 10%) → NO COMPRAR
+- Si `current_percentile >= 85` + noticias positivas: Riesgo de pico → NO COMPRAR
+- Si `position_classification` es "VERY_EXPENSIVE" o "EXPENSIVE": Sobrevaloración → NO COMPRAR
+- Una empresa puede ser buena pero estar en pico temporal → NO ES BUENA ENTRADA
+
+**SUBIDA SOSTENIBLE (BUENA ENTRADA):**
+- `current_percentile` 50-75 + momentum positivo → Subida saludable (similar a RSI 30-70)
+- `drawdown` bajo + momentum positivo → Caídas mínimas, tendencia fuerte (similar a Precio > EMA)
+- `volatility` moderada + momentum positivo → Precio estable en tendencia (similar a RVOL razonable)
+- `recommended_buy_price` cerca del precio actual → Buen punto de entrada según análisis técnico
+
+**PICO POR EMOCIÓN (MALA ENTRADA):**
+- `current_percentile >= 85` + noticias positivas → Pico, corrección probable
+- `volatility` muy alta + momentum muy alto → Subida inestable
 
 **IMPORTANTE: SI UNA EMPRESA TIENE SCORE ALTO, DEBE SER RECOMENDACIÓN FUERTE**
-- Si una empresa tiene score alto (>0.70) y cumple los criterios (fundamentales, valoración, momentum), DEBE ser recomendación fuerte
+- Si una empresa tiene score alto (>0.70) y cumple los criterios (fundamentales, valoración, momentum, Y NO ESTÁ EN PICO), DEBE ser recomendación fuerte
 - NO seas demasiado conservada con empresas de alto score
 - PUEDES recomendar comprar MÁS en una empresa que ya tienes en el portafolio si el score es alto y la oportunidad es buena (recomprar acciones)
 - EL TAMAÑO DE LA EMPRESA NO ES UNA RAZÓN PARA NO RECOMENDAR - una empresa pequeña con score alto es igual de válida que una grande

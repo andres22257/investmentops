@@ -557,7 +557,15 @@ from investmentops.data_layer.financial_statement_series import (
 )
 from investmentops.data_layer.financial_statements import FinancialStatement
 from investmentops.data_layer.market_data import MarketData
-from investmentops.data_layer.portfolio import PortfolioPosition, PortfolioProfile
+from investmentops.data_layer.portfolio import (
+    calculate_per_z_score,
+    calculate_erp_inverse,
+    calculate_ev_ebitda_vs_sector,
+    calculate_price_margin_divergence,
+    calculate_roic_vs_wacc,
+    PortfolioPosition,
+    PortfolioProfile,
+)
 from investmentops.data_layer.news import News
 from investmentops.data_layer.normalization import (
     NormalizationError,
@@ -5147,6 +5155,13 @@ def _build_portfolio_summary_data(
         else:
             screeners_note = None
 
+        # Calcular métricas de sobrevaloración/venta con datos disponibles
+        forward_pe = metrics.get("forward_pe")
+        erp_inverse = calculate_erp_inverse(forward_pe)
+
+        # Actualizar metrics con las nuevas métricas
+        metrics["erp_inverse"] = erp_inverse
+
         available_metrics: list[str] = []
         missing_metrics: list[str] = []
         for metric_name, metric_value in (
@@ -5185,6 +5200,15 @@ def _build_portfolio_summary_data(
             ("institutional_score", metrics.get("institutional_score")),
             # Nuevas métricas de valoración
             ("price_to_sales", metrics.get("price_to_sales")),
+            # Métricas de sobrevaloración/venta
+            ("per_z_score", metrics.get("per_z_score")),
+            ("erp_inverse", metrics.get("erp_inverse")),
+            ("ev_ebitda_vs_sector", metrics.get("ev_ebitda_vs_sector")),
+            ("price_margin_divergence", metrics.get("price_margin_divergence")),
+            ("roic_vs_wacc", metrics.get("roic_vs_wacc")),
+            ("rsi_weekly", metrics.get("rsi_weekly")),
+            ("rsi_monthly", metrics.get("rsi_monthly")),
+            ("ema_breakdown", metrics.get("ema_breakdown")),
             # Advertencias
             ("warnings", metrics.get("warnings")),
             # Nota sobre disponibilidad de métricas específicas
@@ -5264,6 +5288,15 @@ def _build_portfolio_summary_data(
                 "institutional_score": metrics.get("institutional_score"),
                 # Nuevas métricas de valoración
                 "price_to_sales": metrics.get("price_to_sales"),
+                # Métricas de sobrevaloración/venta
+                "per_z_score": metrics.get("per_z_score"),
+                "erp_inverse": metrics.get("erp_inverse"),
+                "ev_ebitda_vs_sector": metrics.get("ev_ebitda_vs_sector"),
+                "price_margin_divergence": metrics.get("price_margin_divergence"),
+                "roic_vs_wacc": metrics.get("roic_vs_wacc"),
+                "rsi_weekly": metrics.get("rsi_weekly"),
+                "rsi_monthly": metrics.get("rsi_monthly"),
+                "ema_breakdown": metrics.get("ema_breakdown"),
                 # Advertencias y razones
                 "warnings": metrics.get("warnings"),
                 # Métricas de price_statistics (solo datos útiles, NO señales binarias para evitar contradicciones)
@@ -6746,15 +6779,18 @@ def review_portfolio(
             if weighted_pos + weighted_neg > 0:
                 if weighted_pos > weighted_neg:
                     sentiment = "positive"
-                    lines.append("Noticias recientes muestran sentimiento positivo (ponderado por fecha, más recientes tienen más peso).")
+                    lines.append("Noticias recientes muestran sentimiento positivo.")
+                    lines.append("Ponderación por fecha: más recientes tienen más peso.")
                     lines.append("Sentimiento estimado del mercado: Positivo.")
                 elif weighted_neg > weighted_pos:
                     sentiment = "negative"
-                    lines.append("Noticias recientes muestran sentimiento negativo (ponderado por fecha, más recientes tienen más peso).")
+                    lines.append("Noticias recientes muestran sentimiento negativo.")
+                    lines.append("Ponderación por fecha: más recientes tienen más peso.")
                     lines.append("Sentimiento estimado del mercado: Negativo.")
                 else:
                     sentiment = "neutral"
-                    lines.append("Noticias recientes muestran sentimiento neutral (ponderado por fecha, más recientes tienen más peso).")
+                    lines.append("Noticias recientes muestran sentimiento neutral.")
+                    lines.append("Ponderación por fecha: más recientes tienen más peso.")
                     lines.append("Sentimiento estimado del mercado: Neutral.")
             else:
                 # no añadir nada si no hay tokens que determinar

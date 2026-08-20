@@ -108,6 +108,22 @@ class EarningsOpportunityCandidate:
     bid_ask_ratio: float | None = None  # Bid/Ask ratio (order flow)
     order_flow_signal: str | None = None  # "strong_buy", "buy", "sell", "strong_sell"
     current_price: float | None = None  # Current price for technical analysis
+    # NEW: Professional trading metrics (short squeeze, options, sector correlation)
+    short_interest: float | None = None  # Short Interest percentage
+    short_interest_signal: str | None = None  # "high", "normal", "low"
+    days_to_cover: float | None = None  # Days to cover short positions
+    put_call_ratio: float | None = None  # Put/Call ratio (options sentiment)
+    put_call_signal: str | None = None  # "bullish", "bearish", "neutral"
+    implied_volatility: float | None = None  # Implied Volatility (IV)
+    iv_signal: str | None = None  # "high", "normal", "low"
+    sector_etf_correlation: float | None = None  # Correlation with sector ETF
+    sector_etf_ticker: str | None = None  # Main sector ETF ticker
+    sector_etf_momentum: float | None = None  # Momentum of sector ETF
+    # NEW: News sentiment analysis
+    news_sentiment_score: float | None = None  # Sentiment score (-1 to 1)
+    news_sentiment_label: str | None = None  # "very_positive", "positive", "neutral", "negative", "very_negative"
+    recent_news_count: int | None = None  # Number of recent news items
+    recent_news_items: list[dict[str, Any]] | None = None  # Actual news items for AI analysis
 
 
 def _to_float(value: Any) -> float | None:
@@ -1082,19 +1098,51 @@ def calculate_earnings_opportunity_score(
     # Current estimates
     current_eps_estimate: float | None = None,
     current_revenue_estimate: float | None = None,
+    # NEW: Technical indicators for short-term trading
+    rsi_14: float | None = None,
+    rsi_signal: str | None = None,
+    ema_9: float | None = None,
+    ema_21: float | None = None,
+    ema_signal: str | None = None,
+    bollinger_upper: float | None = None,
+    bollinger_lower: float | None = None,
+    bollinger_position: str | None = None,
+    rvol: float | None = None,
+    rvol_signal: str | None = None,
+    bid_ask_ratio: float | None = None,
+    order_flow_signal: str | None = None,
+    current_price: float | None = None,
+    # NEW: Professional trading metrics
+    short_interest: float | None = None,
+    short_interest_signal: str | None = None,
+    days_to_cover: float | None = None,
+    put_call_ratio: float | None = None,
+    put_call_signal: str | None = None,
+    implied_volatility: float | None = None,
+    iv_signal: str | None = None,
+    sector_etf_correlation: float | None = None,
+    sector_etf_ticker: str | None = None,
+    sector_etf_momentum: float | None = None,
+    # NEW: News sentiment analysis
+    news_sentiment_score: float | None = None,
+    news_sentiment_label: str | None = None,
+    recent_news_count: int | None = None,
+    recent_news_items: list[dict[str, Any]] | None = None,
     return_breakdown: bool = False,
 ) -> float | tuple[float, ScoreBreakdown]:
-    """Puntúa la conveniencia de operar alrededor del próximo earnings.
+    """Puntúa la conveniencia de operar alrededor del próximo earnings para TRADING CORTO PLAZO.
 
     El score prioriza para trading de earnings en este orden:
-    A. Probabilidad histórica de superar EPS/revenue estimates (ajustada por confianza)
-    B. Tendencia de las sorpresas (no momentum de precio)
-    C. Magnitud histórica de las sorpresas
-    D. Reacción histórica posterior a earnings
-    E. Crecimiento y aceleración del negocio
-    F. Riesgo/volatilidad del evento
-    G. Momentum actual (mínimo peso, no debe dominar)
-    
+    A. Indicadores técnicos actuales (RSI, EMA, Bollinger, RVOL, Order Flow) - ALTA PRIORIDAD
+    B. Métricas profesionales de trading (Short Interest, Days to Cover, Put/Call Ratio, IV, Sector Correlation) - ALTA PRIORIDAD
+    C. Probabilidad histórica de superar EPS/revenue estimates (ajustada por confianza)
+    D. Tendencia de las sorpresas (no momentum de precio)
+    E. Magnitud histórica de las sorpresas
+    F. Reacción histórica posterior a earnings
+    G. Crecimiento y aceleración del negocio
+    H. Riesgo/volatilidad del evento
+    I. Momentum actual (mínimo peso, no debe dominar)
+
     NO penaliza por métricas faltantes - calcula score solo con datos disponibles.
     Small/mid caps pueden alcanzar scores altos si sus datos lo justifican.
     """
@@ -1109,7 +1157,161 @@ def calculate_earnings_opportunity_score(
     def mark_missing(name: str):
         missing.append(name)
 
-    # A. Probabilidad histórica de superar expectativas (ajustada por confianza) - PRIORIDAD MÁXIMA
+    # A. Indicadores técnicos actuales (ALTA PRIORIDAD para trading corto plazo - 60% del score)
+    # RSI: Oportunidad de entrada cuando está en sobreventa (RSI < 40)
+    if rsi_14 is not None:
+        if rsi_14 < 40:
+            # Oversold = buena oportunidad de entrada
+            rsi_score = min(1.0, (40 - rsi_14) / 30.0)  # 0-30 RSI range
+            add_component("rsi_oversold", rsi_score, 0.15)
+        elif rsi_14 > 70:
+            # Overbought = mala oportunidad de entrada (pero buena para short)
+            rsi_score = 0.0  # Penalizar fuertemente
+            add_component("rsi_overbought", rsi_score, 0.15)
+        else:
+            # Neutral RSI = aceptable
+            rsi_score = 0.5
+            add_component("rsi_neutral", rsi_score, 0.10)
+    else:
+        mark_missing("rsi_14")
+
+    # EMA Signal: Bullish cuando EMA 9 > EMA 21
+    if ema_signal == "bullish":
+        add_component("ema_bullish", 1.0, 0.12)
+    elif ema_signal == "bearish":
+        add_component("ema_bearish", 0.0, 0.12)
+    else:
+        add_component("ema_neutral", 0.5, 0.08)
+
+    # Bollinger Position: Opportunity when near lower band (below_lower)
+    if bollinger_position == "below_lower":
+        add_component("bollinger_oversold", 1.0, 0.14)
+    elif bollinger_position == "above_upper":
+        add_component("bollinger_overbought", 0.0, 0.14)
+    else:
+        add_component("bollinger_neutral", 0.5, 0.10)
+
+    # RVOL: High volume is good for trading liquidity
+    if rvol_signal == "high":
+        add_component("rvol_high", 1.0, 0.10)
+    elif rvol_signal == "low":
+        add_component("rvol_low", 0.0, 0.10)
+    else:
+        add_component("rvol_normal", 0.5, 0.08)
+
+    # Order Flow: Strong buy signal is very positive
+    if order_flow_signal == "strong_buy":
+        add_component("order_flow_strong_buy", 1.0, 0.12)
+    elif order_flow_signal == "buy":
+        add_component("order_flow_buy", 0.8, 0.10)
+    elif order_flow_signal == "sell":
+        add_component("order_flow_sell", 0.2, 0.06)
+    elif order_flow_signal == "strong_sell":
+        add_component("order_flow_strong_sell", 0.0, 0.12)
+    else:
+        mark_missing("order_flow_signal")
+
+    # B. Métricas profesionales de trading (ALTA PRIORIDAD para trading corto plazo - 20-25% del score)
+    # Short Interest: High short interest = potential for short squeeze = positive
+    if short_interest_signal == "high":
+        add_component("short_interest_high", 1.0, 0.10)
+    elif short_interest_signal == "elevated":
+        add_component("short_interest_elevated", 0.8, 0.08)
+    elif short_interest_signal == "normal":
+        add_component("short_interest_normal", 0.5, 0.06)
+    elif short_interest_signal == "low":
+        add_component("short_interest_low", 0.3, 0.04)
+    else:
+        mark_missing("short_interest_signal")
+
+    # Days to Cover: High days to cover = extends short squeeze = positive
+    if days_to_cover is not None:
+        if days_to_cover > 5:
+            add_component("days_to_cover_high", 1.0, 0.08)
+        elif days_to_cover > 3:
+            add_component("days_to_cover_elevated", 0.8, 0.06)
+        elif days_to_cover > 1:
+            add_component("days_to_cover_normal", 0.5, 0.04)
+        else:
+            add_component("days_to_cover_low", 0.3, 0.03)
+    else:
+        mark_missing("days_to_cover")
+
+    # Put/Call Ratio: Low ratio = bullish sentiment = positive
+    if put_call_signal == "bullish":
+        add_component("put_call_bullish", 1.0, 0.08)
+    elif put_call_signal == "neutral":
+        add_component("put_call_neutral", 0.5, 0.06)
+    elif put_call_signal == "bearish":
+        add_component("put_call_bearish", 0.2, 0.06)
+    else:
+        mark_missing("put_call_signal")
+
+    # Implied Volatility: Moderate IV = good, very high IV = IV crush risk = negative
+    if iv_signal == "high":
+        add_component("iv_high", 0.3, 0.06)  # IV crush risk
+    elif iv_signal == "normal":
+        add_component("iv_normal", 0.7, 0.06)
+    elif iv_signal == "low":
+        add_component("iv_low", 0.5, 0.04)
+    else:
+        mark_missing("iv_signal")
+
+    # Sector ETF Correlation: High correlation + positive momentum = positive
+    if sector_etf_correlation is not None and sector_etf_momentum is not None:
+        if abs(sector_etf_correlation) > 0.7:  # High correlation
+            if sector_etf_momentum > 0:
+                add_component("sector_correlation_positive", 1.0, 0.08)
+            else:
+                add_component("sector_correlation_negative", 0.2, 0.08)
+        elif abs(sector_etf_correlation) > 0.4:  # Moderate correlation
+            if sector_etf_momentum > 0:
+                add_component("sector_correlation_moderate_positive", 0.7, 0.06)
+            else:
+                add_component("sector_correlation_moderate_negative", 0.4, 0.06)
+        else:
+            # Low correlation = neutral sector influence
+            add_component("sector_correlation_low", 0.5, 0.04)
+    else:
+        mark_missing("sector_etf_correlation")
+
+    # C. News Sentiment Analysis - PRIORIDAD MEDIA para trading (catalyst adicional - 8-10% del score)
+    # Noticias muy positivas pueden ser catalysts poderosos para trading
+    if news_sentiment_score is not None:
+        if news_sentiment_label == "very_positive":
+            # Noticias exageradamente positivas = catalyst muy fuerte
+            add_component("news_very_positive", 1.0, 0.10)
+        elif news_sentiment_label == "positive":
+            # Noticias positivas = catalyst bueno
+            add_component("news_positive", 0.8, 0.08)
+        elif news_sentiment_label == "neutral":
+            # Noticias neutrales = sin impacto
+            add_component("news_neutral", 0.5, 0.04)
+        elif news_sentiment_label == "negative":
+            # Noticias negativas = catalyst negativo
+            add_component("news_negative", 0.2, 0.04)
+        elif news_sentiment_label == "very_negative":
+            # Noticias muy negativas = catalyst muy negativo
+            add_component("news_very_negative", 0.0, 0.10)
+        else:
+            mark_missing("news_sentiment_label")
+    else:
+        mark_missing("news_sentiment_score")
+
+    # News count: More news = more attention/volume = positive for trading
+    if recent_news_count is not None:
+        if recent_news_count >= 5:
+            add_component("news_count_high", 1.0, 0.03)
+        elif recent_news_count >= 3:
+            add_component("news_count_medium", 0.7, 0.02)
+        elif recent_news_count >= 1:
+            add_component("news_count_low", 0.5, 0.01)
+        else:
+            add_component("news_count_none", 0.3, 0.01)
+    else:
+        mark_missing("recent_news_count")
+
+    # D. Probabilidad histórica de superar expectativas (ajustada por confianza) - PRIORIDAD MEDIA para trading (catalyst adicional, NO dominante - 10-12% del score)
     # NUEVO: Más estricto - requiere beats >= 70% para obtener puntos
     if eps_beat_rate is not None and eps_beat_confidence is not None:
         # Combine beat rate with confidence - 100% beat rate with low confidence gets penalized
@@ -1117,11 +1319,11 @@ def calculate_earnings_opportunity_score(
         if eps_beat_rate >= 0.70:
             adjusted_eps_beat = eps_beat_rate * (0.5 + 0.5 * eps_beat_confidence)
             score_val = max(0.0, min(1.0, adjusted_eps_beat))
-            add_component("eps_beat_rate", score_val, 0.20)
+            add_component("eps_beat_rate", score_val, 0.08)
         else:
             # Penalizar si beats < 70%
             score_val = max(0.0, min(1.0, eps_beat_rate * 0.5))  # Reducir puntos a la mitad
-            add_component("eps_beat_rate_low", score_val, 0.10)  # Peso reducido
+            add_component("eps_beat_rate_low", score_val, 0.04)  # Peso reducido
     else:
         mark_missing("eps_beat_rate")
 
@@ -1130,53 +1332,53 @@ def calculate_earnings_opportunity_score(
         if revenue_beat_rate >= 0.70:
             adjusted_rev_beat = revenue_beat_rate * (0.5 + 0.5 * revenue_beat_confidence)
             score_val = max(0.0, min(1.0, adjusted_rev_beat))
-            add_component("revenue_beat_rate", score_val, 0.15)
+            add_component("revenue_beat_rate", score_val, 0.06)
         else:
             # Penalizar si beats < 70%
             score_val = max(0.0, min(1.0, revenue_beat_rate * 0.5))  # Reducir puntos a la mitad
-            add_component("revenue_beat_rate_low", score_val, 0.08)  # Peso reducido
+            add_component("revenue_beat_rate_low", score_val, 0.03)  # Peso reducido
     else:
         mark_missing("revenue_beat_rate")
 
-    # B. Tendencia de las sorpresas (no momentum de precio) - ALTA PRIORIDAD
+    # D. Tendencia de las sorpresas (no momentum de precio) - PRIORIDAD BAJA para trading (2-3% del score)
     if eps_trend_4 is not None:
         # Positive trend in surprises means company is improving
         trend_score = max(0.0, min(1.0, (eps_trend_4 + 0.02) / 0.10))
-        add_component("eps_trend_4", trend_score, 0.10)
+        add_component("eps_trend_4", trend_score, 0.03)
     else:
         mark_missing("eps_trend_4")
-    
+
     if revenue_trend_4 is not None:
         trend_score = max(0.0, min(1.0, (revenue_trend_4 + 0.02) / 0.10))
-        add_component("revenue_trend_4", trend_score, 0.08)
+        add_component("revenue_trend_4", trend_score, 0.02)
     else:
         mark_missing("revenue_trend_4")
 
-    # Consistency streaks
+    # Consistency streaks - PRIORIDAD BAJA (1-2% del score)
     if eps_beat_streak_4 is not None and eps_beat_streak_4 >= 2:
         streak_score = min(1.0, eps_beat_streak_4 / 4.0)
-        add_component("eps_beat_streak_4", streak_score, 0.05)
+        add_component("eps_beat_streak_4", streak_score, 0.02)
     else:
         mark_missing("eps_beat_streak_4")
 
-    # C. Magnitud de las sorpresas - ALTA PRIORIDAD
+    # E. Magnitud de las sorpresas - PRIORIDAD BAJA para trading (2-3% del score)
     eps_surprise = median_eps_surprise if median_eps_surprise is not None else avg_eps_surprise
     rev_surprise = median_revenue_surprise if median_revenue_surprise is not None else avg_revenue_surprise
-    
+
     if eps_surprise is not None:
         # Normalize surprises: -5% to +15% range mapped to 0-1
         normalized_eps = max(0.0, min(1.0, (eps_surprise + 0.05) / 0.20))
-        add_component("eps_surprise", normalized_eps, 0.10)
+        add_component("eps_surprise", normalized_eps, 0.03)
     else:
         mark_missing("eps_surprise")
-    
+
     if rev_surprise is not None:
         normalized_rev = max(0.0, min(1.0, (rev_surprise + 0.05) / 0.20))
-        add_component("revenue_surprise", normalized_rev, 0.08)
+        add_component("revenue_surprise", normalized_rev, 0.02)
     else:
         mark_missing("revenue_surprise")
 
-    # D. Reacción histórica posterior a earnings - ALTA PRIORIDAD
+    # F. Reacción histórica posterior a earnings - PRIORIDAD MEDIA para trading (catalyst adicional - 5-6% del score)
     # Priorizar Median Next Day sobre Avg Next Day para evitar inflación por outliers
     post_earnings = median_next_day_return if median_next_day_return is not None else avg_next_day_return
     if post_earnings is not None:
@@ -1186,21 +1388,21 @@ def calculate_earnings_opportunity_score(
             # Penalize high volatility: if vol > 3%, reduce score
             if earnings_reaction_volatility > 0.03:
                 volatility_penalty = min(0.3, (earnings_reaction_volatility - 0.03) * 5)
-        
+
         normalized_return = max(0.0, min(1.0, (post_earnings + 0.08) / 0.16))
         adjusted_return = max(0.0, normalized_return - volatility_penalty)
-        add_component("post_earnings_return", adjusted_return, 0.12)
+        add_component("post_earnings_return", adjusted_return, 0.06)
     else:
         mark_missing("post_earnings_return")
 
-    # Consistency of positive reactions (Positive Rate)
+    # Consistency of positive reactions (Positive Rate) - PRIORIDAD BAJA (2-3% del score)
     if positive_next_day_rate is not None:
-        add_component("positive_next_day_rate", max(0.0, min(1.0, positive_next_day_rate)), 0.08)
+        add_component("positive_next_day_rate", max(0.0, min(1.0, positive_next_day_rate)), 0.03)
     else:
         mark_missing("positive_next_day_rate")
 
     # Sample size confidence (Obs) - reducir score si pocas observaciones
-    # NUEVO: Más estricto - requiere >= 8 obs para buena confianza
+    # NUEVO: Más estricto - requiere >= 8 obs para buena confianza - PRIORIDAD BAJA (2% del score)
     if num_earnings_observations is not None:
         # Penalize small sample sizes: < 8 obs = very low confidence
         if num_earnings_observations < 4:
@@ -1211,43 +1413,43 @@ def calculate_earnings_opportunity_score(
             sample_confidence = 0.7  # Media confianza
         else:
             sample_confidence = 1.0  # Alta confianza
-        add_component("sample_size_confidence", sample_confidence, 0.08)  # Peso aumentado (antes: 0.05)
+        add_component("sample_size_confidence", sample_confidence, 0.02)  # Peso reducido (antes: 0.08)
     else:
         mark_missing("sample_size_confidence")
 
-    # Correlation surprise-reacción (bonus por evidencia de causalidad)
+    # Correlation surprise-reacción (bonus por evidencia de causalidad) - PRIORIDAD MUY BAJA (1% del score)
     if surprise_to_reaction_correlation is not None and surprise_to_reaction_correlation > 0.3:
         # Positive correlation gets bonus up to 0.15
         correlation_bonus = min(0.15, (surprise_to_reaction_correlation - 0.3) * 0.3)
-        add_component("surprise_reaction_correlation", correlation_bonus, 0.04)
+        add_component("surprise_reaction_correlation", correlation_bonus, 0.01)
     else:
         mark_missing("surprise_reaction_correlation")
 
-    # E. Crecimiento y aceleración del negocio - PRIORIDAD MEDIA
+    # G. Crecimiento y aceleración del negocio - PRIORIDAD BAJA para trading (contexto secundario - 3-4% del score)
     # NUEVO: Más estricto - requiere growth >= 10% para obtener puntos
     if revenue_growth is not None:
         if revenue_growth >= 0.10:  # >= 10%
             normalized_rev_growth = max(0.0, min(1.0, (revenue_growth + 0.10) / 0.30))
-            add_component("revenue_growth", normalized_rev_growth, 0.08)  # Peso aumentado (antes: 0.06)
+            add_component("revenue_growth", normalized_rev_growth, 0.03)  # Peso reducido (antes: 0.08)
         else:
             # Penalizar si growth < 10%
             normalized_rev_growth = max(0.0, min(1.0, revenue_growth * 0.5))
-            add_component("revenue_growth_low", normalized_rev_growth, 0.04)  # Peso reducido
+            add_component("revenue_growth_low", normalized_rev_growth, 0.02)  # Peso reducido
     else:
         mark_missing("revenue_growth")
 
     if eps_growth is not None:
         if eps_growth >= 0.10:  # >= 10%
             normalized_eps_growth = max(0.0, min(1.0, (eps_growth + 0.10) / 0.30))
-            add_component("eps_growth", normalized_eps_growth, 0.07)  # Peso aumentado (antes: 0.05)
+            add_component("eps_growth", normalized_eps_growth, 0.02)  # Peso reducido (antes: 0.07)
         else:
             # Penalizar si growth < 10%
             normalized_eps_growth = max(0.0, min(1.0, eps_growth * 0.5))
-            add_component("eps_growth_low", normalized_eps_growth, 0.04)  # Peso reducido
+            add_component("eps_growth_low", normalized_eps_growth, 0.01)  # Peso reducido
     else:
         mark_missing("eps_growth")
 
-    # F. Riesgo/volatilidad del evento - PRIORIDAD MEDIA
+    # H. Riesgo/volatilidad del evento - PRIORIDAD BAJA (aplicado como penalización al final)
     if risk is not None:
         # Higher risk reduces score (but not eliminate opportunity)
         risk_component = max(0.0, min(1.0, risk))
@@ -1255,18 +1457,18 @@ def calculate_earnings_opportunity_score(
     else:
         mark_missing("risk")
 
-    # G. Momentum actual - PRIORIDAD BAJA (no debe dominar)
+    # I. Momentum actual - PRIORIDAD MEDIA para trading (5-8% del score)
+    # Momentum actual es importante para trading - indica la dirección del movimiento
     if momentum is not None:
-        # Much lower weight for momentum - max 3% of total score
         normalized_momentum = max(0.0, min(1.0, (momentum + 0.05) / 0.10))
-        add_component("momentum", normalized_momentum, 0.03)
+        add_component("momentum", normalized_momentum, 0.06)
     else:
         mark_missing("momentum")
 
-    # Proximidad del earnings (logístico, no predictivo)
+    # Proximidad del earnings (logístico, no predictivo) - PRIORIDAD BAJA (2% del score)
     if days_to_earnings is not None and days_to_earnings <= 30:
         prox = max(0.0, min(1.0, (30 - days_to_earnings) / 30.0))
-        add_component("days_to_earnings", prox, 0.04)
+        add_component("days_to_earnings", prox, 0.02)
     else:
         mark_missing("days_to_earnings")
 
@@ -1713,6 +1915,11 @@ def analyze_ticker_earnings_opportunity(
     )
 
     risk_component = volatility if volatility is not None else 0.0
+
+    # NEW: Fetch and analyze news sentiment BEFORE score calculation
+    news_items = _fetch_ticker_specific_news(normalized)
+    news_sentiment_score, news_sentiment_label = _analyze_news_sentiment(news_items)
+
     score = calculate_earnings_opportunity_score(
         days_to_earnings=days_to_earnings,
         eps_beat_rate=eps_beat_rate,
@@ -1745,7 +1952,37 @@ def analyze_ticker_earnings_opportunity(
         # Current estimates
         current_eps_estimate=current_eps_estimate,
         current_revenue_estimate=current_revenue_estimate,
+        # NEW: Technical indicators for short-term trading
+        rsi_14=rsi_14,
+        rsi_signal=rsi_signal,
+        ema_9=ema_9,
+        ema_21=ema_21,
+        ema_signal=ema_signal,
+        bollinger_upper=bollinger_upper,
+        bollinger_lower=bollinger_lower,
+        bollinger_position=bollinger_position,
+        rvol=rvol,
+        rvol_signal=rvol_signal,
+        bid_ask_ratio=bid_ask_ratio,
+        order_flow_signal=order_flow_signal,
+        current_price=current_price,
+        # NEW: Professional trading metrics
+        short_interest=professional_metrics.get("short_interest"),
+        short_interest_signal=professional_metrics.get("short_interest_signal"),
+        days_to_cover=professional_metrics.get("days_to_cover"),
+        put_call_ratio=professional_metrics.get("put_call_ratio"),
+        put_call_signal=professional_metrics.get("put_call_signal"),
+        implied_volatility=professional_metrics.get("implied_volatility"),
+        iv_signal=professional_metrics.get("iv_signal"),
+        sector_etf_correlation=professional_metrics.get("sector_etf_correlation"),
+        sector_etf_ticker=professional_metrics.get("sector_etf_ticker"),
+        sector_etf_momentum=professional_metrics.get("sector_etf_momentum"),
+        # NEW: News sentiment
+        news_sentiment_score=news_sentiment_score,
+        news_sentiment_label=news_sentiment_label,
+        recent_news_count=len(news_items) if news_items else 0,
     )
+    
     suggested_exit_price = _estimate_suggested_exit_price(
         current_price,
         avg_next_day_return=avg_next_day_return,
@@ -1854,6 +2091,32 @@ def analyze_ticker_earnings_opportunity(
         order_flow_signal=order_flow_signal,
         current_price=current_price,
     )
+    
+    # NEW: Fetch professional trading metrics (short interest, options, sector correlation)
+    professional_metrics = _fetch_professional_trading_metrics(normalized)
+
+    # NEW: Fetch and analyze news sentiment
+    news_items = _fetch_ticker_specific_news(normalized)
+    news_sentiment_score, news_sentiment_label = _analyze_news_sentiment(news_items)
+
+    # Add professional metrics and news sentiment to the candidate
+    return EarningsOpportunityCandidate(
+        **candidate.__dict__,
+        short_interest=professional_metrics.get("short_interest"),
+        short_interest_signal=professional_metrics.get("short_interest_signal"),
+        days_to_cover=professional_metrics.get("days_to_cover"),
+        put_call_ratio=professional_metrics.get("put_call_ratio"),
+        put_call_signal=professional_metrics.get("put_call_signal"),
+        implied_volatility=professional_metrics.get("implied_volatility"),
+        iv_signal=professional_metrics.get("iv_signal"),
+        sector_etf_correlation=professional_metrics.get("sector_etf_correlation"),
+        sector_etf_ticker=professional_metrics.get("sector_etf_ticker"),
+        sector_etf_momentum=professional_metrics.get("sector_etf_momentum"),
+        news_sentiment_score=news_sentiment_score,
+        news_sentiment_label=news_sentiment_label,
+        recent_news_count=len(news_items) if news_items else 0,
+        recent_news_items=news_items,  # Store news items for AI analysis
+    )
 
 
 _DEFAULT_EARNINGS_UNIVERSE = [
@@ -1899,31 +2162,50 @@ def _trading_universe_from_yahooquery() -> list[str]:
         return []
 
     trading_screeners = [
-        "aggressive_small_caps",
-        "day_gainers",
-        "day_losers",
+        # Actividad y volumen (liquidez)
         "most_actives",
         "most_watched",
+        "high_volume",
+        "unusual_volume",
+        "volume_leaders",
+        # Movimiento de precio (catalysts)
+        "day_gainers",
+        "day_losers",
         "small_cap_gainers",
         "small_cap_losers",
-        "small_cap_most_actives",
         "mid_cap_gainers",
         "mid_cap_losers",
-        "mid_cap_most_actives",
+        "large_cap_gainers",
+        "large_cap_losers",
+        # Volatilidad (oportunidades)
+        "most_volatile",
+        "high_volatility",
+        "high_beta_stocks",
+        # Short interest (squeezes)
+        "most_shorted_stocks",
+        "high_short_interest",
+        # Crecimiento y valor (fundamentales)
         "high_growth_stocks",
         "growth_technology_stocks",
         "undervalued_growth_stocks",
         "undervalued_large_caps",
-        "most_shorted_stocks",
-        "high_short_interest",
-        "high_beta_stocks",
-        "high_volatility",
-        "high_volume",
-        "unusual_volume",
-        "52_week_high",
-        "52_week_low",
+        "growth_stocks",
+        "value_stocks",
+        "momentum",
+        "strong_momentum",
+        # Technical indicators
         "stocks_near_52_week_high",
         "stocks_near_52_week_low",
+        "technical_breakouts",
+        "oversold",
+        "overbought",
+        "gap_up",
+        "gap_down",
+        "trending_stocks",
+        "stocks_with_increasing_volume",
+        "stocks_with_increasing_price",
+        "stocks_with_increasing_relative_strength",
+        # Earnings catalysts
         "earnings_growth",
         "earnings_gainers",
         "earnings_losers",
@@ -1931,6 +2213,7 @@ def _trading_universe_from_yahooquery() -> list[str]:
         "earnings_today",
         "earnings_this_week",
         "earnings_next_week",
+        # Analyst ratings
         "upgrades_downgrades",
         "analyst_strong_buy",
         "analyst_upgrades",
@@ -1938,6 +2221,10 @@ def _trading_universe_from_yahooquery() -> list[str]:
         "most_institutionally_owned",
         "most_institutionally_bought",
         "most_institutionally_sold",
+        # Aggressive caps
+        "aggressive_small_caps",
+        "small_cap_most_actives",
+        "mid_cap_most_actives",
     ]
     try:
         screener = Screener()
@@ -2010,13 +2297,280 @@ def resolve_default_earnings_universe(*, market: str = "world") -> list[str]:
 
 
 def _fallback_earnings_candidates() -> list[EarningsOpportunityCandidate]:
-    """Fallback should not be used - return empty list to force real data calculation.
-    
-    This function was returning hardcoded fake data with identical statistics
-    across different tickers, which caused the bug where all companies showed
-    the same EPS Beat Rate, Revenue Beat Rate, etc.
+    """Fallback para cuando no hay candidatos con earnings próximos.
+
+    Analiza algunas empresas populares del universo para dar contexto a la IA,
+    aunque no tengan earnings próximos ni setup técnico perfecto.
     """
-    return []
+    try:
+        default_universe = list(resolve_default_earnings_universe())
+    except Exception:
+        default_universe = []
+
+    # Tomar las primeras 5 empresas del universo para análisis
+    fallback_tickers = default_universe[:5]
+
+    candidates: list[EarningsOpportunityCandidate] = []
+    for ticker in fallback_tickers:
+        try:
+            candidate = analyze_ticker_earnings_opportunity(ticker)
+            if candidate is not None:
+                # Marcar como fallback (sin earnings próximos)
+                candidate.days_to_earnings = None
+                candidate.earnings_date = None
+                candidates.append(candidate)
+        except Exception:
+            continue
+
+    return candidates
+
+
+def _analyze_news_sentiment(news_items: list[dict[str, Any]]) -> tuple[float, str]:
+    """Analiza el sentimiento de las noticias y retorna un score (-1 a 1) y una etiqueta."""
+    if not news_items:
+        return 0.0, "neutral"
+
+    # Palabras clave positivas y negativas para análisis de sentimiento
+    positive_words = [
+        "beat", "exceed", "surpass", "strong", "growth", "raise", "upgrade", "buy", "outperform",
+        "record", "high", "increase", "rally", "surge", "boost", "gain", "profit", "win",
+        "expansion", "partnership", "acquisition", "launch", "breakthrough", "success",
+        "positive", "bullish", "optimistic", "confident", "excellent", "outstanding",
+        "gana", "excede", "supera", "fuerte", "crecimiento", "sube", "compra", "superar",
+        "récord", "alto", "aumento", "rally", "subida", "impulso", "ganancia", "beneficio",
+        "expansión", "asociación", "adquisición", "lanzamiento", "éxito", "positivo",
+    ]
+
+    negative_words = [
+        "miss", "fall short", "decline", "drop", "loss", "cut", "downgrade", "sell", "underperform",
+        "weak", "low", "decrease", "plunge", "crash", "fall", "risk", "concern", "warning",
+        "layoff", "closure", "bankruptcy", "fraud", "scandal", "investigation", "lawsuit",
+        "negative", "bearish", "pessimistic", "concerned", "worried", "disappointing",
+        "falla", "declina", "baja", "pérdida", "recorte", "venta", "debajo", "débil",
+        "disminución", "caída", "riesgo", "preocupación", "advertencia", "despido",
+        "cierre", "quiebra", "fraude", "escándalo", "investigación", "demanda", "negativo",
+    ]
+
+    sentiment_scores = []
+    for item in news_items:
+        title = str(item.get("title", "")).lower()
+        score = 0.0
+
+        # Contar palabras positivas
+        for word in positive_words:
+            if word in title:
+                score += 0.2
+
+        # Contar palabras negativas
+        for word in negative_words:
+            if word in title:
+                score -= 0.2
+
+        # Normalizar por longitud del título
+        word_count = len(title.split())
+        if word_count > 0:
+            score = score / max(1, word_count / 10)  # Ajustar por longitud
+
+        sentiment_scores.append(max(-1.0, min(1.0, score)))
+
+    # Promedio de sentimientos
+    avg_sentiment = sum(sentiment_scores) / len(sentiment_scores) if sentiment_scores else 0.0
+
+    # Etiqueta
+    if avg_sentiment > 0.3:
+        label = "very_positive"
+    elif avg_sentiment > 0.1:
+        label = "positive"
+    elif avg_sentiment < -0.3:
+        label = "very_negative"
+    elif avg_sentiment < -0.1:
+        label = "negative"
+    else:
+        label = "neutral"
+
+    return avg_sentiment, label
+
+
+def _fetch_ticker_specific_news(ticker: str, *, config: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """Obtiene noticias específicas del ticker (no sectoriales)."""
+    cfg = config if config is not None else load_config()
+    news_items = []
+
+    try:
+        # Try FMP first
+        from investmentops.data_providers.fmp_screener import FMPScreener
+        fmp_api_key = cfg.get("data_providers", {}).get("fundamentals", {}).get("api_key", "")
+        if fmp_api_key:
+            try:
+                screener = FMPScreener(api_key=fmp_api_key)
+                # FMP news endpoint
+                import requests
+                url = f"https://financialmodelingprep.com/api/v3/news_sentiment/{ticker}"
+                params = {"apikey": fmp_api_key}
+                response = requests.get(url, params=params, timeout=10)
+                if response.status_code == 200:
+                    data = response.json()
+                    if isinstance(data, list):
+                        # Filter for ticker-specific news (not sector-wide)
+                        for item in data[:5]:  # Last 5 news items
+                            if isinstance(item, dict):
+                                # Check if news is ticker-specific (mentions the company name or ticker)
+                                title = str(item.get("title", "")).upper()
+                                if ticker.upper() in title or any(word in title for word in ["EARNINGS", "RESULTADOS", "REPORT", "GUIDANCE"]):
+                                    news_items.append({
+                                        "title": item.get("title"),
+                                        "publishedDate": item.get("publishedDate"),
+                                        "url": item.get("url"),
+                                        "source": "fmp"
+                                    })
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+    # Fallback to yfinance
+    if not news_items:
+        try:
+            import yfinance as yf
+            asset = yf.Ticker(ticker)
+            news = asset.news
+            if news:
+                for item in news[:5]:
+                    if isinstance(item, dict):
+                        title = str(item.get("title", "")).upper()
+                        # Filter for ticker-specific news
+                        if ticker.upper() in title or any(word in title for word in ["EARNINGS", "RESULTADOS", "REPORT", "GUIDANCE"]):
+                            news_items.append({
+                                "title": item.get("title"),
+                                "publishedDate": item.get("providerPublishTime"),
+                                "url": item.get("link"),
+                                "source": "yfinance"
+                            })
+        except Exception:
+            pass
+
+    return news_items
+
+
+def _fetch_professional_trading_metrics(ticker: str) -> dict[str, Any]:
+    """Obtiene métricas profesionales de trading (short interest, opciones, correlación sectorial)."""
+    result = {}
+    
+    try:
+        import yfinance as yf
+        asset = yf.Ticker(ticker)
+        info = getattr(asset, "info", None) or {}
+        
+        # 1. Short Interest y Days to Cover
+        short_interest = info.get("shortPercentOfFloat")
+        if short_interest is not None:
+            result["short_interest"] = short_interest / 100.0  # Convert to decimal
+            if short_interest > 15:
+                result["short_interest_signal"] = "high"
+            elif short_interest > 10:
+                result["short_interest_signal"] = "elevated"
+            elif short_interest > 6:
+                result["short_interest_signal"] = "normal"
+            else:
+                result["short_interest_signal"] = "low"
+        
+        days_to_cover = info.get("shortRatio")
+        if days_to_cover is not None:
+            result["days_to_cover"] = days_to_cover
+        
+        # 2. Put/Call Ratio (from options data)
+        try:
+            # Try to get options data
+            option_chain = asset.option_chain
+            if option_chain and isinstance(option_chain, dict):
+                calls = option_chain.get("calls", [])
+                puts = option_chain.get("puts", [])
+                
+                if calls and puts:
+                    total_calls_volume = sum(c.get("volume", 0) for c in calls)
+                    total_puts_volume = sum(p.get("volume", 0) for p in puts)
+                    
+                    if total_puts_volume > 0:
+                        put_call_ratio = total_puts_volume / total_calls_volume
+                        result["put_call_ratio"] = put_call_ratio
+                        
+                        if put_call_ratio < 0.6:
+                            result["put_call_signal"] = "bullish"
+                        elif put_call_ratio > 1.0:
+                            result["put_call_signal"] = "bearish"
+                        else:
+                            result["put_call_signal"] = "neutral"
+        except Exception:
+            pass
+        
+        # 3. Implied Volatility (IV)
+        try:
+            # IV is often in the option chain info
+            if option_chain and isinstance(option_chain, dict):
+                iv = option_chain.get("impliedVolatility")
+                if iv is not None:
+                    result["implied_volatility"] = iv
+                    # IV signal based on historical percentiles (simplified)
+                    if iv > 0.8:
+                        result["iv_signal"] = "high"
+                    elif iv > 0.5:
+                        result["iv_signal"] = "normal"
+                    else:
+                        result["iv_signal"] = "low"
+        except Exception:
+            pass
+        
+        # 4. Sector ETF Correlation
+        sector = info.get("sector")
+        if sector:
+            # Map sectors to ETFs
+            sector_etf_map = {
+                "Technology": "XLK",
+                "Healthcare": "XLV",
+                "Financials": "XLF",
+                "Consumer Cyclical": "XLY",
+                "Consumer Staples": "XLP",
+                "Energy": "XLE",
+                "Industrials": "XLI",
+                "Materials": "XLB",
+                "Real Estate": "XLRE",
+                "Utilities": "XLU",
+                "Communication Services": "XLC",
+                "Biotechnology": "XBI",
+                "Pharmaceuticals": "PJP",
+                "Semiconductors": "SMH",
+            }
+            
+            etf_ticker = sector_etf_map.get(sector)
+            if etf_ticker:
+                result["sector_etf_ticker"] = etf_ticker
+                
+                try:
+                    # Get price history for correlation
+                    ticker_history = asset.history(period="3mo", interval="1d")
+                    etf = yf.Ticker(etf_ticker)
+                    etf_history = etf.history(period="3mo", interval="1d")
+                    
+                    if not ticker_history.empty and not etf_history.empty:
+                        # Calculate correlation
+                        ticker_returns = ticker_history["Close"].pct_change().dropna()
+                        etf_returns = etf_history["Close"].pct_change().dropna()
+                        
+                        # Align dates
+                        common_dates = ticker_returns.index.intersection(etf_returns.index)
+                        if len(common_dates) > 10:
+                            correlation = ticker_returns.loc[common_dates].corr(etf_returns.loc[common_dates])
+                            result["sector_etf_correlation"] = correlation
+                            
+                            # ETF momentum
+                            etf_momentum = (etf_history["Close"].iloc[-1] / etf_history["Close"].iloc[0]) - 1.0
+                            result["sector_etf_momentum"] = etf_momentum
+                except Exception:
+                    pass
+    except Exception:
+        pass
+    
+    return result
 
 
 def summarize_earnings_screener_with_ai(
@@ -2026,14 +2580,14 @@ def summarize_earnings_screener_with_ai(
     context_focus: str = "corto plazo",
     config: dict[str, Any] | None = None,
 ) -> str:
-    if not candidates:
-        return (
-            "No hay candidatas suficientes para una conclusión de IA; la prioridad es "
-            "mantener disciplina y esperar un catalyst claro de earnings."
-        )
+    # NO return early - always call AI to explain why there are no opportunities
+    # The AI can provide valuable insights about the market conditions
     try:
+        print(f"[DEBUG] summarize_earnings_screener_with_ai called with {len(candidates)} candidates")
         cfg = config if config is not None else load_config()
+        print(f"[DEBUG] Config loaded: {bool(cfg)}")
         prompt = load_prompt("earnings_trading")  # NEW: Use trading-specific prompt for short-term analysis
+        print(f"[DEBUG] Prompt loaded: {bool(prompt)}")
         
         # Cargar portfolio actual del usuario
         portfolio = load_portfolio_profile(None, config=cfg)
@@ -2043,89 +2597,143 @@ def summarize_earnings_screener_with_ai(
             "\n\nINSTRUCIÓN DE CONTEXTO PARA EARNINGS SCREENER - TRADING CORTO PLAZO: "
             "Este es un análisis de TRADING CORTO PLAZO alrededor del próximo earnings. "
             "NO evalúes calidad de negocio, valor intrínseco ni inversión de largo plazo. "
-            "Tu tarea es identificar si existe un PATRÓN HISTÓRICO FAVORABLE antes del reporte trimestral. "
-            "\n\nPRIORIDAD ABSOLUTA EN TU ANÁLISIS: "
-            "1. **SOLO RECOMIENDA COMPRAR SI EL PATRÓN HISTÓRICO ES EXCEPCIONAL** - Debe tener score >= 80 (STRONG_OPPORTUNITY). "
-            "2. **Muestra histórica suficiente es CRÍTICA** - NO recomiendas una empresa con num_earnings_observations < 8 como mejor oportunidad, aunque tenga 100% de beats. "
-            "3. **Alta tasa de beats es NECESARIA** - EPS Beat Rate y Revenue Beat Rate deben ser >= 70% (no 60%). "
-            "4. **Reacción post-earnings positiva y consistente** - Avg Next Day y Median Next deben ser >= 2%, Pos Rate debe ser >= 60%. "
-            "5. **Crecimiento positivo es IMPORTANTE** - Revenue Growth y EPS Growth deben ser >= 10% si están disponibles. "
-            "6. **Riesgo razonable** - No recomiendas empresas extremadamente volátiles sin evidencia fuerte. "
-            "7. **Spread entry/exit suficiente** - La diferencia entre precio de entrada y salida debe ser >= 8% para justificar el riesgo. "
-            "\n\nSI NO HAY SUFICIENTE EVIDENCIA (ESTO ES CRÍTICO): "
-            "Si ninguna empresa cumple con TODOS estos criterios: "
-            "- Score >= 80 (STRONG_OPPORTUNITY) "
-            "- num_earnings_observations >= 8 "
-            "- EPS Beat Rate >= 70% y Revenue Beat Rate >= 70% "
-            "- Avg Next Day >= 2% y Median Next Day >= 2% "
-            "- Pos Rate >= 60% "
-            "- Revenue Growth >= 10% y EPS Growth >= 10% "
-            "- Spread entry/exit >= 8% "
-            "RECOMIENDA EXPLÍCITAMENTE 'ESPERAR - NO HAY OPORTUNIDADES SUFICIENTEMENTE FORTES' y explica por qué. "
-            "ES MEJOR NO OPERAR QUE ARRIESGAR CAPITAL EN SETUP DÉBIL. "
-            "\n\nFORMATO DE RESPUESTA (OBLIGATORIO): "
-            "Si recomiendas comprar, responde con: "
-            "1) QUÉ comprar: ticker específico de la mejor oportunidad "
-            "2) CUÁNTAS acciones o FRACCIONES comprar (número exacto basado en precio actual y efectivo disponible) "
-            "3) PRECIO DE ENTRADA EXACTO: el precio máximo al que vale la pena comprar antes del earnings (rango intradía) "
-            "4) PRECIO DE SALIDA EXACTO: el precio al que cree que llegará la acción durante el día post-earnings (rango intradía) "
-            "5) Fundamentación DETALLADA: usa Median Next Day, Best/Worst Next Day, analyst ratings, beats y growth para justificar precios "
-            "Formato: 'COMPRAR [X.XX] acciones de [TICKER] a $XX.XX (entrada) | VENDER a $YY.YY (salida) | Razón: [explicación detallada de sorpresa, reacción, setup, riesgo y por qué justifica el spread >= 8%]'. "
-            "Si recomiendas ESPERAR: 'ESPERAR - NO HAY OPORTUNIDADES SUFICIENTEMENTE FORTES | Mejor oportunidad: [ticker] con score [X] pero [razón específica: muestra < 8 / beats < 70% / reacción < 2% / spread < 8% / growth < 10%]'. "
-            "\n\nIMPORTANTE SOBRE PRECIOS (MÁS ESTRICTO): "
-            "- Entry price debe ser un precio INTRADÍA realista que pueda alcanzar antes del earnings "
-            "- Exit price debe ser un precio INTRADÍA realista post-earnings basado en Median Next Day y Best Next Day "
-            "- Usa analyst ratings (targetPrice, targetPriceUp, targetPriceDown) si están disponibles para ajustar precios "
-            "- NO recomiendo comprar solo porque hay efectivo disponible "
-            "- Solo recomienda comprar cuando el patrón histórico JUSTIFICA el riesgo al 100% "
-            "- Si el spread entry/exit es < 8%, recomienda ESPERAR (no vale la pena el riesgo) "
-            "- PUEDES COMPRAR FRACCIONES de acciones (0.5, 0.1, etc.) para usar mejor el efectivo disponible "
-            "\n\nCONTEXTO DE TU PORTAFOLIO: "
-            f"- Efectivo disponible: ${portfolio.cash:.2f} "
-            f"- Número de posiciones actuales: {len(portfolio_holdings)} "
-            f"- Perfil de riesgo: {portfolio.risk_profile} "
-            "\n\nIMPORTANTE: SE MUY CONSERVADOR CON EL CAPITAL. "
-            "NO recomiendas gastar todo el efectivo disponible. "
-            "Para empresas donde ya tienes posiciones, considera si vale la pena PROMEDIAR (comprar más barato) o ESPERAR. "
-            "\n\nMÉTRICAS VISIBLES EN EL REPORTE (ÚSALAS PARA TU ANÁLISIS): "
-            "- Score: 0-100, basado en EPS beat, Revenue beat, reacción post-earnings, crecimiento. "
-            "- EPS Beat / Rev Beat: % de veces que superó expectativas. "
-            "- Avg Next / Median Next: Promedio y mediana de movimiento al día siguiente. "
-            "- Best / Worst: Mejor y peor movimiento histórico. "
-            "- Obs: Número de observaciones (más alto = más confiable). "
-            "- Pos Rate: % de veces que el movimiento fue positivo. "
-            "- Growth: Crecimiento de revenue. "
-            "- Entry / Exit: Precios recomendados. "
-            "\n\nCRÍTICO (NUEVOS UMBRALES MÁS ESTRICTOS): "
-            "- NO recomiendas LOW_OPPORTUNITY (score < 45) como mejor oportunidad bajo ninguna circunstancia. "
-            "- NO recomiendas WATCH (score < 65) como mejor oportunidad bajo ninguna circunstancia. "
-            "- SOLO recomiendas OPPORTUNITY (score >= 65) si TIENE al menos 12 observaciones y beats >= 70%. "
-            "- STRONG_OPPORTUNITY (score >= 80) debe ser priorizada sobre todas las demás. "
-            "- Si SMALL CAP/MID CAP tiene Score comparable a LARGE CAPS (diferencia < 5 puntos), puede ser mejor oportunidad. "
-            "- Si recomiendas Score bajo, EXPLÍCITAMENTE di que es ESPECULATIVA de alto riesgo. "
-            "- Si Revenue Beat = n/a, di que no hay datos de revenue. "
-            "- Si Obs < 8, di que la muestra es pequeña y reduce confianza. "
-            "- Si Pos Rate < 60%, di que es una señal DÉBIL. "
-            "- Si Avg Next < 2%, di que el movimiento es mínimo. "
-            "- Si spread entry/exit < 8%, di que no vale la pena el riesgo. "
+            "Tu tarea es identificar SETUP TÉCNICO FAVORABLE combinado con catalyst de earnings. "
+            "\n\nPRIORIDAD ABSOLUTA EN TU ANÁLISIS (INDICADORES TÉCNICOS): "
+            "1. **RSI (Relative Strength Index) es CRÍTICO para timing de entrada:** "
+            "   - RSI < 30 = SOBREVENTA = buena oportunidad de entrada (rebote técnico probable) "
+            "   - RSI 30-70 = NEUTRO = condición normal "
+            "   - RSI > 70 = SOBRECOMPRA = NO COMPRAR (riesgo muy alto de corrección) "
+            "   - RSI > 75 = SOBRECOMPRA EXTREMA = AVOID completamente "
+            "2. **EMAs (Exponential Moving Averages) indican tendencia actual:** "
+            "   - Precio > EMA9 > EMA21 = TENDENCIA ALCISTA FUERTE = BUY signal "
+            "   - Precio > EMA9 = TENDENCIA ALCISTA MODERADA "
+            "   - Precio < EMA9 < EMA21 = TENDENCIA BAJISTA FUERTE = SELL signal/AVOID "
+            "   - Precio < EMA9 = TENDENCIA BAJISTA MODERADA "
+            "3. **Bollinger Bands indican sobrecompra/sobreventa extrema:** "
+            "   - Precio < Lower Band = SOBREVENTA EXTREMA = posible rebote técnico "
+            "   - Precio > Upper Band = SOBRECOMPRA EXTREMA = riesgo de corrección "
+            "   - Precio entre bandas = RANGO NORMAL "
+            "4. **RVOL (Relative Volume) indica combustible real del movimiento:** "
+            "   - RVOL > 2.0 = VOLUMEN ALTO = confirmación de movimiento real "
+            "   - RVOL 1.0-2.0 = VOLUMEN NORMAL "
+            "   - RVOL < 1.0 = VOLUMEN BAJO = TRAMPA (movimiento sin combustible) "
+            "5. **Bid/Ask Ratio indica flujo de órdenes y emoción del mercado:** "
+            "   - Ratio > 1.5 = STRONG BUY = compradores dominan, emoción viva "
+            "   - Ratio > 1.0 = BUY = más compradores que vendedores "
+            "   - Ratio < 1.0 = SELL = más vendedores que compradores "
+            "   - Ratio < 0.67 = STRONG SELL = vendedores dominan, bajada inminente "
+            "\n\nPRIORIDAD SECUNDARIA (MOMENTUM ACTUAL): "
+            "6. **Momentum actual es importante para contexto de tendencia:** "
+            "   - Momentum positivo reciente indica tendencia alcista actual "
+            "   - Momentum negativo reciente indica tendencia bajista actual "
+            "   - Momentum neutral indica ausencia de tendencia clara "
+            "\n\nPRIORIDAD TERCERA (EARNINGS CATALYST - SOLO COMO COMPLEMENTO): "
+            "7. **Earnings beat rate es SECUNDARIO a indicadores técnicos:** "
+            "   - EPS Beat Rate y Revenue Beat Rate >= 70% es PREFERIBLE pero NO obligatorio "
+            "   - Si setup técnico es perfecto (RSI oversold + EMA bullish + RVOL high), "
+            "     puedes recomendar incluso con beat rate 50-60% "
+            "8. **Reacción post-earnings es SECUNDARIA:** "
+            "   - Avg Next Day Return >= 2% es PREFERIBLE pero NO obligatorio "
+            "   - Positive Next Day Rate >= 60% es PREFERIBLE pero NO obligatorio "
+            "9. **Crecimiento es SECUNDARIO:** "
+            "   - Revenue Growth y EPS Growth >= 10% es PREFERIBLE pero NO obligatorio "
+            "\n\nREGLAS DE TRADING (NO VIOLAR NUNCA): "
+            "NO COMPRAR cuando: "
+            "- RSI > 70 (sobrecompra) "
+            "- Precio < EMA9 (tendencia bajista) "
+            "- RVOL < 1.0 (sin volumen real) "
+            "- Bid/Ask ratio < 1.0 (flujo negativo) "
+            "- Precio > Upper Bollinger (sobrecompra extrema) "
+            "\nENTRADA IDEAL cuando: "
+            "- RSI 30-70 (no sobrecomprado ni sobrevendido) "
+            "- Precio > EMA9 (tendencia alcista) "
+            "- RVOL > 2.0 (volumen alto real) "
+            "- Bid/Ask ratio > 1.0 (flujo positivo) "
+            "- Precio entre bandas Bollinger "
+            "\n\nSOBRE NOTICIAS Y SENTIMIENTO: "
+            "- Las noticias de los proveedores (FMP, Finnhub, yfinance) muchas veces afectan INDIRECTAMENTE a las empresas "
+            "- Solo considera noticias DIRECTAMENTE relacionadas con el ticker específico (no noticias sectoriales generales) "
+            "- Sentimiento negativo general del mercado NO es razón para evitar trading si setup técnico es perfecto "
+            "- Sentimiento positivo sin setup técnico perfecto NO es razón para comprar "
+            "\n\nPRIORIDAD CUARTA (MÉTRICAS PROFESIONALES DE TRADING): "
+            "8. **Short Interest y Days to Cover son CRÍTICOS para identificar Short Squeezes:** "
+            "   - Short Interest > 10-15% = potencial de rally explosivo (combustible extra) "
+            "   - Days to Cover > 3-4 días = prolonga momentum alcista (presión de compra sostenida) "
+            "   - Short Interest alto + Days to Cover alto = ALERTA de Short Squeeze inminente "
+            "9. **Put/Call Ratio indica sentimiento del mercado de opciones:** "
+            "   - Put/Call Ratio < 0.6 = sentimiento agresivamente alcista (más Calls que Puts) "
+            "   - Put/Call Ratio > 1.0 = sentimiento bajista (más Puts que Calls) "
+            "   - Put/Call Ratio muy bajo + volumen alto de Calls = posible Gamma Squeeze "
+            "10. **Implied Volatility (IV) indica riesgo de IV Crush:** "
+            "   - IV en máximos históricos = riesgo de colapso de volatilidad (precio se desinfla) "
+            "   - IV estable o subiendo ordenada = ambiente normal para trading "
+            "   - IV muy alta + setup técnico perfecto = mayor volatilidad esperada "
+            "11. **Correlación Sectorial con ETFs indica viento a favor/en contra:** "
+            "   - Correlación alta + ETF al alza = viento a favor muy potente "
+            "   - Correlación alta + ETF en caída = viento en contra (difícil subir en solitario) "
+            "   - ETF momentum positivo = entorno sectorial favorable "
+            "   - ETF momentum negativo = entorno sectorial desfavorable "
+            "\n\nSI NO HAY SUFICIENTE EVIDENCIA TÉCNICA (ESTO ES CRÍTICO): "
+            "Si ninguna empresa tiene setup técnico ideal (RSI 30-70 + EMA bullish + RVOL > 2.0 + Bid/Ask > 1.0): "
+            "- Di EXPLÍCITAMENTE que NO hay setup técnico ideal disponible "
+            "- Di que la prioridad es SETUP TÉCNICO PERFECTO, no earnings beat rate ni crecimiento "
+            "- Si hay empresas con score alto pero setup técnico mediocre, di que son ESPECULATIVAS de alto riesgo "
+            "- NO recomiendas ninguna empresa como mejor oportunidad si su setup técnico no es ideal "
+            "\n\nFORMATO DE RESPUESTA (MUY IMPORTANTE): "
+            "Para cada recomendación, SIEMPRE incluye: "
+            "1. **Setup Técnico Completo:** RSI, EMAs, Bollinger, RVOL, Bid/Ask "
+            "2. **Análisis de Momentum:** Tendencia actual, dirección, fuerza "
+            "3. **Catalyst Earnings (SECUNDARIO):** Beat rates, surprises, post-earnings reactions "
+            "4. **Análisis de Noticias/Sentimiento (si disponible):** Noticias DIRECTAMENTE relacionadas, impacto indirecto "
+            "5. **Recomendación de Trading con setup técnico como PRINCIPAL criterio** "
+            "6. **Action:** LONG/SHORT/AVOID (basado en setup técnico) "
+            "7. **Entry Price:** (basado en RSI/EMA/Bollinger) "
+            "8. **Exit Price:** (basado en targets técnicos) "
+            "9. **Stop Loss:** (basado en niveles técnicos) "
+            "10. **Horizonte:** (días antes de earnings o post-earnings) "
+            "11. **Confianza:** (basada en calidad del setup técnico, no en earnings beat rate) "
+            "\n\nCRÍTICO (NUEVOS UMBRALES BASADOS EN INDICADORES TÉCNICOS): "
+            "- NO recomiendas empresas con RSI > 70 como mejor oportunidad (sobrecompra) "
+            "- NO recomiendas empresas con Precio < EMA9 como mejor oportunidad (tendencia bajista) "
+            "- NO recomiendas empresas con RVOL < 1.0 como mejor oportunidad (sin volumen) "
+            "- NO recomiendas empresas con Bid/Ask < 1.0 como mejor oportunidad (flujo negativo) "
+            "- SOLO recomiendas STRONG_OPPORTUNITY si tiene SETUP TÉCNICO IDEAL (no solo score alto) "
+            "- SETUP TÉCNICO IDEAL = RSI 30-70 + EMA bullish + RVOL > 2.0 + Bid/Ask > 1.0 + Precio entre Bollinger "
+            "- Si setup técnico es perfecto, puedes recomendar incluso con score 60-70 (OPPORTUNITY) "
+            "- Si setup técnico es mediocre, NO recomiendas aunque tenga score 80+ (STRONG_OPPORTUNITY) "
+            "- SETUP TÉCNICO > EARNINGS BEAT RATE para decisiones de trading "
+            "- Momentum actual > Historia de earnings para timing de entrada "
+            "\n\nSI UNA EMPRESA TIENE NOTICIAS: "
+            "- Verifica si la noticia es DIRECTAMENTE relacionada con el ticker (no sectorial) "
+            "- Si es noticia sectorial, di que el impacto es INDIRECTO y menos confiable "
+            "- Si es noticia específica del ticker, analiza su impacto en el setup técnico "
+            "- NO uses noticias sectoriales generales como criterio principal para trading "
         )
         prompt = f"{prompt}{custom_instruction}"
         # Try to use portfolio agent, fallback to default if not configured
         try:
+            print(f"[DEBUG] Attempting to resolve portfolio agent...")
             selection = resolve_agent_provider("portfolio", cfg)
-        except Exception:
+            print(f"[DEBUG] Portfolio agent resolved: {selection.provider}")
+        except Exception as e:
+            print(f"[DEBUG] Portfolio agent failed: {e}")
             # If portfolio agent is not configured, try to use default provider
             from investmentops.ai_providers.selection import AgentProviderSelectionError
             try:
                 cfg_default = cfg if cfg else {}
                 provider_name = cfg_default.get("ai_providers", {}).get("default", {}).get("provider")
+                print(f"[DEBUG] Default provider name: {provider_name}")
                 if provider_name:
                     selection = type('obj', (object,), {'provider': provider_name})()
+                    print(f"[DEBUG] Using default provider: {provider_name}")
                 else:
                     raise AgentProviderSelectionError("No default provider configured")
-            except Exception:
+            except Exception as e2:
+                print(f"[DEBUG] Default provider resolution failed: {e2}")
                 raise
+        print(f"[DEBUG] Building AI provider with: {selection.provider}")
         provider = build_ai_provider(selection.provider, config=cfg)
+        print(f"[DEBUG] AI provider built successfully: {provider}")
         payload = {
             "screening_type": "earnings_screener",
             "screening_goal": "event_driven_earnings_trading",
@@ -2232,12 +2840,36 @@ def summarize_earnings_screener_with_ai(
                     "bid_ask_ratio": candidate.bid_ask_ratio,
                     "order_flow_signal": candidate.order_flow_signal,
                     "current_price": candidate.current_price,
+                    # NEW: Current momentum (trend analysis)
+                    "momentum": candidate.momentum,
+                    # NEW: News and sentiment (already calculated in analyze_ticker_earnings_opportunity)
+                    "news_sentiment": candidate.news_sentiment_label or "neutral",
+                    "news_sentiment_score": candidate.news_sentiment_score or 0.0,
+                    "recent_news_count": candidate.recent_news_count or 0,
+                    "recent_news": candidate.recent_news_items or [],  # Include full news items for AI interpretation
+                    # NEW: Professional trading metrics (short squeeze, options, sector correlation)
+                    "short_interest": candidate.short_interest,
+                    "short_interest_signal": candidate.short_interest_signal,
+                    "days_to_cover": candidate.days_to_cover,
+                    "put_call_ratio": candidate.put_call_ratio,
+                    "put_call_signal": candidate.put_call_signal,
+                    "implied_volatility": candidate.implied_volatility,
+                    "iv_signal": candidate.iv_signal,
+                    "sector_etf_correlation": candidate.sector_etf_correlation,
+                    "sector_etf_ticker": candidate.sector_etf_ticker,
+                    "sector_etf_momentum": candidate.sector_etf_momentum,
                 }
                 for candidate in candidates[:10]
             ],
         }
+
+        # Debug: Log payload size
+        print(f"[DEBUG] Candidates for AI: {len(payload['opportunities'])}")
+        print(f"[DEBUG] First candidate ticker: {payload['opportunities'][0]['ticker'] if payload['opportunities'] else 'None'}")
+        print(f"[DEBUG] First candidate has news: {bool(payload['opportunities'][0].get('recent_news')) if payload['opportunities'] else 'None'}")
+
         response = provider.complete(prompt, data=payload)
-        
+
         # Instrumentación: guardar payload para inspección
         try:
             import json as _json
@@ -2257,7 +2889,12 @@ def summarize_earnings_screener_with_ai(
         if "comprar" not in lowered and "esperar" not in lowered and "no operar" not in lowered and "vender" not in lowered:
             text = f"Comprar con enfoque de corto plazo: {text}"
         return text
-    except Exception:
+    except Exception as e:
+        # Log the actual error for debugging
+        import traceback
+        error_msg = f"Error en IA: {str(e)}\n{traceback.format_exc()}"
+        print(f"[ERROR] {error_msg}")  # Log to console for debugging
+
         # When AI fails, find the best candidate manually and provide a conservative message
         if not candidates:
             return "No hay oportunidades disponibles para análisis."
@@ -2282,6 +2919,7 @@ def summarize_earnings_screener_with_ai(
         
         # Check if sample size is too small
         small_sample = best.num_earnings_observations is not None and best.num_earnings_observations < 4
+        fallback_prefix = "La IA no está disponible o falló la llamada; se muestra la mejor oportunidad estadística disponible:"
         
         # Provide conservative message that respects score categories
         if best.classification == "LOW_OPPORTUNITY":
@@ -2289,7 +2927,7 @@ def summarize_earnings_screener_with_ai(
             if small_sample:
                 reason += f", muestra pequeña ({obs} obs)"
             return (
-                f"IA no disponible. La mejor oportunidad estadística es {best.ticker} con {reason}. "
+                f"{fallback_prefix} {best.ticker} con {reason}. "
                 f"Requiere análisis manual antes de operar. "
                 f"EPS Beat: {eps_beat}, Rev Beat: {rev_beat}, "
                 f"Avg Next: {avg_next}, Median Next: {median_next}, Pos Rate: {pos_rate}, "
@@ -2298,7 +2936,7 @@ def summarize_earnings_screener_with_ai(
             )
         elif small_sample:
             return (
-                f"IA no disponible. La mejor oportunidad estadística es {best.ticker} con score {best.score:.0f} ({best.classification}) "
+                f"{fallback_prefix} {best.ticker} con score {best.score:.0f} ({best.classification}) "
                 f"PERO muestra histórica muy pequeña ({obs} obs). No se recomienda operar sin más evidencia. "
                 f"EPS Beat: {eps_beat}, Rev Beat: {rev_beat}, "
                 f"Avg Next: {avg_next}, Median Next: {median_next}, Pos Rate: {pos_rate}, "
@@ -2307,7 +2945,7 @@ def summarize_earnings_screener_with_ai(
             )
         else:
             return (
-                f"IA no disponible. La mejor oportunidad estadística es {best.ticker} con score {best.score:.0f} ({best.classification}). "
+                f"{fallback_prefix} {best.ticker} con score {best.score:.0f} ({best.classification}). "
                 f"EPS Beat: {eps_beat}, Rev Beat: {rev_beat}, "
                 f"Avg Next: {avg_next}, Median Next: {median_next}, Pos Rate: {pos_rate}, "
                 f"Obs: {obs}, Growth: {growth}. "
@@ -2339,24 +2977,158 @@ def screen_earnings_opportunities(
         if candidate is None:
             continue
         if candidate.days_to_earnings is not None and candidate.days_to_earnings > days:
+            print(f"[DEBUG] {ticker}: Skipped - days_to_earnings={candidate.days_to_earnings} > {days}")
             continue
         if min_market_cap and (candidate.market_cap is None or candidate.market_cap < min_market_cap):
+            print(f"[DEBUG] {ticker}: Skipped - market_cap too small")
             continue
+        print(f"[DEBUG] {ticker}: Added - days_to_earnings={candidate.days_to_earnings}, score={candidate.score:.1f}")
         candidates.append(candidate)
 
+    print(f"[DEBUG] Total candidates after filter: {len(candidates)}")
     if not candidates:
+        print(f"[DEBUG] No candidates, using fallback")
         candidates = _fallback_earnings_candidates()
+        print(f"[DEBUG] Fallback candidates: {len(candidates)}")
 
-    def _priority_key(item: EarningsOpportunityCandidate) -> tuple[int, float, int, str]:
-        filing_gap = item.sec_filing_days if item.sec_filing_days is not None else (item.days_to_earnings if item.days_to_earnings is not None else 9999)
-        beat_prob = item.beat_probability if item.beat_probability is not None else 0.0
-        return (filing_gap, -beat_prob, -(item.score if item.score is not None else 0.0), item.ticker)
+    def _priority_key(item: EarningsOpportunityCandidate) -> tuple[int, int, int, int, int, int, int, int, int, int, int, float, str]:
+        """Prioriza por indicadores técnicos y métricas profesionales para trading corto plazo.
+
+        Orden de prioridad:
+        1. RSI (oversold > neutral > overbought)
+        2. EMA signal (bullish > neutral > bearish)
+        3. RVOL (high > normal > low)
+        4. Bid/Ask ratio (strong_buy > buy > sell > strong_sell)
+        5. Bollinger position (below_lower > between > above_upper)
+        6. Short Interest (high > elevated > normal > low) - para identificar Short Squeezes
+        7. Put/Call Ratio (bullish > neutral > bearish)
+        8. Sector ETF Momentum (positive > negative)
+        9. News Sentiment (very_positive > positive > neutral > negative > very_negative)
+        10. Momentum (positive > negative)
+        11. Score (que ya incluye indicadores técnicos y métricas profesionales)
+        12. Ticker (para estabilidad)
+        """
+        # 1. RSI priority: oversold (best) > neutral > overbought (worst)
+        rsi_priority = 2  # neutral por defecto
+        if item.rsi_14 is not None:
+            if item.rsi_14 < 30:
+                rsi_priority = 0  # oversold = mejor
+            elif item.rsi_14 > 70:
+                rsi_priority = 4  # overbought = peor
+            elif item.rsi_14 < 40:
+                rsi_priority = 1  # cerca de oversold = muy bueno
+            elif item.rsi_14 > 60:
+                rsi_priority = 3  # cerca de overbought = malo
+
+        # 2. EMA signal priority: bullish (best) > neutral > bearish (worst)
+        ema_priority = 1  # neutral por defecto
+        if item.ema_signal == "bullish":
+            ema_priority = 0  # bullish = mejor
+        elif item.ema_signal == "bearish":
+            ema_priority = 2  # bearish = peor
+
+        # 3. RVOL priority: high (best) > normal > low (worst)
+        rvol_priority = 1  # normal por defecto
+        if item.rvol_signal == "high":
+            rvol_priority = 0  # high = mejor
+        elif item.rvol_signal == "low":
+            rvol_priority = 2  # low = peor
+
+        # 4. Bid/Ask ratio priority: strong_buy (best) > buy > sell > strong_sell (worst)
+        order_flow_priority = 2  # neutral/por defecto
+        if item.order_flow_signal == "strong_buy":
+            order_flow_priority = 0  # strong_buy = mejor
+        elif item.order_flow_signal == "buy":
+            order_flow_priority = 1  # buy = bueno
+        elif item.order_flow_signal == "sell":
+            order_flow_priority = 3  # sell = malo
+        elif item.order_flow_signal == "strong_sell":
+            order_flow_priority = 4  # strong_sell = peor
+
+        # 5. Bollinger position priority: below_lower (best) > between > above_upper (worst)
+        bollinger_priority = 1  # between por defecto
+        if item.bollinger_position == "below_lower":
+            bollinger_priority = 0  # below_lower = mejor
+        elif item.bollinger_position == "above_upper":
+            bollinger_priority = 2  # above_upper = peor
+
+        # 6. Short Interest priority: high (best) > elevated > normal > low (worst)
+        short_interest_priority = 2  # normal por defecto
+        if item.short_interest_signal == "high":
+            short_interest_priority = 0  # high = mejor (potential short squeeze)
+        elif item.short_interest_signal == "elevated":
+            short_interest_priority = 1  # elevated = bueno
+        elif item.short_interest_signal == "normal":
+            short_interest_priority = 2  # normal = aceptable
+        elif item.short_interest_signal == "low":
+            short_interest_priority = 3  # low = menos atractivo
+
+        # 7. Put/Call Ratio priority: bullish (best) > neutral > bearish (worst)
+        put_call_priority = 1  # neutral por defecto
+        if item.put_call_signal == "bullish":
+            put_call_priority = 0  # bullish = mejor
+        elif item.put_call_signal == "bearish":
+            put_call_priority = 2  # bearish = peor
+
+        # 8. Sector ETF Momentum priority: positive (best) > negative (worst)
+        sector_momentum_priority = 1  # neutral por defecto
+        if item.sector_etf_momentum is not None:
+            if item.sector_etf_momentum > 0.05:
+                sector_momentum_priority = 0  # fuerte momentum positivo = mejor
+            elif item.sector_etf_momentum > 0:
+                sector_momentum_priority = 1  # momentum positivo leve = bueno
+            elif item.sector_etf_momentum < -0.05:
+                sector_momentum_priority = 3  # fuerte momentum negativo = peor
+            else:
+                sector_momentum_priority = 2  # momentum negativo leve = malo
+
+        # 9. News Sentiment priority: very_positive (best) > positive > neutral > negative > very_negative (worst)
+        news_sentiment_priority = 2  # neutral por defecto
+        if item.news_sentiment_label == "very_positive":
+            news_sentiment_priority = 0  # very_positive = mejor
+        elif item.news_sentiment_label == "positive":
+            news_sentiment_priority = 1  # positive = bueno
+        elif item.news_sentiment_label == "neutral":
+            news_sentiment_priority = 2  # neutral = aceptable
+        elif item.news_sentiment_label == "negative":
+            news_sentiment_priority = 3  # negative = malo
+        elif item.news_sentiment_label == "very_negative":
+            news_sentiment_priority = 4  # very_negative = peor
+
+        # 10. Momentum priority: positive (best) > negative (worst)
+        momentum_priority = 1  # neutral por defecto
+        if item.momentum is not None:
+            if item.momentum > 0.05:
+                momentum_priority = 0  # fuerte momentum positivo = mejor
+            elif item.momentum > 0:
+                momentum_priority = 1  # momentum positivo leve = bueno
+            elif item.momentum < -0.05:
+                momentum_priority = 3  # fuerte momentum negativo = peor
+            else:
+                momentum_priority = 2  # momentum negativo leve = malo
+
+        # 11. Score (ya incluye indicadores técnicos y métricas profesionales)
+        score = -(item.score if item.score is not None else 0.0)
+
+        return (rsi_priority, ema_priority, rvol_priority, order_flow_priority, bollinger_priority,
+                short_interest_priority, put_call_priority, sector_momentum_priority,
+                news_sentiment_priority, momentum_priority, score, item.ticker)
 
     candidates.sort(key=_priority_key)
     results = candidates[:limit]
 
+    print(f"[DEBUG] screen_earnings_opportunities: output_dir={output_dir}, results={len(results)}")
     if output_dir is not None:
-        report_path = save_earnings_screener_report(results, output_dir)
+        # Load config to pass to save_earnings_screener_report
+        try:
+            cfg = load_config()
+            print(f"[DEBUG] Config loaded: {bool(cfg)}")
+        except Exception as e:
+            print(f"[DEBUG] Config load failed: {e}")
+            cfg = None
+        print(f"[DEBUG] About to call save_earnings_screener_report...")
+        report_path = save_earnings_screener_report(results, output_dir, config=cfg)
+        print(f"[DEBUG] save_earnings_screener_report returned: {report_path}")
         if report_path is not None:
             return results
 
@@ -2461,19 +3233,28 @@ def render_earnings_screener_detail(candidate: EarningsOpportunityCandidate) -> 
 def save_earnings_screener_report(
     candidates: Sequence[EarningsOpportunityCandidate],
     output_dir: str | Path,
+    config: dict[str, Any] | None = None,
 ) -> Path | None:
-    if not candidates:
-        return None
+    print(f"[DEBUG] save_earnings_screener_report called with {len(candidates)} candidates")
+    print(f"[DEBUG] Config passed: {bool(config)}")
     directory = Path(output_dir)
     directory.mkdir(parents=True, exist_ok=True)
     report_path = directory / "earnings_screener_report.md"
+
+    # ALWAYS call AI for analysis, even if no candidates passed the filter
+    # The AI can provide insights about why there are no opportunities
+    print(f"[DEBUG] About to call summarize_earnings_screener_with_ai...")
     ai_summary = summarize_earnings_screener_with_ai(
         candidates,
         risk_profile="aggressive",
         context_focus="corto plazo",
+        config=config,  # Pass config explicitly
     )
+    print(f"[DEBUG] AI summary received: {len(ai_summary)} chars")
+
     report_path.write_text(
         render_earnings_screener_report(candidates, ai_summary=ai_summary),
         encoding="utf-8",
     )
+    print(f"[DEBUG] Report written to {report_path}")
     return report_path
