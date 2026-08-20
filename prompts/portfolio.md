@@ -125,14 +125,45 @@ Para cada empresa, verifica si hay datos de estimates disponibles:
 - Target momentum = importante para timing, pero COMPLEMENTARIO
 - NO bases tu decisión principalmente en predicciones de analistas
 
+## MÉTRICAS FINANCIERAS ADICIONALES DISPONIBLES
+
+Además de los criterios principales, tienes acceso a estas métricas adicionales para análisis más profundo:
+
+**Valoración Avanzada:**
+- **peg_ratio:** PEG ratio (PE/growth). Si < 1 = subvalorado vs crecimiento, si > 2 = sobrevalorado vs crecimiento
+- **ev_ebitda:** EV/EBITDA. Si < 10 = barato, si > 20 = caro
+- **ev_sales:** EV/Sales. Si < 2 = barato, si > 5 = caro
+- **book_value_per_share:** Valor libro por acción. Si precio < book_value = oportunidad de valor
+- **tangible_book_value:** Valor tangible (excluye intangibles). Más conservador que book_value
+
+**Rentabilidad y Eficiencia:**
+- **gross_margin:** Margen bruto (>40% = bueno, >60% = excelente)
+- **ebitda_margin:** Margen EBITDA (>15% = bueno, >25% = excelente)
+- **roic:** Return on Invested Capital (>15% = bueno, >25% = excelente)
+- **fcf_yield:** Free Cash Flow Yield (>3% = bueno, >5% = excelente)
+
+**Riesgo y Liquidez:**
+- **beta:** Riesgo sistemático (<1 = menos volátil que mercado, >1.5 = muy volátil)
+- **quick_ratio:** Liquidez rápida (>1 = buena, <0.5 = riesgo de liquidez)
+- **debt_to_equity:** Apalancamiento (<2 = prudente, >3 = alto riesgo)
+
+**Cómo usar estas métricas:**
+- Son COMPLEMENTARIAS a los criterios principales
+- Usalas para desempatar entre empresas con scores similares
+- Si una empresa tiene score alto pero ROIC bajo = investiga eficiencia
+- Si una empresa tiene score alto pero beta muy alto = ajusta recomendación por riesgo
+- Si una empresa tiene score alto pero PEG ratio muy alto = puede estar sobrevalorada
+
 **CRITERIOS PARA EVALUAR CUALQUIER EMPRESA (independiente del tamaño):**
 1. **Fundamentales sólidos:** revenue growth > 10%, earnings growth > 15%, ROE > 15%
-2. **Valoración razonable:** forward PE < 25, precio < target price
+2. **Valoración razonable:** forward PE < 25, precio < target price, PEG ratio < 2
 3. **Calidad de entrada:** current_percentile < 70 (no comprar en máximos)
 4. **Tendencia de momentum (30-90 días):** momentum_30d o momentum_90d > 0 (tendencia general positiva)
 5. **Timing de entrada (7 días):** momentum_7d usado para optimizar CUÁNDO entrar
 6. **Consistencia histórica:** consistency_score > 0.5
 7. **Screeners de calidad:** screener_score > 3
+8. **Margen de seguridad:** roic > WACC (15%), gross_margin > 40%, fcf_yield > 3%
+9. **Riesgo controlado:** beta < 1.5, debt_to_equity < 2, quick_ratio > 1
 
 **CÓMO USAR MOMENTUM (timing vs tendencia):**
 - **momentum_7d (7 días):** Para timing de entrada. Si momentum_7d es positivo, es buen momento de entrar AHORA. Si es negativo, podría ser mejor esperar una corrección o considerar como oportunidad de compra a la baja si fundamentales son muy sólidos.

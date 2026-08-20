@@ -3945,6 +3945,21 @@ def _build_portfolio_shortlist_evidence(
         volatility = metrics.get("volatility")
         drawdown = metrics.get("drawdown")
         
+        # Agregar métricas adicionales para mejor análisis de la IA
+        beta = _safe_portfolio_metric(metrics.get("beta"))
+        gross_margin = _safe_portfolio_metric(metrics.get("gross_margin"))
+        ebitda = _safe_portfolio_metric(metrics.get("ebitda"))
+        ebitda_margin = _safe_portfolio_metric(metrics.get("ebitda_margin"))
+        operating_income = _safe_portfolio_metric(metrics.get("operating_income"))
+        book_value_per_share = _safe_portfolio_metric(metrics.get("book_value_per_share"))
+        tangible_book_value = _safe_portfolio_metric(metrics.get("tangible_book_value"))
+        peg_ratio = _safe_portfolio_metric(metrics.get("peg_ratio"))
+        fcf_yield = _safe_portfolio_metric(metrics.get("fcf_yield"))
+        roic = _safe_portfolio_metric(metrics.get("roic"))
+        quick_ratio = _safe_portfolio_metric(metrics.get("quick_ratio"))
+        ev_ebitda = _safe_portfolio_metric(metrics.get("ev_ebitda"))
+        ev_sales = _safe_portfolio_metric(metrics.get("ev_sales"))
+        
         try:
             score = float(entry.score)
         except Exception:
@@ -4006,6 +4021,20 @@ def _build_portfolio_shortlist_evidence(
                 "revenue_estimate": revenue_estimate,
                 # NEW: Add target momentum (expectations momentum) as COMPLEMENTARY
                 "target_upside_pct": target_upside_pct,
+                # NEW: Additional metrics for better AI analysis
+                "beta": beta,
+                "gross_margin": gross_margin,
+                "ebitda": ebitda,
+                "ebitda_margin": ebitda_margin,
+                "operating_income": operating_income,
+                "book_value_per_share": book_value_per_share,
+                "tangible_book_value": tangible_book_value,
+                "peg_ratio": peg_ratio,
+                "fcf_yield": fcf_yield,
+                "roic": roic,
+                "quick_ratio": quick_ratio,
+                "ev_ebitda": ev_ebitda,
+                "ev_sales": ev_sales,
             }
         )
     return evidence_entries
@@ -6533,11 +6562,17 @@ def review_portfolio(
 
         # Análisis fundamental
         if result and result.analysis_results:
-            lines.append("**Análisis disponible:**")
+            lines.append("**Análisis Fundamental:**")
             for analysis in result.analysis_results:
-                lines.append(f"- {analysis.analysis_id}: {analysis.findings[:200]}...")
+                findings = analysis.findings
+                if isinstance(findings, str):
+                    lines.append(f"- {findings[:300]}...")
+                elif isinstance(findings, (list, tuple)):
+                    lines.append(f"- {' '.join(str(x) for x in findings)[:300]}...")
+                else:
+                    lines.append(f"- {str(findings)[:300]}...")
         else:
-            lines.append("**Análisis disponible:**")
+            lines.append("**Análisis Fundamental:**")
             lines.append("- Análisis no disponible o falló")
         lines.append("")
         
@@ -6834,17 +6869,24 @@ def review_portfolio(
                 else:
                     tactical_analysis["historical_behavior"] = "Drawdown histórico bajo (<15%) - comportamiento estable"
         
-        # Tactical recommendation based on combined analysis
+        # Tactical recommendation based on combined analysis - ENHANCED for peak detection
         if tactical_analysis["price_vs_fundamentals"] and tactical_analysis["momentum_signal"]:
             price_fund = tactical_analysis["price_vs_fundamentals"]
             momentum = tactical_analysis["momentum_signal"]
             
-            if "Sobrevalorado" in price_fund and "positivo" in momentum:
+            # ENHANCED: Peak detection logic - identify historical tops
+            if ps.current_percentile is not None and ps.current_percentile > 90:
+                tactical_analysis["tactical_recommendation"] = "VENDER EN PICO HISTÓRICO (percentil > 90% = máximo histórico)"
+                tactical_analysis["probability_risk"] = "Probabilidad muy alta de caída posterior, riesgo elevado de perder ganancias"
+            elif ps.current_percentile is not None and ps.current_percentile > 85:
+                tactical_analysis["tactical_recommendation"] = "VENDER PARCIALMENTE (percentil > 85% = cerca de pico histórico)"
+                tactical_analysis["probability_risk"] = "Probabilidad alta de caída, riesgo alto de perder ganancias"
+            elif "Sobrevalorado" in price_fund and "positivo" in momentum:
                 tactical_analysis["tactical_recommendation"] = "Considerar VENDER PARCIALMENTE/TOMAR GANANCIAS (precio alto + momentum fuerte)"
                 tactical_analysis["probability_risk"] = "Probabilidad media de corrección, riesgo moderado de perder ganancias"
             elif "Sobrevalorado" in price_fund and "negativo" in momentum:
-                tactical_analysis["tactical_recommendation"] = "Considerar VENDER (precio alto + momentum negativo = señal de venta)"
-                tactical_analysis["probability_risk"] = "Probabilidad alta de caída, riesgo elevado"
+                tactical_analysis["tactical_recommendation"] = "VENDER (precio alto + momentum negativo = señal de venta en pico)"
+                tactical_analysis["probability_risk"] = "Probabilidad muy alta de caída, riesgo elevado"
             elif "Infravalorado" in price_fund and "positivo" in momentum:
                 tactical_analysis["tactical_recommendation"] = "Oportunidad táctica de COMPRAR/AUMENTAR (precio bajo + momentum positivo)"
                 tactical_analysis["probability_risk"] = "Probabilidad alta de subida, riesgo moderado"
@@ -6860,7 +6902,7 @@ def review_portfolio(
         
         # NEW: Add Tactical Analysis section to report
         if any(tactical_analysis.values()):
-            lines.append("**Análisis Táctico (Precio vs Fundamentales, Momentum, Volatilidad):**")
+            lines.append("**Análisis Táctico (Picos Históricos, Precio vs Fundamentales, Momentum):**")
             if tactical_analysis["price_vs_fundamentals"]:
                 lines.append(f"- {tactical_analysis['price_vs_fundamentals']}")
             if tactical_analysis["momentum_signal"]:
@@ -6873,7 +6915,7 @@ def review_portfolio(
                 lines.append(f"- **Recomendación Táctica:** {tactical_analysis['tactical_recommendation']}")
             if tactical_analysis["probability_risk"]:
                 lines.append(f"- **Probabilidad/Riesgo:** {tactical_analysis['probability_risk']}")
-            lines.append("- *Nota: Análisis táctico complementa análisis fundamental a largo plazo. No asumir inversiones a largo plazo obligatorias. Tomar ganancias cuando la oportunidad sea muy rentable.*")
+            lines.append("- *Nota: Análisis táctico complementa análisis fundamental a largo plazo. Tomar ganancias en picos históricos (percentil > 90%) para evitar caídas posteriores. El sistema detecta picos históricos usando current_percentile y momentum.*")
             lines.append("")
         
         # NEW: Add SEC Insider Trading data if available (Form 4 - insider buys/sells)
@@ -6944,7 +6986,8 @@ def review_portfolio(
         except Exception:
             pass
         
-        # Extraer señales del análisis fundamental
+        # Lógica de decisión basada en métricas cuantitativas (NO búsqueda de palabras)
+        # Usar datos reales (price statistics, momentum, metrics) en lugar de análisis de texto
         fundamental_signals = {
             "quality_positive": False,
             "quality_negative": False,
@@ -6954,37 +6997,34 @@ def review_portfolio(
             "growth_negative": False,
         }
         
+        # Usar métricas cuantitativas del análisis para determinar señales
         if result and result.analysis_results:
             for analysis in result.analysis_results:
-                # `analysis.findings` puede ser una `str` o una `Sequence[str]`.
-                # Normalizar a texto para búsquedas seguras.
-                findings_raw = analysis.findings
-                if not findings_raw:
-                    findings_lower = ""
-                elif isinstance(findings_raw, str):
-                    findings_lower = findings_raw.lower()
-                elif isinstance(findings_raw, (list, tuple)):
-                    findings_lower = " ".join(str(x) for x in findings_raw).lower()
-                else:
-                    findings_lower = str(findings_raw).lower()
-                
-                if analysis.analysis_id == "quality":
-                    if "sólido" in findings_lower or "fuerte" in findings_lower or "saludable" in findings_lower:
-                        fundamental_signals["quality_positive"] = True
-                    elif "débil" in findings_lower or "riesgo" in findings_lower or "preocupación" in findings_lower:
-                        fundamental_signals["quality_negative"] = True
-                
-                elif analysis.analysis_id == "value":
-                    if "barato" in findings_lower or "infravalorado" in findings_lower or "atractivo" in findings_lower:
-                        fundamental_signals["valuation_cheap"] = True
-                    elif "caro" in findings_lower or "sobrevalorado" in findings_lower or "expensivo" in findings_lower:
-                        fundamental_signals["valuation_expensive"] = True
-                
-                elif analysis.analysis_id == "growth":
-                    if "crecimiento" in findings_lower and ("positivo" in findings_lower or "sólido" in findings_lower):
-                        fundamental_signals["growth_positive"] = True
-                    elif "desaceleración" in findings_lower or "declive" in findings_lower or "negativo" in findings_lower:
-                        fundamental_signals["growth_negative"] = True
+                metrics = getattr(analysis, "supporting_metrics", None)
+                if metrics and isinstance(metrics, dict):
+                    # Quality signal basado en métricas cuantitativas
+                    quality_score = metrics.get("quality_score")
+                    if quality_score is not None:
+                        if quality_score > 0.6:
+                            fundamental_signals["quality_positive"] = True
+                        elif quality_score < 0.4:
+                            fundamental_signals["quality_negative"] = True
+                    
+                    # Valuation signal basado en métricas cuantitativas
+                    valuation_score = metrics.get("valuation_score")
+                    if valuation_score is not None:
+                        if valuation_score > 0.6:
+                            fundamental_signals["valuation_cheap"] = True
+                        elif valuation_score < 0.4:
+                            fundamental_signals["valuation_expensive"] = True
+                    
+                    # Growth signal basado en métricas cuantitativas
+                    growth_score = metrics.get("growth_score")
+                    if growth_score is not None:
+                        if growth_score > 0.6:
+                            fundamental_signals["growth_positive"] = True
+                        elif growth_score < 0.4:
+                            fundamental_signals["growth_negative"] = True
         
         # Lógica de decisión basada en evidencia combinada
         # Sentiment influence: only complement decisions based on fundamentals
