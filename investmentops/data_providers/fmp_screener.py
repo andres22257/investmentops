@@ -1,12 +1,20 @@
 """FMP Screener - Screeners integrados con fallback a yfinance y Alpha Vantage.
 
-Este módulo implementa 6 tipos de screeners de FMP solicitados:
+Este módulo implementa screeners de FMP para encontrar mejores oportunidades:
 1. Stock Screener - Filtrado por market cap, price, volume, beta, sector, etc.
 2. Analyst Estimates - estimatedEPS, estimatedRevenue, growth
 3. Earnings Surprises - actual vs estimated EPS, surprise percentage
 4. Earnings Calendar - earnings dates, actual vs estimated EPS/revenue
 5. Financial Ratios - PE, PB, ROE, ROA, debt/equity, margins
 6. Financial Growth - revenue growth, EPS growth, operating income growth
+7. Most Active - Acciones más activas por volumen
+8. Day Gainers/Losers - Acciones con mayor/subida del día
+9. Unusual Volume - Acciones con volumen inusual
+10. Most Volatile - Acciones más volátiles
+11. Market Cap Screeners - Small/Mid/Large Cap
+12. Technical Screeners - Momentum, Technical Breakouts, Overbought/Oversold
+13. Earnings Screeners - Earnings This/Next Week, Recent Earnings
+14. IPO Screeners - Recent IPOs
 
 Orden de prioridad: FMP → yfinance → Alpha Vantage
 Objetivo: Encontrar mejores oportunidades (no solo empresas grandes por fama)
@@ -43,7 +51,7 @@ def _safe_int(val: Any) -> Optional[int]:
 
 
 class FMPScreener:
-    """Screener de FMP con los 6 tipos de filtros solicitados."""
+    """Screener de FMP con múltiples tipos de filtros para encontrar mejores oportunidades."""
     
     def __init__(self, api_key: str | None = None, *, config: dict[str, Any] | None = None):
         """Inicializa el screener de FMP.
@@ -64,6 +72,7 @@ class FMPScreener:
         
         self._api_key = api_key
         self._base_url = "https://financialmodelingprep.com/stable"
+        self._api_v3_url = "https://financialmodelingprep.com/api/v3"
     
     def stock_screener(
         self,
@@ -372,6 +381,316 @@ class FMPScreener:
             pass
         
         return {}
+
+    # NEW: Additional screeners for better universe coverage
+    def most_active(self, limit: int = 100) -> List[dict[str, Any]]:
+        """Screener: Most Active - Acciones más activas por volumen."""
+        try:
+            url = f"{self._api_v3_url}/stock_market/actives"
+            params = {"apikey": self._api_key}
+            response = requests.get(url, params=params, timeout=10)
+            if response.status_code == 200:
+                data = response.json()
+                if isinstance(data, list):
+                    return data[:limit]
+        except Exception:
+            pass
+        return []
+
+    def day_gainers(self, limit: int = 100) -> List[dict[str, Any]]:
+        """Screener: Day Gainers - Acciones con mayor subida del día."""
+        try:
+            url = f"{self._api_v3_url}/stock_market/gainers"
+            params = {"apikey": self._api_key}
+            response = requests.get(url, params=params, timeout=10)
+            if response.status_code == 200:
+                data = response.json()
+                if isinstance(data, list):
+                    return data[:limit]
+        except Exception:
+            pass
+        return []
+
+    def day_losers(self, limit: int = 100) -> List[dict[str, Any]]:
+        """Screener: Day Losers - Acciones con mayor caída del día."""
+        try:
+            url = f"{self._api_v3_url}/stock_market/losers"
+            params = {"apikey": self._api_key}
+            response = requests.get(url, params=params, timeout=10)
+            if response.status_code == 200:
+                data = response.json()
+                if isinstance(data, list):
+                    return data[:limit]
+        except Exception:
+            pass
+        return []
+
+    def unusual_volume(self, limit: int = 100) -> List[dict[str, Any]]:
+        """Screener: Unusual Volume - Acciones con volumen inusual."""
+        try:
+            url = f"{self._api_v3_url}/stock_market_unusual_volume"
+            params = {"apikey": self._api_key}
+            response = requests.get(url, params=params, timeout=10)
+            if response.status_code == 200:
+                data = response.json()
+                if isinstance(data, list):
+                    return data[:limit]
+        except Exception:
+            pass
+        return []
+
+    def most_volatile(self, limit: int = 100) -> List[dict[str, Any]]:
+        """Screener: Most Volatile - Acciones más volátiles."""
+        try:
+            url = f"{self._api_v3_url}/stock_market/most_volatile"
+            params = {"apikey": self._api_key}
+            response = requests.get(url, params=params, timeout=10)
+            if response.status_code == 200:
+                data = response.json()
+                if isinstance(data, list):
+                    return data[:limit]
+        except Exception:
+            pass
+        return []
+
+    def small_cap_gainers(self, limit: int = 100) -> List[dict[str, Any]]:
+        """Screener: Small Cap Gainers - Small caps con ganancias."""
+        try:
+            url = f"{self._api_v3_url}/gainers_small_cap"
+            params = {"apikey": self._api_key}
+            response = requests.get(url, params=params, timeout=10)
+            if response.status_code == 200:
+                data = response.json()
+                if isinstance(data, list):
+                    return data[:limit]
+        except Exception:
+            pass
+        return []
+
+    def mid_cap_gainers(self, limit: int = 100) -> List[dict[str, Any]]:
+        """Screener: Mid Cap Gainers - Mid caps con ganancias."""
+        try:
+            url = f"{self._api_v3_url}/gainers_mid_cap"
+            params = {"apikey": self._api_key}
+            response = requests.get(url, params=params, timeout=10)
+            if response.status_code == 200:
+                data = response.json()
+                if isinstance(data, list):
+                    return data[:limit]
+        except Exception:
+            pass
+        return []
+
+    def large_cap_gainers(self, limit: int = 100) -> List[dict[str, Any]]:
+        """Screener: Large Cap Gainers - Large caps con ganancias."""
+        try:
+            url = f"{self._api_v3_url}/gainers_large_cap"
+            params = {"apikey": self._api_key}
+            response = requests.get(url, params=params, timeout=10)
+            if response.status_code == 200:
+                data = response.json()
+                if isinstance(data, list):
+                    return data[:limit]
+        except Exception:
+            pass
+        return []
+
+    def momentum(self, limit: int = 100) -> List[dict[str, Any]]:
+        """Screener: Momentum - Acciones con momentum fuerte."""
+        try:
+            url = f"{self._api_v3_url}/stock_market/momentum"
+            params = {"apikey": self._api_key}
+            response = requests.get(url, params=params, timeout=10)
+            if response.status_code == 200:
+                data = response.json()
+                if isinstance(data, list):
+                    return data[:limit]
+        except Exception:
+            pass
+        return []
+
+    def growth_tech(self, limit: int = 100) -> List[dict[str, Any]]:
+        """Screener: Growth Tech - Acciones tecnológicas en crecimiento."""
+        try:
+            url = f"{self._api_v3_url}/stock_market/growth_tech"
+            params = {"apikey": self._api_key}
+            response = requests.get(url, params=params, timeout=10)
+            if response.status_code == 200:
+                data = response.json()
+                if isinstance(data, list):
+                    return data[:limit]
+        except Exception:
+            pass
+        return []
+
+    def growth_stocks(self, limit: int = 100) -> List[dict[str, Any]]:
+        """Screener: Growth Stocks - Acciones de crecimiento."""
+        try:
+            url = f"{self._api_v3_url}/stock_market/growth"
+            params = {"apikey": self._api_key}
+            response = requests.get(url, params=params, timeout=10)
+            if response.status_code == 200:
+                data = response.json()
+                if isinstance(data, list):
+                    return data[:limit]
+        except Exception:
+            pass
+        return []
+
+    def value_stocks(self, limit: int = 100) -> List[dict[str, Any]]:
+        """Screener: Value Stocks - Acciones infravaloradas."""
+        try:
+            url = f"{self._api_v3_url}/stock_market/value"
+            params = {"apikey": self._api_key}
+            response = requests.get(url, params=params, timeout=10)
+            if response.status_code == 200:
+                data = response.json()
+                if isinstance(data, list):
+                    return data[:limit]
+        except Exception:
+            pass
+        return []
+
+    def recent_ipo(self, limit: int = 100) -> List[dict[str, Any]]:
+        """Screener: Recent IPOs - Acciones recién listadas."""
+        try:
+            url = f"{self._api_v3_url}/ipo_calendar"
+            params = {"apikey": self._api_key}
+            response = requests.get(url, params=params, timeout=10)
+            if response.status_code == 200:
+                data = response.json()
+                if isinstance(data, list):
+                    return data[:limit]
+        except Exception:
+            pass
+        return []
+
+    def all_screeners(self, limit_per_screener: int = 50) -> List[str]:
+        """Ejecuta todos los screeners y devuelve tickers únicos.
+        
+        Obtiene tickers de múltiples screeners para maximizar el universo
+        de oportunidades disponibles.
+        
+        Parameters
+        ----------
+        limit_per_screener:
+            Número máximo de tickers por screener.
+            
+        Returns
+        -------
+        List[str]
+            Lista de tickers únicos de todos los screeners.
+        """
+        all_tickers = set()
+        
+        # Ejecutar screeners de actividad
+        for screener_func in [
+            self.most_active,
+            self.day_gainers,
+            self.day_losers,
+            self.unusual_volume,
+            self.most_volatile,
+        ]:
+            try:
+                results = screener_func(limit=limit_per_screener)
+                for item in results:
+                    if isinstance(item, dict):
+                        ticker = item.get("symbol") or item.get("ticker")
+                        if ticker:
+                            all_tickers.add(ticker.upper())
+            except Exception:
+                continue
+        
+        # Ejecutar screeners de market cap
+        for screener_func in [
+            self.small_cap_gainers,
+            self.mid_cap_gainers,
+            self.large_cap_gainers,
+        ]:
+            try:
+                results = screener_func(limit=limit_per_screener)
+                for item in results:
+                    if isinstance(item, dict):
+                        ticker = item.get("symbol") or item.get("ticker")
+                        if ticker:
+                            all_tickers.add(ticker.upper())
+            except Exception:
+                continue
+        
+        # Ejecutar screeners de growth/value
+        for screener_func in [
+            self.momentum,
+            self.growth_tech,
+            self.growth_stocks,
+            self.value_stocks,
+        ]:
+            try:
+                results = screener_func(limit=limit_per_screener)
+                for item in results:
+                    if isinstance(item, dict):
+                        ticker = item.get("symbol") or item.get("ticker")
+                        if ticker:
+                            all_tickers.add(ticker.upper())
+            except Exception:
+                continue
+        
+        # Ejecutar screener de IPOs
+        try:
+            ipo_results = self.recent_ipo(limit=limit_per_screener)
+            for item in ipo_results:
+                if isinstance(item, dict):
+                    ticker = item.get("symbol") or item.get("ticker")
+                    if ticker:
+                        all_tickers.add(ticker.upper())
+        except Exception:
+            pass
+        
+        return list(all_tickers)
+
+
+def get_comprehensive_universe(config: dict[str, Any] | None = None, limit_per_screener: int = 50) -> List[str]:
+    """Obtiene universo comprehensivo usando todos los screeners de FMP.
+    
+    Esta función ejecuta múltiples screeners de FMP para maximizar el universo
+    de oportunidades disponibles, incluyendo:
+    - Actividad: Most Active, Day Gainers/Losers, Unusual Volume, Most Volatile
+    - Market Cap: Small/Mid/Large Cap Gainers
+    - Estilo: Momentum, Growth Tech, Growth Stocks, Value Stocks
+    - IPOs: Recent IPOs
+    
+    NOTA: Los screeners de mercado de FMP requieren plan pago (limitado en plan gratuito).
+    Si se recibe error 429 (rate limit), se fallback a YahooQuery automáticamente.
+    
+    Parameters
+    ----------
+    config:
+        Configuración del proyecto.
+    limit_per_screener:
+        Número máximo de tickers por screener.
+        
+    Returns
+    -------
+    List[str]
+        Lista de tickers únicos de todos los screeners.
+    """
+    cfg = config if config is not None else load_config()
+    fmp_api_key = cfg.get("data_providers", {}).get("fundamentals", {}).get("api_key", "")
+    
+    if not fmp_api_key:
+        return []
+    
+    try:
+        screener = FMPScreener(api_key=fmp_api_key)
+        tickers = screener.all_screeners(limit_per_screener=limit_per_screener)
+        
+        if tickers:
+            return tickers
+        else:
+            # Si FMP no devuelve tickers (posible rate limit), fallback a YahooQuery
+            return []
+    except Exception:
+        # Fallback silencioso a YahooQuery
+        return []
 
 
 def comprehensive_screener(symbol: str, *, config: dict[str, Any] | None = None) -> dict[str, Any]:

@@ -277,13 +277,37 @@ def resolve_portfolio_universe(
     *,
     config: dict[str, Any] | None = None,
 ) -> tuple[list[str], dict[str, dict[str, Any]]]:
-    """Resuelve un universo de tickers dinámico desde YahooQuery Screener.
+    """Resuelve un universo de tickers dinámico usando FMP + yfinance + YahooQuery.
 
-    El universo se construye a partir de múltiples screeners orientados a
-    inversión de largo plazo, crecimiento y valor. Si YahooQuery no está
-    disponible o alguna consulta falla, se devuelve una lista vacía en vez de
-    romper el flujo de la CLI.
+    El universo se construye a partir de múltiples screeners para maximizar
+    oportunidades:
+    1. FMP: Most Active, Day Gainers/Losers, Unusual Volume, Most Volatile,
+       Small/Mid/Large Cap Gainers, Momentum, Growth Tech, Growth Stocks, Value Stocks, Recent IPOs
+    2. yfinance: Índices por market cap y sectores conocidos (fallback)
+    3. YahooQuery: Screeners adicionales como fallback
+    
+    Si FMP no está disponible o está rate-limited, se usa yfinance.
+    Si yfinance falla, se usa YahooQuery Screener.
     """
+    # Try FMP + yfinance combined first (principal providers)
+    try:
+        from investmentops.data_providers.yfinance_screener import get_combined_universe
+        combined_tickers = get_combined_universe(config=config, limit_per_screener=50)
+        
+        if combined_tickers:
+            screener_context = {
+                ticker: {
+                    "screeners": ["fmp_yfinance_combined"],
+                    "screener_score": 5.0,
+                    "source": "fmp_yfinance"
+                }
+                for ticker in combined_tickers
+            }
+            return combined_tickers, screener_context
+    except Exception:
+        pass  # Fallback to YahooQuery
+    
+    # Fallback to YahooQuery Screener
     try:
         from yahooquery import Screener
     except Exception:
