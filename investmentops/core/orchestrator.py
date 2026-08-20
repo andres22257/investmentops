@@ -691,22 +691,73 @@ def fetch_raw_data(
     """
     if provider is not None:
         data_provider = provider
+        try:
+            return data_provider.fetch(ticker)
+        except DataProviderError:
+            raise
+        except Exception as exc:
+            raise DataProviderError(str(exc)) from exc
     else:
         cfg = config if config is not None else load_config()
         provider_name = resolve_fundamentals_provider(cfg)
         data_provider = build_fundamentals_provider(provider_name, config=cfg)
 
-    try:
-        return data_provider.fetch(ticker)
-    except DataProviderError:
-        # Preserve explicit DataProviderError from providers.
-        raise
-    except Exception as exc:
-        # Wrap any unexpected exception from a provider (e.g. third-party
-        # library crashes or KeyError) into DataProviderError so the
-        # orchestrator can handle it as a data-provider failure instead
-        # of crashing the whole process.
-        raise DataProviderError(str(exc)) from exc
+        # Try primary provider (FMP) first
+        try:
+            raw_data = data_provider.fetch(ticker)
+            if raw_data and (raw_data.profile or raw_data.financial_statement or raw_data.market_data):
+                return raw_data
+        except DataProviderError:
+            pass  # Fallback to yfinance
+        except Exception:
+            pass  # Fallback to yfinance
+
+        # Fallback to yfinance if FMP has no data or failed
+        try:
+            import yfinance as yf
+            ticker_obj = yf.Ticker(ticker)
+            info = ticker_obj.info
+
+            if info:
+                # Create a minimal RawProviderData from yfinance info
+                from investmentops.data_providers.contracts import RawProviderData, CompanyProfile, FinancialStatement, MarketData
+
+                profile = CompanyProfile(
+                    ticker=ticker,
+                    company_name=info.get("longName") or info.get("shortName") or ticker,
+                    sector=info.get("sector"),
+                    industry=info.get("industry"),
+                    market_cap=info.get("marketCap"),
+                    current_price=info.get("currentPrice") or info.get("regularMarketPrice"),
+                )
+
+                financial_statement = FinancialStatement(
+                    revenue=info.get("totalRevenue"),
+                    net_income=info.get("netIncome"),
+                    debt=info.get("totalDebt"),
+                    total_assets=info.get("totalAssets"),
+                    total_equity=info.get("totalStockholderEquity"),
+                )
+
+                market_data = MarketData(
+                    current_price=info.get("currentPrice") or info.get("regularMarketPrice"),
+                    market_cap=info.get("marketCap"),
+                    forward_pe=info.get("forwardPE"),
+                    price_to_book=info.get("priceToBook"),
+                    dividend_yield=info.get("dividendYield"),
+                    beta=info.get("beta"),
+                )
+
+                return RawProviderData(
+                    profile=[profile],
+                    financial_statement=financial_statement,
+                    market_data=market_data,
+                )
+        except Exception:
+            pass  # yfinance fallback failed
+
+        # If all providers failed, raise error
+        raise DataProviderError(f"No data available from any provider for {ticker}")
 
 
 @dataclass(frozen=True)
@@ -6727,12 +6778,12 @@ def review_portfolio(
         try:
             if sentiment == "positive" and weighted_pos > 2.0:
                 lines.append("**📈 Nota Temporal:**")
-                lines.append("- Catalysts positivos recientes pueden impulsar el precio a corto plazo")
+                lines.append("- Catalysts positivos recientes pueden impulsar el precio")
                 lines.append("- Considerar aprovechar momentum si fundamentales lo justifican")
                 lines.append("")
             elif sentiment == "negative" and weighted_neg > 2.0:
                 lines.append("**📉 Nota Temporal:**")
-                lines.append("- Catalysts negativos recientes pueden presionar el precio a corto plazo")
+                lines.append("- Catalysts negativos recientes pueden presionar el precio")
                 lines.append("- Considerar proteger posición o reducir exposición si persiste")
                 lines.append("")
         except Exception:
@@ -6802,12 +6853,13 @@ def review_portfolio(
         # Cap at 7 for improved scale (was 5, now 7 with fundamentals and news)
         position_confidence_score = min(7, position_confidence_score)
         
-        # NEW: Tactical Analysis Section (price vs fundamentals, momentum, volatility, historical behavior)
+        # NEW: Tactical Analysis Section (price vs fundamentals, momentum, volatility, historical behavior, RSI)
         tactical_analysis = {
             "price_vs_fundamentals": None,
             "momentum_signal": None,
             "volatility_assessment": None,
             "historical_behavior": None,
+            "rsi_assessment": None,
             "tactical_recommendation": None,
             "probability_risk": None,
         }
@@ -6868,19 +6920,42 @@ def review_portfolio(
                     tactical_analysis["historical_behavior"] = "Drawdown histórico moderado (15-30%)"
                 else:
                     tactical_analysis["historical_behavior"] = "Drawdown histórico bajo (<15%) - comportamiento estable"
+            
+            # RSI assessment (extreme overbought/oversold)
+            if result and result.analysis_results:
+                for analysis in result.analysis_results:
+                    metrics = getattr(analysis, "supporting_metrics", None)
+                    if metrics and isinstance(metrics, dict):
+                        rsi = metrics.get("rsi")
+                        if rsi is not None:
+                            if rsi > 70:
+                                tactical_analysis["rsi_assessment"] = f"RSI: {rsi:.1f} (SOBRECOMPRA EXTREMA - probabilidad muy alta de retroceso técnico)"
+                            elif rsi > 60:
+                                tactical_analysis["rsi_assessment"] = f"RSI: {rsi:.1f} (Sobrecompra moderada - riesgo de corrección)"
+                            elif rsi < 30:
+                                tactical_analysis["rsi_assessment"] = f"RSI: {rsi:.1f} (SOBREVENTA EXTREMA - posible rebote técnico)"
+                            elif rsi < 40:
+                                tactical_analysis["rsi_assessment"] = f"RSI: {rsi:.1f} (Sobreventa moderada - posible rebote)"
+                            else:
+                                tactical_analysis["rsi_assessment"] = f"RSI: {rsi:.1f} (Neutro)"
+                            break
         
-        # Tactical recommendation based on combined analysis - ENHANCED for peak detection
+        # Tactical recommendation based on combined analysis - for long-term portfolio review
         if tactical_analysis["price_vs_fundamentals"] and tactical_analysis["momentum_signal"]:
             price_fund = tactical_analysis["price_vs_fundamentals"]
             momentum = tactical_analysis["momentum_signal"]
+            rsi = tactical_analysis["rsi_assessment"]
             
-            # ENHANCED: Peak detection logic - identify historical tops
+            # Peak detection logic - identify historical tops (useful for taking profits in long-term)
             if ps.current_percentile is not None and ps.current_percentile > 90:
                 tactical_analysis["tactical_recommendation"] = "VENDER EN PICO HISTÓRICO (percentil > 90% = máximo histórico)"
                 tactical_analysis["probability_risk"] = "Probabilidad muy alta de caída posterior, riesgo elevado de perder ganancias"
             elif ps.current_percentile is not None and ps.current_percentile > 85:
                 tactical_analysis["tactical_recommendation"] = "VENDER PARCIALMENTE (percentil > 85% = cerca de pico histórico)"
                 tactical_analysis["probability_risk"] = "Probabilidad alta de caída, riesgo alto de perder ganancias"
+            elif rsi and "SOBRECOMPRA EXTREMA" in rsi:
+                tactical_analysis["tactical_recommendation"] = "VENDER EN SOBRECOMPRA EXTREMA (RSI > 70) - alto riesgo de retroceso técnico"
+                tactical_analysis["probability_risk"] = "Probabilidad muy alta de corrección técnica"
             elif "Sobrevalorado" in price_fund and "positivo" in momentum:
                 tactical_analysis["tactical_recommendation"] = "Considerar VENDER PARCIALMENTE/TOMAR GANANCIAS (precio alto + momentum fuerte)"
                 tactical_analysis["probability_risk"] = "Probabilidad media de corrección, riesgo moderado de perder ganancias"
@@ -6902,7 +6977,7 @@ def review_portfolio(
         
         # NEW: Add Tactical Analysis section to report
         if any(tactical_analysis.values()):
-            lines.append("**Análisis Táctico (Picos Históricos, Precio vs Fundamentales, Momentum):**")
+            lines.append("**Análisis Táctico (Picos Históricos, Precio vs Fundamentales, Momentum, RSI):**")
             if tactical_analysis["price_vs_fundamentals"]:
                 lines.append(f"- {tactical_analysis['price_vs_fundamentals']}")
             if tactical_analysis["momentum_signal"]:
@@ -6911,11 +6986,13 @@ def review_portfolio(
                 lines.append(f"- {tactical_analysis['volatility_assessment']}")
             if tactical_analysis["historical_behavior"]:
                 lines.append(f"- {tactical_analysis['historical_behavior']}")
+            if tactical_analysis["rsi_assessment"]:
+                lines.append(f"- {tactical_analysis['rsi_assessment']}")
             if tactical_analysis["tactical_recommendation"]:
                 lines.append(f"- **Recomendación Táctica:** {tactical_analysis['tactical_recommendation']}")
             if tactical_analysis["probability_risk"]:
                 lines.append(f"- **Probabilidad/Riesgo:** {tactical_analysis['probability_risk']}")
-            lines.append("- *Nota: Análisis táctico complementa análisis fundamental a largo plazo. Tomar ganancias en picos históricos (percentil > 90%) para evitar caídas posteriores. El sistema detecta picos históricos usando current_percentile y momentum.*")
+            lines.append("- *Nota: Análisis táctico complementa análisis fundamental a largo plazo. RSI > 70 indica sobrecompra extrema con alta probabilidad de retroceso técnico. Percentil > 90% indica pico histórico.*")
             lines.append("")
         
         # NEW: Add SEC Insider Trading data if available (Form 4 - insider buys/sells)

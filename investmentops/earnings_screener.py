@@ -94,6 +94,20 @@ class EarningsOpportunityCandidate:
     current_revenue_estimate_low: float | None = None
     # Overall confidence in analysis
     analysis_confidence: float | None = None  # Overall confidence (0-1) based on data availability
+    # NEW: Technical indicators for short-term trading
+    rsi_14: float | None = None  # RSI 14-periods
+    rsi_signal: str | None = None  # "overbought", "oversold", "neutral"
+    ema_9: float | None = None  # 9-period EMA
+    ema_21: float | None = None  # 21-period EMA
+    ema_signal: str | None = None  # "bullish", "bearish", "neutral"
+    bollinger_upper: float | None = None  # Upper Bollinger Band
+    bollinger_lower: float | None = None  # Lower Bollinger Band
+    bollinger_position: str | None = None  # "above_upper", "between", "below_lower"
+    rvol: float | None = None  # Relative Volume (current / average 14-30 days)
+    rvol_signal: str | None = None  # "high", "normal", "low"
+    bid_ask_ratio: float | None = None  # Bid/Ask ratio (order flow)
+    order_flow_signal: str | None = None  # "strong_buy", "buy", "sell", "strong_sell"
+    current_price: float | None = None  # Current price for technical analysis
 
 
 def _to_float(value: Any) -> float | None:
@@ -213,6 +227,123 @@ def _safe_pstdev(values: Sequence[float | None]) -> float | None:
     if len(cleaned) < 2:
         return None
     return pstdev(cleaned)
+
+
+# NEW: Technical indicator calculation functions for short-term trading
+def _calculate_rsi(prices: pd.Series, period: int = 14) -> float | None:
+    """Calculate RSI (Relative Strength Index) for given period."""
+    if len(prices) < period + 1:
+        return None
+    
+    delta = prices.diff()
+    gain = (delta.where(delta > 0, 0)).rolling(window=period).mean()
+    loss = (-delta.where(delta < 0, 0)).rolling(window=period).mean()
+    
+    rs = gain / loss
+    rsi = 100 - (100 / (1 + rs))
+    
+    return rsi.iloc[-1] if not pd.isna(rsi.iloc[-1]) else None
+
+
+def _calculate_ema(prices: pd.Series, period: int) -> float | None:
+    """Calculate Exponential Moving Average for given period."""
+    if len(prices) < period:
+        return None
+    
+    try:
+        ema = prices.ewm(span=period, adjust=False).mean()
+        return ema.iloc[-1] if not pd.isna(ema.iloc[-1]) else None
+    except Exception:
+        return None
+
+
+def _calculate_bollinger_bands(prices: pd.Series, period: int = 20, std_dev: float = 2.0) -> tuple[float | None, float | None]:
+    """Calculate Bollinger Bands (upper, lower)."""
+    if len(prices) < period:
+        return None, None
+    
+    sma = prices.rolling(window=period).mean()
+    std = prices.rolling(window=period).std()
+    
+    upper = sma + (std * std_dev)
+    lower = sma - (std * std_dev)
+    
+    return upper.iloc[-1] if not pd.isna(upper.iloc[-1]) else None, \
+           lower.iloc[-1] if not pd.isna(lower.iloc[-1]) else None
+
+
+def _calculate_rvol(current_volume: float, historical_volumes: pd.Series, period: int = 20) -> float | None:
+    """Calculate Relative Volume (current / average over period)."""
+    if len(historical_volumes) < period or current_volume == 0:
+        return None
+    
+    avg_volume = historical_volumes.tail(period).mean()
+    if avg_volume == 0:
+        return None
+    
+    return current_volume / avg_volume
+
+
+def _interpret_rsi(rsi: float) -> str:
+    """Interpret RSI value for trading signals."""
+    if rsi > 75:
+        return "overbought_extreme"
+    elif rsi > 70:
+        return "overbought"
+    elif rsi < 25:
+        return "oversold_extreme"
+    elif rsi < 30:
+        return "oversold"
+    else:
+        return "neutral"
+
+
+def _interpret_ema_signal(price: float, ema_9: float, ema_21: float) -> str:
+    """Interpret EMA position for trend signal."""
+    if price > ema_9 > ema_21:
+        return "bullish_strong"
+    elif price > ema_9:
+        return "bullish"
+    elif price < ema_9 < ema_21:
+        return "bearish_strong"
+    elif price < ema_9:
+        return "bearish"
+    else:
+        return "neutral"
+
+
+def _interpret_bollinger_position(price: float, upper: float, lower: float) -> str:
+    """Interpret price position relative to Bollinger Bands."""
+    if price > upper:
+        return "above_upper"
+    elif price < lower:
+        return "below_lower"
+    else:
+        return "between"
+
+
+def _interpret_rvol(rvol: float) -> str:
+    """Interpret Relative Volume for trading signals."""
+    if rvol > 3.0:
+        return "very_high"
+    elif rvol > 2.0:
+        return "high"
+    elif rvol > 1.0:
+        return "normal"
+    else:
+        return "low"
+
+
+def _interpret_order_flow(bid_ask_ratio: float) -> str:
+    """Interpret Bid/Ask ratio for order flow signal."""
+    if bid_ask_ratio > 1.5:
+        return "strong_buy"
+    elif bid_ask_ratio > 1.0:
+        return "buy"
+    elif bid_ask_ratio > 0.67:
+        return "sell"
+    else:
+        return "strong_sell"
 
 
 def _extract_earnings_dates(asset: Any) -> list[date]:
@@ -1361,6 +1492,86 @@ def analyze_ticker_earnings_opportunity(
         except Exception:
             history = None
 
+    # NEW: Calculate technical indicators for short-term trading
+    rsi_14 = None
+    rsi_signal = None
+    ema_9 = None
+    ema_21 = None
+    ema_signal = None
+    bollinger_upper = None
+    bollinger_lower = None
+    bollinger_position = None
+    rvol = None
+    rvol_signal = None
+    bid_ask_ratio = None
+    order_flow_signal = None
+
+    # Try to get RSI from Alpha Vantage first (more reliable), fallback to yfinance calculation
+    rsi_from_av = None
+    try:
+        from investmentops.config import load_config
+        cfg = load_config()
+        av_api_key = cfg.get("data_providers", {}).get("technical", {}).get("api_key", "")
+        if av_api_key:
+            import requests
+            url = f"https://www.alphavantage.co/query?function=RSI&symbol={normalized}&interval=daily&time_period=14&series_type=close&apikey={av_api_key}"
+            response = requests.get(url, timeout=10)
+            if response.status_code == 200:
+                data = response.json()
+                if "Technical Analysis: RSI" in data:
+                    rsi_data = data["Technical Analysis: RSI"]
+                    # Get the most recent RSI value
+                    latest_date = list(rsi_data.keys())[0]
+                    rsi_from_av = float(rsi_data[latest_date].get("RSI", 0))
+                    if rsi_from_av:
+                        rsi_14 = rsi_from_av
+                        rsi_signal = _interpret_rsi(rsi_14)
+    except Exception:
+        pass  # Alpha Vantage RSI failed, fallback to yfinance calculation
+
+    # If Alpha Vantage RSI failed, calculate from yfinance data
+    if rsi_14 is None and isinstance(history, pd.DataFrame) and not history.empty:
+        try:
+            closes = pd.to_numeric(history["Close"], errors="coerce").dropna()
+            volumes = pd.to_numeric(history["Volume"], errors="coerce").dropna()
+
+            if len(closes) >= 15:  # Need at least 15 data points for EMA
+                # Calculate RSI from yfinance (fallback)
+                rsi_14 = _calculate_rsi(closes, period=14)
+                if rsi_14 is not None:
+                    rsi_signal = _interpret_rsi(rsi_14)
+
+                # Calculate EMAs
+                ema_9 = _calculate_ema(closes, period=9)
+                ema_21 = _calculate_ema(closes, period=21)
+                if ema_9 is not None and ema_21 is not None and current_price is not None:
+                    ema_signal = _interpret_ema_signal(current_price, ema_9, ema_21)
+
+                # Calculate Bollinger Bands
+                bollinger_upper, bollinger_lower = _calculate_bollinger_bands(closes, period=20)
+                if bollinger_upper is not None and bollinger_lower is not None and current_price is not None:
+                    bollinger_position = _interpret_bollinger_position(current_price, bollinger_upper, bollinger_lower)
+
+                # Calculate Relative Volume
+                if len(volumes) >= 20 and not volumes.empty:
+                    current_volume = volumes.iloc[-1]
+                    rvol = _calculate_rvol(current_volume, volumes, period=20)
+                    if rvol is not None:
+                        rvol_signal = _interpret_rvol(rvol)
+
+                # Calculate Bid/Ask ratio (order flow) - attempt to get from info
+                try:
+                    # Try to get bid/ask from asset info or recent data
+                    bid = info.get("bid") if info else None
+                    ask = info.get("ask") if info else None
+                    if bid and ask and bid > 0 and ask > 0:
+                        bid_ask_ratio = bid / ask
+                        order_flow_signal = _interpret_order_flow(bid_ask_ratio)
+                except Exception:
+                    pass  # Order flow not available, continue without it
+        except Exception:
+            pass  # Technical indicators failed, continue without them
+
     post_ret = []
     positive_next_day = None
     # Enhanced post-earnings metrics
@@ -1628,6 +1839,20 @@ def analyze_ticker_earnings_opportunity(
         current_revenue_estimate_low=current_revenue_estimate_low,
         # Overall confidence
         analysis_confidence=analysis_confidence,
+        # NEW: Technical indicators for short-term trading
+        rsi_14=rsi_14,
+        rsi_signal=rsi_signal,
+        ema_9=ema_9,
+        ema_21=ema_21,
+        ema_signal=ema_signal,
+        bollinger_upper=bollinger_upper,
+        bollinger_lower=bollinger_lower,
+        bollinger_position=bollinger_position,
+        rvol=rvol,
+        rvol_signal=rvol_signal,
+        bid_ask_ratio=bid_ask_ratio,
+        order_flow_signal=order_flow_signal,
+        current_price=current_price,
     )
 
 
@@ -1808,7 +2033,7 @@ def summarize_earnings_screener_with_ai(
         )
     try:
         cfg = config if config is not None else load_config()
-        prompt = load_prompt("portfolio")
+        prompt = load_prompt("earnings_trading")  # NEW: Use trading-specific prompt for short-term analysis
         
         # Cargar portfolio actual del usuario
         portfolio = load_portfolio_profile(None, config=cfg)
@@ -1993,6 +2218,20 @@ def summarize_earnings_screener_with_ai(
                     "sector": candidate.sector,
                     "market_cap": candidate.market_cap,
                     "is_current_holding": candidate.ticker in portfolio_holdings,
+                    # NEW: Technical indicators for short-term trading
+                    "rsi_14": candidate.rsi_14,
+                    "rsi_signal": candidate.rsi_signal,
+                    "ema_9": candidate.ema_9,
+                    "ema_21": candidate.ema_21,
+                    "ema_signal": candidate.ema_signal,
+                    "bollinger_upper": candidate.bollinger_upper,
+                    "bollinger_lower": candidate.bollinger_lower,
+                    "bollinger_position": candidate.bollinger_position,
+                    "rvol": candidate.rvol,
+                    "rvol_signal": candidate.rvol_signal,
+                    "bid_ask_ratio": candidate.bid_ask_ratio,
+                    "order_flow_signal": candidate.order_flow_signal,
+                    "current_price": candidate.current_price,
                 }
                 for candidate in candidates[:10]
             ],
