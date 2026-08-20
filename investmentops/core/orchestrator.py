@@ -3808,9 +3808,10 @@ def _build_portfolio_category_scores(
     else:
         risk_score = 0.5
 
-    if market_data is not None and market_data.market_cap > 0:
-        market_cap_score = max(0.0, min(1.0, (market_data.market_cap / 1_000_000_000.0) / 100.0))
-        quality_score = min(1.0, quality_score + 0.10 * market_cap_score)
+    # REMOVED: market_cap bias in quality_score - now evaluates companies impartially regardless of size
+    # if market_data is not None and market_data.market_cap > 0:
+    #     market_cap_score = max(0.0, min(1.0, (market_data.market_cap / 1_000_000_000.0) / 100.0))
+    #     quality_score = min(1.0, quality_score + 0.10 * market_cap_score)
 
     return {
         "momentum": momentum_score,

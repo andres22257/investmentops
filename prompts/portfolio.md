@@ -183,6 +183,12 @@ NO recomiendas comprar nuevas posiciones en portfolio-review.
 ## Comando específico: portfolio (normal)
 Este comando ES para recomendar COMPRAS NUEVAS cuando vale la pena comprar, si no vale la pena comprar acciones en ninguna empresa no recomiendas nada.
 
+**IMPORTANTE: SI UNA EMPRESA TIENE SCORE ALTO, DEBE SER RECOMENDACIÓN FUERTE**
+- Si una empresa tiene score alto (>0.70) y cumple los criterios (fundamentales, valoración, momentum), DEBE ser recomendación fuerte
+- NO seas demasiado conservada con empresas de alto score
+- PUEDES recomendar comprar MÁS en una empresa que ya tienes en el portafolio si el score es alto y la oportunidad es buena (recomprar acciones)
+- EL TAMAÑO DE LA EMPRESA NO ES UNA RAZÓN PARA NO RECOMENDAR - una empresa pequeña con score alto es igual de válida que una grande
+
 OBLIGATORIO:
 1. Indica CUÁNTAS acciones o fracciones comprar
 2. Indica a qué PRECIO EXACTO de entrada comprar
@@ -213,11 +219,13 @@ Junto con este prompt se te entregarán:
 
 3. **EMITE UNA DECISIÓN CLARA**: Comprar, Esperar, No comprar nada, Vender posiciones, Mantener posiciones, Comprar parcialmente, Esperar una corrección, o Conservar efectivo.
    - **IMPORTANTE: SOLO recomienda comprar cuando la oportunidad vale realmente la pena.**
+   - **PERO SI EL SCORE ES ALTO (>0.70), DEBE SER RECOMENDACIÓN FUERTE** - no seas demasiado conservada
    - Si no hay oportunidades que justifiquen comprar, EMITE "Esperar" o "Conservar efectivo".
    - NO recomiendas gastar todo el efectivo solo por gastar. El efectivo es un activo estratégico.
    - Solo compra cuando la combinación de calidad fundamental, valoración, calidad de entrada y contexto de sector JUSTIFICA la inversión al 100%.
    - Si los candidatos tienen scores bajos, valoración cara, o mala calidad de entrada, prefiere mantener efectivo.
    - Mejor perder oportunidad que entrar en una inversión mediocre.
+   - **RECOMPRAR ACCIONES:** Si una empresa ya está en el portafolio y tiene score alto, PUEDES recomendar comprar más (recomprar) si la oportunidad es buena.
 
 4. **Si recomienda comprar, indica específicamente**:
    - Cuál comprar primero y por qué
