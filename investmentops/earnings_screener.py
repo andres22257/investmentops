@@ -2796,7 +2796,12 @@ def summarize_earnings_screener_with_ai(
                 print(f"[DEBUG] Default provider resolution failed: {e2}")
                 raise
         print(f"[DEBUG] Building AI provider with: {selection.provider}")
-        provider = build_ai_provider(selection.provider, config=cfg, timeout=600.0)
+        try:
+            provider = build_ai_provider(selection.provider, config=cfg, timeout=600.0)
+        except TypeError:
+            provider = build_ai_provider(selection.provider, config=cfg)
+            if hasattr(provider, "_timeout"):
+                provider._timeout = 600.0
         print(f"[DEBUG] AI provider built successfully: {provider}")
         payload = {
             "screening_type": "earnings_screener",
