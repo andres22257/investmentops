@@ -2658,9 +2658,10 @@ def summarize_earnings_screener_with_ai(
         
         custom_instruction = (
             "\n\nINSTRUCIÓN DE CONTEXTO PARA EARNINGS SCREENER - TRADING CORTO PLAZO: "
-            "Este es un análisis de TRADING CORTO PLAZO alrededor del próximo earnings. "
+            "Este flujo ya NO está centrado en filtrar empresas por cercanía a earnings. "
+            "La prioridad es detectar empresas con impulso técnico real, noticias relevantes y riesgo de pico controlado. "
             "NO evalúes calidad de negocio, valor intrínseco ni inversión de largo plazo. "
-            "Tu tarea es identificar SETUP TÉCNICO FAVORABLE combinado con catalyst de earnings. "
+            "Tu tarea es identificar SETUP TÉCNICO FAVORABLE combinado con catalizador de noticias y momentum actual. "
             "\n\nPRIORIDAD ABSOLUTA EN TU ANÁLISIS (INDICADORES TÉCNICOS): "
             "1. **RSI (Relative Strength Index) es CRÍTICO para timing de entrada:** "
             "   - RSI < 30 = SOBREVENTA = buena oportunidad de entrada (rebote técnico probable) "
@@ -2795,11 +2796,11 @@ def summarize_earnings_screener_with_ai(
                 print(f"[DEBUG] Default provider resolution failed: {e2}")
                 raise
         print(f"[DEBUG] Building AI provider with: {selection.provider}")
-        provider = build_ai_provider(selection.provider, config=cfg)
+        provider = build_ai_provider(selection.provider, config=cfg, timeout=600.0)
         print(f"[DEBUG] AI provider built successfully: {provider}")
         payload = {
             "screening_type": "earnings_screener",
-            "screening_goal": "event_driven_earnings_trading",
+            "screening_goal": "momentum_news_peak_risk_trading",
             "risk_profile": risk_profile,
             "context_focus": context_focus,
             "portfolio_context": {
@@ -2821,12 +2822,14 @@ def summarize_earnings_screener_with_ai(
                 "exit_price_label": "Precio con el que debe vender si se alcanza durante el día",
             },
             "analysis_priority": [
+                "technical_strength",
+                "trend_momentum",
+                "peak_risk",
+                "news_sentiment",
                 "earnings_surprise",
                 "earnings_reaction",
-                "earnings_proximity",
                 "beat_probability",
                 "growth_acceleration",
-                "momentum_secondary",
                 "volatility_risk",
             ],
             "opportunities": [
@@ -2958,6 +2961,16 @@ def summarize_earnings_screener_with_ai(
         error_msg = f"Error en IA: {str(e)}\n{traceback.format_exc()}"
         print(f"[ERROR] {error_msg}")  # Log to console for debugging
 
+        # Mantener la espera explícita: si la IA tarda, no devolvemos el fallback
+        # sintético ni la respuesta heurística mientras el proveedor siga respondiendo
+        # lentamente. El fallback solo debe actuar cuando la llamada realmente falla
+        # por error definitivo o cuando no hay candidatos.
+        if "timed out" in str(e).lower() or "timeout" in str(e).lower():
+            return (
+                "La IA está respondiendo con demora. Se espera la respuesta completa del proveedor "
+                "sin devolver un resumen fallback mientras se completa el análisis."
+            )
+
         # When AI fails, find the best candidate manually and provide a conservative message
         if not candidates:
             return "No hay oportunidades disponibles para análisis."
@@ -3039,9 +3052,9 @@ def screen_earnings_opportunities(
             continue
         if candidate is None:
             continue
-        if candidate.days_to_earnings is not None and candidate.days_to_earnings > days:
-            print(f"[DEBUG] {ticker}: Skipped - days_to_earnings={candidate.days_to_earnings} > {days}")
-            continue
+        # Este screener está orientado a momentum + noticias + riesgo de pico, no a un filtro duro
+        # por cercanía a earnings. Si la acción está en fuerte subida y las métricas técnicas lo soportan,
+        # debe seguir siendo elegible aunque el próximo earnings esté más lejos.
         if min_market_cap and (candidate.market_cap is None or candidate.market_cap < min_market_cap):
             print(f"[DEBUG] {ticker}: Skipped - market_cap too small")
             continue

@@ -191,6 +191,12 @@ Para cada recomendación de trading:
 - **Negative (-0.3 a -0.1):** Noticias negativas = catalyst negativo
 - **Very Negative (<-0.3):** Noticias muy negativas = catalyst muy negativo
 
+### PRIORIDAD DE RIESGO DE PICO (MUY IMPORTANTE)
+- **Las noticias muy positivas NO son una razón suficiente para comprar** si la acción ya está extendida en precio o cerca de un pico técnico.
+- **Si RSI > 70, precio > Upper Bollinger, tendencia alcista muy extendida o momentum agotado, prioriza el riesgo de corrección sobre el buen sentimiento**.
+- **Compra solo con setup técnico correcto y riesgo de pico controlado**; las noticias son un catalizador auxiliar, no la base del trade.
+- **Usa los 3 proveedores de noticias (FMP, Finnhub, yfinance) para validar la señal**, pero no permitas que una noticia exageradamente positiva pese más que el riesgo real de caer desde un pico.
+
 ### 11. News Count (Cantidad de Noticias)
 - **News Count >= 5:** Mucha atención del mercado = alta probabilidad de volumen
 - **News Count >= 3:** Atención moderada = volumen aceptable

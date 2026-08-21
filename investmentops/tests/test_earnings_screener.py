@@ -323,6 +323,103 @@ def test_default_universe_prefers_yahooquery_trading_screeners(monkeypatch) -> N
     assert "AAPL" in tickers
 
 
+def test_screen_earnings_opportunities_keeps_high_momentum_candidates_even_when_earnings_are_far(monkeypatch) -> None:
+    def fake_analyze(ticker: str):
+        return EarningsOpportunityCandidate(
+            ticker=ticker,
+            company_name="Example",
+            earnings_date=date(2027, 2, 1),
+            days_to_earnings=165,
+            score=82.0,
+            classification="OPPORTUNITY",
+            eps_beat_rate=0.78,
+            revenue_beat_rate=0.72,
+            avg_eps_surprise=0.05,
+            avg_revenue_surprise=0.04,
+            avg_next_day_return=0.04,
+            positive_next_day_rate=0.75,
+            revenue_growth=0.2,
+            eps_growth=0.25,
+            momentum=0.08,
+            volatility=0.18,
+            sector="Technology",
+            market_cap=2_000_000_000.0,
+            rsi_14=58.0,
+            rsi_signal="neutral",
+            ema_9=101.0,
+            ema_21=99.0,
+            ema_signal="bullish",
+            bollinger_upper=110.0,
+            bollinger_lower=95.0,
+            bollinger_position="neutral",
+            rvol=2.5,
+            rvol_signal="high",
+            bid_ask_ratio=1.3,
+            order_flow_signal="buy",
+            news_sentiment_label="very_positive",
+            news_sentiment_score=0.42,
+            recent_news_count=4,
+        )
+
+    monkeypatch.setattr("investmentops.earnings_screener.analyze_ticker_earnings_opportunity", fake_analyze)
+
+    results = screen_earnings_opportunities(["XYZ"], days=30, limit=10)
+
+    assert [item.ticker for item in results] == ["XYZ"]
+
+
+def test_summarize_earnings_screener_payload_prioritizes_trend_and_peak_risk_over_legacy_earnings_filter(monkeypatch) -> None:
+    class DummyProvider:
+        def complete(self, prompt: str, *, data: object | None = None):
+            payload = data
+            assert isinstance(payload, dict)
+            assert "peak_risk" in payload["analysis_priority"]
+            assert "earnings_proximity" not in payload["analysis_priority"]
+            return type("Response", (), {"content": "Compra solo si el momentum sigue intacto y la acción no está en pico."})()
+
+    monkeypatch.setattr(
+        "investmentops.earnings_screener.load_prompt",
+        lambda agent_id: "Eres un trader de momentum con foco en noticias y riesgo de pico.",
+    )
+    monkeypatch.setattr(
+        "investmentops.earnings_screener.resolve_agent_provider",
+        lambda agent_id, config: type("Selection", (), {"provider": "deepseek"})(),
+    )
+    monkeypatch.setattr(
+        "investmentops.earnings_screener.build_ai_provider",
+        lambda provider_name, config=None: DummyProvider(),
+    )
+    monkeypatch.setattr(
+        "investmentops.earnings_screener.load_portfolio_profile",
+        lambda *args, **kwargs: type("Portfolio", (), {"cash": 100000.0, "risk_profile": "aggressive", "positions": []})(),
+    )
+
+    result = summarize_earnings_screener_with_ai([
+        EarningsOpportunityCandidate(
+            ticker="NVDA",
+            company_name="NVIDIA",
+            earnings_date=date(2026, 1, 14),
+            days_to_earnings=4,
+            score=88.0,
+            classification="STRONG_OPPORTUNITY",
+            eps_beat_rate=0.9,
+            revenue_beat_rate=0.8,
+            avg_eps_surprise=0.06,
+            avg_revenue_surprise=0.05,
+            avg_next_day_return=0.05,
+            positive_next_day_rate=0.8,
+            revenue_growth=0.2,
+            eps_growth=0.3,
+            momentum=0.04,
+            volatility=0.35,
+            sector="Technology",
+            market_cap=3_000_000_000.0,
+        )
+    ])
+
+    assert "momento" in result.lower() or "compra" in result.lower()
+
+
 def test_cli_earnings_screener_parser_accepts_flags() -> None:
     from investmentops.cli import parse_args
 
@@ -429,3 +526,61 @@ def test_summarize_earnings_screener_with_ai_uses_trading_context(monkeypatch) -
     assert payload["opportunities"][0]["eps_beat_rate"] == 0.9
     assert payload["opportunities"][0]["avg_eps_surprise"] == 0.06
     assert payload["screening_type"] == "earnings_screener"
+
+
+def test_summarize_earnings_screener_waits_for_ai_response(monkeypatch) -> None:
+    recorded: dict[str, object] = {}
+
+    class DummyProvider:
+        def complete(self, prompt: str, *, data: object | None = None):
+            recorded["provider_called"] = True
+            return type("Response", (), {"content": "Compra con paciencia y espera la confirmación del setup."})()
+
+    def fake_build_ai_provider(provider_name: str, *, config=None, timeout=None):
+        recorded["provider_name"] = provider_name
+        recorded["timeout"] = timeout
+        assert timeout == 600.0
+        return DummyProvider()
+
+    monkeypatch.setattr(
+        "investmentops.earnings_screener.load_prompt",
+        lambda agent_id: "Eres un trader de corto plazo.",
+    )
+    monkeypatch.setattr(
+        "investmentops.earnings_screener.resolve_agent_provider",
+        lambda agent_id, config: type("Selection", (), {"provider": "openrouter"})(),
+    )
+    monkeypatch.setattr(
+        "investmentops.earnings_screener.build_ai_provider",
+        fake_build_ai_provider,
+    )
+    monkeypatch.setattr(
+        "investmentops.earnings_screener.load_portfolio_profile",
+        lambda *args, **kwargs: type("Portfolio", (), {"cash": 100000.0, "risk_profile": "aggressive", "positions": []})(),
+    )
+
+    result = summarize_earnings_screener_with_ai([
+        EarningsOpportunityCandidate(
+            ticker="NVDA",
+            company_name="NVIDIA",
+            earnings_date=date(2026, 1, 14),
+            days_to_earnings=4,
+            score=88.0,
+            classification="STRONG_OPPORTUNITY",
+            eps_beat_rate=0.9,
+            revenue_beat_rate=0.8,
+            avg_eps_surprise=0.06,
+            avg_revenue_surprise=0.05,
+            avg_next_day_return=0.05,
+            positive_next_day_rate=0.8,
+            revenue_growth=0.2,
+            eps_growth=0.3,
+            momentum=0.04,
+            volatility=0.35,
+            sector="Technology",
+            market_cap=3_000_000_000.0,
+        )
+    ])
+
+    assert "espera" in result.lower() or "compra" in result.lower()
+    assert recorded["timeout"] == 600.0

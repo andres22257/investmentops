@@ -95,6 +95,7 @@ def build_ai_provider(
     provider_name: str,
     *,
     config: dict[str, Any] | None = None,
+    timeout: float | None = None,
 ) -> AIProvider:
     """Construye la instancia concreta de `AIProvider` para `provider_name`.
 
@@ -141,5 +142,8 @@ def build_ai_provider(
             "investmentops/ai_providers/EXTENDING.md para el "
             "procedimiento para sumar uno nuevo."
         )
+
+    if timeout is not None:
+        return factory(config=config, timeout=timeout)
 
     return factory(config=config)
