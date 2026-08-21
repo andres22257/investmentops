@@ -101,6 +101,40 @@ def test_ai_signal_payload_preserves_news_and_ratings():
     assert payload["analysis_context"]["sector_news_available"] is True
 
 
+def test_ai_signal_payload_preserves_peak_and_valuation_metrics():
+    data = {
+        "analysis_context": {},
+        "ranked_candidates": [
+            {
+                "ticker": "KGC",
+                "current_price": 20.0,
+                "forward_pe": 28.0,
+                "per_z_score": 2.2,
+                "erp_inverse": -0.01,
+                "price_margin_divergence": 0.35,
+                "roic_vs_wacc": -0.02,
+                "rsi_weekly": 82.0,
+                "rsi_monthly": 78.0,
+                "current_percentile": 93.0,
+                "position_classification": "EXPENSIVE",
+                "momentum_7d": 0.18,
+                "momentum_30d": 0.22,
+                "momentum_90d": 0.30,
+            }
+        ],
+        "universe": [],
+    }
+
+    candidate = _build_ai_signal_payload(data)["ranked_candidates"][0]
+
+    assert candidate["per_z_score"] == 2.2
+    assert candidate["erp_inverse"] == -0.01
+    assert candidate["price_margin_divergence"] == 0.35
+    assert candidate["rsi_weekly"] == 82.0
+    assert candidate["current_percentile"] == 93.0
+    assert candidate["position_classification"] == "EXPENSIVE"
+
+
 def test_portfolio_payload_includes_all_valuation_metrics():
     """Test que el payload de portfolio incluye todas las métricas de sobrevaloración."""
     mock_entry = MagicMock()

@@ -3768,7 +3768,7 @@ def _is_price_entry_ok(metrics: dict[str, Any] | None) -> bool:
     """Determina si la calidad de entrada es aceptable según métricas de precio.
 
     Reglas simples:
-    - Si `current_percentile` >= 95 => no OK
+    - Si `current_percentile` >= 90 => no OK
     - Si `position_classification` indica EXPENSIVE/VERY_EXPENSIVE => no OK
     - Si existe `valuation_score` y es muy bajo (<0.15) => no OK
 
@@ -3778,7 +3778,7 @@ def _is_price_entry_ok(metrics: dict[str, Any] | None) -> bool:
         return True
     try:
         cp = metrics.get("current_percentile")
-        if isinstance(cp, (int, float)) and cp >= 95:
+        if isinstance(cp, (int, float)) and cp >= 90:
             return False
         pc = metrics.get("position_classification")
         if isinstance(pc, str) and pc.upper() in ("VERY_EXPENSIVE", "EXPENSIVE"):
@@ -5133,6 +5133,31 @@ def _build_portfolio_summary_data(
                 "debt": metrics.get("debt"),
                 "forward_pe": metrics.get("forward_pe"),
                 "return_on_equity": metrics.get("return_on_equity"),
+                "price_to_book": metrics.get("price_to_book"),
+                "price_to_sales": metrics.get("price_to_sales"),
+                "revenue_growth": metrics.get("revenue_growth"),
+                "earnings_growth": metrics.get("earnings_growth"),
+                "profit_margins": metrics.get("profit_margins"),
+                "operating_margins": metrics.get("operating_margins"),
+                "free_cashflow": metrics.get("free_cashflow"),
+                "fcf_yield": metrics.get("fcf_yield"),
+                "debt_to_equity": metrics.get("debt_to_equity"),
+                "roic": metrics.get("roic"),
+                "peg_ratio": metrics.get("peg_ratio"),
+                "ev_ebitda": metrics.get("ev_ebitda"),
+                "ev_sales": metrics.get("ev_sales"),
+                "per_z_score": metrics.get("per_z_score"),
+                "erp_inverse": metrics.get("erp_inverse"),
+                "ev_ebitda_vs_sector": metrics.get("ev_ebitda_vs_sector"),
+                "price_margin_divergence": metrics.get("price_margin_divergence"),
+                "roic_vs_wacc": metrics.get("roic_vs_wacc"),
+                "rsi_weekly": metrics.get("rsi_weekly"),
+                "rsi_monthly": metrics.get("rsi_monthly"),
+                "ema_breakdown": metrics.get("ema_breakdown"),
+                "current_percentile": metrics.get("current_percentile"),
+                "position_classification": metrics.get("position_classification"),
+                "drawdown": metrics.get("drawdown"),
+                "warnings": metrics.get("warnings"),
                 "available_metrics": available_metrics,
                 "missing_metrics": missing_metrics,
                 # Nuevos: noticias de sector y analyst ratings
@@ -5214,6 +5239,20 @@ def _build_portfolio_summary_data(
     universe: list[dict[str, Any]] = []
     for entry in full_entries:
         metrics = entry.metrics
+        if metrics.get("current_percentile") is None or metrics.get("position_classification") is None:
+            try:
+                price_stats = calculate_price_statistics(entry.ticker)
+                for metric_name in (
+                    "recommended_buy_price",
+                    "recommended_sell_price",
+                    "current_percentile",
+                    "position_classification",
+                    "drawdown",
+                ):
+                    if metrics.get(metric_name) is None:
+                        metrics[metric_name] = getattr(price_stats, metric_name, None)
+            except Exception:
+                pass
         current_price = metrics.get("current_price")
         target_price = metrics.get("target_mean_price") or metrics.get("target_price")
         backtest_return = getattr(entry, "backtest_return", None)
@@ -5611,6 +5650,30 @@ def _build_ai_signal_payload(data: dict[str, Any]) -> dict[str, Any]:
             "market_cap": item.get("market_cap"),
             "forward_pe": item.get("forward_pe"),
             "return_on_equity": item.get("return_on_equity"),
+            "price_to_book": item.get("price_to_book"),
+            "price_to_sales": item.get("price_to_sales"),
+            "revenue_growth": item.get("revenue_growth"),
+            "earnings_growth": item.get("earnings_growth"),
+            "profit_margins": item.get("profit_margins"),
+            "operating_margins": item.get("operating_margins"),
+            "free_cashflow": item.get("free_cashflow"),
+            "fcf_yield": item.get("fcf_yield"),
+            "debt_to_equity": item.get("debt_to_equity"),
+            "roic": item.get("roic"),
+            "peg_ratio": item.get("peg_ratio"),
+            "ev_ebitda": item.get("ev_ebitda"),
+            "ev_sales": item.get("ev_sales"),
+            "per_z_score": item.get("per_z_score"),
+            "erp_inverse": item.get("erp_inverse"),
+            "ev_ebitda_vs_sector": item.get("ev_ebitda_vs_sector"),
+            "price_margin_divergence": item.get("price_margin_divergence"),
+            "roic_vs_wacc": item.get("roic_vs_wacc"),
+            "rsi_weekly": item.get("rsi_weekly"),
+            "rsi_monthly": item.get("rsi_monthly"),
+            "ema_breakdown": item.get("ema_breakdown"),
+            "current_percentile": item.get("current_percentile"),
+            "position_classification": item.get("position_classification"),
+            "drawdown": item.get("drawdown"),
             "recommendation_key": item.get("recommendation_key"),
             "category_scores": item.get("category_scores") or {},
             "preanalysis_reason": item.get("preanalysis_reason"),
@@ -5795,7 +5858,12 @@ def _summarize_portfolio_with_ai(
         )
         prompt = f"{prompt}{custom_instruction}"
         selection = resolve_agent_provider("portfolio", cfg)
-        provider = build_ai_provider(selection.provider, config=cfg)
+        try:
+            provider = build_ai_provider(selection.provider, config=cfg, timeout=600.0)
+        except TypeError:
+            provider = build_ai_provider(selection.provider, config=cfg)
+            if hasattr(provider, "_timeout"):
+                provider._timeout = 600.0
         # Keep the AI summary payload at 30 companies so it receives more
         # evidence without exceeding a manageable token budget.
         ai_selected = list(selected)[:AI_SUMMARY_SHORTLIST_LIMIT]
@@ -5846,6 +5914,7 @@ def _summarize_review_with_ai(
     portfolio_cash: float,
     risk_profile: str,
     *,
+    ticker_results: Mapping[str, tuple[ResearchResult, list[tuple[str, str]]]] | None = None,
     config: dict[str, Any] | None = None,
 ) -> str | None:
     """Genera un resumen de IA para el review del portafolio con recomendaciones de entry/exit.
@@ -5902,7 +5971,10 @@ def _summarize_review_with_ai(
             "Se proporcionan métricas técnicas para cada posición: percentil histórico, clasificación de precio, "
             "volatilidad, drawdown, y volume_spike. Úsalos para fundamentar tus recomendaciones de HOLD ABOVE y SELL IF BELOW. "
             "Un drawdown alto o volatilidad elevada puede justificar niveles de salida más conservadores. "
-            "Un volume_spike alto puede indicar cambios importantes en el sentimiento del mercado."
+            "Un volume_spike alto puede indicar cambios importantes en el sentimiento del mercado. "
+            "Si peak_risk_flags contiene varias señales, prioriza VENDER PARCIALMENTE o REDUCIR aunque los fundamentales sean buenos. "
+            "Una empresa puede seguir siendo excelente y, aun así, estar en un pico temporal. "
+            "Usa también analyst_context y sec_context como evidencia complementaria, nunca como sustituto de precio y fundamentales."
         )
         prompt = f"{prompt}{custom_instruction}"
         selection = resolve_agent_provider("portfolio", cfg)
@@ -5960,6 +6032,46 @@ def _summarize_review_with_ai(
                         }
                 except Exception:
                     technical_metrics[position.ticker] = {}
+
+                try:
+                    history = yf.Ticker(position.ticker).history(period="1y", auto_adjust=True)
+                    closes = history["Close"].dropna() if not history.empty else None
+                    if closes is not None and len(closes) >= 21:
+                        ema_21 = _calculate_ema(closes, period=21)
+                        ema_50 = _calculate_ema(closes, period=50)
+                        upper_band, lower_band = _calculate_bollinger_bands(closes)
+                        current_close = float(closes.iloc[-1])
+                        tech = technical_metrics.setdefault(position.ticker, {})
+                        tech.update({
+                            "rsi_weekly": _calculate_rsi(closes, period=14),
+                            "rsi_monthly": _calculate_rsi(closes, period=20),
+                            "ema_21": ema_21,
+                            "ema_50": ema_50,
+                            "ema_breakdown": bool(
+                                ema_21 is not None and current_close < ema_21
+                            ),
+                            "bollinger_upper": upper_band,
+                            "bollinger_lower": lower_band,
+                            "bollinger_position": (
+                                _interpret_bollinger_position(current_close, upper_band, lower_band)
+                                if upper_band is not None and lower_band is not None
+                                else None
+                            ),
+                            "momentum_7d": (
+                                current_close / float(closes.iloc[-6]) - 1.0
+                                if len(closes) > 5 else None
+                            ),
+                            "momentum_30d": (
+                                current_close / float(closes.iloc[-22]) - 1.0
+                                if len(closes) > 21 else None
+                            ),
+                            "momentum_90d": (
+                                current_close / float(closes.iloc[-64]) - 1.0
+                                if len(closes) > 63 else None
+                            ),
+                        })
+                except Exception:
+                    pass
                 
                 # Calcular volume_spike
                 try:
@@ -5988,15 +6100,53 @@ def _summarize_review_with_ai(
             position_news = news_analysis.get(position.ticker, {"recent_news_count": 0, "headlines": [], "sentiment_summary": "No disponible"})
             position_sector_news = sector_news_analysis.get(position.ticker, {"sector_news_count": 0, "headlines": [], "context": "No disponible"})
             position_tech = technical_metrics.get(position.ticker, {})
+            company_metadata = getattr(result.company, "metadata", {}) if result and result.company else {}
+            sec_context: dict[str, Any] = {}
+            try:
+                from investmentops.sec_edgar import fetch_filings_metadata, analyze_filings_for_insights
+
+                filings = fetch_filings_metadata(position.ticker, limit=3)
+                if filings:
+                    sec_context["recent_filings"] = filings
+                insights = analyze_filings_for_insights(position.ticker, limit=1)
+                if insights:
+                    sec_context["insights"] = insights[0]
+            except Exception:
+                sec_context = {}
+            peak_risk_flags: list[str] = []
+            if isinstance(position_tech.get("current_percentile"), (int, float)) and position_tech["current_percentile"] >= 90:
+                peak_risk_flags.append("historical_price_percentile_high")
+            if isinstance(position_tech.get("rsi_weekly"), (int, float)) and position_tech["rsi_weekly"] >= 70:
+                peak_risk_flags.append("weekly_overbought")
+            if isinstance(position_tech.get("rsi_monthly"), (int, float)) and position_tech["rsi_monthly"] >= 70:
+                peak_risk_flags.append("monthly_overbought")
+            if position_tech.get("bollinger_position") == "above_upper":
+                peak_risk_flags.append("above_upper_bollinger")
+            if isinstance(position_tech.get("volume_spike"), (int, float)) and position_tech["volume_spike"] >= 2.0:
+                peak_risk_flags.append("volume_acceleration")
+            if isinstance(position_tech.get("momentum_7d"), (int, float)) and position_tech["momentum_7d"] >= 0.10:
+                peak_risk_flags.append("one_week_acceleration")
             
-            # Filtrar technical_metrics para portfolio review: solo datos útiles para posiciones existentes
-            # NO incluir recommended_buy_price/sell_price porque son para NUEVAS entradas, no para posiciones existentes
             position_tech_filtered = {
                 "current_percentile": position_tech.get("current_percentile"),
                 "position_classification": position_tech.get("position_classification"),
+                "recommended_buy_price": position_tech.get("recommended_buy_price"),
+                "recommended_sell_price": position_tech.get("recommended_sell_price"),
                 "volatility": position_tech.get("volatility"),
                 "drawdown": position_tech.get("drawdown"),
                 "volume_spike": position_tech.get("volume_spike"),
+                "rsi_weekly": position_tech.get("rsi_weekly"),
+                "rsi_monthly": position_tech.get("rsi_monthly"),
+                "ema_21": position_tech.get("ema_21"),
+                "ema_50": position_tech.get("ema_50"),
+                "ema_breakdown": position_tech.get("ema_breakdown"),
+                "bollinger_upper": position_tech.get("bollinger_upper"),
+                "bollinger_lower": position_tech.get("bollinger_lower"),
+                "bollinger_position": position_tech.get("bollinger_position"),
+                "momentum_7d": position_tech.get("momentum_7d"),
+                "momentum_30d": position_tech.get("momentum_30d"),
+                "momentum_90d": position_tech.get("momentum_90d"),
+                "peak_risk_flags": peak_risk_flags,
             }
             
             positions_data.append({
@@ -6014,12 +6164,18 @@ def _summarize_review_with_ai(
                 "news_analysis": position_news,
                 # Add sector news for macro context
                 "sector_news_analysis": position_sector_news,
+                "analyst_context": {
+                    "earnings_estimate": company_metadata.get("earnings_estimate"),
+                    "revenue_estimate": company_metadata.get("revenue_estimate"),
+                    "target_upside_pct": company_metadata.get("target_upside_pct"),
+                },
+                "sec_context": sec_context,
                 # Add technical metrics for better price recommendations (FILTRADO para portfolio review)
                 "technical_metrics": position_tech_filtered,
             })
 
         fundamental_analysis: dict[str, list[dict[str, Any]]] = {}
-        for ticker, (result, _) in ticker_results.items():
+        for ticker, (result, _) in (ticker_results or {}).items():
             fundamental_analysis[ticker] = [
                 {
                     "analysis_id": analysis.analysis_id,
@@ -6055,6 +6211,7 @@ def _summarize_review_with_ai(
             "universe": [],
             "ranked_candidates": [],
             "universe_size": 0,
+            "command_type": "portfolio_review",
         }
 
         response = provider.complete(prompt, data=data)
@@ -7828,6 +7985,7 @@ def review_portfolio(
         portfolio_value,
         portfolio.cash,
         portfolio.risk_profile,
+        ticker_results=ticker_results,
         config=config,
     )
     
@@ -8462,7 +8620,7 @@ def recommend_portfolio(
 
         price_entry_ok = True
         # If percentile indicates very expensive, mark as not OK
-        if isinstance(current_percentile, (int, float)) and current_percentile >= 95:
+        if isinstance(current_percentile, (int, float)) and current_percentile >= 90:
             price_entry_ok = False
         if isinstance(position_classification, str) and position_classification.upper() in ("VERY_EXPENSIVE", "EXPENSIVE"):
             price_entry_ok = False

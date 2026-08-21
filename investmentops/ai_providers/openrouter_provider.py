@@ -80,6 +80,7 @@ class OpenRouterAIProvider:
             "model": self._model,
             "temperature": 0.0,
             "top_p": 1,
+            "max_tokens": 4096,
             "messages": [{"role": "user", "content": message_content}],
         }
 
@@ -118,12 +119,50 @@ class OpenRouterAIProvider:
                 "OpenRouter devolvió una respuesta sin contenido interpretable."
             )
 
-        message = choices[0].get("message") if isinstance(choices[0], dict) else None
-        content_text = (message or {}).get("content", "")
-        content_text = (content_text or "").strip()
+        choice = choices[0] if isinstance(choices[0], dict) else {}
+        message = choice.get("message") or {}
+        content = message.get("content", "") if isinstance(message, dict) else ""
+        if isinstance(content, list):
+            content_text = "\n".join(
+                str(block.get("text", ""))
+                for block in content
+                if isinstance(block, dict) and block.get("text")
+            )
+        else:
+            content_text = str(content or "")
+
+        # Some reasoning models return the useful text in `reasoning` while
+        # leaving `content` empty. Preserve that response instead of turning
+        # a valid HTTP response into a generic provider error.
+        if not content_text.strip() and isinstance(message, dict):
+            reasoning = message.get("reasoning", "")
+            if isinstance(reasoning, list):
+                content_text = "\n".join(
+                    str(block.get("text", ""))
+                    for block in reasoning
+                    if isinstance(block, dict) and block.get("text")
+                )
+            else:
+                content_text = str(reasoning or "")
+
+        if not content_text.strip() and isinstance(message, dict):
+            reasoning_details = message.get("reasoning_details", [])
+            if isinstance(reasoning_details, list):
+                content_text = "\n".join(
+                    str(block.get("text", ""))
+                    for block in reasoning_details
+                    if isinstance(block, dict) and block.get("text")
+                )
+
+        if not content_text.strip():
+            content_text = str(choice.get("text") or "")
+
+        content_text = content_text.strip()
         if not content_text:
+            finish_reason = choice.get("finish_reason")
             raise AIProviderError(
-                "OpenRouter devolvió una respuesta sin texto interpretable."
+                "OpenRouter devolvió una respuesta sin texto interpretable"
+                f" (finish_reason={finish_reason!r})."
             )
 
         return AIProviderResponse(
