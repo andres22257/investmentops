@@ -152,10 +152,34 @@ def test_score_and_classification_are_consistent() -> None:
         eps_growth=0.25,
         momentum=0.03,
         risk=0.35,
+        rsi_14=45.0,
+        ema_signal="bullish",
+        bollinger_position="neutral",
+        rvol_signal="high",
+        order_flow_signal="buy",
     )
 
     assert score > 70
     assert classify_earnings_opportunity(score) in {
+        "STRONG_OPPORTUNITY",
+        "OPPORTUNITY",
+    }
+
+
+def test_score_without_technical_setup_is_not_strong_opportunity() -> None:
+    score = calculate_earnings_opportunity_score(
+        days_to_earnings=4,
+        eps_beat_rate=0.8,
+        revenue_beat_rate=0.7,
+        avg_next_day_return=0.04,
+        positive_next_day_rate=0.8,
+        revenue_growth=0.2,
+        eps_growth=0.25,
+        momentum=0.03,
+        risk=0.0,
+    )
+
+    assert classify_earnings_opportunity(score) not in {
         "STRONG_OPPORTUNITY",
         "OPPORTUNITY",
     }
@@ -264,7 +288,7 @@ def test_trading_exit_price_is_estimated_for_short_term_candidates(monkeypatch) 
     class FakeTicker:
         def __init__(self, ticker):
             self.info = {"shortName": "NVIDIA", "sector": "Technology", "marketCap": 3_000_000_000.0}
-            self.calendar = {"Earnings Date": "2026-08-15"}
+            self.calendar = {"Earnings Date": "2026-09-15"}
             self.earnings_history = [
                 {"epsActual": 1.2, "epsEstimate": 1.0, "revenueActual": 20.0, "revenueEstimate": 18.0},
                 {"epsActual": 1.1, "epsEstimate": 1.0, "revenueActual": 18.0, "revenueEstimate": 17.0},

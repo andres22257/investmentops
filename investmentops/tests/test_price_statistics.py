@@ -111,7 +111,7 @@ class TestPriceStatistics:
 
     @patch("investmentops.analysis_engines.price_statistics.yf.Ticker")
     def test_calculate_price_statistics_data_cleaning(self, mock_ticker):
-        """Test that data cleaning removes NaN, zero, and duplicate prices."""
+        """Test that cleaning removes invalid values but keeps repeated closes."""
         mock_asset = Mock()
         mock_ticker.return_value = mock_asset
         
@@ -129,8 +129,7 @@ class TestPriceStatistics:
         result = calculate_price_statistics("TEST")
         
         # Should have cleaned data
-        assert result.observations < 100  # Some values removed
-        assert result.observations > 0  # Still have valid data
+        assert result.observations == 98  # Only NaN and zero are removed
 
     def test_create_empty_result(self):
         """Test creation of empty result."""

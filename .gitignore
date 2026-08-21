@@ -27,6 +27,13 @@ portfolio.toml
 # Caché de datos local de la aplicación (ver ARCHITECTURE.md > Data Layer)
 .investmentops_cache/
 
+# Artefactos locales de depuración y payloads de inspección
+.tmp_*
+*.log
+test_result.txt
+test_response.txt
+tmp_report/
+
 # Watchlist local (Fase 8, ver
 # investmentops/data_layer/WATCHLIST_MODEL.md): lista de tickers de
 # interés del usuario, nunca se versiona.

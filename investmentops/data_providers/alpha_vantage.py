@@ -37,6 +37,7 @@ class AlphaVantageEarningsProvider:
         self,
         api_key: str | None = None,
         *,
+        config: dict[str, Any] | None = None,
         timeout: float = 10.0,
     ) -> None:
         """Crea el cliente, resolviendo credenciales desde argumentos o env var.
@@ -49,8 +50,15 @@ class AlphaVantageEarningsProvider:
         timeout:
             Tiempo máximo (segundos) de espera por solicitud HTTP.
         """
+        if api_key is None and config is not None:
+            api_key = config.get("data_providers", {}).get("alpha_vantage", {}).get("api_key")
         if api_key is None:
             api_key = os.environ.get("ALPHA_VANTAGE_API_KEY")
+        if api_key is None:
+            from investmentops.config import load_config
+
+            cfg = load_config()
+            api_key = cfg.get("data_providers", {}).get("alpha_vantage", {}).get("api_key")
         
         if not api_key:
             raise DataProviderError(

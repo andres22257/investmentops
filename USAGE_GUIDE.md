@@ -152,11 +152,11 @@ max_realistic_return = min(0.25, max(0.05, real_volatility * 1.0))
 Para verificar que todo funciona:
 
 ```bash
-# Pruebas unitarias
-python test_earnings_improvements.py
+# Pruebas unitarias oficiales
+python -m pytest investmentops/tests/test_earnings_screener.py -q
 
-# Pruebas end-to-end
-python test_end_to_end_workflow.py
+# Regresión corta de los flujos principales
+python -m pytest investmentops/tests/test_portfolio_recommendation.py investmentops/tests/test_core_orchestrator_review_portfolio.py -q
 
 # Prueba con ticker real (requiere internet)
 python -m investmentops earnings-screener --ticker DELL --limit 1

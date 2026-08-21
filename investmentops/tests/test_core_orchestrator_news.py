@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 import pytest
 
 from investmentops.core.orchestrator import (
+    _fetch_alpha_vantage_news,
     fetch_and_normalize_news,
     fetch_raw_news_data,
 )
@@ -148,3 +149,35 @@ def test_fetch_and_normalize_news_passes_ticker_to_provider() -> None:
     fetch_and_normalize_news("AAPL", provider=provider)
 
     assert provider.received_ticker == "AAPL"
+
+
+def test_alpha_vantage_news_is_normalized_and_keeps_publication_time() -> None:
+    response = type(
+        "Response",
+        (),
+        {
+            "status_code": 200,
+            "json": lambda self: {
+                "feed": [
+                    {
+                        "title": "Sector impact",
+                        "summary": "Indirect context",
+                        "time_published": "20260820T143000",
+                        "url": "https://example.test/av-news",
+                    }
+                ]
+            },
+        },
+    )()
+
+    from unittest.mock import patch
+
+    with patch("investmentops.core.orchestrator.requests.get", return_value=response):
+        news = _fetch_alpha_vantage_news(
+            "AAPL",
+            config={"data_providers": {"alpha_vantage": {"api_key": "configured"}}},
+        )
+
+    assert len(news) == 1
+    assert news[0].source == "alpha_vantage"
+    assert news[0].published_at.isoformat() == "2026-08-20T14:30:00+00:00"

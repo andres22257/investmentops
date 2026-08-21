@@ -4,7 +4,7 @@ from investmentops.analysis_engines.prompts import load_prompt
 
 
 def test_portfolio_prompt_includes_peak_detection_rules():
-    """Test que el prompt de portfolio incluye reglas simples para detectar picos."""
+    """Test que el prompt de portfolio incluye reglas para detectar picos usando métricas integradas."""
     prompt = load_prompt("portfolio")
 
     # Verificar que el prompt menciona current_percentile
@@ -18,6 +18,16 @@ def test_portfolio_prompt_includes_peak_detection_rules():
 
     # Verificar que menciona VERY_EXPENSIVE o EXPENSIVE
     assert "VERY_EXPENSIVE" in prompt or "EXPENSIVE" in prompt
+
+    # Verificar que menciona las métricas de sobrevaloración integradas
+    assert "per_z_score" in prompt
+    assert "erp_inverse" in prompt
+    assert "ev_ebitda_vs_sector" in prompt
+    assert "price_margin_divergence" in prompt
+    assert "roic_vs_wacc" in prompt
+    assert "rsi_weekly" in prompt
+    assert "rsi_monthly" in prompt
+    assert "ema_breakdown" in prompt
 
 
 def test_portfolio_prompt_includes_simple_buy_rules():
@@ -74,7 +84,7 @@ def test_prompt_includes_simple_rule_section():
 
 
 def test_prompt_emphasizes_medium_long_term_focus():
-    """Test que el prompt enfatiza el enfoque en mediano/largo plazo."""
+    """Test que el prompt enfatiza el enfoque en mediano/largo plazo con métricas de sobrevaloración integradas."""
     prompt = load_prompt("portfolio")
 
     # Verificar que menciona mediano/largo plazo
@@ -92,3 +102,10 @@ def test_prompt_emphasizes_medium_long_term_focus():
     # Verificar que menciona que volume_spike y volatility tienen menos peso
     assert "volume_spike" in prompt
     assert "volatility" in prompt
+
+    # Verificar que menciona las métricas de sobrevaloración integradas para mediano/largo plazo
+    assert "per_z_score" in prompt
+    assert "erp_inverse" in prompt
+    assert "ev_ebitda_vs_sector" in prompt
+    assert "price_margin_divergence" in prompt
+    assert "roic_vs_wacc" in prompt

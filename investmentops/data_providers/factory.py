@@ -61,6 +61,7 @@ from typing import Any, Callable, Mapping
 from investmentops.data_providers.contracts import DataProvider, DataProviderError
 from investmentops.data_providers.fundamentals import FMPFundamentalsProvider
 from investmentops.data_providers.yfinance import YahooFinanceFundamentalsProvider
+from investmentops.data_providers.finnhub import FinnhubFundamentalsProvider
 
 #: Mapeo de nombre de proveedor de datos fundamentales (tal como se
 #: configura en `config.local.toml` bajo `[data_providers.fundamentals].
@@ -73,6 +74,7 @@ from investmentops.data_providers.yfinance import YahooFinanceFundamentalsProvid
 _PROVIDER_FACTORIES: Mapping[str, Callable[..., DataProvider]] = {
     "fmp": FMPFundamentalsProvider,
     "yfinance": YahooFinanceFundamentalsProvider,
+    "finnhub": FinnhubFundamentalsProvider,
 }
 
 

@@ -172,9 +172,8 @@ El sistema está implementado correctamente con fallback inteligente:
    - Documentación completa de cada screener
 
 2. **Tests:**
-   - `test_fmp_screener.py` - Test de los 6 screeners
-   - `test_best_opportunities.py` - Demo de finding mejores oportunidades
-   - `test_fix_screener.py` - Debugging de endpoints
+   - `investmentops/tests/test_provider_factory.py` - Selección y construcción de proveedores
+   - `investmentops/tests/test_data_providers_fundamentals.py` - Contrato mockeado del proveedor FMP
 
 ### Archivos Modificados:
 1. **`investmentops/core/orchestrator.py`**

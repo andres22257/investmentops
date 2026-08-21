@@ -121,11 +121,11 @@ def calculate_price_statistics(ticker: str, *, years: int = 5) -> PriceStatistic
     if hist is None or hist.empty:
         return _create_empty_result()
 
-    # Limpiar datos: eliminar NaN, precios <= 0, duplicados
+    # Limpiar datos: eliminar NaN y precios no válidos; cierres repetidos en
+    # fechas distintas siguen siendo observaciones financieras válidas.
     clean_hist = hist.copy()
     clean_hist = clean_hist.dropna(subset=["Close"])
     clean_hist = clean_hist[clean_hist["Close"] > 0]
-    clean_hist = clean_hist.drop_duplicates(subset=["Close"])
     clean_hist = clean_hist.sort_index()
 
     if len(clean_hist) < 50:  # Mínimo de observaciones para análisis razonable

@@ -84,6 +84,7 @@ def fetch_company_statistics(ticker: str, *, config: dict[str, Any] | None = Non
                     balance = data[0]
                     stats["total_debt"] = {"value": _safe_float(balance.get("totalDebt")), "source": "fmp"}
                     stats["total_assets"] = {"value": _safe_float(balance.get("totalAssets")), "source": "fmp"}
+                    stats["total_equity"] = {"value": _safe_float(balance.get("totalStockholdersEquity")), "source": "fmp"}
             
             # Intentar quote para market data
             url = f"https://financialmodelingprep.com/api/v3/quote/{ticker}?apikey={fmp_api_key}"
@@ -127,6 +128,8 @@ def fetch_company_statistics(ticker: str, *, config: dict[str, Any] | None = Non
                 stats["total_debt"] = {"value": _safe_float(info.get("totalDebt")), "source": "yfinance"}
             if stats.get("total_assets", {}).get("value") is None:
                 stats["total_assets"] = {"value": _safe_float(info.get("totalAssets")), "source": "yfinance"}
+            if stats.get("total_equity", {}).get("value") is None:
+                stats["total_equity"] = {"value": _safe_float(info.get("totalStockholderEquity")), "source": "yfinance"}
             if stats.get("return_on_equity", {}).get("value") is None:
                 stats["return_on_equity"] = {"value": _safe_float(info.get("returnOnEquity")), "source": "yfinance"}
             if stats.get("profit_margins", {}).get("value") is None:
@@ -146,7 +149,7 @@ def fetch_company_statistics(ticker: str, *, config: dict[str, Any] | None = Non
             
             # Estadísticas institucionales
             if stats.get("institutional_percent", {}).get("value") is None:
-                stats["institutional_percent"] = {"value": _safe_float(info.get("percentInsiders")), "source": "yfinance"}
+                stats["institutional_percent"] = {"value": _safe_float(info.get("heldPercentInstitutions")), "source": "yfinance"}
             
             # Estadísticas de dividendos
             if stats.get("dividend_yield", {}).get("value") is None:
@@ -165,7 +168,7 @@ def fetch_company_statistics(ticker: str, *, config: dict[str, Any] | None = Non
     
     # 3. Fallback a Alpha Vantage para datos faltantes
     try:
-        av_provider = AlphaVantageEarningsProvider()
+        av_provider = AlphaVantageEarningsProvider(config=cfg)
         av_data = av_provider.fetch_analyst_ratings(ticker)
         
         if av_data and av_data.payload:
@@ -191,12 +194,12 @@ def fetch_company_statistics(ticker: str, *, config: dict[str, Any] | None = Non
             if stats.get("profit_margins", {}).get("value") is None:
                 stats["profit_margins"] = {"value": net_income / revenue, "source": "calculated"}
     
-    if stats.get("total_debt", {}).get("value") and stats.get("revenue", {}).get("value"):
+    if stats.get("total_debt", {}).get("value") is not None and stats.get("total_equity", {}).get("value") is not None:
         debt = stats["total_debt"]["value"]
-        revenue = stats["revenue"]["value"]
-        if revenue > 0 and debt is not None:
+        equity = stats["total_equity"]["value"]
+        if equity > 0 and debt is not None:
             if stats.get("debt_to_equity", {}).get("value") is None:
-                stats["debt_to_equity"] = {"value": debt / revenue, "source": "calculated"}
+                stats["debt_to_equity"] = {"value": debt / equity, "source": "calculated"}
     
     return stats
 

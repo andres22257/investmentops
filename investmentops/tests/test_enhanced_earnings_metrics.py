@@ -94,6 +94,19 @@ def test_enhanced_post_earnings_metrics():
     assert "avg_5d" in metrics
 
 
+def test_post_earnings_metrics_use_event_windows_when_dates_are_available():
+    import pandas as pd
+
+    dates = pd.date_range(start="2024-01-01", periods=10, freq="D")
+    prices = [100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 110.0, 110.0, 110.0, 110.0]
+    history = pd.DataFrame({"Close": prices}, index=dates)
+
+    metrics = _compute_enhanced_post_earnings_metrics(history, [date(2024, 1, 1)])
+
+    assert metrics["avg_1d"] == pytest.approx(0.0)
+    assert metrics["avg_5d"] == pytest.approx(0.0)
+
+
 def test_surprise_reaction_correlation():
     """Test correlation between surprises and price reactions."""
     eps_surprises = [0.05, 0.03, -0.02, 0.08, 0.01]

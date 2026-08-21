@@ -80,7 +80,7 @@ Aumentar la confianza de la IA en su propio análisis proporcionando más datos 
 
 ## Test Unitario Implementado
 
-### Test: test_ai_payload_enhanced.py ✅
+### Test: investmentops/tests/test_portfolio_payload_metrics.py ✅
 
 **Objetivo:** Verificar que el payload mejorado tiene todos los datos adicionales.
 
@@ -155,7 +155,7 @@ La IA ahora tiene:
 
 ## Tests Verificados
 
-- ✅ test_ai_payload_enhanced.py: Payload tiene todos los datos mejorados
+- ✅ test_portfolio_payload_metrics.py: Payload tiene los datos mejorados
 - ✅ Universe: 39 campos
 - ✅ Contexto: 7 campos con información de fuentes
 - ✅ Datos de 3 proveedores disponibles

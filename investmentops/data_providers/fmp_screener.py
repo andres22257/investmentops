@@ -799,7 +799,7 @@ def comprehensive_screener(symbol: str, *, config: dict[str, Any] | None = None)
     
     # 3. Fallback a Alpha Vantage para datos faltantes
     try:
-        av_provider = AlphaVantageEarningsProvider()
+        av_provider = AlphaVantageEarningsProvider(config=cfg)
         av_data = av_provider.fetch_earnings(symbol)
         
         if av_data and av_data.payload:

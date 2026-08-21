@@ -904,8 +904,15 @@ def _compute_enhanced_surprise_stats(actual: list[float], expected: list[float])
     }
 
 
-def _compute_enhanced_post_earnings_metrics(history: pd.DataFrame) -> dict[str, float | None]:
-    """Calcula métricas mejoradas de reacción post-earnings."""
+def _compute_enhanced_post_earnings_metrics(
+    history: pd.DataFrame,
+    earnings_dates: Sequence[date] | None = None,
+) -> dict[str, float | None]:
+    """Calcula reacciones posteriores usando fechas reales de earnings.
+
+    Si no se proporcionan fechas, conserva el cálculo diario genérico para
+    compatibilidad con consumidores que solo tienen una serie de precios.
+    """
     if history is None or history.empty:
         return {}
     
@@ -913,11 +920,37 @@ def _compute_enhanced_post_earnings_metrics(history: pd.DataFrame) -> dict[str, 
     if len(closes) < 6:  # Need at least 6 days for 5-day returns
         return {}
     
-    # Calculate various return periods
-    returns_1d = closes.pct_change().dropna()
-    returns_2d = closes.pct_change(2).dropna()
-    returns_3d = closes.pct_change(3).dropna()
-    returns_5d = closes.pct_change(5).dropna()
+    if earnings_dates:
+        index_dates = pd.DatetimeIndex(history.index)
+        if index_dates.tz is not None:
+            index_dates = index_dates.tz_localize(None)
+        index_dates = index_dates.normalize()
+        event_indices = [
+            next(
+                (index for index, session_date in enumerate(index_dates) if session_date.date() >= event_date),
+                None,
+            )
+            for event_date in earnings_dates
+        ]
+        event_indices = [index for index in event_indices if index is not None]
+
+        def event_returns(horizon: int) -> pd.Series:
+            values = [
+                (closes.iloc[index + horizon] / closes.iloc[index]) - 1.0
+                for index in event_indices
+                if closes.iloc[index] != 0 and index + horizon < len(closes)
+            ]
+            return pd.Series(values, dtype="float64")
+
+        returns_1d = event_returns(1)
+        returns_2d = event_returns(2)
+        returns_3d = event_returns(3)
+        returns_5d = event_returns(5)
+    else:
+        returns_1d = closes.pct_change().dropna()
+        returns_2d = closes.pct_change(2).dropna()
+        returns_3d = closes.pct_change(3).dropna()
+        returns_5d = closes.pct_change(5).dropna()
     
     metrics = {}
     
@@ -1527,37 +1560,6 @@ def classify_earnings_opportunity(score: float) -> str:
         return "WATCH"  # Potencial pero requiere más análisis (antes: 45)
     return "LOW_OPPORTUNITY"  # No recomendable para trading
 
-    # Require minimum evidence for meaningful score
-    has_earnings_evidence = any(
-        metric is not None
-        for metric in (eps_beat_rate, revenue_beat_rate, post_earnings, positive_next_day_rate)
-    )
-    if not has_earnings_evidence:
-        return 0.0
-
-    # Calculate weighted score
-    weighted_sum = sum(component * weight for component, weight in zip(components, weights))
-    total_weight = sum(weights)
-    base = weighted_sum / total_weight * 100.0
-
-    # Apply risk penalty at the end
-    if risk is not None:
-        risk_component = max(0.0, min(1.0, risk))
-        base -= 10.0 * risk_component  # Reduced from 15% to 10% penalty
-    
-    return max(0.0, min(100.0, base))
-
-
-def classify_earnings_opportunity(score: float) -> str:
-    """Clasifica la oportunidad de earnings con umbrales más estrictos."""
-    if score >= 85:
-        return "STRONG_OPPORTUNITY"  # Solo scores excepcionales (antes: 80)
-    if score >= 70:
-        return "OPPORTUNITY"  # Alto pero no excepcional (antes: 65)
-    if score >= 50:
-        return "WATCH"  # Potencial pero requiere más análisis (antes: 45)
-    return "LOW_OPPORTUNITY"  # No recomendable para trading
-
 
 def analyze_ticker_earnings_opportunity(
     ticker: str,
@@ -1713,7 +1715,7 @@ def analyze_ticker_earnings_opportunity(
     try:
         from investmentops.config import load_config
         cfg = load_config()
-        av_api_key = cfg.get("data_providers", {}).get("technical", {}).get("api_key", "")
+        av_api_key = cfg.get("data_providers", {}).get("alpha_vantage", {}).get("api_key", "")
         if av_api_key:
             import requests
             url = f"https://www.alphavantage.co/query?function=RSI&symbol={normalized}&interval=daily&time_period=14&series_type=close&apikey={av_api_key}"
@@ -1775,6 +1777,7 @@ def analyze_ticker_earnings_opportunity(
             pass  # Technical indicators failed, continue without them
 
     post_ret = []
+    avg_next_day_return = None
     positive_next_day = None
     # Enhanced post-earnings metrics
     median_next_day_return = None
@@ -1790,7 +1793,11 @@ def analyze_ticker_earnings_opportunity(
     
     if isinstance(history, pd.DataFrame) and not history.empty:
         # Use enhanced post-earnings metrics calculation
-        enhanced_metrics = _compute_enhanced_post_earnings_metrics(history)
+        historical_earnings_dates = [entry for entry in earnings_dates if entry < reference]
+        enhanced_metrics = _compute_enhanced_post_earnings_metrics(
+            history,
+            historical_earnings_dates,
+        )
         
         if enhanced_metrics:
             avg_next_day_return = enhanced_metrics.get("avg_1d")
@@ -1823,11 +1830,21 @@ def analyze_ticker_earnings_opportunity(
     if isinstance(history, pd.DataFrame) and not history.empty:
         prices = pd.to_numeric(history["Close"], errors="coerce").dropna().tolist()
         if len(prices) >= 2:
-            post_ret_for_correlation = []
-            for idx in range(len(prices) - 1):
-                ret = calculate_next_day_return(prices, idx)
-                if ret is not None:
-                    post_ret_for_correlation.append(ret)
+            historical_earnings_dates = [entry for entry in earnings_dates if entry < reference]
+            if historical_earnings_dates:
+                index_dates = pd.DatetimeIndex(history.index)
+                if index_dates.tz is not None:
+                    index_dates = index_dates.tz_localize(None)
+                index_dates = index_dates.normalize()
+                for event_date in historical_earnings_dates:
+                    event_index = next(
+                        (index for index, session_date in enumerate(index_dates) if session_date.date() >= event_date),
+                        None,
+                    )
+                    if event_index is not None and event_index + 1 < len(prices) and prices[event_index] != 0:
+                        post_ret_for_correlation.append(
+                            (prices[event_index + 1] / prices[event_index]) - 1.0
+                        )
     
     if post_ret_for_correlation and (avg_eps_surprise is not None or avg_revenue_surprise is not None):
         eps_surprises = _calculate_surprise_series(eps_actual, eps_expected)
@@ -1919,6 +1936,7 @@ def analyze_ticker_earnings_opportunity(
     # NEW: Fetch and analyze news sentiment BEFORE score calculation
     news_items = _fetch_ticker_specific_news(normalized)
     news_sentiment_score, news_sentiment_label = _analyze_news_sentiment(news_items)
+    professional_metrics: dict[str, Any] = {}
 
     score = calculate_earnings_opportunity_score(
         days_to_earnings=days_to_earnings,
@@ -2001,6 +2019,17 @@ def analyze_ticker_earnings_opportunity(
         market_cap=market_cap,
     )
     classification = classify_earnings_opportunity(score)
+    technical_setup_ready = (
+        rsi_14 is not None
+        and 30.0 <= rsi_14 <= 70.0
+        and ema_signal == "bullish"
+        and rvol_signal in {"high", "very_high"}
+        and order_flow_signal in {"buy", "strong_buy"}
+        and bollinger_position == "neutral"
+    )
+    if classification in {"STRONG_OPPORTUNITY", "OPPORTUNITY"} and not technical_setup_ready:
+        classification = "WATCH"
+        score = min(score, 69.9)
     
     # Calcular dificultad de expectativas (si hay datos suficientes)
     expectation_difficulty = _classify_expectation_difficulty(revenue_growth, None)  # None = no hay estimate futuro para ahora
@@ -2428,26 +2457,60 @@ def _fetch_ticker_specific_news(ticker: str, *, config: dict[str, Any] | None = 
     except Exception:
         pass
 
-    # Fallback to yfinance
-    if not news_items:
-        try:
-            import yfinance as yf
-            asset = yf.Ticker(ticker)
-            news = asset.news
-            if news:
-                for item in news[:5]:
-                    if isinstance(item, dict):
-                        title = str(item.get("title", "")).upper()
-                        # Filter for ticker-specific news
-                        if ticker.upper() in title or any(word in title for word in ["EARNINGS", "RESULTADOS", "REPORT", "GUIDANCE"]):
-                            news_items.append({
-                                "title": item.get("title"),
-                                "publishedDate": item.get("providerPublishTime"),
-                                "url": item.get("link"),
-                                "source": "yfinance"
-                            })
-        except Exception:
-            pass
+    # yfinance is complementary, not an exclusive fallback.
+    try:
+        import yfinance as yf
+        asset = yf.Ticker(ticker)
+        news = asset.news
+        if news:
+            for item in news[:5]:
+                if isinstance(item, dict):
+                    title = str(item.get("title", "")).upper()
+                    if ticker.upper() in title or any(word in title for word in ["EARNINGS", "RESULTADOS", "REPORT", "GUIDANCE"]):
+                        news_items.append({
+                            "title": item.get("title"),
+                            "publishedDate": item.get("providerPublishTime"),
+                            "url": item.get("link"),
+                            "source": "yfinance"
+                        })
+    except Exception:
+        pass
+
+    # Alpha Vantage NEWS_SENTIMENT is a third, complementary source.
+    try:
+        av_api_key = cfg.get("data_providers", {}).get("alpha_vantage", {}).get("api_key", "")
+        if av_api_key:
+            import requests
+            response = requests.get(
+                "https://www.alphavantage.co/query",
+                params={"function": "NEWS_SENTIMENT", "tickers": ticker, "limit": 5, "apikey": av_api_key},
+                timeout=10,
+            )
+            if response.status_code == 200:
+                feed = response.json().get("feed", [])
+                for item in feed:
+                    if not isinstance(item, dict):
+                        continue
+                    title = str(item.get("title", "")).upper()
+                    if ticker.upper() in title or any(word in title for word in ["EARNINGS", "RESULTADOS", "REPORT", "GUIDANCE"]):
+                        news_items.append({
+                            "title": item.get("title"),
+                            "summary": item.get("summary"),
+                            "publishedDate": item.get("time_published"),
+                            "url": item.get("url"),
+                            "source": "alpha_vantage",
+                        })
+    except Exception:
+        pass
+
+    # Deduplicate and prioritize the newest publication timestamp.
+    unique_news: dict[str, dict[str, Any]] = {}
+    for item in news_items:
+        key = str(item.get("url") or item.get("title") or "")
+        if key and key not in unique_news:
+            unique_news[key] = item
+    news_items = list(unique_news.values())
+    news_items.sort(key=lambda item: str(item.get("publishedDate") or ""), reverse=True)
 
     return news_items
 

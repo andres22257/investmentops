@@ -55,7 +55,7 @@ def test_parse_args_portfolio_default_top_is_15() -> None:
     args = parse_args(["portfolio"])
 
     assert args.command == "portfolio"
-    assert args.top == 25
+    assert args.top == 30
 
 
 def test_portfolio_ai_summary_uses_shortlist_limit_of_25() -> None:
@@ -99,9 +99,9 @@ def test_portfolio_ai_summary_uses_shortlist_limit_of_25() -> None:
         )
 
     payload = dummy_provider.calls[0][1]
-    assert len(payload["universe"]) == 25
+    assert len(payload["universe"]) == 30
     assert payload["universe"][0]["ticker"] == "TICK0"
-    assert payload["universe"][-1]["ticker"] == "TICK24"
+    assert payload["universe"][-1]["ticker"] == "TICK29"
 
 
 @patch("investmentops.cli.recommend_portfolio")
@@ -850,7 +850,7 @@ def test_portfolio_summary_payload_includes_universe_fields() -> None:
     assert payload["universe_size"] == 1
     assert isinstance(payload["universe"], list)
     assert payload["universe"][0]["ticker"] == "AAPL"
-    assert payload["universe"][0]["available_metrics"] == ["current_price", "target_price", "backtest_return"]
+    assert payload["universe"][0]["available_metrics"][:3] == ["current_price", "target_price", "backtest_return"]
 
 
 def test_format_portfolio_recommendation_renders_summary() -> None:

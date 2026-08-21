@@ -110,7 +110,7 @@ eps_actual, eps_expected, rev_actual, rev_expected = _collect_earnings_surprises
 
 ## Pruebas Realizadas
 
-### Test Suite 1: Cálculos Unitarios (`test_earnings_improvements.py`)
+### Test Suite 1: Cálculos Unitarios (`investmentops/tests/test_earnings_screener.py`)
 ```
 ✓ Revenue Beat Rate: Cálculos de beat rate correctos
 ✓ Entry/Exit Prices: Sensibles a volatilidad (bajo vol = conservative, alto vol = aggressive)
@@ -118,7 +118,7 @@ eps_actual, eps_expected, rev_actual, rev_expected = _collect_earnings_surprises
 ✓ Beat Confidence: Ajustado por tamaño de muestra
 ```
 
-### Test Suite 2: End-to-End Workflows (`test_end_to_end_workflow.py`)
+### Test Suite 2: Flujos principales (`investmentops/tests/test_portfolio_recommendation.py`)
 ```
 ✓ Earnings Screener: Completo workflow con mock data
   - Candidate creado con score=68.7, classification=OPPORTUNITY

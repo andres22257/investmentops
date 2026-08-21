@@ -1,7 +1,7 @@
 """Tests para verificar que las métricas de sobrevaloración se envían en el payload de portfolio."""
 
 from unittest.mock import patch, MagicMock
-from investmentops.core.orchestrator import _build_portfolio_summary_data
+from investmentops.core.orchestrator import _build_ai_signal_payload, _build_portfolio_summary_data
 from investmentops.data_layer.portfolio import PortfolioPosition
 
 
@@ -75,6 +75,30 @@ def test_portfolio_payload_includes_erp_inverse():
             erp_value = first_candidate["erp_inverse"]
             assert erp_value is not None
             assert abs(erp_value - 0.0) < 0.01  # Debe ser cercano a 0
+
+
+def test_ai_signal_payload_preserves_news_and_ratings():
+    payload = _build_ai_signal_payload(
+        {
+            "analysis_context": {},
+            "ranked_candidates": [
+                {
+                    "ticker": "AAPL",
+                    "sector_news": {"count": 1, "headlines": ["Headline"]},
+                    "company_news": [{"title": "Company event", "source": "fmp"}],
+                    "analyst_ratings": {"target_mean_price": 180.0},
+                }
+            ],
+            "universe": [],
+        }
+    )
+
+    candidate = payload["ranked_candidates"][0]
+    assert candidate["sector_news"]["count"] == 1
+    assert candidate["company_news"][0]["source"] == "fmp"
+    assert candidate["analyst_ratings"]["target_mean_price"] == 180.0
+    assert payload["analysis_context"]["analyst_ratings_available"] is True
+    assert payload["analysis_context"]["sector_news_available"] is True
 
 
 def test_portfolio_payload_includes_all_valuation_metrics():
@@ -152,7 +176,7 @@ def test_portfolio_payload_includes_all_valuation_metrics():
 
 
 def test_portfolio_payload_metrics_in_available_list():
-    """Test que las métricas de sobrevaloración están en la lista de available_metrics."""
+    """Test que las métricas de sobrevaloración se calculan y están en el payload."""
     mock_entry = MagicMock()
     mock_entry.ticker = "AAPL"
     mock_entry.score = 75.0
@@ -180,6 +204,8 @@ def test_portfolio_payload_metrics_in_available_list():
         "momentum_score": 0.65,
         "risk_score": 0.50,
         "consistency_score": 0.85,
+        "roic": 0.12,  # Agregar ROIC para probar roic_vs_wacc
+        "debt_to_equity": 0.2,  # Agregar debt_to_equity para WACC
     }
     mock_entry.metrics = mock_metrics
 
@@ -209,14 +235,10 @@ def test_portfolio_payload_metrics_in_available_list():
             universe = payload.get("universe", [])
             first_candidate = universe[0]
 
-            # Verificar que erp_inverse está en available_metrics
-            available_metrics = first_candidate.get("available_metrics", [])
-            assert "erp_inverse" in available_metrics
-
-            # Verificar que las otras métricas están en missing_metrics (porque no se calcularon)
-            missing_metrics = first_candidate.get("missing_metrics", [])
-            expected_missing = [
+            # Verificar que todas las métricas de sobrevaloración están en el payload
+            all_valuation_metrics = [
                 "per_z_score",
+                "erp_inverse",
                 "ev_ebitda_vs_sector",
                 "price_margin_divergence",
                 "roic_vs_wacc",
@@ -224,5 +246,12 @@ def test_portfolio_payload_metrics_in_available_list():
                 "rsi_monthly",
                 "ema_breakdown",
             ]
-            for metric in expected_missing:
-                assert metric in missing_metrics, f"Metric {metric} should be in missing_metrics"
+
+            for metric in all_valuation_metrics:
+                assert metric in first_candidate, f"Missing metric: {metric}"
+
+            # Verificar que erp_inverse se calculó
+            assert first_candidate["erp_inverse"] is not None
+
+            # Verificar que roic_vs_wacc se calculó (con datos de ROIC y debt_to_equity)
+            assert first_candidate["roic_vs_wacc"] is not None

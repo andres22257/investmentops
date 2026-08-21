@@ -1,12 +1,12 @@
 # Portfolio Report
 
-**Generado:** 2026-08-20 22:18:02 UTC
+**Generado:** 2026-08-21 01:48:18 UTC
 
 ## Recomendación final
 
 **Decisión:** BUY
 
-Universo analizado: 61 empresa(s). Shortlist determinista enviado a IA: 30 empresa(s). Mejor candidato: KGC con score 0.7507. Entre los 30 candidatos finales, hay 30 con score positivo y 0 con score negativo. Estadísticas del universo: 61 tickers del screener, 61 tras preanálisis y deduplicación, 30 seleccionados para IA. El ranking prioriza calidad, crecimiento, valoración, riesgo, momentum y consistencia histórica sin favorecer solo market cap o momentum extremo. El portafolio actual aporta contexto adicional con 1 ticker(s) en cartera. Efectivo disponible para operar: 759.21. Perfil de riesgo: aggressive.
+Universo analizado: 61 empresa(s). Shortlist determinista enviado a IA: 30 empresa(s). Mejor candidato: KGC con score 0.7511. Entre los 30 candidatos finales, hay 30 con score positivo y 0 con score negativo. Estadísticas del universo: 61 tickers del screener, 61 tras preanálisis y deduplicación, 30 seleccionados para IA. El ranking prioriza calidad, crecimiento, valoración, riesgo, momentum y consistencia histórica sin favorecer solo market cap o momentum extremo. El portafolio actual aporta contexto adicional con 1 ticker(s) en cartera. Efectivo disponible para operar: 759.21. Perfil de riesgo: aggressive.
 
 - Efectivo disponible: 759.21
 - Perfil de riesgo: aggressive
@@ -20,10 +20,10 @@ Shortlist enviado a IA: **30** empresas.
 ## Preanálisis determinista
 
 ### 1. KGC (seleccionada para IA)
-- Score preanálisis: 0.7507
+- Score preanálisis: 0.7511
 - Score screeners: 0.00
 - Motivo: crecimiento sólido; rentabilidad saludable; valoración razonable; consistencia histórica; momentum favorable sin sobrevaloración extrema; interés institucional; rendimiento por dividendo
-- Componentes: growth=0.956067098320955, quality=0.47491585710031065, valuation=0.6003723061469738, momentum=0.9715973221761093, risk=0.43479999999999996, consistency=0.6827858224141463
+- Componentes: growth=0.956067098320955, quality=0.47491585710031065, valuation=0.6003723061469738, momentum=0.9762668665415366, risk=0.43479999999999996, consistency=0.6827858224141463
 - Fundamentales: market_cap=37283549184.00, revenue=7051100000.00, net_income=2390100000.00, debt=738200000.00
 
 ### 2. GOOGL (seleccionada para IA)
@@ -35,11 +35,11 @@ Shortlist enviado a IA: **30** empresas.
 - Fundamentales: market_cap=4166372032512.00, revenue=402836000000.00, net_income=132170000000.00, debt=59291000000.00
 
 ### 3. MSFT (seleccionada para IA)
-- Score preanálisis: 0.6645
+- Score preanálisis: 0.6650
 - Score screeners: 5.00
 - Screeners: fmp_yfinance_combined
 - Motivo: crecimiento sólido; rentabilidad saludable; consistencia histórica; interés institucional; presencia en screeners de calidad; rendimiento por dividendo
-- Componentes: growth=0.9636828472259449, quality=0.2216200076543143, valuation=0.4127489003968054, momentum=0.672544774053065, risk=0.5604, consistency=0.8051292781691199
+- Componentes: growth=0.9636828472259449, quality=0.2216200076543143, valuation=0.4127489003968054, momentum=0.6785440097000539, risk=0.5604, consistency=0.8051292781691199
 - Fundamentales: market_cap=3572801208320.00, revenue=331839000000.00, net_income=133749000000.00, debt=56826000000.00
 
 ### 4. EOG (seleccionada para IA)
@@ -87,7 +87,7 @@ Shortlist enviado a IA: **30** empresas.
 - Score screeners: 5.00
 - Screeners: fmp_yfinance_combined
 - Motivo: crecimiento sólido; valoración razonable; momentum favorable sin sobrevaloración extrema; interés institucional; presencia en screeners de calidad; rendimiento por dividendo [Alertas: consistencia histórica muy baja]
-- Componentes: growth=0.8345197314904292, quality=0.2955334598993102, valuation=0.7794288005512428, momentum=0.7770324220888405, risk=0.7784, consistency=0.1786927169592527
+- Componentes: growth=0.8345197314904292, quality=0.2955334598993102, valuation=0.7794288005512428, momentum=0.7770323436879588, risk=0.7784, consistency=0.1786927169592527
 - Fundamentales: market_cap=98330107904.00, revenue=122687000000.00, net_income=2348000000.00, debt=11703000000.00
 
 ### 10. BMY (seleccionada para IA)
@@ -255,7 +255,7 @@ Shortlist enviado a IA: **30** empresas.
 - Score screeners: 5.00
 - Screeners: fmp_yfinance_combined
 - Motivo: crecimiento sólido; rentabilidad saludable; interés institucional; presencia en screeners de calidad
-- Componentes: growth=0.9914355654384576, quality=0.1736633966743104, valuation=0.5217833733386977, momentum=0.36657109008207095, risk=0.4184, consistency=0.37949205757674415
+- Componentes: growth=0.9914355654384576, quality=0.1736633966743104, valuation=0.5218843263619366, momentum=0.36657109008207095, risk=0.4184, consistency=0.37949205757674415
 - Fundamentales: market_cap=2805627879424.00, revenue=716924000000.00, net_income=77670000000.00, debt=152987000000.00
 
 ### 31. CSCO (descartada)
@@ -295,7 +295,7 @@ Shortlist enviado a IA: **30** empresas.
 - Score screeners: 5.00
 - Screeners: fmp_yfinance_combined
 - Motivo: crecimiento sólido; rentabilidad saludable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo [Alertas: consistencia histórica muy baja]
-- Componentes: growth=0.8365384613532563, quality=0.4048598409790465, valuation=0.4360528344658405, momentum=0.3015140651782108, risk=0.1140000000000001, consistency=0.08653846135325621
+- Componentes: growth=0.8365384613532563, quality=0.4048598409790465, valuation=0.43611132717314066, momentum=0.3015140651782108, risk=0.1140000000000001, consistency=0.08653846135325621
 - Fundamentales: market_cap=5252323999744.00, revenue=215938000000.00, net_income=120067000000.00, debt=11040000000.00
 
 ### 36. TJX (descartada)
@@ -303,15 +303,15 @@ Shortlist enviado a IA: **30** empresas.
 - Score screeners: 5.00
 - Screeners: fmp_yfinance_combined
 - Motivo: crecimiento sólido; rentabilidad saludable; consistencia histórica; interés institucional; presencia en screeners de calidad; rendimiento por dividendo
-- Componentes: growth=0.8000673714798855, quality=0.21654611903973145, valuation=0.4683377002130927, momentum=0.11473797115424889, risk=0.0, consistency=0.728438478033
+- Componentes: growth=0.8000673714798855, quality=0.21654611903973145, valuation=0.468147250036554, momentum=0.11473797115424889, risk=0.0, consistency=0.728438478033
 - Fundamentales: market_cap=155420868608.00, revenue=60372000000.00, net_income=5494000000.00, debt=13489000000.00
 
 ### 37. WMT (descartada)
-- Score preanálisis: 0.5190
+- Score preanálisis: 0.5189
 - Score screeners: 5.00
 - Screeners: fmp_yfinance_combined
 - Motivo: crecimiento sólido; consistencia histórica; interés institucional; presencia en screeners de calidad; rendimiento por dividendo [Alertas: momentum extremadamente bajo]
-- Componentes: growth=0.794029546524767, quality=0.1317074247560983, valuation=0.5360021179703218, momentum=0.0006702262464544639, risk=0.758, consistency=0.7686544435386568
+- Componentes: growth=0.794029546524767, quality=0.1317074247560983, valuation=0.5358815034803397, momentum=0.0006702262464544639, risk=0.758, consistency=0.7686544435386568
 - Fundamentales: market_cap=826366885888.00, revenue=713163000000.00, net_income=21893000000.00, debt=67095000000.00
 
 ### 38. WFC (descartada)
@@ -359,7 +359,7 @@ Shortlist enviado a IA: **30** empresas.
 - Score screeners: 5.00
 - Screeners: fmp_yfinance_combined
 - Motivo: crecimiento sólido; valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo
-- Componentes: growth=0.6032809241415399, quality=0.3404061169878012, valuation=0.6426679185720418, momentum=0.19614770207155655, risk=0.5528, consistency=0.20669211739873217
+- Componentes: growth=0.6032809241415399, quality=0.3404061169878012, valuation=0.6424668150719689, momentum=0.19614770207155655, risk=0.5528, consistency=0.20669211739873217
 - Fundamentales: market_cap=59651481600.00, revenue=46398000000.00, net_income=3108000000.00, debt=11033000000.00
 
 ### 44. JNJ (descartada)
@@ -415,7 +415,7 @@ Shortlist enviado a IA: **30** empresas.
 - Score screeners: 5.00
 - Screeners: fmp_yfinance_combined
 - Motivo: interés institucional; presencia en screeners de calidad; rendimiento por dividendo
-- Componentes: growth=0.22783543128874872, quality=0.3011579162784229, valuation=0.5473222477955502, momentum=0.3893595736378172, risk=0.6596, consistency=0.49599718376294627
+- Componentes: growth=0.22783543128874872, quality=0.3011579162784229, valuation=0.54682124063678, momentum=0.3893595736378172, risk=0.6596, consistency=0.49599718376294627
 - Fundamentales: market_cap=n/a, revenue=86286000000.00, net_income=6654000000.00, debt=44677000000.00
 
 ### 51. SBUX (descartada)
@@ -447,7 +447,7 @@ Shortlist enviado a IA: **30** empresas.
 - Score screeners: 5.00
 - Screeners: fmp_yfinance_combined
 - Motivo: rentabilidad saludable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo
-- Componentes: growth=0.3547251306962054, quality=0.20231776040028418, valuation=0.33859978648982386, momentum=0.44032213363412465, risk=0.6164000000000001, consistency=0.41005218330895077
+- Componentes: growth=0.3547251306962054, quality=0.20231776040028418, valuation=0.33853335714876515, momentum=0.44032213363412465, risk=0.6164000000000001, consistency=0.41005218330895077
 - Fundamentales: market_cap=n/a, revenue=164683000000.00, net_income=14156000000.00, debt=65350000000.00
 
 ### 55. DE (descartada)
@@ -499,7 +499,7 @@ Shortlist enviado a IA: **30** empresas.
 - Fundamentales: market_cap=1363107381248.00, revenue=94827000000.00, net_income=3794000000.00, debt=14719000000.00
 
 ### 61. PXD (descartada)
-- Score preanálisis: 0.1033
+- Score preanálisis: 0.1065
 - Score screeners: 5.00
 - Screeners: fmp_yfinance_combined
 - Motivo: presencia en screeners de calidad [Alertas: momentum extremadamente bajo]
@@ -508,9 +508,9 @@ Shortlist enviado a IA: **30** empresas.
 
 ## Ranking final
 
-1. **KGC** — score=0.7507
+1. **KGC** — score=0.7511
 2. **GOOGL** — score=0.6794
-3. **MSFT** — score=0.6645
+3. **MSFT** — score=0.6650
 4. **EOG** — score=0.6484
 5. **MS** — score=0.6245
 6. **LLY** — score=0.6072
@@ -541,9 +541,9 @@ Shortlist enviado a IA: **30** empresas.
 
 ## Shortlist (evidencia enviada a IA)
 
-### KGC (score=0.7507)
-- Categorías: momentum=0.9715973221761093, valuation=0.6003723061469738, growth=0.956067098320955, quality=0.47491585710031065, risk=0.43479999999999996, consistency=0.6827858224141463
-- Datos: price=31.43, market_cap=37283549184.00, revenue=7051100000.00, net_income=2390100000.00, debt=738200000.00, forward_pe=10.262154, momentum_30d=0.3425886591216811, volume_spike=None, current_ratio=2.892, liquidity_score=1.0, free_cashflow=2994937600.00, profit_margins=0.37523997, return_on_assets=0.21413, quality_score=0.47491585710031065, consistency_score=0.6827858224141463
+### KGC (score=0.7511)
+- Categorías: momentum=0.9762668665415366, valuation=0.6003723061469738, growth=0.956067098320955, quality=0.47491585710031065, risk=0.43479999999999996, consistency=0.6827858224141463
+- Datos: price=31.43, market_cap=37283549184.00, revenue=7051100000.00, net_income=2390100000.00, debt=738200000.00, forward_pe=10.262154, momentum_30d=0.3443871147018278, volume_spike=None, current_ratio=2.892, liquidity_score=1.0, free_cashflow=2994937600.00, profit_margins=0.37523997, return_on_assets=0.21413, quality_score=0.47491585710031065, consistency_score=0.6827858224141463
 - Último filing SEC: 6-K (2026-08-06) — https://www.sec.gov/ix?doc=/Archives/edgar/data/701818/000117184326005291/f6k_080626.htm
 - Fortalezas: crecimiento excepcional, valoración atractiva
 
@@ -554,9 +554,9 @@ Shortlist enviado a IA: **30** empresas.
 - Fortalezas: crecimiento excepcional, historial estable
 - Debilidades: calidad financiera moderada
 
-### MSFT (score=0.6645)
-- Categorías: momentum=0.672544774053065, valuation=0.4127489003968054, growth=0.9636828472259449, quality=0.2216200076543143, risk=0.5604, consistency=0.8051292781691199
-- Datos: price=481.15, market_cap=3572801208320.00, revenue=331839000000.00, net_income=133749000000.00, debt=56826000000.00, forward_pe=20.41082, momentum_30d=0.23264333250642788, volume_spike=None, current_ratio=1.23, liquidity_score=0.615, free_cashflow=16545500160.00, profit_margins=0.40305, return_on_assets=0.14088, quality_score=0.2216200076543143, consistency_score=0.8051292781691199
+### MSFT (score=0.6650)
+- Categorías: momentum=0.6785440097000539, valuation=0.4127489003968054, growth=0.9636828472259449, quality=0.2216200076543143, risk=0.5604, consistency=0.8051292781691199
+- Datos: price=481.15, market_cap=3572801208320.00, revenue=331839000000.00, net_income=133749000000.00, debt=56826000000.00, forward_pe=20.41082, momentum_30d=0.23496376646989314, volume_spike=None, current_ratio=1.23, liquidity_score=0.615, free_cashflow=16545500160.00, profit_margins=0.40305, return_on_assets=0.14088, quality_score=0.2216200076543143, consistency_score=0.8051292781691199
 - Último filing SEC: 4 (2026-08-17) — https://www.sec.gov/ix?doc=/Archives/edgar/data/789019/000078901926000145/xslF345X06/form4.xml
 - Fortalezas: crecimiento excepcional, historial estable
 - Debilidades: calidad financiera moderada
@@ -596,7 +596,7 @@ Shortlist enviado a IA: **30** empresas.
 - Fortalezas: crecimiento excepcional
 
 ### VLO (score=0.5954)
-- Categorías: momentum=0.7770324220888405, valuation=0.7794288005512428, growth=0.8345197314904292, quality=0.2955334598993102, risk=0.7784, consistency=0.1786927169592527
+- Categorías: momentum=0.7770323436879588, valuation=0.7794288005512428, growth=0.8345197314904292, quality=0.2955334598993102, risk=0.7784, consistency=0.1786927169592527
 - Datos: price=341.51, market_cap=98330107904.00, revenue=122687000000.00, net_income=2348000000.00, debt=11703000000.00, forward_pe=11.189496, momentum_30d=0.10263025784301028, volume_spike=None, current_ratio=1.636, liquidity_score=0.818, free_cashflow=8416374784.00, profit_margins=0.05446, return_on_assets=0.105579995, quality_score=0.2955334598993102, consistency_score=0.1786927169592527
 - Último filing SEC: 144/A (2026-08-03) — https://www.sec.gov/ix?doc=/Archives/edgar/data/1035002/000162828026052062/xsl144X01/primary_doc.xml
 - Alertas: consistencia histórica muy baja
@@ -634,7 +634,7 @@ Shortlist enviado a IA: **30** empresas.
 ### AAPL (score=0.5796)
 - Categorías: momentum=0.3492101707042902, valuation=0.2812050106357024, growth=0.873506406101616, quality=0.2534488791245055, risk=0.5656, consistency=0.5711148755416822
 - Datos: price=311.30, market_cap=4543167856640.00, revenue=416161000000.00, net_income=112010000000.00, debt=98657000000.00, forward_pe=32.63342, momentum_30d=-0.04394594642216798, volume_spike=None, current_ratio=1.003, liquidity_score=0.5015, free_cashflow=107721875456.00, profit_margins=0.27618998, return_on_assets=0.27082002, quality_score=0.2534488791245055, consistency_score=0.5711148755416822
-- Último filing SEC: 4 (2026-08-13) — https://www.sec.gov/ix?doc=/Archives/edgar/data/320193/000114036126032884/xslF345X06/form4.xml
+- Último filing SEC: 4 (2026-08-20) — https://www.sec.gov/ix?doc=/Archives/edgar/data/320193/000114036126033928/xslF345X06/form4.xml
 - Fortalezas: crecimiento excepcional
 - Debilidades: calidad financiera moderada, valoración exigente
 
@@ -747,8 +747,8 @@ Shortlist enviado a IA: **30** empresas.
 - Debilidades: calidad financiera moderada
 
 ### AMZN (score=0.5433)
-- Categorías: momentum=0.36657109008207095, valuation=0.5217833733386977, growth=0.9914355654384576, quality=0.1736633966743104, risk=0.4184, consistency=0.37949205757674415
-- Datos: price=260.11, market_cap=2805627879424.00, revenue=716924000000.00, net_income=77670000000.00, debt=152987000000.00, forward_pe=25.06415, momentum_30d=0.06232378545089934, volume_spike=None, current_ratio=1.033, liquidity_score=0.5165, free_cashflow=3219124992.00, profit_margins=0.1744, return_on_assets=0.06589, quality_score=0.1736633966743104, consistency_score=0.37949205757674415
+- Categorías: momentum=0.36657109008207095, valuation=0.5218843263619366, growth=0.9914355654384576, quality=0.1736633966743104, risk=0.4184, consistency=0.37949205757674415
+- Datos: price=260.11, market_cap=2805627879424.00, revenue=716924000000.00, net_income=77670000000.00, debt=152987000000.00, forward_pe=25.033419, momentum_30d=0.06232378545089934, volume_spike=None, current_ratio=1.033, liquidity_score=0.5165, free_cashflow=3219124992.00, profit_margins=0.1744, return_on_assets=0.06589, quality_score=0.1736633966743104, consistency_score=0.37949205757674415
 - Último filing SEC: 4 (2026-08-19) — https://www.sec.gov/ix?doc=/Archives/edgar/data/1018724/000193600626000020/xslF345X06/wk-form4_1787174724.xml
 - Fortalezas: crecimiento excepcional
 - Debilidades: calidad financiera moderada
@@ -761,10 +761,10 @@ Shortlist enviado a IA: **30** empresas.
 - Precio objetivo: 35.93
 - Comprar <= 34.1335 | Vender >= 37.7265
 - Análisis estadístico de precio:
-  - Percentil histórico: 94.4%
+  - Percentil histórico: 95.2%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $4.86
-  - Precio recomendado de venta (P75): $15.56
+  - Precio recomendado de compra (P25): $4.79
+  - Precio recomendado de venta (P75): $14.67
 - Acciones actuales: 3.885
 - Acciones sugeridas: 7
 - Asignación sugerida: 220.01 (25.0% del portafolio)
@@ -777,8 +777,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 93.9%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $124.46
-  - Precio recomendado de venta (P75): $188.48
+  - Precio recomendado de compra (P25): $123.61
+  - Precio recomendado de venta (P75): $187.53
 - Acciones actuales: 0
 - Acciones sugeridas: 1
 - Asignación sugerida: 340.67 (38.7% del portafolio)
@@ -789,10 +789,10 @@ Shortlist enviado a IA: **30** empresas.
 - Precio objetivo: 569.5583
 - Comprar <= 541.080385 | Vender >= 598.0362150000001
 - Análisis estadístico de precio:
-  - Percentil histórico: 89.2%
+  - Percentil histórico: 89.6%
   - Posición: EXPENSIVE
-  - Precio recomendado de compra (P25): $288.69
-  - Precio recomendado de venta (P75): $419.86
+  - Precio recomendado de compra (P25): $288.10
+  - Precio recomendado de venta (P75): $419.00
 - Acciones actuales: 0
 - Acciones sugeridas: 0
 - Asignación sugerida: 0.00 (0.0% del portafolio)
@@ -805,8 +805,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 99.9%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $102.22
-  - Precio recomendado de venta (P75): $119.17
+  - Precio recomendado de compra (P25): $102.20
+  - Precio recomendado de venta (P75): $119.04
 - Acciones actuales: 0
 - Acciones sugeridas: 2
 - Asignación sugerida: 304.38 (34.5% del portafolio)
@@ -817,10 +817,10 @@ Shortlist enviado a IA: **30** empresas.
 - Precio objetivo: 236.61905
 - Comprar <= 224.78809749999996 | Vender >= 248.4500025
 - Análisis estadístico de precio:
-  - Percentil histórico: 95.7%
+  - Percentil histórico: 95.8%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $78.26
-  - Precio recomendado de venta (P75): $131.87
+  - Precio recomendado de compra (P25): $78.18
+  - Precio recomendado de venta (P75): $130.13
 - Acciones actuales: 0
 - Acciones sugeridas: 1
 - Asignación sugerida: 207.45 (23.5% del portafolio)
@@ -833,8 +833,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 99.8%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $322.58
-  - Precio recomendado de venta (P75): $845.64
+  - Precio recomendado de compra (P25): $322.68
+  - Precio recomendado de venta (P75): $846.23
 - Acciones actuales: 0
 - Acciones sugeridas: 0
 - Asignación sugerida: 0.00 (0.0% del portafolio)
@@ -847,8 +847,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 100.0%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $87.76
-  - Precio recomendado de venta (P75): $106.30
+  - Precio recomendado de compra (P25): $87.75
+  - Precio recomendado de venta (P75): $106.29
 - Acciones actuales: 0
 - Acciones sugeridas: 2
 - Asignación sugerida: 269.78 (30.6% del portafolio)
@@ -861,8 +861,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 98.2%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $650.56
-  - Precio recomendado de venta (P75): $981.22
+  - Precio recomendado de compra (P25): $650.44
+  - Precio recomendado de venta (P75): $981.06
 - Acciones actuales: 0
 - Acciones sugeridas: 0
 - Asignación sugerida: 0.00 (0.0% del portafolio)
@@ -875,8 +875,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 99.5%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $106.00
-  - Precio recomendado de venta (P75): $146.55
+  - Precio recomendado de compra (P25): $105.82
+  - Precio recomendado de venta (P75): $145.80
 - Acciones actuales: 0
 - Acciones sugeridas: 1
 - Asignación sugerida: 341.51 (38.8% del portafolio)
@@ -887,10 +887,10 @@ Shortlist enviado a IA: **30** empresas.
 - Precio objetivo: 66.20833
 - Comprar <= 62.8979135 | Vender >= 69.5187465
 - Análisis estadístico de precio:
-  - Percentil histórico: 97.4%
+  - Percentil histórico: 97.3%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $45.82
-  - Precio recomendado de venta (P75): $58.69
+  - Precio recomendado de compra (P25): $45.70
+  - Precio recomendado de venta (P75): $58.61
 - Acciones actuales: 0
 - Acciones sugeridas: 5
 - Asignación sugerida: 327.35 (37.1% del portafolio)
@@ -903,8 +903,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 95.5%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $314.08
-  - Precio recomendado de venta (P75): $615.50
+  - Precio recomendado de compra (P25): $314.14
+  - Precio recomendado de venta (P75): $615.51
 - Acciones actuales: 0
 - Acciones sugeridas: 0
 - Asignación sugerida: 0.00 (0.0% del portafolio)
@@ -917,8 +917,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 99.6%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $63.24
-  - Precio recomendado de venta (P75): $86.62
+  - Precio recomendado de compra (P25): $63.25
+  - Precio recomendado de venta (P75): $86.69
 - Acciones actuales: 0
 - Acciones sugeridas: 3
 - Asignación sugerida: 329.37 (37.4% del portafolio)
@@ -929,10 +929,10 @@ Shortlist enviado a IA: **30** empresas.
 - Precio objetivo: 246.42635
 - Comprar <= 234.1050325 | Vender >= 258.74766750000003
 - Análisis estadístico de precio:
-  - Percentil histórico: 64.7%
+  - Percentil histórico: 65.2%
   - Posición: ABOVE_MEDIAN
-  - Precio recomendado de compra (P25): $84.09
-  - Precio recomendado de venta (P75): $163.26
+  - Precio recomendado de compra (P25): $84.07
+  - Precio recomendado de venta (P75): $162.48
 - Acciones actuales: 0
 - Acciones sugeridas: 2
 - Asignación sugerida: 284.14 (32.2% del portafolio)
@@ -945,8 +945,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 98.1%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $160.70
-  - Precio recomendado de venta (P75): $230.79
+  - Precio recomendado de compra (P25): $160.99
+  - Precio recomendado de venta (P75): $230.77
 - Acciones actuales: 0
 - Acciones sugeridas: 1
 - Asignación sugerida: 311.30 (35.3% del portafolio)
@@ -960,7 +960,7 @@ Shortlist enviado a IA: **30** empresas.
   - Percentil histórico: 99.8%
   - Posición: VERY_EXPENSIVE
   - Precio recomendado de compra (P25): $102.56
-  - Precio recomendado de venta (P75): $168.96
+  - Precio recomendado de venta (P75): $168.90
 - Acciones actuales: 0
 - Acciones sugeridas: 0
 - Asignación sugerida: 0.00 (0.0% del portafolio)
@@ -971,10 +971,10 @@ Shortlist enviado a IA: **30** empresas.
 - Precio objetivo: 632.9474
 - Comprar <= 601.30003 | Vender >= 664.59477
 - Análisis estadístico de precio:
-  - Percentil histórico: 92.3%
+  - Percentil histórico: 92.4%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $401.43
-  - Precio recomendado de venta (P75): $471.03
+  - Precio recomendado de compra (P25): $401.53
+  - Precio recomendado de venta (P75): $469.52
 - Acciones actuales: 0
 - Acciones sugeridas: 0
 - Asignación sugerida: 0.00 (0.0% del portafolio)
@@ -985,10 +985,10 @@ Shortlist enviado a IA: **30** empresas.
 - Precio objetivo: 243.0798
 - Comprar <= 230.92580999999998 | Vender >= 255.23379000000003
 - Análisis estadístico de precio:
-  - Percentil histórico: 38.0%
+  - Percentil histórico: 38.3%
   - Posición: BELOW_MEDIAN
-  - Precio recomendado de compra (P25): $186.22
-  - Precio recomendado de venta (P75): $265.32
+  - Precio recomendado de compra (P25): $185.88
+  - Precio recomendado de venta (P75): $264.85
 - Acciones actuales: 0
 - Acciones sugeridas: 1
 - Asignación sugerida: 205.43 (23.3% del portafolio)
@@ -1001,7 +1001,7 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 88.7%
   - Posición: EXPENSIVE
-  - Precio recomendado de compra (P25): $155.46
+  - Precio recomendado de compra (P25): $155.74
   - Precio recomendado de venta (P75): $297.63
 - Acciones actuales: 0
 - Acciones sugeridas: 1
@@ -1015,8 +1015,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 99.8%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $133.12
-  - Precio recomendado de venta (P75): $148.39
+  - Precio recomendado de compra (P25): $133.17
+  - Precio recomendado de venta (P75): $148.38
 - Acciones actuales: 0
 - Acciones sugeridas: 1
 - Asignación sugerida: 205.77 (23.3% del portafolio)
@@ -1029,8 +1029,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 99.8%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $91.08
-  - Precio recomendado de venta (P75): $109.73
+  - Precio recomendado de compra (P25): $91.12
+  - Precio recomendado de venta (P75): $109.90
 - Acciones actuales: 0
 - Acciones sugeridas: 2
 - Asignación sugerida: 332.30 (37.7% del portafolio)
@@ -1043,8 +1043,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 99.8%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $85.29
-  - Precio recomendado de venta (P75): $129.08
+  - Precio recomendado de compra (P25): $85.33
+  - Precio recomendado de venta (P75): $129.16
 - Acciones actuales: 0
 - Acciones sugeridas: 1
 - Asignación sugerida: 240.00 (27.2% del portafolio)
@@ -1057,8 +1057,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 51.0%
   - Posición: ABOVE_MEDIAN
-  - Precio recomendado de compra (P25): $240.39
-  - Precio recomendado de venta (P75): $288.48
+  - Precio recomendado de compra (P25): $240.82
+  - Precio recomendado de venta (P75): $288.56
 - Acciones actuales: 0
 - Acciones sugeridas: 1
 - Asignación sugerida: 269.13 (30.5% del portafolio)
@@ -1071,8 +1071,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 99.8%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $129.56
-  - Precio recomendado de venta (P75): $186.38
+  - Precio recomendado de compra (P25): $129.59
+  - Precio recomendado de venta (P75): $185.60
 - Acciones actuales: 0
 - Acciones sugeridas: 1
 - Asignación sugerida: 261.83 (29.7% del portafolio)
@@ -1085,8 +1085,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 98.6%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $31.21
-  - Precio recomendado de venta (P75): $45.00
+  - Precio recomendado de compra (P25): $31.20
+  - Precio recomendado de venta (P75): $44.97
 - Acciones actuales: 0
 - Acciones sugeridas: 5
 - Asignación sugerida: 309.30 (35.1% del portafolio)
@@ -1097,10 +1097,10 @@ Shortlist enviado a IA: **30** empresas.
 - Precio objetivo: 70.31818
 - Comprar <= 66.80227099999999 | Vender >= 73.834089
 - Análisis estadístico de precio:
-  - Percentil histórico: 97.7%
+  - Percentil histórico: 97.5%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $36.91
-  - Precio recomendado de venta (P75): $46.73
+  - Precio recomendado de compra (P25): $36.95
+  - Precio recomendado de venta (P75): $46.66
 - Acciones actuales: 0
 - Acciones sugeridas: 5
 - Asignación sugerida: 308.90 (35.0% del portafolio)
@@ -1111,10 +1111,10 @@ Shortlist enviado a IA: **30** empresas.
 - Precio objetivo: 374.57144
 - Comprar <= 355.84286799999995 | Vender >= 393.30001200000004
 - Análisis estadístico de precio:
-  - Percentil histórico: 98.7%
+  - Percentil histórico: 98.6%
   - Posición: VERY_EXPENSIVE
   - Precio recomendado de compra (P25): $130.83
-  - Precio recomendado de venta (P75): $261.03
+  - Precio recomendado de venta (P75): $260.26
 - Acciones actuales: 0
 - Acciones sugeridas: 1
 - Asignación sugerida: 351.55 (39.9% del portafolio)
@@ -1127,8 +1127,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 74.4%
   - Posición: ABOVE_MEDIAN
-  - Precio recomendado de compra (P25): $495.51
-  - Precio recomendado de venta (P75): $934.90
+  - Precio recomendado de compra (P25): $495.45
+  - Precio recomendado de venta (P75): $934.99
 - Acciones actuales: 0
 - Acciones sugeridas: 0
 - Asignación sugerida: 0.00 (0.0% del portafolio)
@@ -1139,10 +1139,10 @@ Shortlist enviado a IA: **30** empresas.
 - Precio objetivo: 262.9524
 - Comprar <= 249.80478 | Vender >= 276.10002000000003
 - Análisis estadístico de precio:
-  - Percentil histórico: 84.6%
+  - Percentil histórico: 84.7%
   - Posición: EXPENSIVE
-  - Precio recomendado de compra (P25): $180.35
-  - Precio recomendado de venta (P75): $207.09
+  - Precio recomendado de compra (P25): $180.33
+  - Precio recomendado de venta (P75): $206.84
 - Acciones actuales: 0
 - Acciones sugeridas: 1
 - Asignación sugerida: 218.32 (24.8% del portafolio)
@@ -1155,8 +1155,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 37.6%
   - Posición: BELOW_MEDIAN
-  - Precio recomendado de compra (P25): $205.83
-  - Precio recomendado de venta (P75): $243.61
+  - Precio recomendado de compra (P25): $205.80
+  - Precio recomendado de venta (P75): $243.53
 - Acciones actuales: 0
 - Acciones sugeridas: 1
 - Asignación sugerida: 215.91 (24.5% del portafolio)
@@ -1167,10 +1167,10 @@ Shortlist enviado a IA: **30** empresas.
 - Precio objetivo: 326.83734
 - Comprar <= 310.49547299999995 | Vender >= 343.179207
 - Análisis estadístico de precio:
-  - Percentil histórico: 96.9%
+  - Percentil histórico: 97.0%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $131.83
-  - Precio recomendado de venta (P75): $213.24
+  - Precio recomendado de compra (P25): $131.93
+  - Precio recomendado de venta (P75): $213.39
 - Acciones actuales: 0
 - Acciones sugeridas: 1
 - Asignación sugerida: 260.11 (29.5% del portafolio)
@@ -1179,33 +1179,23 @@ Shortlist enviado a IA: **30** empresas.
 
 ## Resumen de IA
 
-**Decisión principal:** Comprar nuevas posiciones (agregar a KGC y abrir GOOGL y MSFT).
+Comprar más KGC
 
-**Por qué:** KGC ya está en el portafolio y muestra el score más alto (0.75) con crecimiento sólido (revenue +29.5%, earnings +64.8%), ROE ≈ 37%, forward PE bajo (10.3) y momentum positivo en todos los plazos. GOOGL y MSFT siguen con scores >0.66, crecimiento de ingresos >17%, ROE >30%, forward PE razonable (23 y 20.4) y momentum 30‑90d positivo, lo que indica tendencia saludable sin estar en extremos de sobrecompra.
+KGC muestra el mejor combinación de fundamentales y momentum en el universo: score más alto (0.751), crecimiento excepcional (0.956), ROE elevado (36.99%), valoración atractiva (PE forward 10.26) y momentum fuerte en todos los plazos (7d: +17.2%, 30d: +34.4%, 90d: +14.9%). Ya está en el portafolio con ganancia no realizada del 22%, y los datos SEC muestran filings rutinarios sin riesgos materiales.
 
-**Plan de acción (efectivo disponible ≈ 709.21 USD después del buffer de 50):**
+KGC: COMPRAR a $31.43 (entrada) | VENDER a $35.93 (salida) | Razón: Aprovechar momentum sostenido y valoración razonable con upside del 14.3% según target de analistas; usar 70% del efectivo disponible después del buffer.
 
-- **KGC:** comprar 9.03 acciones a $31.43 (entrada) → vender a $35.93 (salida).  
-  *Razón:* aumento de posición en la mejor oportunidad del ranking; valuation atractiva y fundamentales fuertes.
+Asignar $496.45 (70% de $709.21 disponible después de buffer de $50) para comprar 15.80 acciones fraccionarias de KGC a $31.43.
 
-- **GOOGL:** comprar 0.625 acciones a $340.67 (entrada) → vender a $428.07 (salida).  
-  *Razón:* crecimiento de ingresos +24.2%, ROE +48.7%, momentum 30‑90d ligeramente negativo pero fundamentales sólidos y valoración dentro de rango razonable.
+Nivel de confianza: 8/10 (datos consistentes en fundamentales, valoración y momentum; única limitación es ausencia de algunos datos técnicos como current_percentile).
 
-- **MSFT:** comprar 0.442 acciones a $481.15 (entrada) → vender a $569.56 (salida).  
-  *Razón:* crecimiento de ingresos +17.7%, ROE +34%, momentum 30‑90d positivo, forward PE 20.4 y calidad de entrada adecuada (precio por debajo del target).
-
-**Nivel de confianza:** 8/10 (datos fundamentales y de momentum sólidos; falta de percentiles actuales y algunos indicadores de sobrevaloración no disponibles, pero la combinación de scores altos y valoración razonable reduce la incertidumbre).
-
-**Qué tendría que pasar para cambiar la recomendación:**  
-- Un deterioro significativo del momentum (ej. momentum_30d y _90d negativos) o una subida del forward PE por encima de 30 sin crecimiento correspondiente.  
-- Nuevos filings SEC 8‑K materiales que indiquen riesgos regulatorios o cambios de guidance negativos.  
-- Si el precio actual se acerca o supera el target_price (ej. KGC >$35, GOOGL >$428, MSFT >$570) sin margen de seguridad, sería mejor esperar una corrección.
+Cambiaría recomendación si: momentum 30d vuelve negativo, se revela un 8-K material en SEC filings, o el precio se acerca a $35.93 sin fortalecimiento de fundamentales (ej. caída de ROE o crecimiento).
 
 ## Decisión final del portafolio
 
 Basado en el análisis de IA anterior, la recomendación ejecutable es:
 
-****Por qué:** KGC ya está en el portafolio y muestra el score más alto (0.75) con crecimiento sólido (revenue +29.5%, earnings +64.8%), ROE ≈ 37%, forward PE bajo (10.3) y momentum positivo en todos los plazos. GOOGL y MSFT siguen con scores >0.66, crecimiento de ingresos >17%, ROE >30%, forward PE razonable (23 y 20.4) y momentum 30‑90d positivo, lo que indica tendencia saludable sin estar en extremos de sobrecompra.**
+**Comprar más KGC**
 
 Para el plan de acción detallado, ver la sección de resumen de IA arriba.
 

@@ -496,12 +496,18 @@ Fuera de alcance de este módulo (aún):
 from __future__ import annotations
 
 import json
+import logging
 import requests
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from math import isfinite
 from pathlib import Path
-from typing import Any, Sequence
+from typing import TYPE_CHECKING, Any, Sequence
+
+if TYPE_CHECKING:
+    from investmentops.discovery import DiscoveryEntry
+else:
+    DiscoveryEntry = Any
 
 from investmentops.ai_providers import (
     AgentProviderSelectionError,
@@ -566,6 +572,15 @@ from investmentops.data_layer.portfolio import (
     PortfolioPosition,
     PortfolioProfile,
 )
+from investmentops.earnings_screener import (
+    _calculate_rsi,
+    _calculate_ema,
+    _calculate_bollinger_bands,
+    _interpret_rsi,
+    _interpret_ema_signal,
+    _interpret_bollinger_position,
+)
+from investmentops.data_providers.comparables import FMPComparablesProvider
 from investmentops.data_layer.news import News
 from investmentops.data_layer.normalization import (
     NormalizationError,
@@ -709,13 +724,16 @@ def fetch_raw_data(
         cfg = config if config is not None else load_config()
         provider_name = resolve_fundamentals_provider(cfg)
         data_provider = build_fundamentals_provider(provider_name, config=cfg)
+        primary_error: DataProviderError | None = None
 
         # Try primary provider (FMP) first
         try:
             raw_data = data_provider.fetch(ticker)
-            if raw_data and (raw_data.profile or raw_data.financial_statement or raw_data.market_data):
+            payload = getattr(raw_data, "payload", None)
+            if raw_data and isinstance(payload, dict) and any(payload.values()):
                 return raw_data
-        except DataProviderError:
+        except DataProviderError as exc:
+            primary_error = exc
             pass  # Fallback to yfinance
         except Exception:
             pass  # Fallback to yfinance
@@ -728,7 +746,13 @@ def fetch_raw_data(
 
             if info:
                 # Create a minimal RawProviderData from yfinance info
-                from investmentops.data_providers.contracts import RawProviderData, CompanyProfile, FinancialStatement, MarketData
+                from investmentops.data_providers.contracts import (
+                    CompanyProfile,
+                    FinancialStatement,
+                    MarketData,
+                    ProviderMetadata,
+                    RawProviderData,
+                )
 
                 profile = CompanyProfile(
                     ticker=ticker,
@@ -757,14 +781,24 @@ def fetch_raw_data(
                 )
 
                 return RawProviderData(
-                    profile=[profile],
-                    financial_statement=financial_statement,
-                    market_data=market_data,
+                    ticker=ticker,
+                    payload={
+                        "profile": [profile],
+                        "financial_statement": financial_statement,
+                        "market_data": market_data,
+                    },
+                    metadata=ProviderMetadata(
+                        source="yfinance",
+                        queried_at=datetime.now(timezone.utc),
+                        reliability="media",
+                    ),
                 )
         except Exception:
             pass  # yfinance fallback failed
 
         # If all providers failed, raise error
+        if primary_error is not None:
+            raise primary_error
         raise DataProviderError(f"No data available from any provider for {ticker}")
 
 
@@ -1131,9 +1165,8 @@ def fetch_and_normalize_news(
     if news_items:
         return news_items
 
-    # Fallback logic: if the default provider returned no news, try
-    # other implemented providers in order to increase recall. Do not
-    # raise on errors here — fallbacks are best-effort.
+    # Complementary sources increase recall; the configured provider remains
+    # first, while each fallback contributes only news not already present.
     for fallback_name in ("fmp", "finnhub"):
         try:
             fallback_provider = build_news_provider(fallback_name, config=config)
@@ -1145,6 +1178,12 @@ def fetch_and_normalize_news(
             # Ignore and continue to next fallback
             continue
     
+    # Alpha Vantage provides a separate news/sentiment feed when configured.
+    try:
+        news_items.extend(_fetch_alpha_vantage_news(ticker, config=config))
+    except Exception:
+        pass
+
     # Try yfinance as additional source
     try:
         yf_news = _fetch_yfinance_news(ticker)
@@ -1162,9 +1201,68 @@ def fetch_and_normalize_news(
             unique_news.append(news)
     
     # Sort by date (most recent first)
-    unique_news.sort(key=lambda n: n.published_at, reverse=True)
+    unique_news.sort(
+        key=lambda n: (
+            n.published_at.replace(tzinfo=timezone.utc)
+            if n.published_at.tzinfo is None
+            else n.published_at.astimezone(timezone.utc)
+        ),
+        reverse=True,
+    )
     
     return unique_news[:20]  # Return max 20 news combined from all sources
+
+
+def _fetch_alpha_vantage_news(
+    ticker: str,
+    *,
+    config: dict[str, Any] | None = None,
+    limit: int = 20,
+) -> list[News]:
+    """Obtiene noticias de Alpha Vantage como fuente complementaria."""
+    cfg = config if config is not None else load_config()
+    api_key = cfg.get("data_providers", {}).get("alpha_vantage", {}).get("api_key", "")
+    if not api_key:
+        return []
+
+    response = requests.get(
+        "https://www.alphavantage.co/query",
+        params={
+            "function": "NEWS_SENTIMENT",
+            "tickers": ticker.upper(),
+            "limit": limit,
+            "apikey": api_key,
+        },
+        timeout=10,
+    )
+    if response.status_code != 200:
+        return []
+    payload = response.json()
+    feed = payload.get("feed", []) if isinstance(payload, dict) else []
+    if not isinstance(feed, list):
+        return []
+
+    items: list[News] = []
+    for item in feed:
+        if not isinstance(item, dict):
+            continue
+        published = item.get("time_published")
+        try:
+            published_at = datetime.strptime(str(published), "%Y%m%dT%H%M%S").replace(
+                tzinfo=timezone.utc
+            )
+        except (TypeError, ValueError):
+            continue
+        items.append(
+            News(
+                title=str(item.get("title") or "Sin título"),
+                summary=str(item.get("summary") or ""),
+                source="alpha_vantage",
+                published_at=published_at,
+                url=str(item.get("url") or ""),
+            )
+        )
+    return items
 
 
 def _fetch_yfinance_news(ticker: str) -> list[News]:
@@ -1526,7 +1624,7 @@ def _fetch_analyst_ratings(ticker: str, *, config: dict[str, Any] | None = None)
         # 3. Fallback a Alpha Vantage (último recurso)
         try:
             from investmentops.data_providers.alpha_vantage import AlphaVantageEarningsProvider
-            av_provider = AlphaVantageEarningsProvider()
+            av_provider = AlphaVantageEarningsProvider(config=config)
             av_data = av_provider.fetch_analyst_ratings(ticker)
             
             if av_data and av_data.payload:
@@ -1696,7 +1794,7 @@ def _fetch_fmp_estimates(ticker: str, *, config: dict[str, Any] | None = None) -
     import requests
     
     try:
-        cfg = config if config is None else load_config()
+        cfg = config if config is not None else load_config()
         api_key = cfg.get("data_providers", {}).get("fundamentals", {}).get("api_key", "")
         
         result = {}
@@ -1778,30 +1876,23 @@ def _fetch_fmp_basic_data(ticker: str, *, config: dict[str, Any] | None = None) 
         provider = FMPFundamentalsProvider(api_key=api_key)
         raw_data = provider.fetch(ticker)
         
-        if not raw_data or not raw_data.profile:
+        payload = getattr(raw_data, "payload", {}) or {}
+        if not isinstance(payload, dict):
             return {}
-        
-        profile = raw_data.profile[0] if isinstance(raw_data.profile, list) else raw_data.profile
+
+        quote = (payload.get("quote") or [{}])[0]
+        income = (payload.get("income_statement") or [{}])[0]
+        balance = (payload.get("balance_sheet_statement") or [{}])[0]
         
         result = {
-            "current_price": profile.get("price"),
-            "market_cap": profile.get("mktCap"),
-            "sector": profile.get("sector"),
-            "industry": profile.get("industry"),
-            "company_name": profile.get("companyName"),
+            "current_price": quote.get("price"),
+            "market_cap": quote.get("marketCap"),
             "source": "fmp",
         }
-        
-        # Agregar métricas financieras básicas si están disponibles
-        if raw_data.financials and raw_data.financials.income_statement:
-            income = raw_data.financials.income_statement[0] if isinstance(raw_data.financials.income_statement, list) else raw_data.financials.income_statement
-            result["revenue"] = income.get("revenue")
-            result["net_income"] = income.get("netIncome")
-        
-        if raw_data.financials and raw_data.financials.balance_sheet:
-            balance = raw_data.financials.balance_sheet[0] if isinstance(raw_data.financials.balance_sheet, list) else raw_data.financials.balance_sheet
-            result["total_debt"] = balance.get("totalDebt")
-            result["total_assets"] = balance.get("totalAssets")
+        result["revenue"] = income.get("revenue")
+        result["net_income"] = income.get("netIncome")
+        result["total_debt"] = balance.get("totalDebt")
+        result["total_assets"] = balance.get("totalAssets")
         
         return result
     except Exception:
@@ -3840,6 +3931,19 @@ def _build_portfolio_category_scores(
         else 0.0
     )
 
+    current_price = _safe_portfolio_metric(metrics.get("current_price"))
+    target_price = _safe_portfolio_metric(metrics.get("target_mean_price") or metrics.get("target_price"))
+    target_upside = None
+    if current_price and current_price > 0 and target_price is not None:
+        target_upside = (target_price / current_price) - 1.0
+    backtest_return = _safe_portfolio_metric(getattr(entry, "backtest_return", None))
+    expected_return_values = [value for value in (target_upside, backtest_return) if value is not None]
+    expected_return = (
+        max(0.0, min(1.0, (sum(expected_return_values) / len(expected_return_values) + 0.20) / 0.70))
+        if expected_return_values
+        else 0.5
+    )
+
     net_margin_score = 0.0
     debt_score = 0.0
     if statement is not None and statement.revenue != 0:
@@ -3879,6 +3983,8 @@ def _build_portfolio_category_scores(
         "dividend": dividend_score,
         "quality": quality_score,
         "risk": risk_score,
+        "consistency": _safe_portfolio_metric(metrics.get("consistency_score")) or 0.5,
+        "expected_return": expected_return,
     }
 
 
@@ -4212,16 +4318,19 @@ def _portfolio_preanalysis_from_fmp(
         provider = FMPFundamentalsProvider(api_key=api_key)
         raw_data = provider.fetch(ticker)
         
-        if not raw_data or not raw_data.profile:
+        payload = getattr(raw_data, "payload", {}) or {}
+        if not isinstance(payload, dict):
             return {}, 0.0, "No se encontraron datos en FMP."
-        
-        profile = raw_data.profile[0] if isinstance(raw_data.profile, list) else raw_data.profile
+
+        quote = (payload.get("quote") or [{}])[0]
+        income = (payload.get("income_statement") or [{}])[0]
+        balance = (payload.get("balance_sheet_statement") or [{}])[0]
         
         # Extraer métricas básicas del profile
-        current_price = _safe_portfolio_metric(profile.get("price"))
-        market_cap = _safe_portfolio_metric(profile.get("mktCap"))
-        sector = profile.get("sector", "")
-        industry = profile.get("industry", "")
+        current_price = _safe_portfolio_metric(quote.get("price"))
+        market_cap = _safe_portfolio_metric(quote.get("marketCap"))
+        sector = ""
+        industry = ""
         
         # Usar sistema de fallback para maximizar coverage de estadísticas
         try:
@@ -4231,85 +4340,37 @@ def _portfolio_preanalysis_from_fmp(
                 get_statistics_source,
             )
             
-            fallback_stats = fetch_company_statistics(entry.ticker, config=config)
+            fallback_stats = fetch_company_statistics(ticker, config=config)
             
             # Usar datos del sistema de fallback si los datos originales no están disponibles
-            revenue = _safe_portfolio_metric(
-                getattr(statement, "revenue", None)
-            ) or get_statistics_value(fallback_stats, "revenue")
-            net_income = _safe_portfolio_metric(
-                getattr(statement, "net_income", None)
-            ) or get_statistics_value(fallback_stats, "net_income")
-            debt = _safe_portfolio_metric(
-                getattr(statement, "debt", None)
-            ) or get_statistics_value(fallback_stats, "total_debt")
-            forward_pe = _portfolio_metric_from_info(metrics, "forward_pe", "forwardPE")
-            if forward_pe is None:
-                forward_pe = get_statistics_value(fallback_stats, "forward_pe")
-            return_on_equity = _safe_portfolio_metric(
-                getattr(statement, "return_on_equity", None)
-            ) or get_statistics_value(fallback_stats, "return_on_equity")
-            profit_margins = _safe_portfolio_metric(
-                getattr(statement, "profit_margins", None)
-            ) or get_statistics_value(fallback_stats, "profit_margins")
+            revenue = _safe_portfolio_metric(income.get("revenue")) or get_statistics_value(fallback_stats, "revenue")
+            net_income = _safe_portfolio_metric(income.get("netIncome")) or get_statistics_value(fallback_stats, "net_income")
+            debt = _safe_portfolio_metric(balance.get("totalDebt")) or get_statistics_value(fallback_stats, "total_debt")
+            equity = _safe_portfolio_metric(balance.get("totalStockholdersEquity")) or get_statistics_value(fallback_stats, "total_equity")
+            forward_pe = get_statistics_value(fallback_stats, "forward_pe")
+            return_on_equity = get_statistics_value(fallback_stats, "return_on_equity")
+            profit_margins = get_statistics_value(fallback_stats, "profit_margins")
             operating_margins = get_statistics_value(fallback_stats, "operating_margins")
-            revenue_growth = _safe_portfolio_metric(
-                getattr(statement, "revenue_growth", None)
-            ) or get_statistics_value(fallback_stats, "revenue_growth")
-            earnings_growth = _safe_portfolio_metric(
-                getattr(statement, "earnings_growth", None)
-            ) or get_statistics_value(fallback_stats, "earnings_growth")
-            dividend_yield = _safe_portfolio_metric(
-                getattr(statement, "dividend_yield", None)
-            ) or get_statistics_value(fallback_stats, "dividend_yield")
-            beta = _safe_portfolio_metric(
-                getattr(statement, "beta", None)
-            ) or get_statistics_value(fallback_stats, "beta")
-            price_to_book = _safe_portfolio_metric(
-                getattr(statement, "price_to_book", None)
-            ) or get_statistics_value(fallback_stats, "price_to_book")
-            free_cashflow = _safe_portfolio_metric(
-                getattr(statement, "free_cashflow", None)
-            ) or get_statistics_value(fallback_stats, "free_cashflow")
-            operating_cashflow = _safe_portfolio_metric(
-                getattr(statement, "operating_cashflow", None)
-            ) or get_statistics_value(fallback_stats, "operating_cashflow")
+            revenue_growth = get_statistics_value(fallback_stats, "revenue_growth")
+            earnings_growth = get_statistics_value(fallback_stats, "earnings_growth")
+            dividend_yield = get_statistics_value(fallback_stats, "dividend_yield")
+            beta = get_statistics_value(fallback_stats, "beta")
+            price_to_book = get_statistics_value(fallback_stats, "price_to_book")
+            free_cashflow = get_statistics_value(fallback_stats, "free_cashflow")
+            operating_cashflow = get_statistics_value(fallback_stats, "operating_cashflow")
             
             # Actualizar market_cap si no está disponible
             if market_cap is None:
                 market_cap = get_statistics_value(fallback_stats, "market_cap")
             
         except Exception:
-            # Fallback al sistema original si falla el sistema de fallback
-            # Extraer métricas financieras de los estados financieros
-            revenue = None
-            net_income = None
-            debt = None
+            revenue = _safe_portfolio_metric(income.get("revenue"))
+            net_income = _safe_portfolio_metric(income.get("netIncome"))
+            debt = _safe_portfolio_metric(balance.get("totalDebt"))
+            equity = _safe_portfolio_metric(balance.get("totalStockholdersEquity"))
             free_cashflow = None
             operating_cashflow = None
-            
-            if raw_data.financials and raw_data.financials.income_statement:
-                income = raw_data.financials.income_statement[0] if isinstance(raw_data.financials.income_statement, list) else raw_data.financials.income_statement
-                revenue = _safe_portfolio_metric(income.get("revenue"))
-                net_income = _safe_portfolio_metric(income.get("netIncome"))
-            
-            if raw_data.financials and raw_data.financials.balance_sheet:
-                balance = raw_data.financials.balance_sheet[0] if isinstance(raw_data.financials.balance_sheet, list) else raw_data.financials.balance_sheet
-                debt = _safe_portfolio_metric(balance.get("totalDebt"))
-            
-            if raw_data.financials and raw_data.financials.cash_flow:
-                cf = raw_data.financials.cash_flow[0] if isinstance(raw_data.financials.cash_flow, list) else raw_data.financials.cash_flow
-                free_cashflow = _safe_portfolio_metric(cf.get("freeCashFlow"))
-                operating_cashflow = _safe_portfolio_metric(cf.get("operatingCashFlow"))
-            
-            forward_pe = _portfolio_metric_from_info(metrics, "forward_pe", "forwardPE")
-            if forward_pe is None and market_data is not None:
-                forward_pe = _portfolio_metric_from_info(
-                    market_data.multiples if market_data is not None else {},
-                    "forward_pe",
-                    "forwardPE",
-                )
-            
+            forward_pe = None
             return_on_equity = None
             profit_margins = None
             operating_margins = None
@@ -4323,10 +4384,10 @@ def _portfolio_preanalysis_from_fmp(
         if profit_margins is None and revenue and revenue > 0 and net_income is not None:
             profit_margins = net_income / revenue
         
-        # Ratio deuda/ingresos
+        # Debt-to-equity requires balance-sheet equity; debt-to-revenue is separate.
         debt_to_equity = None
-        if revenue and revenue > 0 and debt is not None:
-            debt_to_equity = debt / revenue
+        if equity and equity > 0 and debt is not None:
+            debt_to_equity = debt / equity
         
         # Construir métricas de consistencia (limitado porque FMP no tiene series históricas en el mismo formato)
         revenue_consistency = None
@@ -4348,20 +4409,20 @@ def _portfolio_preanalysis_from_fmp(
             "target_mean_price": None,  # FMP no tiene target prices
             "market_cap": market_cap,
             "market_cap_source": "fmp" if market_cap else None,
-            "revenue_growth": None,  # Requiere series históricas
-            "earnings_growth": None,
+            "revenue_growth": revenue_growth,
+            "earnings_growth": earnings_growth,
             "profit_margins": profit_margins,
-            "operating_margins": None,
+            "operating_margins": operating_margins,
             "return_on_assets": None,
-            "return_on_equity": None,
+            "return_on_equity": return_on_equity,
             "debt_to_equity": debt_to_equity,
             "current_ratio": None,
-            "forward_pe": None,
-            "price_to_book": None,
+            "forward_pe": forward_pe,
+            "price_to_book": price_to_book,
             "price_to_sales": None,
-            "dividend_yield": None,
+            "dividend_yield": dividend_yield,
             "institutional_percent": None,
-            "beta": None,
+            "beta": beta,
             "free_cashflow": free_cashflow,
             "operating_cashflow": operating_cashflow,
             "revenue": revenue,
@@ -4560,17 +4621,23 @@ def _portfolio_preanalysis_from_yfinance(
     # Usar solo si está disponible, no penalizar ausencia
     institutional_weight = 0.03 if institutional_percent is not None else 0.0
 
+    score_components = (
+        (0.18, growth_score),
+        (0.16, profitability_score),
+        (0.16, quality_score),
+        (0.14, valuation_score),
+        (0.12, consistency_score),
+        (0.08, momentum_score),
+        (0.07, risk_score),
+        (0.04, liquidity_score),
+        (institutional_weight, institutional_score),
+        (0.02, screener_bonus),
+    )
+    score_weight_total = sum(weight for weight, _ in score_components)
     final_score = (
-        0.18 * growth_score
-        + 0.16 * profitability_score
-        + 0.16 * quality_score
-        + 0.14 * valuation_score
-        + 0.12 * consistency_score
-        + 0.08 * momentum_score
-        + 0.07 * risk_score
-        + 0.04 * liquidity_score
-        + institutional_weight * institutional_score
-        + 0.02 * screener_bonus
+        sum(weight * value for weight, value in score_components) / score_weight_total
+        if score_weight_total > 0
+        else 0.0
     )
     # NO penalizar momentum alto con valoración baja para empresas pequeñas
     # Las empresas pequeñas pueden tener growth alto y valuation baja simultáneamente
@@ -4838,12 +4905,14 @@ def _rank_portfolio_candidates(
     # Default weights tuned to prioritize fundamentals/statistics.
     # Momentum and dividend are complementary signals (lower default weight).
     weights = {
-        "quality": float(portfolio_cfg.get("weight_quality", portfolio_cfg.get("quality_weight", 0.34)) or 0.34),
-        "growth": float(portfolio_cfg.get("weight_growth", portfolio_cfg.get("growth_weight", 0.34)) or 0.34),
-        "valuation": float(portfolio_cfg.get("weight_valuation", portfolio_cfg.get("valuation_weight", 0.22)) or 0.22),
+        "quality": float(portfolio_cfg.get("weight_quality", portfolio_cfg.get("quality_weight", 0.30)) or 0.30),
+        "growth": float(portfolio_cfg.get("weight_growth", portfolio_cfg.get("growth_weight", 0.28)) or 0.28),
+        "valuation": float(portfolio_cfg.get("weight_valuation", portfolio_cfg.get("valuation_weight", 0.20)) or 0.20),
         "risk": float(portfolio_cfg.get("weight_risk", portfolio_cfg.get("risk_weight", 0.05)) or 0.05),
         "momentum": float(portfolio_cfg.get("weight_momentum", 0.03) or 0.03),
         "dividend": float(portfolio_cfg.get("weight_dividend", 0.02) or 0.02),
+        "consistency": float(portfolio_cfg.get("weight_consistency", 0.04) or 0.04),
+        "expected_return": float(portfolio_cfg.get("weight_expected_return", 0.08) or 0.08),
     }
     weight_total = sum(weights.values())
     if weight_total > 0:
@@ -4859,7 +4928,7 @@ def _rank_portfolio_candidates(
             **category_scores,
         })
 
-    categories = ["momentum", "valuation", "growth", "dividend", "quality", "risk"]
+    categories = ["momentum", "valuation", "growth", "dividend", "quality", "risk", "consistency", "expected_return"]
     for category in categories:
         values = [candidate[category] for candidate in scored_candidates]
         percentiles = _percentile_rank(values)
@@ -4923,6 +4992,7 @@ def _build_portfolio_summary_data(
     # Obtener noticias por sector y analyst ratings para los top candidatos
     from investmentops.core.orchestrator import _fetch_sector_news, _fetch_analyst_ratings
     sector_news_cache: dict[str, list[dict[str, Any]]] = {}
+    company_news_cache: dict[str, list[dict[str, Any]]] = {}
     analyst_ratings_cache: dict[str, dict[str, Any]] = {}
     
     # Limitar a top 10 candidatos para no saturar
@@ -4931,6 +5001,16 @@ def _build_portfolio_summary_data(
         try:
             # Noticias del sector (máximo 3 por ticker)
             sector_news_cache[ticker] = _fetch_sector_news(ticker, max_news=3)
+            company_news_cache[ticker] = [
+                {
+                    "title": news.title,
+                    "summary": news.summary,
+                    "source": news.source,
+                    "published_at": news.published_at.isoformat(),
+                    "url": news.url,
+                }
+                for news in fetch_and_normalize_news(ticker, config=config)[:5]
+            ]
             # Analyst ratings
             analyst_ratings_cache[ticker] = _fetch_analyst_ratings(ticker, config=config)
         except Exception:
@@ -5061,6 +5141,7 @@ def _build_portfolio_summary_data(
                     "headlines": [n["title"] for n in ticker_sector_news[:2]],
                     "context": "Noticias del sector para análisis macro"
                 },
+                "company_news": company_news_cache.get(ticker, []),
                 "analyst_ratings": ticker_analyst_ratings,
                 # NEW: volatility, sector, beta, screeners
                 "volatility": volatility,
@@ -5159,8 +5240,149 @@ def _build_portfolio_summary_data(
         forward_pe = metrics.get("forward_pe")
         erp_inverse = calculate_erp_inverse(forward_pe)
 
+        # Calcular Free Cash Flow Yield para mediano/largo plazo
+        free_cashflow = metrics.get("free_cashflow")
+        market_cap = metrics.get("market_cap")
+        fcf_yield = None
+        if free_cashflow is not None and market_cap is not None and market_cap > 0:
+            fcf_yield = free_cashflow / market_cap
+
+        # Calcular divergencia precio/margen si hay datos de series históricas
+        price_change_pct = metrics.get("price_change_pct")
+        margin_change_pct = metrics.get("margin_change_pct")
+        price_margin_divergence = calculate_price_margin_divergence(price_change_pct, margin_change_pct)
+
+        # Calcular métricas técnicas (RSI, EMA, Bollinger) si hay datos históricos
+        # Reutilizamos las funciones de earnings_screener
+        import pandas as pd
+        import yfinance as yf
+
+        rsi_weekly = None
+        rsi_monthly = None
+        ema_breakdown = None
+        historical_pe = None  # Para per_z_score
+
+        try:
+            # Intentar obtener datos históricos para cálculos técnicos
+            ticker_obj = yf.Ticker(ticker)
+            history = ticker_obj.history(period="2y")  # 2 años para sufficient historical PE
+
+            if not history.empty and len(history) >= 21:
+                closes = history["Close"]
+
+                # RSI semanal (14 periodos en datos diarios ≈ 2 semanas)
+                if len(closes) >= 14:
+                    rsi_weekly = _calculate_rsi(closes, period=14)
+
+                # RSI mensual (≈ 20 días hábiles)
+                if len(closes) >= 20:
+                    rsi_monthly = _calculate_rsi(closes, period=20)
+
+                # EMA breakdown: ruptura de EMA de 21 días
+                if len(closes) >= 21:
+                    ema_21 = _calculate_ema(closes, period=21)
+                    current_price = closes.iloc[-1]
+                    if ema_21 is not None and current_price is not None:
+                        # Si precio < EMA21, hay ruptura bajista
+                        ema_breakdown = current_price < ema_21
+
+                # Calcular historical PE para per_z_score
+                # Necesitamos obtener earnings históricos también
+                if len(closes) >= 252:  # 1 año de datos diarios
+                    # Intentar obtener earnings históricos para calcular PE histórico
+                    try:
+                        info = ticker_obj.info
+                        trailing_pe = info.get("trailingPE")
+                        if trailing_pe is not None:
+                            # Aproximación: usar PE actual como base y simular variación
+                            # Esto es una aproximación - lo ideal sería usar earnings reales históricos
+                            pe_variation = (closes.pct_change().std() * 3)  # 3x desviación de precio
+                            historical_pe = [trailing_pe * (1 + pe_variation * (i / 50)) for i in range(-50, 51)]
+                    except Exception:
+                        pass
+        except Exception:
+            # Si falla el cálculo técnico, dejar como None
+            pass
+
+        # Calcular per_z_score si tenemos historical_pe
+        per_z_score = None
+        if historical_pe is not None and forward_pe is not None:
+            per_z_score = calculate_per_z_score(forward_pe, historical_pe)
+
+        # Calcular ev_ebitda_vs_sector si hay datos de comparables
+        ev_ebitda_vs_sector = None
+        try:
+            from investmentops.config import load_config
+            cfg = load_config()
+            comparables_provider = FMPComparablesProvider()
+            comparables_data = comparables_provider.fetch(ticker)
+
+            if comparables_data and comparables_data.payload:
+                peers = comparables_data.payload.get("peers", [])
+                if peers:
+                    # Calcular promedio EV/EBITDA del sector usando los comparables
+                    ev_ebitda_values = []
+                    for peer in peers:
+                        peer_ev_ebitda = peer.get("evEbitda")
+                        if peer_ev_ebitda is not None:
+                            ev_ebitda_values.append(peer_ev_ebitda)
+
+                    if ev_ebitda_values:
+                        sector_avg_ev_ebitda = sum(ev_ebitda_values) / len(ev_ebitda_values)
+                        current_ev_ebitda = metrics.get("ev_ebitda")
+                        if current_ev_ebitda is not None:
+                            ev_ebitda_vs_sector = calculate_ev_ebitda_vs_sector(current_ev_ebitda, sector_avg_ev_ebitda)
+        except Exception:
+            # Si falla la obtención de comparables, dejar como None
+            pass
+
+        # Calcular roic_vs_wacc si hay datos disponibles
+        roic_vs_wacc = None
+        roic = metrics.get("roic")
+        if roic is not None:
+            # Aproximación de WACC usando datos disponibles
+            # WACC = (E/V) * Re + (D/V) * Rd * (1 - Tc)
+            # E/V = ratio equity to value (usamos debt_to_equity inverso)
+            # Re = cost of equity (aprox: risk_free_rate + beta * market_risk_premium)
+            # Rd = cost of debt (aprox: current interest rates)
+            # Tc = corporate tax rate (aprox: 21% US)
+
+            try:
+                beta = getattr(entry, "beta", None) or 1.0
+                debt_to_equity = metrics.get("debt_to_equity")
+                risk_free_rate = 0.04  # 4% como default
+                market_risk_premium = 0.06  # 6% como default
+                corporate_tax_rate = 0.21  # 21% US
+
+                if debt_to_equity is not None:
+                    # Calcular E/V y D/V
+                    equity_ratio = 1.0 / (1.0 + debt_to_equity)
+                    debt_ratio = debt_to_equity / (1.0 + debt_to_equity)
+
+                    # Cost of equity (CAPM)
+                    cost_of_equity = risk_free_rate + beta * market_risk_premium
+
+                    # Cost of debt (aprox 6% actual)
+                    cost_of_debt = 0.06
+
+                    # WACC
+                    wacc = (equity_ratio * cost_of_equity) + (debt_ratio * cost_of_debt * (1 - corporate_tax_rate))
+
+                    roic_vs_wacc = calculate_roic_vs_wacc(roic, wacc)
+            except Exception:
+                # Si falla el cálculo de WACC, dejar como None
+                pass
+
         # Actualizar metrics con las nuevas métricas
         metrics["erp_inverse"] = erp_inverse
+        metrics["fcf_yield"] = fcf_yield
+        metrics["price_margin_divergence"] = price_margin_divergence
+        metrics["rsi_weekly"] = rsi_weekly
+        metrics["rsi_monthly"] = rsi_monthly
+        metrics["ema_breakdown"] = ema_breakdown
+        metrics["per_z_score"] = per_z_score
+        metrics["ev_ebitda_vs_sector"] = ev_ebitda_vs_sector
+        metrics["roic_vs_wacc"] = roic_vs_wacc
 
         available_metrics: list[str] = []
         missing_metrics: list[str] = []
@@ -5209,6 +5431,8 @@ def _build_portfolio_summary_data(
             ("rsi_weekly", metrics.get("rsi_weekly")),
             ("rsi_monthly", metrics.get("rsi_monthly")),
             ("ema_breakdown", metrics.get("ema_breakdown")),
+            # Métricas clave para mediano/largo plazo
+            ("fcf_yield", metrics.get("fcf_yield")),
             # Advertencias
             ("warnings", metrics.get("warnings")),
             # Nota sobre disponibilidad de métricas específicas
@@ -5267,6 +5491,7 @@ def _build_portfolio_summary_data(
                 # Nuevas métricas de flujo de caja
                 "free_cashflow": metrics.get("free_cashflow"),
                 "operating_cashflow": metrics.get("operating_cashflow"),
+                "fcf_yield": metrics.get("fcf_yield"),  # Free Cash Flow Yield para mediano/largo plazo
                 # Nuevas métricas de rentabilidad
                 "profit_margins": metrics.get("profit_margins"),
                 "operating_margins": metrics.get("operating_margins"),
@@ -5392,6 +5617,9 @@ def _build_ai_signal_payload(data: dict[str, Any]) -> dict[str, Any]:
             "warnings": item.get("warnings"),
             "screeners": item.get("screeners") or [],
             "screener_score": item.get("screener_score"),  # NEW: Add explicit screener_score
+            "sector_news": item.get("sector_news") or {},
+            "company_news": item.get("company_news") or [],
+            "analyst_ratings": item.get("analyst_ratings") or {},
             # NEW: Add analyst ratings for confidence
             "target_mean_price": item.get("target_mean_price"),
             "analyst_count": item.get("analyst_count"),
@@ -5501,6 +5729,7 @@ def _build_ai_signal_payload(data: dict[str, Any]) -> dict[str, Any]:
 
     return {
         "portfolio_profile": data.get("portfolio_profile") or {},
+        "positions": data.get("positions") or [],
         "analysis_context": {
             "available_sections": context.get("available_sections") or [],
             "missing_sections": context.get("missing_sections") or [],
@@ -5515,9 +5744,15 @@ def _build_ai_signal_payload(data: dict[str, Any]) -> dict[str, Any]:
                 "description": "Data from multiple providers with automatic fallback for maximum coverage"
             },
             # NEW: Add analyst ratings context if available
-            "analyst_ratings_available": any(ev.get("target_mean_price") is not None for ev in universe),
+            "analyst_ratings_available": any(
+                isinstance(ev, dict)
+                and (bool(ev.get("analyst_ratings")) or ev.get("target_mean_price") is not None)
+                for ev in ranked_candidates
+            ),
             # NEW: Add sector news context if available
-            "sector_news_available": context.get("has_sector_news", False),
+            "sector_news_available": bool(context.get("has_sector_news")) or any(
+                isinstance(ev, dict) and bool(ev.get("sector_news")) for ev in ranked_candidates
+            ),
         },
         "precision_focus": {
             "use_only_signal_data": True,
@@ -5782,6 +6017,19 @@ def _summarize_review_with_ai(
                 # Add technical metrics for better price recommendations (FILTRADO para portfolio review)
                 "technical_metrics": position_tech_filtered,
             })
+
+        fundamental_analysis: dict[str, list[dict[str, Any]]] = {}
+        for ticker, (result, _) in ticker_results.items():
+            fundamental_analysis[ticker] = [
+                {
+                    "analysis_id": analysis.analysis_id,
+                    "findings": analysis.findings,
+                    "supporting_metrics": analysis.supporting_metrics,
+                    "limitations": analysis.limitations,
+                }
+                for analysis in result.analysis_results
+                if analysis.analysis_id in {"financial_health", "quality", "value", "valuation", "growth"}
+            ]
         
         data = {
             "review_type": "portfolio_review",
@@ -5789,6 +6037,7 @@ def _summarize_review_with_ai(
             "risk_profile": risk_profile,
             "num_positions": len(portfolio_positions),
             "positions": positions_data[:20],
+            "fundamental_analysis": fundamental_analysis,
             "price_recommendations": {
                 "hold_above": "Precio mínimo para mantener la posición",
                 "sell_if_below": "Precio en el que debe VENDER si cae",
@@ -7302,7 +7551,7 @@ def review_portfolio(
         
         lines.append(f"**Estado:** {status}")
         lines.append(f"**Confianza (cualitativa):** {confidence}")
-        lines.append(f"**Confianza (datos disponibles):** {position_confidence_score}/5")
+        lines.append(f"**Confianza (datos disponibles):** {position_confidence_score}/7")
         lines.append("")
         lines.append("**Razones:**")
         for reason in reasons:
@@ -7669,7 +7918,6 @@ def recommend_portfolio(
         )
         preanalysis_rows_for_report = preanalysis_rows
         # Log universe statistics for debugging
-        import logging
         logging.info(f"Portfolio universe stats: tickers_from_screener={len(tickers)}, "
                     f"candidates_after_preanalysis_and_deduplication={len(preanalysis_rows)}")
         selected_entries = [
@@ -7730,7 +7978,6 @@ def recommend_portfolio(
                         entry.metrics["position_classification"] = price_stats.position_classification
                         entry.metrics["volatility"] = price_stats.volatility
                         entry.metrics["drawdown"] = price_stats.drawdown
-                        import logging
                         logging.info(f"Price statistics calculadas para {entry.ticker}")
                 except Exception as e:
                     logging.warning(f"Error calculando price_statistics para {entry.ticker}: {e}")

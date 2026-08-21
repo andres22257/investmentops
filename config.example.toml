@@ -34,7 +34,7 @@ path = "watchlist.json"
 # usa FMP por defecto; "finnhub" usaría el proveedor alternativo (sus
 # credenciales viven en [data_providers.fundamentals_finnhub], abajo,
 # no aquí).
-provider = ""          # ej. "fmp" | "finnhub" | "yfinance"
+provider = "fmp"       # ej. "fmp" | "finnhub" | "yfinance"
 api_key = ""
 # base_url = ""         # opcional, solo si el proveedor lo requiere
 
@@ -67,6 +67,10 @@ api_key = ""
 provider = ""          # ej. "fmp"
 api_key = ""
 # base_url = ""         # opcional; por defecto usa la API v4 de FMP
+
+[data_providers.alpha_vantage]
+# Fallback para earnings, ratings y métricas que no estén disponibles en FMP/yfinance.
+api_key = ""
 
 # --- Proveedores de IA (investmentops.ai_providers) ------------------------
 # Una sección por proveedor soportado por la interfaz común. No es
