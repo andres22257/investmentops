@@ -13,6 +13,7 @@ from investmentops.data_layer.normalization import (
 from investmentops.data_providers.contracts import DataProvider
 from investmentops.data_providers.factory import build_fundamentals_provider
 from investmentops.data_providers.yfinance import YahooFinanceFundamentalsProvider
+from investmentops.data_providers.alpha_vantage import AlphaVantageEarningsProvider
 
 
 class DummyTicker:
@@ -170,3 +171,27 @@ def test_fetch_historical_returns_payload_for_trend_analysis(mock_ticker) -> Non
 
     assert raw.payload["income_statement"][0]["revenue"] == 800_000.0
     assert raw.payload["balance_sheet_statement"][0]["debt"] == 0.0
+
+
+@patch("investmentops.data_providers.alpha_vantage.requests.get")
+def test_alpha_vantage_fetch_returns_normalizable_payload(mock_get) -> None:
+    responses = {
+        "INCOME_STATEMENT": {"annualReports": [{"fiscalDateEnding": "2025-12-31", "totalRevenue": "800", "netIncome": "100"}]},
+        "BALANCE_SHEET": {"annualReports": [{"fiscalDateEnding": "2025-12-31", "totalLiabilities": "500"}]},
+        "OVERVIEW": {"Symbol": "AAPL", "MarketCapitalization": "2000"},
+        "GLOBAL_QUOTE": {"Global Quote": {"05. price": "150"}},
+    }
+
+    def response(url, *, params, **kwargs):
+        result = type("Response", (), {})()
+        result.status_code = 200
+        result.json = lambda: responses[params["function"]]
+        result.raise_for_status = lambda: None
+        return result
+
+    mock_get.side_effect = response
+    raw = AlphaVantageEarningsProvider(api_key="fake-key").fetch("AAPL")
+
+    assert financial_statement_from_raw(raw).revenue == 800.0
+    assert market_data_from_raw(raw).price == 150.0
+    assert market_data_from_raw(raw).market_cap == 2000.0

@@ -77,10 +77,10 @@ def _mock_anthropic_response(text: str) -> Mock:
 # --- Parseo de --format -------------------------------------------------------
 
 
-def test_parse_args_format_defaults_to_none() -> None:
+def test_parse_args_format_defaults_to_markdown() -> None:
     args = parse_args(["investigate", "AAPL"])
 
-    assert args.format is None
+    assert args.format == "markdown"
 
 
 @pytest.mark.parametrize("value", ["markdown", "html", "both"])
@@ -102,7 +102,7 @@ def test_investigate_subparser_declares_format_option() -> None:
         action for action in investigate_parser._actions if action.dest == "format"
     )
 
-    assert format_action.default is None
+    assert format_action.default == "markdown"
     assert set(format_action.choices) == {"markdown", "html", "both"}
 
 
@@ -110,7 +110,7 @@ def test_investigate_subparser_declares_format_option() -> None:
 
 
 @patch("investmentops.ai_providers.anthropic_provider.requests.post")
-def test_dispatch_without_format_does_not_generate_reports_by_default(
+def test_dispatch_without_format_generates_markdown_by_default(
     mock_post: Mock, tmp_path: Path
 ) -> None:
     mock_post.side_effect = [
@@ -127,9 +127,11 @@ def test_dispatch_without_format_does_not_generate_reports_by_default(
         output_dir=tmp_path,
     )
 
-    assert isinstance(result, ResearchResult)
-    assert result.company.ticker == "AAPL"
-    assert not any(tmp_path.iterdir())
+    research_result, paths = result
+    assert isinstance(research_result, ResearchResult)
+    assert research_result.company.ticker == "AAPL"
+    assert paths == [tmp_path / "AAPL.md"]
+    assert paths[0].is_file()
 
 
 # --- dispatch con --format -----------------------------------------------------

@@ -3083,7 +3083,7 @@ def _extract_ai_final_decision(ai_summary: str | None) -> str:
 
 
 def _infer_ai_final_decision(ai_summary: str) -> str:
-    """Resume acciones explícitas cuando el modelo omite el bloque global."""
+    """Construye un resumen global a partir de las decisiones por empresa."""
     heading_pattern = re.compile(
         r"^##\s+(?P<ticker>[A-Z][A-Z0-9.]*)\s*[-–]",
         re.IGNORECASE,
@@ -3093,16 +3093,31 @@ def _infer_ai_final_decision(ai_summary: str) -> str:
         r"(?P<action>LONG|SHORT|AVOID|NO OPERAR|COMPRAR|VENDER|ESPERAR)",
         re.IGNORECASE | re.MULTILINE,
     )
+    field_patterns = {
+        "entry": re.compile(r"^\s*-\s*\*\*(?:Entry Price|Entrada)\s*:\s*\*\*?\s*(?P<value>.+)$", re.IGNORECASE),
+        "exit": re.compile(r"^\s*-\s*\*\*(?:Exit Price|Salida)\s*:\s*\*\*?\s*(?P<value>.+)$", re.IGNORECASE),
+        "stop": re.compile(r"^\s*-\s*\*\*(?:Stop Loss|Stop)\s*:\s*\*\*?\s*(?P<value>.+)$", re.IGNORECASE),
+        "capital": re.compile(r"^\s*-\s*\*\*(?:Capital Allocation|Capital)\s*:\s*\*\*?\s*(?P<value>.+)$", re.IGNORECASE),
+    }
     actions: list[tuple[str, str]] = []
+    details: dict[str, dict[str, str]] = {}
     current_ticker: str | None = None
     for line in ai_summary.splitlines():
         heading = heading_pattern.match(line)
         if heading:
             current_ticker = heading.group("ticker").upper()
+            details.setdefault(current_ticker, {})
             continue
         action = action_pattern.match(line)
         if action and current_ticker:
             actions.append((current_ticker, action.group("action").upper()))
+            continue
+        if current_ticker:
+            for field_name, pattern in field_patterns.items():
+                field = pattern.match(line)
+                if field:
+                    details[current_ticker][field_name] = field.group("value").strip()
+                    break
 
     if not actions:
         return (
@@ -3114,20 +3129,25 @@ def _infer_ai_final_decision(ai_summary: str) -> str:
     action_summary = ", ".join(f"{ticker}: {action}" for ticker, action in actions)
     if actionable:
         ticker, action = actionable[0]
+        primary_details = details.get(ticker, {})
         return (
-            "**Nota:** la IA omitió el bloque global; esta conclusión se infiere de sus acciones por empresa.\n"
+            "Resumen consolidado de las decisiones de trading:\n"
             f"- **Empresa principal:** {ticker}\n"
             f"- **Acción concreta:** {action}\n"
-            "- **Entrada / salida / stop / capital:** revisar la sección de esa empresa arriba; "
-            "la IA no los consolidó en un bloque global.\n"
+            f"- **Entrada:** {primary_details.get('entry', 'N/A')}\n"
+            f"- **Salida:** {primary_details.get('exit', 'N/A')}\n"
+            f"- **Stop Loss:** {primary_details.get('stop', 'N/A')}\n"
+            f"- **Capital:** {primary_details.get('capital', '0%')}\n"
+            "- **Qué hacer ahora:** ejecutar solo la operación principal si se mantienen las condiciones técnicas; "
+            "si no, esperar.\n"
             f"- **Acciones detectadas:** {action_summary}"
         )
 
     return (
-        "**Nota:** la IA omitió el bloque global y no recomendó una compra estructurada.\n"
+        "Resumen consolidado de las decisiones de trading:\n"
         "- **Acción concreta:** NO OPERAR / ESPERAR\n"
         f"- **Acciones detectadas:** {action_summary}\n"
-        "- **Qué hacer ahora:** mantener la cautela y revisar las razones de cada empresa arriba."
+        "- **Qué hacer ahora:** no abrir posiciones hasta que exista una señal técnica operable."
     )
 
 

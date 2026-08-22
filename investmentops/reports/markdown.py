@@ -646,9 +646,13 @@ _TREND_STATISTICS_LABELS: tuple[tuple[str, str], ...] = (
     ("revenue_growth_consistency", "Periodos con ingresos al alza"),
     ("net_income_growth_consistency", "Periodos con beneficios al alza"),
     ("net_margin_latest", "Margen neto (último periodo)"),
+    ("net_margin_change", "Cambio del margen neto"),
+    ("net_margin_slope", "Pendiente del margen neto"),
+    ("net_margin_trend", "Tendencia del margen neto"),
     ("revenue_max_drawdown", "Peor caída acumulada de ingresos"),
     ("net_income_max_drawdown", "Peor caída acumulada de beneficios"),
     ("profitable_period_ratio", "Periodos con beneficio positivo"),
+    ("period_count", "Periodos analizados"),
 )
 
 
@@ -691,18 +695,23 @@ def _render_trend_analysis_body(analysis: AnalysisResult) -> list[str]:
             )
         lines.append("")
 
-    statistics_items = [
-        (label, analysis.supporting_metrics[key])
-        for key, label in _TREND_STATISTICS_LABELS
-        if analysis.supporting_metrics.get(key) is not None
-    ]
-    if statistics_items:
+    if any(analysis.supporting_metrics.get(key) is not None for key, _ in _TREND_STATISTICS_LABELS):
         lines.append("**Resumen estadístico de la serie:**")
         lines.append("")
         lines.append("| Estadística | Valor |")
         lines.append("|---|---|")
-        for label, value in statistics_items:
-            lines.append(f"| {label} | {_format_optional_ratio(value)} |")
+        for key, value in (
+            (key, analysis.supporting_metrics[key])
+            for key, _ in _TREND_STATISTICS_LABELS
+            if analysis.supporting_metrics.get(key) is not None
+        ):
+            label = dict(_TREND_STATISTICS_LABELS)[key]
+            formatted = (
+                str(value)
+                if key in {"net_margin_trend", "period_count"}
+                else _format_optional_ratio(value)
+            )
+            lines.append(f"| {label} | {formatted} |")
         lines.append("")
 
     if analysis.limitations:

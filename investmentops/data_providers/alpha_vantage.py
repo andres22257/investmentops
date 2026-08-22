@@ -147,6 +147,96 @@ class AlphaVantageEarningsProvider:
             metadata=metadata,
         )
 
+    def fetch(self, ticker: str) -> RawProviderData:
+        """Obtiene fundamentales y cotización con el formato interno común.
+
+        Alpha Vantage es el último recurso del flujo de fundamentales. Se
+        consultan sus endpoints específicos y se traducen aquí al payload
+        que consume la capa de normalización, manteniendo esa capa agnóstica
+        respecto del proveedor.
+        """
+        if not ticker or not ticker.strip():
+            raise DataProviderError("El ticker no puede estar vacío.")
+
+        normalized_ticker = ticker.strip().upper()
+
+        def request(function: str) -> dict[str, Any]:
+            try:
+                response = requests.get(
+                    self._base_url,
+                    params={
+                        "function": function,
+                        "symbol": normalized_ticker,
+                        "apikey": self._api_key,
+                    },
+                    timeout=self._timeout,
+                )
+                response.raise_for_status()
+                data = response.json()
+            except requests.RequestException as exc:
+                raise DataProviderError(
+                    f"No se pudo contactar a Alpha Vantage para el ticker "
+                    f"'{normalized_ticker}': {exc}"
+                ) from exc
+            except ValueError as exc:
+                raise DataProviderError(
+                    f"Alpha Vantage devolvió JSON inválido para el ticker "
+                    f"'{normalized_ticker}'."
+                ) from exc
+
+            if not isinstance(data, dict) or "Note" in data or "Information" in data:
+                detail = data.get("Note", data.get("Information", "sin datos"))
+                raise DataProviderError(
+                    f"Alpha Vantage no devolvió datos utilizables para "
+                    f"'{normalized_ticker}': {detail}"
+                )
+            return data
+
+        income_data = request("INCOME_STATEMENT")
+        balance_data = request("BALANCE_SHEET")
+        overview_data = request("OVERVIEW")
+        quote_data = request("GLOBAL_QUOTE")
+        income = (income_data.get("annualReports") or income_data.get("quarterlyReports") or [])[:1]
+        balance = (balance_data.get("annualReports") or balance_data.get("quarterlyReports") or [])[:1]
+        quote = quote_data.get("Global Quote") or {}
+        if not income or not balance or not quote or not overview_data:
+            raise DataProviderError(
+                f"Alpha Vantage no devolvió datos fundamentales completos para "
+                f"'{normalized_ticker}'."
+            )
+
+        metadata = ProviderMetadata(
+            source="alpha_vantage",
+            queried_at=datetime.now(timezone.utc),
+            reliability="baja",
+        )
+        return RawProviderData(
+            ticker=normalized_ticker,
+            payload={
+                "income_statement": [
+                    {
+                        "date": income[0].get("fiscalDateEnding"),
+                        "revenue": income[0].get("totalRevenue"),
+                        "netIncome": income[0].get("netIncome"),
+                    }
+                ],
+                "balance_sheet_statement": [
+                    {
+                        "date": balance[0].get("fiscalDateEnding"),
+                        "totalDebt": balance[0].get("totalLiabilities"),
+                    }
+                ],
+                "quote": [
+                    {
+                        "price": quote.get("05. price"),
+                        "marketCap": overview_data.get("MarketCapitalization"),
+                        "timestamp": int(datetime.now(timezone.utc).timestamp()),
+                    }
+                ],
+            },
+            metadata=metadata,
+        )
+
     def fetch_analyst_ratings(self, ticker: str) -> RawProviderData:
         """Obtiene analyst ratings de Alpha Vantage como complemento.
         

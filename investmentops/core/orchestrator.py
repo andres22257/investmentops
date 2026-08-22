@@ -649,6 +649,14 @@ NEWS_RELEVANCE_AI_MODEL = "deterministic"
 COMPARABLES_AI_PROVIDER = "none"
 COMPARABLES_AI_MODEL = "deterministic"
 
+
+def _has_usable_fundamentals_payload(raw_data: RawProviderData) -> bool:
+    """Comprueba que el payload tiene las tres secciones del corte actual."""
+    payload = getattr(raw_data, "payload", None)
+    if not isinstance(payload, dict):
+        return False
+    return all(payload.get(section) for section in ("income_statement", "balance_sheet_statement", "quote"))
+
 def fetch_raw_data(
     ticker: str,
     *,
@@ -722,84 +730,31 @@ def fetch_raw_data(
             raise DataProviderError(str(exc)) from exc
     else:
         cfg = config if config is not None else load_config()
-        provider_name = resolve_fundamentals_provider(cfg)
-        data_provider = build_fundamentals_provider(provider_name, config=cfg)
-        primary_error: DataProviderError | None = None
+        configured_provider = resolve_fundamentals_provider(cfg)
+        provider_order = ["fmp", "yfinance", "alpha_vantage"]
+        if configured_provider not in provider_order:
+            provider_order.append(configured_provider)
+        provider_errors: list[str] = []
 
-        # Try primary provider (FMP) first
-        try:
-            raw_data = data_provider.fetch(ticker)
-            payload = getattr(raw_data, "payload", None)
-            if raw_data and isinstance(payload, dict) and any(payload.values()):
-                return raw_data
-        except DataProviderError as exc:
-            primary_error = exc
-            pass  # Fallback to yfinance
-        except Exception:
-            pass  # Fallback to yfinance
+        for provider_name in provider_order:
+            try:
+                if provider_name == "alpha_vantage":
+                    from investmentops.data_providers.alpha_vantage import AlphaVantageEarningsProvider
 
-        # Fallback to yfinance if FMP has no data or failed
-        try:
-            import yfinance as yf
-            ticker_obj = yf.Ticker(ticker)
-            info = ticker_obj.info
+                    data_provider: Any = AlphaVantageEarningsProvider(config=cfg)
+                else:
+                    data_provider = build_fundamentals_provider(provider_name, config=cfg)
+                raw_data = data_provider.fetch(ticker)
+                if _has_usable_fundamentals_payload(raw_data):
+                    return raw_data
+                provider_errors.append(f"{provider_name}: payload fundamental incompleto")
+            except Exception as exc:
+                provider_errors.append(f"{provider_name}: {exc}")
 
-            if info:
-                # Create a minimal RawProviderData from yfinance info
-                from investmentops.data_providers.contracts import (
-                    CompanyProfile,
-                    FinancialStatement,
-                    MarketData,
-                    ProviderMetadata,
-                    RawProviderData,
-                )
-
-                profile = CompanyProfile(
-                    ticker=ticker,
-                    company_name=info.get("longName") or info.get("shortName") or ticker,
-                    sector=info.get("sector"),
-                    industry=info.get("industry"),
-                    market_cap=info.get("marketCap"),
-                    current_price=info.get("currentPrice") or info.get("regularMarketPrice"),
-                )
-
-                financial_statement = FinancialStatement(
-                    revenue=info.get("totalRevenue"),
-                    net_income=info.get("netIncome"),
-                    debt=info.get("totalDebt"),
-                    total_assets=info.get("totalAssets"),
-                    total_equity=info.get("totalStockholderEquity"),
-                )
-
-                market_data = MarketData(
-                    current_price=info.get("currentPrice") or info.get("regularMarketPrice"),
-                    market_cap=info.get("marketCap"),
-                    forward_pe=info.get("forwardPE"),
-                    price_to_book=info.get("priceToBook"),
-                    dividend_yield=info.get("dividendYield"),
-                    beta=info.get("beta"),
-                )
-
-                return RawProviderData(
-                    ticker=ticker,
-                    payload={
-                        "profile": [profile],
-                        "financial_statement": financial_statement,
-                        "market_data": market_data,
-                    },
-                    metadata=ProviderMetadata(
-                        source="yfinance",
-                        queried_at=datetime.now(timezone.utc),
-                        reliability="media",
-                    ),
-                )
-        except Exception:
-            pass  # yfinance fallback failed
-
-        # If all providers failed, raise error
-        if primary_error is not None:
-            raise primary_error
-        raise DataProviderError(f"No data available from any provider for {ticker}")
+        raise DataProviderError(
+            f"No se obtuvieron datos fundamentales completos para {ticker}. "
+            f"Intentos: {'; '.join(provider_errors)}"
+        )
 
 
 @dataclass(frozen=True)
@@ -976,13 +931,24 @@ def fetch_raw_historical_data(
         raise DataProviderError("El ticker no puede estar vacío.")
 
     if provider is not None:
-        data_provider = provider
-    else:
-        cfg = config if config is not None else load_config()
-        provider_name = resolve_fundamentals_provider(cfg)
-        data_provider = build_fundamentals_provider(provider_name, config=cfg)
+        return provider.fetch_historical(ticker, period=period, limit=limit)  # type: ignore[attr-defined]
 
-    return data_provider.fetch_historical(ticker, period=period, limit=limit)
+    cfg = config if config is not None else load_config()
+    configured_provider = resolve_fundamentals_provider(cfg)
+    provider_order = ["fmp", "yfinance"]
+    if configured_provider not in provider_order:
+        provider_order.append(configured_provider)
+    errors: list[str] = []
+    for provider_name in provider_order:
+        try:
+            data_provider = build_fundamentals_provider(provider_name, config=cfg)
+            return data_provider.fetch_historical(ticker, period=period, limit=limit)  # type: ignore[attr-defined]
+        except Exception as exc:
+            errors.append(f"{provider_name}: {exc}")
+    raise DataProviderError(
+        f"No se obtuvieron datos históricos completos para {ticker}. "
+        f"Intentos: {'; '.join(errors)}"
+    )
 
 def fetch_and_normalize_historical(
     ticker: str,
@@ -3159,6 +3125,22 @@ def investigate(
         AIProviderError,
     )
 
+
+    # Comparables: the deterministic relative-positioning engine is part of
+    # the individual investigation and uses the same provider priority.
+    if provider is None:
+        try:
+            analysis_results.append(
+                run_comparables_engine(ticker, config=config, provider=provider)
+            )
+        except (DataProviderError, NormalizationError) as exc:
+            failures.append(
+                ResearchFailure(
+                    stage="data_provider",
+                    identifier=COMPARABLES_AGENT_ID,
+                    reason=str(exc),
+                )
+            )
     def _strategy_failure_stage(exc: Exception) -> str:
         if isinstance(exc, (DataProviderError, NormalizationError)):
             return "data_provider"

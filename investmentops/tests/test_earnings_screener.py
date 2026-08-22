@@ -1097,7 +1097,12 @@ def test_render_earnings_screener_report_infers_missing_global_decision() -> Non
 
     assert "DK: LONG" in report
     assert "LAC: AVOID" in report
-    assert "la IA omitió el bloque global" in report
+    assert "Resumen consolidado de las decisiones de trading" in report
+    assert "Entrada: $71.47" in report
+    assert "Salida: $76.06" in report
+    assert "Stop Loss: $66.00" in report
+    assert "Capital: 15%" in report
+    assert "la IA omitió el bloque global" not in report
 
 
 def test_summarize_earnings_screener_with_ai_uses_trading_context(monkeypatch) -> None:

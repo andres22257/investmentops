@@ -467,10 +467,9 @@ python -m investmentops investigate TICKER --format both
 
 - `TICKER` (obligatorio): identificador bursátil de la empresa (ej. `AAPL`,
   `ECOPETROL.CL`).
-- `--format` (opcional): si se indica, además de imprimir el resultado en
-  consola, genera y guarda el reporte en disco. Valores posibles:
-  `markdown`, `html` o `both` (ambos formatos). Si se omite, no se genera
-  ningún archivo de reporte, solo la salida en consola.
+- `--format` (opcional): controla el reporte guardado además de la salida en
+  consola. Valores posibles: `markdown`, `html` o `both` (ambos formatos).
+  Si se omite, se genera Markdown por defecto en `reports/`.
 
 Ejemplo completo:
 

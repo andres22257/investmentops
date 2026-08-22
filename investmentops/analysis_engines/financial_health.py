@@ -310,6 +310,8 @@ def invoke_financial_health_agent(
             "revenue": statement.revenue,
             "net_income": statement.net_income,
             "debt": statement.debt,
+            "free_cash_flow": statement.free_cash_flow,
+            "operating_cash_flow": statement.operating_cash_flow,
             "source": statement.source,
             "period_end": statement.period_end.isoformat(),
         },

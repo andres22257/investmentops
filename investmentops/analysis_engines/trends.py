@@ -1180,14 +1180,14 @@ def _detect_series_gaps(series: FinancialStatementSeries) -> list[str]:
     ]
 
     positive_gaps = [gap for gap in gaps_days if gap > 0]
-    reference_gap = min(positive_gaps) if positive_gaps else None
+    reference_gap = statistics.median(positive_gaps) if positive_gaps else None
 
     warnings: list[str] = []
     for (current, previous), gap_days in zip(zip(statements, statements[1:]), gaps_days):
         is_out_of_order = gap_days <= 0
-        is_irregular = (
-            reference_gap is not None
-            and gap_days > _GAP_TOLERANCE_UPPER * reference_gap
+        is_irregular = reference_gap is not None and (
+            gap_days < _GAP_TOLERANCE_LOWER * reference_gap
+            or gap_days > _GAP_TOLERANCE_UPPER * reference_gap
         )
         if is_out_of_order or is_irregular:
             warnings.append(

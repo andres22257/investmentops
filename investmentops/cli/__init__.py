@@ -527,12 +527,11 @@ def build_parser() -> argparse.ArgumentParser:
     investigate_parser.add_argument(
         "--format",
         choices=sorted(_FORMAT_TO_REPORT_FORMATS),
-        default=None,
+        default="markdown",
         help=(
             "Genera y guarda en disco el reporte de la investigación en "
             "el formato indicado ('markdown', 'html', o 'both' para "
-            "ambos), además de la salida en consola. Si se omite, no se "
-            "genera ningún archivo de reporte."
+            "ambos). Por defecto se genera Markdown en reports/."
         ),
     )
 

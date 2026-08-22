@@ -243,6 +243,12 @@ def calculate_valuation_metrics(
     """
     warnings: list[str] = []
 
+    if market_data.market_cap <= 0:
+        warnings.append(
+            "No se pueden interpretar los múltiplos: la capitalización "
+            "de mercado es 0 o negativa."
+        )
+
     if statement.net_income <= 0:
         price_to_earnings = None
         warnings.append(
@@ -250,6 +256,8 @@ def calculate_valuation_metrics(
             "neto (net_income) es 0 o negativo, por lo que el múltiplo no "
             "es interpretable de la forma habitual."
         )
+    elif market_data.market_cap <= 0:
+        price_to_earnings = None
     else:
         price_to_earnings = market_data.market_cap / statement.net_income
 
@@ -259,8 +267,20 @@ def calculate_valuation_metrics(
             "No se pudo calcular 'price_to_sales' (P/S): los ingresos "
             "(revenue) son 0, lo que produciría una división por cero."
         )
+    elif market_data.market_cap <= 0:
+        price_to_sales = None
     else:
         price_to_sales = market_data.market_cap / statement.revenue
+
+    if (
+        market_data.market_cap > 0
+        and statement.revenue > 0
+        and market_data.market_cap / statement.revenue > 1000
+    ):
+        warnings.append(
+            "La relación capitalización/ingresos es excepcionalmente alta; "
+            "revisar unidades, periodo fiscal y procedencia antes de interpretar P/S."
+        )
 
     price_to_debt = None if statement.debt == 0 else market_data.market_cap / statement.debt
     earnings_yield = None if market_data.market_cap == 0 else statement.net_income / market_data.market_cap
@@ -360,6 +380,8 @@ def invoke_valuation_agent(
             "revenue": statement.revenue,
             "net_income": statement.net_income,
             "debt": statement.debt,
+            "free_cash_flow": statement.free_cash_flow,
+            "operating_cash_flow": statement.operating_cash_flow,
             "source": statement.source,
             "period_end": statement.period_end.isoformat(),
         },

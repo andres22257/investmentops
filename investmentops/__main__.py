@@ -230,7 +230,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(format_research_result(res))
     else:
         result, report_paths = dispatch_result, []
-        if args.format is not None:
+        if args.command == "investigate" or args.format is not None:
             print(format_research_result(result))
 
     if report_paths:
