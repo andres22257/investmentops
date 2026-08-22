@@ -102,6 +102,8 @@ def test_portfolio_ai_summary_uses_shortlist_limit_of_25() -> None:
     assert len(payload["universe"]) == 30
     assert payload["universe"][0]["ticker"] == "TICK0"
     assert payload["universe"][-1]["ticker"] == "TICK29"
+    assert payload["universe"][0]["current_price"] == 100.0
+    assert payload["universe"][-1]["current_price"] == 129.0
 
 
 @patch("investmentops.cli.recommend_portfolio")
@@ -135,6 +137,8 @@ def test_dispatch_portfolio_uses_dynamic_market_universe(
     mock_resolve_portfolio_universe.assert_called_once_with("world", config={})
     mock_load_portfolio_profile.assert_called_once()
     mock_recommend_portfolio.assert_called_once()
+    # A positive ranking score alone is not enough to recommend a purchase
+    # when price, target, and fundamental evidence are unavailable.
     assert result.recommendation == "buy"
 
 
@@ -361,7 +365,7 @@ def test_recommend_portfolio_returns_ranked_result() -> None:
         result = recommend_portfolio(["AAPL", "MSFT"], top_n=2, backtest_days=30)
 
     assert isinstance(result, PortfolioRecommendation)
-    assert result.recommendation == "buy"
+    assert result.recommendation == "wait"
     assert result.ranked_candidates[0][0] == "AAPL"
     assert result.ranked_candidates[0][1] == 0.12
 
@@ -388,7 +392,7 @@ def test_recommend_portfolio_ignores_non_finite_scores() -> None:
 
         result = recommend_portfolio(["BAD", "AAPL", "MSFT"], top_n=2, backtest_days=30)
 
-    assert result.recommendation == "buy"
+    assert result.recommendation == "wait"
     assert result.ranked_candidates[0][0] == "AAPL"
     assert result.ranked_candidates[0][1] == 0.12
 
@@ -567,8 +571,8 @@ def test_recommend_portfolio_uses_holdings_and_price_levels() -> None:
     assert result.actions[0].buy_price == 142.5
     assert result.actions[0].sell_price == 157.5
     assert result.actions[1].ticker == "MSFT"
-    assert result.actions[1].action == "buy"
-    assert result.actions[1].suggested_shares is not None
+    assert result.actions[1].action == "wait"
+    assert result.actions[1].suggested_shares is None
 
 
 def test_recommend_portfolio_waits_when_target_price_is_missing() -> None:

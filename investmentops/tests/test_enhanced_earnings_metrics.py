@@ -7,6 +7,7 @@ import pytest
 
 from investmentops.earnings_screener import (
     EarningsOpportunityCandidate,
+    _collect_earnings_surprises,
     _compute_beat_confidence,
     _compute_enhanced_surprise_stats,
     _compute_enhanced_post_earnings_metrics,
@@ -69,6 +70,27 @@ def test_enhanced_surprise_stats_with_insufficient_data():
     assert stats["last"] is None
     assert stats["max"] is None
     assert stats["std"] is None
+
+
+def test_surprise_stats_use_true_median_for_even_samples():
+    stats = _compute_enhanced_surprise_stats([1.0, 2.0, 3.0, 4.0], [1.0, 1.0, 1.0, 1.0])
+
+    assert stats["median"] == pytest.approx(1.5)
+
+
+def test_collect_earnings_surprises_keeps_actual_expected_pairs_aligned():
+    asset = MagicMock()
+    asset.earnings_history = [
+        {"epsActual": 1.2, "epsEstimate": 1.0},
+        {"epsActual": 0.8},
+        {"epsEstimate": 1.0},
+    ]
+    asset.quarterly_earnings = []
+
+    with patch("investmentops.earnings_screener._fetch_external_earnings_surprises", return_value=([], [], [], [])):
+        result = _collect_earnings_surprises(asset, ticker="TEST")
+
+    assert result[:2] == ([1.2], [1.0])
 
 
 def test_enhanced_post_earnings_metrics():

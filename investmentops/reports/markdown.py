@@ -482,6 +482,7 @@ NEWS_RELEVANCE_AGENT_ID = "news_relevance"
 #: identificadores anteriores: no se importa desde el módulo del motor
 #: para no acoplar este generador a su implementación concreta.
 COMPARABLES_AGENT_ID = "comparables"
+SHORT_TERM_TRADING_AGENT_ID = "short_term_trading"
 
 #: Identificador del agente de estrategia "value", el mismo usado en
 #: `investmentops.analysis_engines.value.AGENT_ID`. A diferencia de
@@ -1099,6 +1100,15 @@ def render_markdown(
         lines.extend(_render_news_relevance_body(news_relevance_result))
     else:
         lines.append("No disponible: no se pudieron obtener noticias recientes.")
+        lines.append("")
+
+    lines.append("## Trading de corto plazo")
+    lines.append("")
+    trading_result = _find_analysis(result, SHORT_TERM_TRADING_AGENT_ID)
+    if trading_result is not None:
+        lines.extend(_render_analysis_body(trading_result))
+    else:
+        lines.append("No disponible: no se pudo construir el contexto táctico.")
         lines.append("")
 
     lines.append("## Comparables del sector")

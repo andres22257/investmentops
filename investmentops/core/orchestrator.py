@@ -497,12 +497,13 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import requests
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 from math import isfinite
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Sequence
+from typing import TYPE_CHECKING, Any, Mapping, Sequence
 
 if TYPE_CHECKING:
     from investmentops.discovery import DiscoveryEntry
@@ -579,6 +580,7 @@ from investmentops.earnings_screener import (
     _interpret_rsi,
     _interpret_ema_signal,
     _interpret_bollinger_position,
+    analyze_ticker_earnings_opportunity,
 )
 from investmentops.data_providers.comparables import FMPComparablesProvider
 from investmentops.data_layer.news import News
@@ -638,6 +640,7 @@ TREND_ANALYSIS_AI_MODEL = "deterministic"
 #: tampoco invoca ningún proveedor de IA.
 NEWS_RELEVANCE_AI_PROVIDER = "none"
 NEWS_RELEVANCE_AI_MODEL = "deterministic"
+SHORT_TERM_TRADING_AGENT_ID = "short_term_trading"
 
 
 #: Procedencia centinela usada para el `AnalysisResult` que envuelve el
@@ -2932,6 +2935,65 @@ def run_research_summary_engine(
     )
 
 
+def run_short_term_trading_engine(ticker: str) -> AnalysisResult:
+    """Prepara evidencia cuantitativa para evaluar trading de corto plazo."""
+    candidate = analyze_ticker_earnings_opportunity(ticker)
+    generated_at = datetime.now(timezone.utc)
+    if candidate is None:
+        return AnalysisResult(
+            analysis_id=SHORT_TERM_TRADING_AGENT_ID,
+            findings=["No se pudo construir un contexto cuantitativo de trading corto plazo."],
+            supporting_metrics={},
+            limitations=["No se obtuvieron datos suficientes del screener de momentum."],
+            provenance=AnalysisProvenance(
+                ai_provider="none", ai_model="deterministic", generated_at=generated_at
+            ),
+        )
+
+    metrics = {
+        "score": candidate.score,
+        "classification": candidate.classification,
+        "current_price": candidate.current_price,
+        "momentum": candidate.momentum,
+        "volatility": candidate.volatility,
+        "rsi_14": candidate.rsi_14,
+        "ema_9": candidate.ema_9,
+        "ema_21": candidate.ema_21,
+        "ema_signal": candidate.ema_signal,
+        "bollinger_position": candidate.bollinger_position,
+        "rvol": candidate.rvol,
+        "rvol_signal": candidate.rvol_signal,
+        "order_flow_signal": candidate.order_flow_signal,
+        "eps_beat_rate": candidate.eps_beat_rate,
+        "revenue_beat_rate": candidate.revenue_beat_rate,
+        "num_earnings_observations": candidate.num_earnings_observations,
+        "avg_next_day_return": candidate.avg_next_day_return,
+        "median_next_day_return": candidate.median_next_day_return,
+        "best_next_day_return": candidate.best_next_day_return,
+        "worst_next_day_return": candidate.worst_next_day_return,
+        "positive_next_day_rate": candidate.positive_next_day_rate,
+        "earnings_reaction_volatility": candidate.earnings_reaction_volatility,
+        "recent_news_count": candidate.recent_news_count,
+        "news_sentiment_label": candidate.news_sentiment_label,
+        "suggested_entry_price": candidate.suggested_entry_price,
+        "suggested_exit_price": candidate.suggested_exit_price,
+    }
+    return AnalysisResult(
+        analysis_id=SHORT_TERM_TRADING_AGENT_ID,
+        findings=[
+            "Este bloque reúne evidencia técnica, liquidez, noticias y reacción histórica de earnings para evaluar una operación de corto plazo.",
+        ],
+        supporting_metrics=metrics,
+        limitations=[
+            "Las métricas históricas de earnings y sus reacciones tienen valor contextual y no garantizan el comportamiento futuro.",
+            "La conclusión de trading debe considerar la fecha de los datos y la disponibilidad de una entrada ejecutable.",
+        ],
+        provenance=AnalysisProvenance(
+            ai_provider="none", ai_model="deterministic", generated_at=generated_at
+        ),
+    )
+
+
 def investigate(
     ticker: str,
     *,
@@ -3143,6 +3205,19 @@ def investigate(
                     reason=str(exc),
                 )
             )
+
+    if provider is None:
+        try:
+            analysis_results.append(run_short_term_trading_engine(ticker))
+        except Exception as exc:
+            failures.append(
+                ResearchFailure(
+                    stage="data_provider",
+                    identifier=SHORT_TERM_TRADING_AGENT_ID,
+                    reason=str(exc),
+                )
+            )
+
     # Lecturas por estrategia de inversión (Fase 6: value, growth,
     # calidad). "value"/"quality" reutilizan fetch_and_normalize, igual
     # que salud financiera/valoración, sin ninguna capacidad especial
@@ -4575,6 +4650,73 @@ def _portfolio_preanalysis_from_yfinance(
     if operating_cashflow is None:
         operating_cashflow = _portfolio_financial_frame_value(cashflow, "Operating Cash Flow", "Total Cash From Operating Activities")
 
+    # Complete missing fields individually. A successful yfinance response
+    # can still omit market cap, statements, or ratios; do not skip the
+    # project's FMP -> yfinance -> Alpha Vantage fallback in that case.
+    try:
+        from investmentops.data_providers.statistics_fallback import (
+            fetch_company_statistics,
+            get_statistics_value,
+        )
+
+        fallback_stats = fetch_company_statistics(ticker, config=config)
+        fallback_fields = {
+            "market_cap": "market_cap",
+            "revenue": "revenue",
+            "net_income": "net_income",
+            "debt": "total_debt",
+            "free_cashflow": "free_cashflow",
+            "operating_cashflow": "operating_cashflow",
+            "forward_pe": "forward_pe",
+            "price_to_book": "price_to_book",
+            "return_on_equity": "return_on_equity",
+            "profit_margins": "profit_margins",
+            "operating_margins": "operating_margins",
+            "revenue_growth": "revenue_growth",
+            "earnings_growth": "earnings_growth",
+            "dividend_yield": "dividend_yield",
+            "beta": "beta",
+        }
+        local_values = {
+            "market_cap": market_cap,
+            "revenue": revenue,
+            "net_income": net_income,
+            "debt": debt,
+            "free_cashflow": free_cashflow,
+            "operating_cashflow": operating_cashflow,
+            "forward_pe": forward_pe,
+            "price_to_book": price_to_book,
+            "return_on_equity": return_on_equity,
+            "profit_margins": profit_margins,
+            "operating_margins": operating_margins,
+            "revenue_growth": revenue_growth,
+            "earnings_growth": earnings_growth,
+            "dividend_yield": dividend_yield,
+            "beta": beta,
+        }
+        for variable_name, statistic_name in fallback_fields.items():
+            if local_values[variable_name] is None:
+                fallback_value = get_statistics_value(fallback_stats, statistic_name)
+                if fallback_value is not None:
+                    local_values[variable_name] = fallback_value
+        market_cap = local_values["market_cap"]
+        revenue = local_values["revenue"]
+        net_income = local_values["net_income"]
+        debt = local_values["debt"]
+        free_cashflow = local_values["free_cashflow"]
+        operating_cashflow = local_values["operating_cashflow"]
+        forward_pe = local_values["forward_pe"]
+        price_to_book = local_values["price_to_book"]
+        return_on_equity = local_values["return_on_equity"]
+        profit_margins = local_values["profit_margins"]
+        operating_margins = local_values["operating_margins"]
+        revenue_growth = local_values["revenue_growth"]
+        earnings_growth = local_values["earnings_growth"]
+        dividend_yield = local_values["dividend_yield"]
+        beta = local_values["beta"]
+    except Exception:
+        pass
+
     revenue_series = _portfolio_financial_series(financials, "Total Revenue", "Revenue")
     net_income_series = _portfolio_financial_series(financials, "Net Income", "Net Income Common Stockholders")
     margin_series = [
@@ -5165,6 +5307,24 @@ def _build_portfolio_summary_data(
                 "score": score,
                 "current_price": current_price,
                 "target_price": target_price,
+                "rsi_14": metrics.get("rsi_14"),
+                "ema_9": metrics.get("ema_9"),
+                "ema_21": metrics.get("ema_21"),
+                "ema_signal": metrics.get("ema_signal"),
+                "bollinger_upper": metrics.get("bollinger_upper"),
+                "bollinger_lower": metrics.get("bollinger_lower"),
+                "bollinger_position": metrics.get("bollinger_position"),
+                "rvol": metrics.get("rvol"),
+                "rvol_signal": metrics.get("rvol_signal"),
+                "current_volume": metrics.get("current_volume"),
+                "average_volume": metrics.get("average_volume"),
+                "liquidity_score": metrics.get("liquidity_score"),
+                "eps_beat_rate": metrics.get("eps_beat_rate"),
+                "revenue_beat_rate": metrics.get("revenue_beat_rate"),
+                "num_earnings_observations": metrics.get("num_earnings_observations"),
+                "avg_next_day_return": metrics.get("avg_next_day_return"),
+                "median_next_day_return": metrics.get("median_next_day_return"),
+                "earnings_reaction_volatility": metrics.get("earnings_reaction_volatility"),
                 "backtest_return": backtest_return,
                 "recommendation_key": metrics.get("recommendation_key"),
                 "momentum_7d": momentum_7d,
@@ -5359,7 +5519,7 @@ def _build_portfolio_summary_data(
 
         try:
             # Intentar obtener datos históricos para cálculos técnicos
-            ticker_obj = yf.Ticker(ticker)
+            ticker_obj = yf.Ticker(entry.ticker)
             history = ticker_obj.history(period="2y")  # 2 años para sufficient historical PE
 
             if not history.empty and len(history) >= 21:
@@ -5376,10 +5536,10 @@ def _build_portfolio_summary_data(
                 # EMA breakdown: ruptura de EMA de 21 días
                 if len(closes) >= 21:
                     ema_21 = _calculate_ema(closes, period=21)
-                    current_price = closes.iloc[-1]
-                    if ema_21 is not None and current_price is not None:
+                    historical_price = closes.iloc[-1]
+                    if ema_21 is not None and historical_price is not None:
                         # Si precio < EMA21, hay ruptura bajista
-                        ema_breakdown = current_price < ema_21
+                        ema_breakdown = historical_price < ema_21
 
                 # Calcular historical PE para per_z_score
                 # Necesitamos obtener earnings históricos también
@@ -5698,6 +5858,42 @@ def _build_ai_signal_payload(data: dict[str, Any]) -> dict[str, Any]:
             "score": item.get("score"),
             "current_price": item.get("current_price"),
             "target_price": item.get("target_price"),
+            "rsi_14": item.get("rsi_14"),
+            "ema_9": item.get("ema_9"),
+            "ema_21": item.get("ema_21"),
+            "ema_signal": item.get("ema_signal"),
+            "bollinger_upper": item.get("bollinger_upper"),
+            "bollinger_lower": item.get("bollinger_lower"),
+            "bollinger_position": item.get("bollinger_position"),
+            "rvol": item.get("rvol"),
+            "rvol_signal": item.get("rvol_signal"),
+            "current_volume": item.get("current_volume"),
+            "average_volume": item.get("average_volume"),
+            "liquidity_score": item.get("liquidity_score"),
+            "eps_beat_rate": item.get("eps_beat_rate"),
+            "revenue_beat_rate": item.get("revenue_beat_rate"),
+            "num_earnings_observations": item.get("num_earnings_observations"),
+            "avg_next_day_return": item.get("avg_next_day_return"),
+            "median_next_day_return": item.get("median_next_day_return"),
+            "earnings_reaction_volatility": item.get("earnings_reaction_volatility"),
+            "rsi_14": item.get("rsi_14"),
+            "ema_9": item.get("ema_9"),
+            "ema_21": item.get("ema_21"),
+            "ema_signal": item.get("ema_signal"),
+            "bollinger_upper": item.get("bollinger_upper"),
+            "bollinger_lower": item.get("bollinger_lower"),
+            "bollinger_position": item.get("bollinger_position"),
+            "rvol": item.get("rvol"),
+            "rvol_signal": item.get("rvol_signal"),
+            "current_volume": item.get("current_volume"),
+            "average_volume": item.get("average_volume"),
+            "liquidity_score": item.get("liquidity_score"),
+            "eps_beat_rate": item.get("eps_beat_rate"),
+            "revenue_beat_rate": item.get("revenue_beat_rate"),
+            "num_earnings_observations": item.get("num_earnings_observations"),
+            "avg_next_day_return": item.get("avg_next_day_return"),
+            "median_next_day_return": item.get("median_next_day_return"),
+            "earnings_reaction_volatility": item.get("earnings_reaction_volatility"),
             "backtest_return": item.get("backtest_return"),
             "momentum_7d": item.get("momentum_7d"),
             "momentum_30d": item.get("momentum_30d"),
@@ -5903,6 +6099,13 @@ def _summarize_portfolio_with_ai(
         cfg = config if config is not None else load_config()
         prompt = load_prompt("portfolio")
         custom_instruction = (
+            "\n\nFORMATO ESTRICTO DEL RESUMEN: "
+            "No muestres razonamiento paso a paso ni deliberaciones internas. Evalúa las 30 empresas recibidas antes de decidir. "
+            "Responde solo con: 1) decisión global BUY, HOLD o WAIT; 2) todas las compras que realmente cumplan los criterios, "
+            "hasta un máximo de 3 compras ejecutables; "
+            "3) efectivo que se usaría y efectivo que se conservaría; 4) una razón breve y datos clave por acción; "
+            "5) condición que invalidaría cada acción. Si ninguna empresa cumple los criterios de entrada, responde WAIT "
+            "y di explícitamente que conservar el efectivo es la decisión correcta. Nunca recomiendes comprar solo porque hay efectivo disponible. "
             "\n\nINSTRUCCIÓN PARA RECOMENDACIONES DE PRECIOS: "
             "Para CADA empresa que recomiendes comprar o mantener, debes incluir siempre dos precios: "
             "1) PRECIO DE ENTRADA (entry_price): el único precio con el que vale la pena COMPRAR o aumentar posición. "
@@ -5942,25 +6145,158 @@ def _summarize_portfolio_with_ai(
             "format_expected": "Ticker: COMPRAR a $XX.XX (entrada) | VENDER a $YY.YY (salida) | Razón: [explicación]",
         }
 
-        # Instrumentation: save payload to disk for inspection before sending
-        try:
+        if (cfg.get("output") or {}).get("save_ai_payloads", False):
             import json as _json
             with open('.tmp_last_ai_payload.json', 'w', encoding='utf-8') as _f:
                 _f.write(_json.dumps(data, default=str, ensure_ascii=False, indent=2))
-        except Exception:
-            pass
 
         ai_payload = _build_ai_signal_payload(data)
         # NEW: Add command type indicator to help AI distinguish portfolio vs portfolio-review
         ai_payload["command_type"] = "portfolio"  # This is portfolio command, should recommend buys
         response = provider.complete(prompt, data=ai_payload)
-        return response.content
+        return _compact_portfolio_ai_summary(str(response.content))
     except Exception as exc:
         # Log the specific error for debugging and return error message
         import logging
         error_msg = f"Error generando resumen de IA: {type(exc).__name__}: {str(exc)}"
         logging.error(error_msg)
         return error_msg
+
+
+def _compact_portfolio_ai_summary(text: str) -> str:
+    """Conserva solo la parte accionable de la respuesta del modelo."""
+    lines = [line.strip() for line in text.strip().splitlines() if line.strip()]
+    action_terms = (
+        "BUY", "SELL", "HOLD", "WAIT", "COMPRAR", "VENDER", "MANTENER", "ESPERAR",
+        "ACCION", "ACCIÓN", "DECISION", "DECISIÓN", "EFECTIVO", "CAPITAL",
+    )
+    actionable = [line for line in lines if any(term in line.upper() for term in action_terms)]
+    if actionable:
+        return "\n".join(actionable[:18])
+    return "\n".join(lines[:8])
+
+
+def _parse_ai_portfolio_actions(
+    text: str,
+    known_tickers: Sequence[str],
+) -> list[dict[str, Any]]:
+    """Extrae acciones explícitas de la respuesta compacta de la IA."""
+    known = {ticker.upper() for ticker in known_tickers}
+    explicit_pattern = re.compile(
+        r"(?:^|[-*]\s*)([A-Z][A-Z0-9.-]{0,9})\s*:\s*"
+        r"(COMPRAR|BUY|VENDER|SELL|MANTENER|HOLD|ESPERAR|WAIT)\b",
+        re.IGNORECASE,
+    )
+    natural_pattern = re.compile(
+        r"\b(COMPRAR|BUY|VENDER|SELL|MANTENER|HOLD|ESPERAR|WAIT)\b"
+        r"(?:\s+[0-9]+(?:\.[0-9]+)?\s+(?:acciones?|shares?))?"
+        r"(?:\s+(?:de|en|for)\s+)?(?:\*\*)?([A-Z][A-Z0-9.-]{0,9})\b",
+        re.IGNORECASE,
+    )
+    actions: list[dict[str, Any]] = []
+    action_by_ticker: dict[str, dict[str, Any]] = {}
+    for line in text.splitlines():
+        match = explicit_pattern.search(line) or natural_pattern.search(line.replace("**", ""))
+        if match is None:
+            continue
+        if match.re is explicit_pattern:
+            ticker = match.group(1).upper()
+            action_text = match.group(2).upper()
+        else:
+            action_text = match.group(1).upper()
+            ticker = match.group(2).upper()
+        if ticker not in known:
+            continue
+        action = {
+            "COMPRAR": "buy", "BUY": "buy",
+            "VENDER": "sell", "SELL": "sell",
+            "MANTENER": "hold", "HOLD": "hold",
+            "ESPERAR": "wait", "WAIT": "wait",
+        }[action_text]
+        prices = [float(value) for value in re.findall(r"\$([0-9]+(?:\.[0-9]+)?)", line)]
+        parsed_action = {
+            "ticker": ticker,
+            "action": action,
+            "buy_price": prices[0] if action == "buy" and prices else None,
+            "sell_price": (
+                prices[-1]
+                if action in {"buy", "sell"} and prices and (action == "sell" or len(prices) > 1)
+                else None
+            ),
+        }
+        previous = action_by_ticker.get(ticker)
+        if previous is None or any(
+            parsed_action[key] is not None for key in ("buy_price", "sell_price")
+        ):
+            action_by_ticker[ticker] = parsed_action
+    return list(action_by_ticker.values())
+
+def _reconcile_actions_with_ai(
+    ai_summary: str,
+    actions: Sequence[PortfolioAction],
+    *,
+    portfolio_cash: float,
+    cash_buffer: float,
+    portfolio_value: float,
+    max_position_pct: float,
+) -> tuple[list[PortfolioAction], str | None]:
+    """Hace que las acciones finales sigan la selección explícita de la IA."""
+    parsed = _parse_ai_portfolio_actions(ai_summary, [action.ticker for action in actions])
+    if not parsed:
+        return [
+            replace(action, action="hold" if action.held_shares and action.held_shares > 0 else "wait", suggested_shares=None, reason="La IA no entregó una decisión ejecutable.")
+            for action in actions
+        ], "ai_authoritative"
+
+    decisions = {item["ticker"]: item for item in parsed}
+    remaining_cash = max(0.0, portfolio_cash - cash_buffer)
+    reconciled: list[PortfolioAction] = []
+    for current in actions:
+        decision = decisions.get(current.ticker.upper())
+        if decision is None and current.held_shares and current.held_shares > 0:
+            reconciled.append(current)
+            continue
+        if decision is None:
+            reconciled.append(
+                replace(current, action="wait", suggested_shares=None, reason="No fue seleccionada por la IA.")
+            )
+            continue
+
+        if decision["action"] != "buy":
+            reconciled.append(
+                replace(
+                    current,
+                    action=decision["action"],
+                    buy_price=decision["buy_price"] or current.buy_price,
+                    sell_price=decision["sell_price"] or current.sell_price,
+                    suggested_shares=None,
+                    reason="Acción seleccionada explícitamente por la IA.",
+                )
+            )
+            continue
+
+        price = current.current_price
+        budget = min(remaining_cash, max(0.0, portfolio_value * max_position_pct))
+        shares = round(budget / price, 3) if price and price > 0 else 0.0
+        if shares <= 0:
+            reconciled.append(
+                replace(current, action="wait", suggested_shares=None, reason="La IA la seleccionó, pero no hay presupuesto ejecutable.")
+            )
+            continue
+        cost = shares * float(price)
+        remaining_cash = max(0.0, remaining_cash - cost)
+        reconciled.append(
+            replace(
+                current,
+                action="buy",
+                buy_price=decision["buy_price"] or current.buy_price,
+                sell_price=decision["sell_price"] or current.sell_price,
+                suggested_shares=shares,
+                reason="Seleccionada explícitamente por la IA y validada por presupuesto.",
+            )
+        )
+
+    return reconciled, "ai_authoritative"
 
 
 def _summarize_review_with_ai(
@@ -6279,6 +6615,69 @@ def _summarize_review_with_ai(
         return None
 
 
+def _render_portfolio_final_decision(recommendation: PortfolioRecommendation) -> list[str]:
+    """Construye un cierre ejecutable a partir de acciones estructuradas."""
+    lines = [
+        "## Decisión final del portafolio",
+        "",
+        f"**Decisión global:** {recommendation.recommendation.upper()}",
+        f"**Efectivo disponible:** ${recommendation.cash:.2f}",
+        "",
+    ]
+
+    buy_actions = [action for action in recommendation.actions if action.action == "buy"]
+    sell_actions = [action for action in recommendation.actions if action.action == "sell"]
+    hold_actions = [action for action in recommendation.actions if action.action == "hold"]
+    remaining_cash = float(recommendation.cash)
+
+    if buy_actions:
+        lines.append("### Acciones a considerar en orden de prioridad")
+        selected_buys = 0
+        for action in buy_actions:
+            cost = (
+                float(action.suggested_shares) * float(action.current_price)
+                if action.suggested_shares is not None and action.current_price is not None
+                else None
+            )
+            if cost is not None and cost > remaining_cash:
+                continue
+            lines.append(
+                f"- **{action.ticker}: COMPRAR**; entrada máxima ${action.buy_price:.2f}"
+                if action.buy_price is not None
+                else f"- **{action.ticker}: COMPRAR**"
+            )
+            if action.sell_price is not None:
+                lines.append(f"  - Salida objetivo: ${action.sell_price:.2f}")
+            if action.suggested_shares is not None and cost is not None:
+                lines.append(f"  - Acciones: {action.suggested_shares}; importe: ${cost:.2f}")
+                remaining_cash -= cost
+            lines.append(f"  - Motivo: {action.reason}")
+            selected_buys += 1
+        if selected_buys == 0:
+            lines.append("- No hay compras ejecutables dentro del efectivo disponible.")
+        lines.append(f"- Efectivo restante estimado: ${max(0.0, remaining_cash):.2f}")
+        lines.append("")
+
+    if sell_actions:
+        lines.append("### Posiciones a revisar")
+        for action in sell_actions:
+            lines.append(f"- **{action.ticker}: VENDER**; {action.reason}")
+        lines.append("")
+
+    if hold_actions:
+        lines.append("### Posiciones a mantener")
+        for action in hold_actions:
+            lines.append(f"- **{action.ticker}: MANTENER**; {action.reason}")
+        lines.append("")
+
+    lines.append(
+        "Esta decisión resume las acciones estructuradas y los límites de efectivo "
+        "calculados por el sistema; el texto de IA se conserva arriba como contexto."
+    )
+    lines.append("")
+    return lines
+
+
 def save_portfolio_report(
     recommendation: PortfolioRecommendation,
     *,
@@ -6591,7 +6990,8 @@ def save_portfolio_report(
         lines.append("No se generó resumen de IA (posible error de tokens o conexión).")
     lines.append("")
 
-    # Sección: Decisión final del portafolio (basada en IA)
+    # Sección: Decisión final del portafolio (basada en acciones estructuradas)
+    decision_section_start = len(lines)
     lines.extend(["## Decisión final del portafolio", ""])
     
     if recommendation.ai_summary:
@@ -6813,6 +7213,10 @@ def save_portfolio_report(
         lines.append("")
         lines.append("10/10 = máximo de datos disponibles para decisiones informadas.")
         lines.append("")
+
+    if recommendation.ai_summary:
+        del lines[decision_section_start:]
+        lines.extend(_render_portfolio_final_decision(recommendation))
     
     lines.append("")
 
@@ -6981,7 +7385,11 @@ def review_portfolio(
         ticker = position.ticker
         current_price = current_prices.get(ticker)
         position_value = position_values.get(ticker, 0.0)
-        position_weight = (position_value / portfolio_value * 100) if portfolio_value > 0 else 0.0
+        position_weight = (
+            position_value / portfolio_value * 100
+            if current_price is not None and portfolio_value > 0
+            else None
+        )
         
         result, failures = ticker_results.get(ticker, (None, []))
         
@@ -7019,8 +7427,10 @@ def review_portfolio(
         try:
             if __import__('math').isnan(position_weight) or __import__('math').isinf(position_weight):
                 lines.append("**Peso en el portafolio:** N/D (cálculo inválido)")
-            else:
+            elif position_weight is not None:
                 lines.append(f"**Peso en el portafolio:** {position_weight:.2f}%")
+            else:
+                lines.append("**Peso en el portafolio:** N/D (falta precio actual)")
         except Exception:
             lines.append("**Peso en el portafolio:** N/D (error de cálculo)")
         
@@ -7645,7 +8055,7 @@ def review_portfolio(
                 review_timeline = "30 días"
             
             # Caso: Pérdida significativa + fundamentales sólidos
-            elif pnl_pct < -15 and fundamental_signals["quality_positive"]:
+            elif -25 <= pnl_pct < -15 and fundamental_signals["quality_positive"]:
                 status = "MANTENER"
                 confidence = "Media"
                 reasons.append(f"Pérdida del {pnl_pct:.1f}% pero fundamentales sólidos")
@@ -7752,7 +8162,7 @@ def review_portfolio(
             pass
 
         # Sobreescribir por concentración excesiva
-        if position_weight > 30:
+        if position_weight is not None and position_weight > 30:
             status = "REDUCIR"
             confidence = "Alta"
             if "Concentración excesiva" not in reasons:
@@ -8091,7 +8501,7 @@ def recommend_portfolio(
         return PortfolioRecommendation(
             portfolio_tickers=(),
             ranked_candidates=(),
-            recommendation="hold",
+            recommendation="wait",
             rationale="No hay tickers disponibles para recomendar.",
             cash=portfolio.cash if portfolio is not None else 0.0,
             risk_profile=portfolio.risk_profile if portfolio is not None else "balanced",
@@ -8609,6 +9019,7 @@ def recommend_portfolio(
 
     portfolio_value = portfolio_cash + current_positions_value
 
+    remaining_buy_cash = max(0.0, portfolio_cash - cash_buffer)
     for ticker, score in ranked_candidates:
         entry = selected_by_ticker.get(ticker)
         metrics = entry.metrics if entry is not None else {}
@@ -8639,7 +9050,7 @@ def recommend_portfolio(
             sell_price = target_price * 1.05
 
         is_held = ticker in holdings_list
-        available_cash = max(0.0, portfolio_cash - cash_buffer)
+        available_cash = remaining_buy_cash
         suggested_shares = None
         if current_price is not None and current_price > 0 and target_price is not None:
             if target_position_value is not None:
@@ -8684,6 +9095,14 @@ def recommend_portfolio(
         if valuation_score_metric is not None and valuation_score_metric < 0.15:
             price_entry_ok = False
 
+        entry_evidence_ok = (
+            isinstance(current_percentile, (int, float))
+            and current_percentile < 70
+        ) or (
+            valuation_score_metric is not None
+            and valuation_score_metric >= 0.60
+        )
+
         strong_buy = (
             not is_held
             and score >= 0.05
@@ -8692,6 +9111,15 @@ def recommend_portfolio(
             and current_price <= target_price * 0.95
             and available_cash > 0
             and price_entry_ok
+            and entry_evidence_ok
+            and metrics.get("revenue") is not None
+            and metrics.get("net_income") is not None
+            and metrics.get("revenue") > 0
+            and metrics.get("net_income") > 0
+            and (
+                metrics.get("forward_pe") is not None
+                or metrics.get("price_to_sales") is not None
+            )
         )
 
         if strong_sell:
@@ -8726,6 +9154,19 @@ def recommend_portfolio(
         else:
             action = "wait"
             reason = "Falta un objetivo de precio claro o no hay suficiente evidencia para una acción más directa."
+
+        if action == "buy" and (suggested_shares or 0) <= 0:
+            action = "wait"
+            suggested_shares = None
+            reason = "La oportunidad no tiene presupuesto suficiente para una compra ejecutable."
+
+        if action == "buy" and suggested_shares is not None and current_price is not None:
+            remaining_buy_cash = max(
+                0.0,
+                remaining_buy_cash - (suggested_shares * float(current_price)),
+            )
+        elif action not in {"buy", "sell"}:
+            suggested_shares = None
 
         # Calculate price statistics for all suggested actions
         price_statistics = None
@@ -8776,7 +9217,7 @@ def recommend_portfolio(
 
     if sell_count > buy_count and sell_count >= max(1, len(actions) // 3):
         recommendation = "sell"
-    elif positive_count >= max(2, len(ranked_candidates) // 2) and top_score >= 0.05:
+    elif buy_count > 0 and positive_count >= max(2, len(ranked_candidates) // 2) and top_score >= 0.05:
         recommendation = "buy"
     elif negative_count >= max(2, len(ranked_candidates) // 2) and top_score <= -0.05:
         recommendation = "sell"
@@ -8831,6 +9272,20 @@ def recommend_portfolio(
             universe_size=len(tickers),
             config=config,
         )
+
+        if ai_summary:
+            actions, ai_decision_mode = _reconcile_actions_with_ai(
+                ai_summary,
+                actions,
+                portfolio_cash=portfolio_cash,
+                cash_buffer=cash_buffer,
+                portfolio_value=portfolio_value,
+                max_position_pct=max_position_pct,
+            )
+            if ai_decision_mode == "ai_authoritative":
+                buy_count = sum(1 for action in actions if action.action == "buy" and (action.suggested_shares or 0) > 0)
+                sell_count = sum(1 for action in actions if action.action == "sell")
+                recommendation = "sell" if sell_count > buy_count and sell_count else "buy" if buy_count else "hold" if any(action.action == "hold" for action in actions) else "wait"
 
 
     report_path = None

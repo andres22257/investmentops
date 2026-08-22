@@ -12,6 +12,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+import requests
 import yfinance as yf
 
 from investmentops.ai_providers.factory import build_ai_provider
@@ -594,8 +595,69 @@ def _classify_expectation_difficulty(
         return "LOW"
 
 
+def _fetch_external_earnings_surprises(ticker: str) -> tuple[list[float], list[float], list[float], list[float]]:
+    """Obtiene pares de surprises desde FMP y Alpha Vantage como fallback."""
+    import requests
+
+    cfg = load_config()
+
+    def parse_rows(rows: Any) -> tuple[list[float], list[float], list[float], list[float]]:
+        eps_actual: list[float] = []
+        eps_expected: list[float] = []
+        rev_actual: list[float] = []
+        rev_expected: list[float] = []
+        if not isinstance(rows, list):
+            return eps_actual, eps_expected, rev_actual, rev_expected
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            actual_eps = _to_float(row.get("reportedEPS", row.get("actualEarningResult")))
+            expected_eps = _to_float(row.get("estimatedEPS", row.get("estimatedEarning")))
+            actual_rev = _to_float(row.get("reportedRevenue", row.get("actualRevenue")))
+            expected_rev = _to_float(row.get("estimatedRevenue", row.get("estimatedRevenue")))
+            if actual_eps is not None and expected_eps is not None and expected_eps != 0:
+                eps_actual.append(actual_eps)
+                eps_expected.append(expected_eps)
+            if actual_rev is not None and expected_rev is not None and expected_rev != 0:
+                rev_actual.append(actual_rev)
+                rev_expected.append(expected_rev)
+        return eps_actual, eps_expected, rev_actual, rev_expected
+
+    try:
+        fmp_key = cfg.get("data_providers", {}).get("fundamentals", {}).get("api_key", "")
+        if fmp_key:
+            response = requests.get(
+                "https://financialmodelingprep.com/stable/earnings-surprises",
+                params={"symbol": ticker, "apikey": fmp_key},
+                timeout=10,
+            )
+            if response.status_code == 200:
+                parsed = parse_rows(response.json())
+                if parsed[0] or parsed[2]:
+                    return parsed
+    except Exception:
+        pass
+
+    try:
+        av_key = cfg.get("data_providers", {}).get("alpha_vantage", {}).get("api_key", "")
+        if av_key:
+            response = requests.get(
+                "https://www.alphavantage.co/query",
+                params={"function": "EARNINGS", "symbol": ticker, "apikey": av_key},
+                timeout=10,
+            )
+            if response.status_code == 200:
+                parsed = parse_rows(response.json().get("quarterlyEarnings"))
+                if parsed[0] or parsed[2]:
+                    return parsed
+    except Exception:
+        pass
+
+    return [], [], [], []
+
+
 def _collect_earnings_surprises(asset: Any, ticker: str | None = None) -> tuple[list[float], list[float], list[float], list[float]]:
-    """Colecta datos de earnings surprises desde yfinance con fallback a SEC EDGAR."""
+    """Colecta pares válidos de surprises desde yfinance y proveedores externos."""
     eps_actual: list[float] = []
     eps_expected: list[float] = []
     rev_actual: list[float] = []
@@ -616,13 +678,11 @@ def _collect_earnings_surprises(asset: Any, ticker: str | None = None) -> tuple[
         expected_eps = _to_float(row.get("epsEstimate"))
         actual_rev = _to_float(row.get("revenueActual"))
         expected_rev = _to_float(row.get("revenueEstimate"))
-        if actual_eps is not None:
+        if actual_eps is not None and expected_eps is not None and expected_eps != 0:
             eps_actual.append(actual_eps)
-        if expected_eps is not None:
             eps_expected.append(expected_eps)
-        if actual_rev is not None:
+        if actual_rev is not None and expected_rev is not None and expected_rev != 0:
             rev_actual.append(actual_rev)
-        if expected_rev is not None:
             rev_expected.append(expected_rev)
 
     if not eps_actual and hasattr(asset, "quarterly_earnings"):
@@ -636,37 +696,19 @@ def _collect_earnings_surprises(asset: Any, ticker: str | None = None) -> tuple[
             expected_eps = _to_float(row.get("estimatedEPS"))
             actual_rev = _to_float(row.get("reportedRevenue"))
             expected_rev = _to_float(row.get("estimatedRevenue"))
-            if actual_eps is not None:
+            if actual_eps is not None and expected_eps is not None and expected_eps != 0:
                 eps_actual.append(actual_eps)
-            if expected_eps is not None:
                 eps_expected.append(expected_eps)
-            if actual_rev is not None:
+            if actual_rev is not None and expected_rev is not None and expected_rev != 0:
                 rev_actual.append(actual_rev)
-            if expected_rev is not None:
                 rev_expected.append(expected_rev)
 
-    # Fallback a SEC EDGAR si no hay datos de revenue desde yfinance
-    if not rev_actual and ticker:
-        try:
-            from investmentops.sec_earnings_extraction import fetch_historical_earnings_from_sec
-            sec_earnings = fetch_historical_earnings_from_sec(str(ticker), limit=8)
-            
-            if sec_earnings:
-                # Procesar filings SEC para obtener comparativas de revenue (actual período vs anterior)
-                prev_revenue = None
-                for filing in sec_earnings:
-                    current_revenue = filing.get('revenue')
-                    if current_revenue is not None:
-                        # Si tenemos ambos, calcular "surprise" como cambio porcentual
-                        if prev_revenue is not None and prev_revenue > 0:
-                            # Usar el cambio como proxy de expectativa vs actual
-                            # (de forma heurística: asumimos que el cambio reportado fue "expected")
-                            rev_actual.append(current_revenue)
-                            rev_expected.append(prev_revenue)
-                        prev_revenue = current_revenue
-        except Exception:
-            # Si SEC EDGAR falla, seguir sin esos datos
-            pass
+    if ticker and (not eps_actual or not rev_actual):
+        external = _fetch_external_earnings_surprises(str(ticker))
+        if not eps_actual:
+            eps_actual, eps_expected = external[0], external[1]
+        if not rev_actual:
+            rev_actual, rev_expected = external[2], external[3]
 
     return eps_actual, eps_expected, rev_actual, rev_expected
 
@@ -866,7 +908,7 @@ def _compute_enhanced_surprise_stats(actual: list[float], expected: list[float])
     sorted_surprises = sorted(cleaned)
     return {
         "avg": mean(cleaned),
-        "median": sorted_surprises[len(sorted_surprises) // 2],
+        "median": median(sorted_surprises),
         "std": pstdev(cleaned) if len(cleaned) >= 2 else None,
         "last": cleaned[-1] if cleaned else None,
         "max": max(cleaned) if cleaned else None,
@@ -1571,9 +1613,10 @@ def analyze_ticker_earnings_opportunity(
     if isinstance(history, pd.DataFrame) and not history.empty:
         # Use enhanced post-earnings metrics calculation
         historical_earnings_dates = [entry for entry in earnings_dates if entry < reference]
-        enhanced_metrics = _compute_enhanced_post_earnings_metrics(
-            history,
-            historical_earnings_dates,
+        enhanced_metrics = (
+            _compute_enhanced_post_earnings_metrics(history, historical_earnings_dates)
+            if historical_earnings_dates
+            else {}
         )
         
         if enhanced_metrics:
@@ -2508,6 +2551,12 @@ def summarize_earnings_screener_with_ai(
             "- Si la noticia es positiva y la acción sigue subiendo con volumen, eso fortalece la recomendación. "
             "- Si la noticia es buena pero el precio ya está extendido y el RSI está alto, di que el riesgo de pico supera el beneficio. "
             "- No uses noticias sectoriales vagas como argumento principal para comprar. "
+            "\n\nLÍMITE DE SALIDA OBLIGATORIO: analiza los datos de las 10 oportunidades recibidas, "
+            "pero resume como máximo las 5 mejores. Usa exactamente una línea por ticker con el formato "
+            "'## TICKER - Empresa' seguida de 'Action | Entry | Exit | Stop | Capital | Motivo | Riesgo'. "
+            "No incluyas Setup Técnico, secciones de Riesgos extensas, separadores, introducciones ni explicaciones repetidas. "
+            "Después de las líneas de tickers, escribe un bloque final de máximo 3 líneas. "
+            "La respuesta completa debe caber en 700 palabras y terminar siempre con '## Decisión final'. "
         )
         prompt = f"{prompt}{custom_instruction}"
         # Try to use portfolio agent, fallback to default if not configured
@@ -2772,6 +2821,11 @@ def screen_earnings_opportunities(
         if candidate is None:
             continue
 
+        if candidate.days_to_earnings is not None and (
+            candidate.days_to_earnings < 0 or candidate.days_to_earnings > days
+        ):
+            continue
+
         # Primera pasada deliberadamente amplia: conserva setups revisables y
         # deja la decisión final de trading a la combinación ranking + IA.
         if min_market_cap and (candidate.market_cap is None or candidate.market_cap < min_market_cap):
@@ -2988,12 +3042,42 @@ def screen_earnings_opportunities(
     return results
 
 
+def screen_momentum_opportunities(
+    tickers: Iterable[str],
+    *,
+    days: int = 30,
+    limit: int = 20,
+    min_market_cap: float = 0.0,
+    output_dir: str | Path | None = None,
+) -> list[EarningsOpportunityCandidate]:
+    """Rank technical and news momentum without requiring an earnings date."""
+    unique = list(dict.fromkeys(str(ticker).strip().upper() for ticker in tickers if str(ticker).strip()))
+    results: list[EarningsOpportunityCandidate] = []
+    for ticker in unique:
+        try:
+            candidate = analyze_ticker_earnings_opportunity(ticker)
+        except Exception:
+            continue
+        if candidate is None or (min_market_cap and (candidate.market_cap or 0) < min_market_cap):
+            continue
+        if candidate.momentum is None and candidate.rsi_14 is None and candidate.rvol is None:
+            continue
+        if candidate.momentum is not None and candidate.momentum <= 0:
+            continue
+        if candidate.rsi_14 is not None and candidate.rsi_14 >= 80:
+            continue
+        results.append(candidate)
+    results.sort(key=lambda item: (item.score if item.score is not None else float("-inf")), reverse=True)
+    return results[:limit]
+
+
 def render_earnings_screener_report(
     candidates: Sequence[EarningsOpportunityCandidate],
     ai_summary: str | None = None,
 ) -> str:
-    final_decision = _extract_ai_final_decision(ai_summary)
-    analysis_text = _remove_ai_final_decision(ai_summary)
+    safe_ai_summary = _enforce_trading_data_gate(ai_summary, candidates)
+    final_decision = _extract_ai_final_decision(safe_ai_summary)
+    analysis_text = _remove_ai_final_decision(safe_ai_summary)
     if not candidates:
         message = "No se encontraron setups operables de momentum con datos técnicos suficientes."
         if ai_summary:
@@ -3044,13 +3128,74 @@ def render_earnings_screener_report(
     lines.append("- **Best/Worst**: Mejor y peor movimiento histórico")
     lines.append("- **Obs**: Número de observaciones históricas (más alto = más confiable)")
     lines.append("- **Pos Rate**: % de veces que el movimiento fue positivo")
-    if ai_summary:
+    if safe_ai_summary:
         lines.append("")
         lines.append("## Análisis de IA")
         lines.append(analysis_text)
         lines.append("")
         lines.append("## Decisión final")
         lines.append(final_decision)
+    return "\n".join(lines)
+
+
+def _candidate_has_operable_setup(candidate: EarningsOpportunityCandidate) -> bool:
+    """Exige evidencia técnica mínima antes de permitir LONG/COMPRAR."""
+    return (
+        candidate.current_price is not None
+        and candidate.suggested_entry_price is not None
+        and candidate.current_price <= candidate.suggested_entry_price
+        and candidate.rsi_14 is not None
+        and 30.0 <= candidate.rsi_14 <= 70.0
+        and candidate.ema_signal == "bullish"
+        and candidate.rvol_signal in {"high", "very_high"}
+        and candidate.order_flow_signal in {"buy", "strong_buy"}
+        and candidate.bollinger_position == "between"
+        and candidate.momentum is not None
+        and candidate.momentum > 0
+        and candidate.analysis_confidence != "BAJA"
+    )
+
+
+def _enforce_trading_data_gate(
+    ai_summary: str | None,
+    candidates: Sequence[EarningsOpportunityCandidate],
+) -> str | None:
+    """Impide que el texto de IA recomiende operar sin setup verificable."""
+    if not ai_summary:
+        return ai_summary
+
+    by_ticker = {candidate.ticker.upper(): candidate for candidate in candidates}
+    heading_pattern = re.compile(r"^##\s+(?P<ticker>[A-Z][A-Z0-9.]*)\s*[-–]")
+    action_pattern = re.compile(
+        r"^(?P<prefix>\s*-\s*\*\*(?:Action|Acci[oó]n(?: concreta)?)\s*:\s*\*\*?\s*)"
+        r"(?P<action>LONG|COMPRAR)\b(?P<suffix>.*)$",
+        re.IGNORECASE,
+    )
+    lines = ai_summary.splitlines()
+    current_ticker: str | None = None
+    blocked: list[str] = []
+    for index, line in enumerate(lines):
+        heading = heading_pattern.match(line.strip())
+        if heading:
+            current_ticker = heading.group("ticker").upper()
+            continue
+        action = action_pattern.match(line)
+        if action and current_ticker:
+            candidate = by_ticker.get(current_ticker)
+            if candidate is not None and not _candidate_has_operable_setup(candidate):
+                lines[index] = (
+                    f"{action.group('prefix')}AVOID{action.group('suffix')} "
+                    "[bloqueado: faltan confirmaciones técnicas suficientes]"
+                )
+                blocked.append(current_ticker)
+
+    if blocked:
+        lines.append("")
+        lines.append(
+            "**Control de riesgo:** se bloquearon recomendaciones LONG/COMPRAR "
+            f"para {', '.join(dict.fromkeys(blocked))} porque faltan confirmaciones "
+            "técnicas mínimas (RSI, EMA, volumen, flujo o momentum)."
+        )
     return "\n".join(lines)
 
 

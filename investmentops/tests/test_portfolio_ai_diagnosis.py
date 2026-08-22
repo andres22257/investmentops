@@ -3,12 +3,95 @@
 from unittest.mock import patch, Mock, MagicMock
 from investmentops.core.orchestrator import (
     _summarize_portfolio_with_ai,
+    _compact_portfolio_ai_summary,
+    _parse_ai_portfolio_actions,
+    _reconcile_actions_with_ai,
     PortfolioAction,
     PortfolioPosition,
     PortfolioProfile,
     PortfolioRecommendation,
 )
 from investmentops.discovery import DiscoveryEntry
+
+
+def test_compact_portfolio_ai_summary_keeps_actions_only():
+    text = """Voy a analizar toda la cartera paso a paso.
+
+    La empresa tiene buen crecimiento y la valoración parece razonable.
+    **Decisión global:** WAIT
+    - **Acción:** Mantener efectivo.
+    - **Razón:** Ninguna entrada cumple el margen de seguridad.
+    """
+
+    compact = _compact_portfolio_ai_summary(text)
+
+    assert "paso a paso" not in compact
+    assert "WAIT" in compact
+    assert "Mantener efectivo" in compact
+
+
+def test_parse_ai_portfolio_actions_supports_buy_and_wait():
+    parsed = _parse_ai_portfolio_actions(
+        "BUY\n- CRM: COMPRAR a $100 | VENDER a $120\n- ORCL: ESPERAR",
+        ["CRM", "ORCL"],
+    )
+
+    assert parsed == [
+        {"ticker": "CRM", "action": "buy", "buy_price": 100.0, "sell_price": 120.0},
+        {"ticker": "ORCL", "action": "wait", "buy_price": None, "sell_price": None},
+    ]
+
+
+def test_parse_ai_portfolio_actions_supports_natural_language_plan():
+    text = (
+        "**Decisión principal:** Comprar CRM (Salesforce)\n"
+        "- Comprar **2.00 acciones** de CRM a **$209.17** (entrada)"
+    )
+
+    parsed = _parse_ai_portfolio_actions(text, ["CRM"])
+
+    assert parsed == [
+        {"ticker": "CRM", "action": "buy", "buy_price": 209.17, "sell_price": None}
+    ]
+
+
+def test_reconcile_actions_uses_ai_selection_and_budget():
+    actions = [
+        PortfolioAction(ticker="CRM", action="wait", current_price=100.0),
+        PortfolioAction(ticker="COP", action="buy", current_price=100.0, suggested_shares=1),
+    ]
+
+    reconciled, mode = _reconcile_actions_with_ai(
+        "BUY\n- CRM: COMPRAR a $100 | VENDER a $120",
+        actions,
+        portfolio_cash=500.0,
+        cash_buffer=50.0,
+        portfolio_value=500.0,
+        max_position_pct=0.5,
+    )
+
+    assert mode == "ai_authoritative"
+    assert reconciled[0].action == "buy"
+    assert reconciled[0].suggested_shares == 2.5
+    assert reconciled[1].action == "wait"
+    assert reconciled[1].suggested_shares is None
+
+
+def test_reconcile_actions_blocks_algorithm_buys_when_ai_is_not_executable():
+    actions = [PortfolioAction(ticker="COP", action="buy", current_price=100.0, suggested_shares=1)]
+
+    reconciled, mode = _reconcile_actions_with_ai(
+        "No hay una oportunidad suficientemente clara; conservar efectivo.",
+        actions,
+        portfolio_cash=500.0,
+        cash_buffer=50.0,
+        portfolio_value=500.0,
+        max_position_pct=0.5,
+    )
+
+    assert mode == "ai_authoritative"
+    assert reconciled[0].action == "wait"
+    assert reconciled[0].suggested_shares is None
 
 
 def test_ai_summary_generation_with_mocked_provider():

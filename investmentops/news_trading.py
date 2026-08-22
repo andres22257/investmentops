@@ -175,6 +175,62 @@ _MATERIAL_NEWS_PATTERNS: dict[str, tuple[str, ...]] = {
         "commercial agreement", "strategic partnership", "alianza", "asociacion", "colaboracion estrategica",
         "expansion", "empresa conjunta", "acuerdo de distribucion", "acuerdo comercial", "alianza estrategica",
     ),
+    "stock_movement": (
+        "surges", "surge", "soars", "jumps", "rallies", "spikes", "plunges",
+        "falls", "drops", "slumps", "tumbles", "selloff", "sell-off",
+        "shares rise", "shares fall", "stock rises", "stock falls",
+        "pre-market", "after-hours", "premarket", "afterhours",
+    ),
+    "insider": (
+        "insider buying", "insider selling", "insider purchase", "insider sale",
+        "director buys", "director sells", "executive buys", "executive sells",
+        "insider transaction", "insider trading", "insider ownership",
+    ),
+    "shareholder": (
+        "share buyback", "buyback", "repurchase", "share repurchase",
+        "dividend", "special dividend", "dividend increase", "dividend cut",
+        "stock split", "split announcement", "shareholder return",
+    ),
+    "capital_allocation": (
+        "buyback program", "repurchase program", "capital return",
+        "capital allocation", "returns capital", "return of capital",
+    ),
+    "ipo_offering": (
+        "ipo", "initial public offering", "secondary offering",
+        "follow-on offering", "public offering", "share offering",
+        "equity offering", "dilution", "dilutive", "new shares",
+    ),
+    "operations": (
+        "store closures", "plant closure", "facility closure",
+        "capacity expansion", "capacity increase", "capacity reduction",
+        "production increase", "production cut", "supply shortage",
+        "supply disruption", "supply agreement", "inventory buildup",
+    ),
+    "macro_exposure": (
+        "tariff", "tariffs", "trade restrictions", "sanctions",
+        "export restrictions", "import restrictions", "interest rates",
+        "rate cut", "rate hike", "currency impact", "foreign exchange",
+    ),
+    "credit_debt": (
+        "credit downgrade", "credit upgrade", "default", "debt restructuring",
+        "debt repayment", "debt reduction", "covenant breach",
+        "credit rating", "rating downgrade", "rating upgrade",
+    ),
+    "activist": (
+        "activist investor", "activist stake", "activist campaign",
+        "proxy fight", "board seat", "board seats", "shareholder activist",
+        "strategic review", "review strategic alternatives",
+    ),
+    "guidance_change": (
+        "raises forecast", "raises estimates", "cuts forecast",
+        "cuts estimates", "narrows guidance", "reaffirms guidance",
+        "maintains guidance", "withdraws guidance",
+    ),
+    "restructuring": (
+        "restructuring plan", "restructuring charge", "cost cutting",
+        "cost reduction", "layoffs", "job cuts", "workforce reduction",
+        "workforce restructuring", "turnaround plan",
+    ),
 }
 _TRUSTED_NEWS_SOURCES = {"reuters", "bloomberg", "wsj", "financial times", "associated press", "sec"}
 
@@ -193,10 +249,17 @@ def _explicit_tickers_from_text(text: str) -> list[str]:
 
 def _news_relevance(title: str, summary: str, source: str, tickers: Sequence[str]) -> tuple[int, str, list[str]]:
     text = f"{title} {summary}".lower()
-    categories = [
-        category for category, patterns in _MATERIAL_NEWS_PATTERNS.items()
+    category_matches = {
+        category: max((pattern for pattern in patterns if pattern in text), key=len)
+        for category, patterns in _MATERIAL_NEWS_PATTERNS.items()
         if any(pattern in text for pattern in patterns)
-    ]
+    }
+    categories = list(category_matches)
+    primary_category = (
+        max(category_matches, key=lambda category: len(category_matches[category]))
+        if category_matches
+        else "general"
+    )
     positive_score = _positive_news_score(title, summary)
     score = 0
     reasons: list[str] = []
@@ -215,7 +278,7 @@ def _news_relevance(title: str, summary: str, source: str, tickers: Sequence[str
     if any(name in source.lower() for name in _TRUSTED_NEWS_SOURCES):
         score += 1
         reasons.append("fuente prioritaria")
-    return score, categories[0] if categories else "general", reasons
+    return score, primary_category, reasons
 
 
 def _market_news_from_feed(
@@ -284,6 +347,7 @@ def _fetch_market_news_first(
     """Consulta feeds generales y devuelve noticias junto a sus símbolos."""
     providers = ("fmp", "alpha_vantage")
     statuses: dict[str, str] = {}
+    ticker_by_url: dict[str, str] = {}
     for provider in providers:
         try:
             if provider == "fmp":
@@ -340,6 +404,23 @@ def _fetch_market_news_first(
         except (requests.RequestException, ValueError, TypeError):
             statuses[provider] = "request_or_payload_error"
             continue
+    # Global feeds are unavailable or empty. Use the project's bounded
+    # trading universe and the configured ticker-level news provider so the
+    # command can still produce a useful radar instead of an empty market.
+    fallback_tickers = _resolve_news_universe(limit)
+    if fallback_tickers:
+        ticker_news = _merge_news_across_tickers(
+            fallback_tickers,
+            config=config,
+            limit=limit,
+            ticker_by_url=ticker_by_url,
+        )
+        if ticker_news:
+            statuses["yfinance"] = f"fallback_ok_{len(ticker_news)}"
+            return ticker_news, ticker_by_url, statuses
+        statuses["yfinance"] = "fallback_empty_or_unusable"
+    else:
+        statuses["yfinance"] = "fallback_universe_empty"
     return [], {}, statuses
 
 
@@ -612,6 +693,11 @@ def render_news_trading_report(
         if ai_summary and decision_marker
         else "La IA no entregó una decisión final explícita. Requiere revisión antes de operar."
     )
+    if re.search(r"\b(?:COMPRAR|BUY|ENTRADA|STOP|CAPITAL)\b", final_decision, re.IGNORECASE):
+        final_decision = (
+            "Radar informativo: no se autoriza COMPRAR, asignar capital, definir entrada "
+            "ni stop desde news-trading. Conclusión: validar el ticker con investigate."
+        )
 
     analysis_text = ai_summary.strip() if ai_summary else "No hay análisis de IA disponible."
     if ai_summary and decision_marker:
@@ -808,7 +894,12 @@ def screen_news_trading(
             "ticker": "MARKET",
             "tickers": [],
             "days": days,
-            "summary": "## Análisis\nNo se pudo resolver un universo de mercado.",
+            "summary": (
+                "## Análisis\n"
+                "No se pudo obtener un universo de mercado con noticias utilizables.\n\n"
+                "## Resultado del radar\n"
+                "Sin candidato validado: se requiere una fuente de noticias disponible."
+            ),
             "news": [],
             "technical_snapshot": {},
             "technical_snapshots": {},

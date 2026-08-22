@@ -394,6 +394,7 @@ NEWS_RELEVANCE_AGENT_ID = "news_relevance"
 #: identificadores anteriores: no se importa desde el módulo del motor
 #: para no acoplar este generador a su implementación concreta.
 COMPARABLES_AGENT_ID = "comparables"
+SHORT_TERM_TRADING_AGENT_ID = "short_term_trading"
 
 #: Identificador del agente de estrategia "value", el mismo usado en
 #: `investmentops.analysis_engines.value.AGENT_ID`. A diferencia de
@@ -888,6 +889,11 @@ def _render_result_body_lines(result: ResearchResult) -> list[str]:
     news_relevance_result = _find_analysis(result, NEWS_RELEVANCE_AGENT_ID)
     if news_relevance_result is not None:
         lines.extend(_render_news_relevance_body_html(news_relevance_result))
+
+    lines.append("<h2>Trading de corto plazo</h2>")
+    trading_result = _find_analysis(result, SHORT_TERM_TRADING_AGENT_ID)
+    if trading_result is not None:
+        lines.extend(_render_analysis_body_html(trading_result))
 
     lines.append("<h2>Comparables del sector</h2>")
     comparables_result = _find_analysis(result, COMPARABLES_AGENT_ID)

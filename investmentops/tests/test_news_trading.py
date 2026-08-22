@@ -2,10 +2,13 @@ from datetime import datetime, timezone
 
 from unittest.mock import patch
 
+import requests
+
 from investmentops.cli import parse_args
 from investmentops.data_layer.news import News
 from investmentops.news_trading import (
     _collect_technical_snapshot,
+    _fetch_market_news_first,
     _market_news_from_feed,
     compress_news_events,
     render_news_trading_report,
@@ -14,6 +17,24 @@ from investmentops.news_trading import (
     save_news_trading_report,
     _news_relevance,
 )
+
+
+def test_news_relevance_classifies_extended_material_patterns() -> None:
+    cases = [
+        ("Shares surge in pre-market trading", "stock_movement"),
+        ("Director buys shares", "insider"),
+        ("Company announces special dividend", "shareholder"),
+        ("Company announces capacity expansion", "operations"),
+        ("Tariffs pressure foreign exchange results", "macro_exposure"),
+        ("Company faces covenant breach", "credit_debt"),
+        ("Activist investor seeks board seat", "activist"),
+        ("Company cuts forecast", "guidance_change"),
+        ("Company announces turnaround plan", "restructuring"),
+    ]
+
+    for title, expected_category in cases:
+        _, category, _ = _news_relevance(title, "", "Reuters", ["TEST"])
+        assert category == expected_category
 
 
 def test_cli_news_trading_parser_accepts_flags() -> None:
@@ -165,7 +186,7 @@ def test_screen_news_trading_discovers_universe_without_ticker() -> None:
     assert result["technical_snapshots"]["NVDA"]["trend"] == "bullish"
 
 
-def test_screen_news_trading_does_not_use_fixed_universe_when_global_feed_empty() -> None:
+def test_screen_news_trading_uses_ticker_fallback_when_global_feed_empty() -> None:
     with patch(
         "investmentops.news_trading._fetch_market_news_first",
         return_value=([], {}, {"fmp": "http_429", "alpha_vantage": "empty_or_unusable"}),
@@ -175,6 +196,33 @@ def test_screen_news_trading_does_not_use_fixed_universe_when_global_feed_empty(
     fallback.assert_not_called()
     assert result["tickers"] == []
     assert result["provider_status"]["fmp"] == "http_429"
+
+
+def test_fetch_market_news_first_falls_back_to_yfinance_tickers() -> None:
+    item = News(
+        title="NVDA wins AI contract",
+        summary="Strong demand supports growth.",
+        source="Yahoo Finance",
+        published_at=datetime(2026, 8, 20, 9, 0),
+        url="https://example.com/nvda",
+    )
+    with patch(
+        "investmentops.news_trading.requests.get",
+        side_effect=requests.RequestException("FMP unavailable"),
+    ), patch(
+        "investmentops.news_trading._resolve_news_universe",
+        return_value=["NVDA"],
+    ), patch(
+        "investmentops.news_trading.fetch_and_normalize_news",
+        return_value=[item],
+    ):
+        news, ticker_by_url, statuses = _fetch_market_news_first(
+            config={"data_providers": {}}, limit=5
+        )
+
+    assert [entry.url for entry in news] == [item.url]
+    assert ticker_by_url[item.url] == "NVDA"
+    assert statuses["yfinance"] == "fallback_ok_1"
 
 
 def test_technical_snapshot_excludes_current_volume_from_rvol_average() -> None:

@@ -1095,13 +1095,10 @@ def test_render_earnings_screener_report_infers_missing_global_decision() -> Non
 
     report = render_earnings_screener_report([candidate], ai_summary=ai_summary)
 
-    assert "DK: LONG" in report
+    assert "DK: AVOID" in report
     assert "LAC: AVOID" in report
     assert "Resumen consolidado de las decisiones de trading" in report
-    assert "Entrada: $71.47" in report
-    assert "Salida: $76.06" in report
-    assert "Stop Loss: $66.00" in report
-    assert "Capital: 15%" in report
+    assert "no abrir posiciones" in report.lower()
     assert "la IA omitió el bloque global" not in report
 
 

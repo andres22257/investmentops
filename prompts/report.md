@@ -55,6 +55,13 @@ análisis no pudo completarse, y por qué.
 4. **Mencionar fallos parciales**, si los hay, de forma clara y directa
    (ej. "no fue posible completar el análisis de valoración porque..."),
    sin minimizarlos ni omitirlos.
+5. Si existe una sección `short_term_trading`, añade al resumen una
+  subsección titulada **Evaluación de trading de corto plazo**. Usa sus
+  métricas calculadas, especialmente score, RSI, EMA, volumen relativo,
+  momentum, volatilidad, noticias y reacción histórica de earnings, para
+  concluir `operable`, `esperar` o `no operable`. Separa claramente esta
+  conclusión táctica del análisis fundamental y menciona la calidad de
+  los datos y las condiciones que invalidarían el setup.
 
 ## Qué NO debes hacer
 

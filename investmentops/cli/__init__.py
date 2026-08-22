@@ -656,9 +656,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     earnings_screener_parser = subparsers.add_parser(
-        "momentum-screener",
-        aliases=["earnings-screener"],
-        help="Encuentra oportunidades de trading de corto plazo basadas en momentum.",
+        "earnings-screener",
+        help="Encuentra oportunidades próximas a earnings y sus sorpresas históricas.",
     )
     earnings_screener_parser.add_argument(
         "--ticker",
@@ -703,6 +702,22 @@ def build_parser() -> argparse.ArgumentParser:
         default="reports",
         help="Directorio donde guardar el reporte markdown del screener (por defecto 'reports').",
     )
+
+    momentum_screener_parser = subparsers.add_parser(
+        "momentum-screener",
+        help="Encuentra oportunidades de momentum, técnicos, volumen y noticias.",
+    )
+    for argument, kwargs in (
+        ("--ticker", {"help": "Ticker concreto a analizar en detalle."}),
+        ("--days", {"type": int, "default": 30, "help": "Ventana histórica para momentum."}),
+        ("--limit", {"type": int, "default": 20}),
+        ("--min-market-cap", {"type": float, "default": 0.0}),
+        ("--universe", {"choices": ["market", "watchlist", "file"], "default": "market"}),
+        ("--market", {"choices": ["world", "usa", "canada", "europe", "latam", "asia", "australia"], "default": "world"}),
+        ("--file", {"help": "Ruta a un archivo con tickers."}),
+        ("--output-dir", {"default": "reports"}),
+    ):
+        momentum_screener_parser.add_argument(argument, **kwargs)
 
     discover_parser = subparsers.add_parser(
         "discover",
@@ -976,15 +991,20 @@ def dispatch(
                 raise ValueError(f"Archivo no encontrado: {path}")
             tickers = [line.strip().upper() for line in p.read_text().splitlines() if line.strip()]
 
-        from investmentops.earnings_screener import screen_earnings_opportunities
+        from investmentops.earnings_screener import (
+            screen_earnings_opportunities,
+            screen_momentum_opportunities,
+        )
 
         output_dir = getattr(args, "output_dir", "reports") or "reports"
-        results = screen_earnings_opportunities(
-            tickers,
-            days=getattr(args, "days", 30),
-            limit=getattr(args, "limit", 20),
-            min_market_cap=getattr(args, "min_market_cap", 0.0),
-            output_dir=None,
+        screener = (
+            screen_momentum_opportunities
+            if args.command == "momentum-screener"
+            else screen_earnings_opportunities
+        )
+        results = screener(
+            tickers, days=getattr(args, "days", 30), limit=getattr(args, "limit", 20),
+            min_market_cap=getattr(args, "min_market_cap", 0.0), output_dir=None,
         )
         return results
 
