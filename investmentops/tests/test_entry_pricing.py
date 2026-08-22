@@ -20,6 +20,15 @@ def test_entry_price_is_lower_than_current():
     print(f"Entry for $100 with avg vol: ${entry} ({(100-entry)/100:.1%} discount)")
 
 
+def test_entry_price_ignores_historical_beats():
+    kwargs = {"current_price": 100.0, "volatility": 0.03, "momentum": 0.01}
+    assert _estimate_suggested_entry_price(
+        **kwargs, eps_beat_rate=0.1, revenue_beat_rate=0.1
+    ) == _estimate_suggested_entry_price(
+        **kwargs, eps_beat_rate=1.0, revenue_beat_rate=1.0
+    )
+
+
 def test_entry_price_with_high_volatility():
     """Test that high volatility gives larger discount."""
     # High volatility = larger discount

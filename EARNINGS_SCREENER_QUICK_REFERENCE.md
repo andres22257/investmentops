@@ -33,47 +33,36 @@
 └── cli/__init__.py
     ├── dispatch() [CLI ROUTER]
     └── Command handlers for:
-        ├── earnings-screener
+        ├── momentum-screener (alias: earnings-screener)
         ├── portfolio
         └── portfolio-review
 ```
 
 ---
 
-## Quick Scoring Reference
+## Quick Trading Reference
 
 ### Score Calculation (0-100)
 
 ```
 INPUT: ticker → yfinance.Ticker(ticker)
         ↓
-        [COLLECT HISTORICAL EARNINGS]
-        eps_actual, eps_expected
-        rev_actual, rev_expected
+        [COLLECT CURRENT MARKET DATA]
+        price, RSI, EMA, Bollinger, RVOL, flow, news
         
         ↓ [CALCULATE]
         
-        20% ─── EPS beat rate × confidence     (HIGHEST PRIORITY)
-        15% ─── Revenue beat rate × conf       (Often missing)
-        10% ─── EPS trend (4 quarters)
-         8% ─── Revenue trend
-        10% ─── EPS surprise magnitude (median)
-         8% ─── Revenue surprise magnitude
-        12% ─── Post-earnings day return
-         8% ─── Consistency (positive rate)
-         4% ─── Surprise→reaction correlation
-        11% ─── Growth (revenue + EPS)
-         3% ─── Momentum (MINIMAL)
-         4% ─── Earnings proximity
+        CURRENT SETUP ─── trend, momentum, liquidity, peak risk
+        DATA QUALITY ─── missing indicators reduce eligibility/confidence
+        NEWS ─── direct current catalyst, never a substitute for setup
         
-        THEN APPLY:
-        -10 × volatility penalty
+        HISTORICAL REPORT DATA ─── context only, no score influence
         
 RESULT: Score 0-100
-        └─→ STRONG_OPPORTUNITY (≥80)
-        └─→ OPPORTUNITY (65-79)
-        └─→ WATCH (45-64)
-        └─→ LOW_OPPORTUNITY (<45)
+        └─→ STRONG_OPPORTUNITY (≥85)
+        └─→ OPPORTUNITY (70-84)
+        └─→ WATCH (50-69)
+        └─→ LOW_OPPORTUNITY (<50)
 ```
 
 ---
@@ -87,9 +76,7 @@ Base: 5% discount from current_price
 Adjustments:
 + volatility × 0.5          [Risk = bigger discount]
 + |negative_momentum| × 0.5  [Oversold = bigger discount]
-- 2% if beat_rate > 0.7     [Proven performer = smaller discount]
-
-Final: discount ∈ [2%, 25%]
+Final: discount ∈ [5%, 35%]
 entry_price = current_price × (1 - discount)
 ```
 
@@ -98,8 +85,6 @@ entry_price = current_price × (1 - discount)
 Base multiple: 1.08 (8% above current)
 
 Tail adjustments:
-+ avg_next_day_return       [Positive? add to target]
-+ (positive_rate × 0.1)     [Consistency bonus]
 + (momentum × 0.5)          [Uptrend? bigger target]
 
 Target multiple ∈ [1.08, 1.30] (8-30% above current)
@@ -108,37 +93,22 @@ exit_price = current_price × target_multiple
 
 ---
 
-## Revenue Beat Rate: Why It's Often `None`
+## Historical Report Context
 
 ```
-DATA FLOW:
-yfinance.Ticker(ticker).earnings_history
-    ├─ ✅ Has: epsActual, epsEstimate (RELIABLE)
-    └─ ❌ Missing/Incomplete: revenueActual, revenueEstimate
-    
-FALLBACK:
-yfinance.Ticker(ticker).quarterly_earnings
-    ├─ ✅ Some: reportedEPS
-    └─ ❌ Inconsistent: reportedRevenue, estimatedRevenue
-
-RESULT:
-    eps_beat_rate: Usually calculated ✅
-    revenue_beat_rate: Often None ⚠️ (~40-50% of tickers)
-
-SOLUTION (NOT YET IMPLEMENTED):
-SEC EDGAR 10-Q/10-K
-    ├─ ✅ Revenue actual (reported earnings)
-    ├─ ✅ Revenue expected (guidance section)
-    └─ ✅ Complete history (5+ years)
+Historical report fields may be collected for transparency, but they are
+not used to select a trade or calculate score, entry, exit, or allocation.
+Missing report fields therefore do not invalidate a technically confirmed
+momentum setup, while missing current technical fields do.
 ```
 
 ---
 
 ## CLI Commands & Flows
 
-### 1. EARNINGS SCREENER
+### 1. MOMENTUM SCREENER
 ```bash
-python -m investmentops earnings-screener
+python -m investmentops momentum-screener
 
 FLOW:
   cli/dispatch()
@@ -156,8 +126,8 @@ OUTPUT:
   - Classification
   - Entry Target
   - Exit Target
-  - EPS Beat Rate (if available)
-  - Revenue Beat Rate (if available)
+  - Current technical setup and data coverage
+  - Momentum, liquidity, news, and peak risk
 ```
 
 ### 2. PORTFOLIO COMMAND
@@ -220,7 +190,7 @@ days_to_earnings: int                # 7 days
 company_name: str                    # "Apple Inc"
 sector: str                          # "Technology"
 
-# BEAT RATES (frequ. Revenue=None)
+# HISTORICAL REPORT CONTEXT (informational only)
 eps_beat_rate: float | None          # 0.75 (75%)
 revenue_beat_rate: float | None      # None ⚠️
 eps_beat_confidence: float           # 0.6 (based on N)
@@ -239,7 +209,7 @@ avg_revenue_surprise: float | None
 median_revenue_surprise: float | None
 max_revenue_surprise: float | None
 
-# POST-EARNINGS REACTIONS
+# HISTORICAL EVENT CONTEXT (informational only)
 avg_next_day_return: float           # 0.012 (1.2%)
 median_next_day_return: float        # 0.010
 positive_next_day_rate: float        # 0.62 (62% positive)
@@ -269,43 +239,30 @@ num_earnings_observations: int       # How many quarters
 ## Scoring Priorities (Order of Importance)
 
 ```
-🔴 RED: MUST HAVE (otherwise score = 0)
-  - At least one of: eps_beat_rate, revenue_beat_rate, 
-                     avg_next_day_return, positive_next_day_rate
+🔴 RED: MUST HAVE (otherwise candidate is rejected)
+  - RSI, EMA trend, RVOL, and positive current momentum
 
 🟠 ORANGE: VERY HIGH WEIGHT
-  1. EPS beat rate (confidence-adjusted)       [20%]
-  2. Revenue beat rate (confidence-adjusted)   [15%]
-  3. Post-earnings reaction quality            [12%]
+  1. Current trend and momentum
+  2. Execution liquidity and buyer flow
+  3. Peak-risk control
 
 🟡 YELLOW: HIGH WEIGHT
-  1. EPS trend direction (4 quarters)          [10%]
-  2. EPS surprise magnitude                    [10%]
-  3. Consistency metrics (streaks, positive%)  [13%]
+  1. Current news directly related to the ticker
+  2. Data completeness and confidence
+  3. Current volatility and sector context
 
-🟢 GREEN: MEDIUM WEIGHT
-  1. Growth metrics (revenue + EPS)            [11%]
-  2. Volatility penalty                        [-10 × vol]
-
-🔵 BLUE: LOW WEIGHT
-  1. Momentum                                  [3%]
-  2. Earnings proximity                        [4%]
+Historical report statistics are displayed for transparency only. They do
+not affect score, classification, ranking, entry, exit, or allocation.
 ```
 
 ---
 
 ## Common Issues & Fixes
 
-### Issue 1: revenue_beat_rate is None
-**Cause**: yfinance doesn't have revenue estimate data
-**Check**: 
-```python
-from earnings_screener import analyze_ticker_earnings_opportunity
-candidate = analyze_ticker_earnings_opportunity("AAPL")
-print(candidate.revenue_beat_rate)  # None? Expected
-print(candidate.eps_beat_rate)      # Should be available
-```
-**Fix**: Use SEC EDGAR integration (not yet complete)
+### Issue 1: Core technical data is missing
+**Cause**: the current quote/history provider did not return RSI, EMA, or RVOL.
+**Behavior**: the ticker is excluded from the AI list until the setup can be evaluated.
 
 ### Issue 2: Entry price seems wrong
 **Check**: Is volatility being calculated?
@@ -316,17 +273,8 @@ if volatility is None:
     # Falls back to 0.0, entry price ≈ current_price × 0.95
 ```
 
-### Issue 3: Score too low despite good beat rate
-**Check**: Is confidence included?
-```python
-# Score uses: eps_beat_rate × confidence
-# Not just: eps_beat_rate alone
-# Low N (few observations) = lower confidence multiplier
-```
-
-### Issue 4: Revenue-only companies (SaaS) have low scores
-**Why**: Revenue beat rate usually None, less weight given
-**Fix**: Monitor eps_trend_4 and post_earnings return instead
+### Issue 3: Score too low despite good historical report data
+**Behavior**: this is intentional. Historical report statistics cannot compensate for a weak current setup.
 
 ---
 
@@ -342,18 +290,10 @@ orchestrator.run_earnings_screener()
   For each ticker:
     analyze_ticker_earnings_opportunity(ticker)
       ├─ yf.Ticker(ticker).info → current_price, sector, market_cap
-      ├─ yf.Ticker(ticker).earnings_history → eps_actual, eps_expected
       ├─ yf.Ticker(ticker).history(1y) → price history
-      ├─ _collect_earnings_surprises() → returns (eps_a, eps_e, rev_a, rev_e)
-      ├─ calculate_eps_beat_rate()
-      ├─ calculate_revenue_beat_rate() [Often None]
-      ├─ _compute_enhanced_surprise_stats() → {avg, median, std, max}
-      ├─ _compute_beat_confidence() → 0-1 based on N
-      ├─ _compute_enhanced_post_earnings_metrics() → {avg_1d, median_1d, etc}
-      ├─ _calculate_beat_streak() & _calculate_trend()
-      ├─ _growth_from_financials() → revenue_growth, eps_growth
-      ├─ calculate_earnings_opportunity_score() → 0-100
-      │  └─ Calls with 30+ parameters
+      ├─ Calculate current RSI, EMA, Bollinger, RVOL, and flow
+      ├─ Fetch current ticker-specific news and trading metrics
+      ├─ calculate_earnings_opportunity_score() → current setup score 0-100
       ├─ _estimate_suggested_entry_price()
       ├─ _estimate_suggested_exit_price()
       └─ Return EarningsOpportunityCandidate
@@ -414,7 +354,7 @@ pytest investmentops/tests/test_earnings_screener.py -v
 - [x] earnings_screener.py complete
 - [x] Entry/Exit prices implemented
 - [x] Score weighting finalized
-- [x] CLI command added (earnings-screener)
+- [x] CLI command added (momentum-screener; earnings-screener kept as alias)
 - [x] Portfolio integration
 - [x] Portfolio review integration
 - [x] AI payload enrichment

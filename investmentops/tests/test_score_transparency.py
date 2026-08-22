@@ -66,9 +66,41 @@ def test_score_without_breakdown_returns_float():
     assert 0 <= score <= 100
 
 
+def test_historical_report_statistics_do_not_change_trading_score():
+    setup = {
+        "days_to_earnings": 5,
+        "revenue_growth": 0.2,
+        "eps_growth": 0.2,
+        "momentum": 0.08,
+        "risk": 0.03,
+        "rsi_14": 52.0,
+        "ema_signal": "bullish",
+        "bollinger_position": "neutral",
+        "rvol_signal": "high",
+        "order_flow_signal": "buy",
+    }
+    weak_history = calculate_earnings_opportunity_score(
+        **setup,
+        eps_beat_rate=0.1,
+        revenue_beat_rate=0.1,
+        avg_next_day_return=-0.2,
+        positive_next_day_rate=0.1,
+        eps_beat_streak_4=0,
+    )
+    strong_history = calculate_earnings_opportunity_score(
+        **setup,
+        eps_beat_rate=1.0,
+        revenue_beat_rate=1.0,
+        avg_next_day_return=0.2,
+        positive_next_day_rate=1.0,
+        eps_beat_streak_4=4,
+    )
+
+    assert strong_history == weak_history
+
+
 def test_missing_metrics_listed():
-    """Test that missing metrics are tracked and not penalized."""
-    # Only provide EPS data, missing revenue and other metrics
+    """Historical report data alone cannot create a trading score."""
     score, breakdown = calculate_earnings_opportunity_score(
         days_to_earnings=10,
         eps_beat_rate=0.80,
@@ -96,22 +128,18 @@ def test_missing_metrics_listed():
         return_breakdown=True,
     )
     
-    # Should have a meaningful score despite missing metrics
-    assert score > 50  # Strong EPS data should give good score
+    assert score == 0.0
     
-    # Missing metrics should be listed
-    assert "revenue_beat_rate" in breakdown.missing_metrics
-    assert "revenue_trend_4" in breakdown.missing_metrics
-    assert "momentum" in breakdown.missing_metrics
+    assert "current_momentum" in breakdown.missing_metrics
     
     # Used metrics should be listed
-    assert "eps_beat_rate" in breakdown.used_metrics
-    assert "post_earnings_return" in breakdown.used_metrics
+    assert "eps_beat_rate" not in breakdown.used_metrics
+    assert "post_earnings_return" not in breakdown.used_metrics
 
 
 def test_small_cap_can_achieve_high_score():
     """Test that small/mid cap can achieve high score with good data."""
-    # Simulate a small cap with excellent earnings performance
+    # Simulate a small cap with a strong current technical setup.
     score, breakdown = calculate_earnings_opportunity_score(
         days_to_earnings=5,
         eps_beat_rate=0.90,
@@ -122,6 +150,11 @@ def test_small_cap_can_achieve_high_score():
         eps_growth=0.40,
         momentum=0.05,
         risk=0.08,  # Higher risk (typical of small caps)
+        rsi_14=48.0,
+        ema_signal="bullish",
+        bollinger_position="neutral",
+        rvol_signal="high",
+        order_flow_signal="buy",
         eps_beat_confidence=0.95,
         revenue_beat_confidence=0.90,
         avg_eps_surprise=0.10,
@@ -139,13 +172,11 @@ def test_small_cap_can_achieve_high_score():
         return_breakdown=True,
     )
     
-    # Should achieve high score despite being small cap (higher risk)
-    assert score >= 70  # Should be OPPORTUNITY or higher
+    assert score >= 70
     
     # Verify risk penalty is applied but doesn't eliminate opportunity
     risk_penalty = 10.0 * 0.08  # 8% risk * 10% penalty
-    # Score should still be high even with risk penalty
-    assert breakdown.total_score > 70  # Still above OPPORTUNITY threshold
+    assert breakdown.total_score >= 70
 
 
 def test_components_contribution_sums_to_score():

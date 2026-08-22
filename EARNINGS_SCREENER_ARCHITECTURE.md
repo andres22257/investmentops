@@ -59,7 +59,7 @@ investmentops/
 
 ### `investmentops/earnings_screener.py` (≈1800 líneas)
 
-**Responsabilidad Principal**: Análisis de oportunidades de trading alrededor de earnings.
+**Responsabilidad Principal**: Análisis de oportunidades de trading de corto plazo basadas en momentum actual.
 
 **Estructura Clave**:
 
@@ -74,7 +74,7 @@ class EarningsOpportunityCandidate:
     score: float                              # Puntuación 0-100
     classification: str                       # STRONG_OPPORTUNITY, OPPORTUNITY, WATCH, LOW_OPPORTUNITY
     
-    # Beat rates (qué % de veces beat/miss los estimados)
+   # Historical report context (informational only; never a trade signal)
     eps_beat_rate: float | None               # % de beats históricos de EPS
     revenue_beat_rate: float | None           # % de beats históricos de Revenue
     
@@ -88,7 +88,7 @@ class EarningsOpportunityCandidate:
     median_eps_surprise: float | None         # Mediana (más robusta)
     median_revenue_surprise: float | None
     
-    # Post-earnings reaction (qué pasó después)
+   # Historical event reaction context (informational only)
     avg_next_day_return: float | None         # Retorno promedio post-earnings
     positive_next_day_rate: float | None      # % de días con retorno positivo
     

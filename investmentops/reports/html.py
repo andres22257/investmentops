@@ -855,6 +855,20 @@ def _render_result_body_lines(result: ResearchResult) -> list[str]:
 
     lines.append(f"<p>Generado: {escape(result.generated_at.isoformat())}</p>")
 
+    if result.price_statistics is not None:
+        statistics = result.price_statistics
+        lines.append("<h2>Estadísticas históricas de precio</h2>")
+        lines.append("<ul>")
+        lines.append(f"<li>Precio actual: {escape(str(statistics.current_price if statistics.current_price is not None else 'n/a'))}</li>")
+        lines.append(f"<li>Percentil actual: {escape(str(statistics.current_percentile if statistics.current_percentile is not None else 'n/a'))}</li>")
+        lines.append(f"<li>Clasificación: {escape(str(statistics.position_classification or 'n/a'))}</li>")
+        lines.append(f"<li>P10/P25/P50/P75/P90: {escape(str((statistics.p10, statistics.p25, statistics.p50, statistics.p75, statistics.p90)))}</li>")
+        lines.append(f"<li>SMA50/SMA200: {escape(str((statistics.sma50, statistics.sma200)))}</li>")
+        lines.append(f"<li>Volatilidad: {escape(str(statistics.volatility if statistics.volatility is not None else 'n/a'))}</li>")
+        lines.append(f"<li>Drawdown actual/máximo: {escape(str((statistics.drawdown, statistics.max_drawdown)))}</li>")
+        lines.append(f"<li>Observaciones: {escape(str(statistics.observations))}</li>")
+        lines.append("</ul>")
+
     lines.append("<h2>Salud financiera</h2>")
     financial_health_result = _find_analysis(result, FINANCIAL_HEALTH_AGENT_ID)
     if financial_health_result is not None:
@@ -886,6 +900,15 @@ def _render_result_body_lines(result: ResearchResult) -> list[str]:
         strategy_result = _find_analysis(result, agent_id)
         if strategy_result is not None:
             lines.extend(_render_analysis_body_html(strategy_result))
+
+    if result.failures:
+        lines.append("<h2>Fallos parciales</h2><ul>")
+        for failure in result.failures:
+            lines.append(
+                f"<li>[{escape(failure.stage)}] {escape(failure.identifier)}: "
+                f"{escape(failure.reason)}</li>"
+            )
+        lines.append("</ul>")
 
     return lines
 

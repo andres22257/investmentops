@@ -975,6 +975,20 @@ def render_markdown(
     lines.append(f"Generado: {result.generated_at.isoformat()}")
     lines.append("")
 
+    if result.price_statistics is not None:
+        statistics = result.price_statistics
+        lines.append("## Estadísticas históricas de precio")
+        lines.append("")
+        lines.append(f"- Precio actual: {statistics.current_price if statistics.current_price is not None else 'n/a'}")
+        lines.append(f"- Percentil actual: {statistics.current_percentile if statistics.current_percentile is not None else 'n/a'}")
+        lines.append(f"- Clasificación: {statistics.position_classification or 'n/a'}")
+        lines.append(f"- P10/P25/P50/P75/P90: {statistics.p10}, {statistics.p25}, {statistics.p50}, {statistics.p75}, {statistics.p90}")
+        lines.append(f"- SMA50/SMA200: {statistics.sma50}, {statistics.sma200}")
+        lines.append(f"- Volatilidad: {statistics.volatility if statistics.volatility is not None else 'n/a'}")
+        lines.append(f"- Drawdown actual/máximo: {statistics.drawdown}, {statistics.max_drawdown}")
+        lines.append(f"- Observaciones: {statistics.observations}")
+        lines.append("")
+
     # Intento de mostrar un filing SEC reciente (si está disponible).
     try:
         filings = fetch_filings_metadata(result.company.ticker, limit=1)
@@ -1062,6 +1076,13 @@ def render_markdown(
                 lines.append(f"- {description}")
         else:
             lines.append(NO_CHANGES_MESSAGE)
+        lines.append("")
+
+    if result.failures:
+        lines.append("## Fallos parciales")
+        lines.append("")
+        for failure in result.failures:
+            lines.append(f"- [{failure.stage}] {failure.identifier}: {failure.reason}")
         lines.append("")
 
     return "\n".join(lines).rstrip("\n") + "\n"

@@ -126,7 +126,31 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(format_watchlist(dispatch_result))
         return 0
 
-    if args.command == "earnings-screener":
+    if args.command == "news-trading":
+        if isinstance(dispatch_result, dict):
+            from investmentops.news_trading import render_news_trading_report, save_news_trading_report
+
+            report = render_news_trading_report(
+                dispatch_result.get("ticker", "UNKNOWN"),
+                ai_summary=dispatch_result.get("summary"),
+                events=dispatch_result.get("news") or [],
+                technical_snapshot=dispatch_result.get("technical_snapshot") or {},
+                technical_snapshots=dispatch_result.get("technical_snapshots") or {},
+                news_observed_count=dispatch_result.get("news_observed_count"),
+                provider_status=dispatch_result.get("provider_status"),
+            )
+            print(report)
+            report_path = save_news_trading_report(
+                report,
+                output_dir=getattr(args, "output_dir", "reports") or "reports",
+            )
+            print()
+            print(f"Reporte guardado en: {report_path}")
+            return 0
+        print(dispatch_result)
+        return 0
+
+    if args.command in {"momentum-screener", "earnings-screener"}:
         if isinstance(dispatch_result, list):
             from investmentops.earnings_screener import (
                 render_earnings_screener_report,
@@ -141,9 +165,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(render_earnings_screener_report(dispatch_result, ai_summary=ai_summary))
             report_dir = getattr(args, "output_dir", "reports") or "reports"
             report_path = Path(report_dir) / "earnings_screener_report.md"
-            if report_path.exists():
-                print()
-                print(f"Reporte guardado en: {report_path}")
+            report_path.parent.mkdir(parents=True, exist_ok=True)
+            report_path.write_text(
+                render_earnings_screener_report(dispatch_result, ai_summary=ai_summary),
+                encoding="utf-8",
+            )
+            print()
+            print(f"Reporte guardado en: {report_path}")
             return 0
         if dispatch_result is not None:
             from investmentops.earnings_screener import render_earnings_screener_detail

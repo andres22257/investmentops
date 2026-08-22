@@ -11,7 +11,7 @@
 - **Short interest**: most_shorted_stocks, high_short_interest
 - **Crecimiento y valor**: high_growth_stocks, growth_technology_stocks, undervalued_growth_stocks, growth_stocks, value_stocks
 - **Indicadores técnicos**: momentum, strong_momentum, stocks_near_52_week_high/low, technical_breakouts, oversold, overbought, gap_up/low
-- **Earnings catalysts**: earnings_growth, earnings_gainers/losers, earnings_surprises, earnings_this/next_week
+- **Contexto de reportes**: puede ampliar el universo, pero nunca decide la operación
 - **Analyst ratings**: upgrades_downgrades, analyst_strong_buy, analyst_upgrades, price_target_upgrades
 - **Institucional**: most_institutionally_owned/bought/sold
 - **Aggressive caps**: aggressive_small_caps, small/mid_cap_most_actives
@@ -33,9 +33,10 @@
 
 ### Filtros Aplicados (en `screen_earnings_opportunities`)
 
-1. **Filtro de earnings próximos**: Solo empresas con earnings dentro de 30 días
-2. **Filtro de market cap**: Solo empresas con market cap >= min_market_cap (configurable)
-3. **Filtro de datos**: Solo empresas con datos suficientes (no falla al analizar)
+1. **Filtro de setup actual**: momentum positivo, tendencia no bajista y datos técnicos actuales
+2. **Filtro de ejecución**: elimina volumen relativo bajo y flujo vendedor
+3. **Filtro de market cap**: Solo empresas con market cap >= min_market_cap (configurable)
+4. **Filtro de datos**: no envía candidatos sin evidencia técnica actual a la IA
 
 ## 3. Cálculo de Indicadores
 
@@ -49,7 +50,7 @@
 - Bid/Ask Ratio + señal (strong_buy/buy/sell/strong_sell)
 - Current Price
 
-**Estadísticas Históricas de Earnings (SECUNDARIAS):**
+**Contexto histórico de reportes (NO DECISIVO):**
 - EPS Beat Rate, Revenue Beat Rate
 - Avg/Median/Max EPS/Revenue Surprise
 - Avg/Median/Best/Worst Next Day Return
@@ -92,26 +93,16 @@
 - Order Flow Buy: +8%
 - Order Flow Sell: -8%
 
-**B. Estadísticas Históricas de Earnings (25% del peso total):**
-- EPS Beat Rate >= 70%: +20%
-- EPS Beat Rate < 70%: +10% (penalizado)
-- Revenue Beat Rate >= 70%: +15%
-- Revenue Beat Rate < 70%: +8% (penalizado)
-- Post-earnings Return: +12%
-- Positive Next Day Rate: +8%
-- Sample Size Confidence: +8%
-- Correlation Bonus: +4%
+**B. Momentum y ejecución actuales (decisivos):**
+- Momentum positivo reciente
+- EMA alcista y precio no bajista
+- RVOL y flujo comprador
+- RSI y Bollinger sin riesgo de pico extremo
+- Noticias directas y calidad de datos
 
-**C. Momentum Actual (15% del peso total):**
-- Momentum: +3% (bajo peso, no debe dominar)
-
-**D. Otros (Opcional):**
-- Revenue Growth >= 10%: +8%
-- Revenue Growth < 10%: +4% (penalizado)
-- EPS Growth >= 10%: +7%
-- EPS Growth < 10%: +4% (penalizado)
-- Days to Earnings: +4%
-- Risk Penalty: -10% (al final)
+**C. Contexto histórico (informativo):**
+- Beat rates, sorpresas y reacciones post-reporte se muestran como referencia
+- No cambian score, clasificación, ranking, entrada, salida ni capital
 
 ## 5. Ranking de Candidatos
 

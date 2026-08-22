@@ -1159,15 +1159,20 @@ def fetch_and_normalize_news(
         raw = fetch_raw_news_data(ticker, config=config, provider=provider)
         return news_from_raw(raw)
 
-    # No explicit provider: try the configured/default provider first.
-    raw = fetch_raw_news_data(ticker, config=config, provider=None)
-    news_items = news_from_raw(raw)
-    if news_items:
-        return news_items
+    # No explicit provider: query every available source. A failure in one
+    # source must not prevent event-driven scanning from using the others.
+    primary_name = resolve_news_provider(config)
+    news_items: list[News] = []
+    try:
+        raw = fetch_raw_news_data(ticker, config=config, provider=None)
+        news_items.extend(news_from_raw(raw))
+    except Exception:
+        pass
 
-    # Complementary sources increase recall; the configured provider remains
-    # first, while each fallback contributes only news not already present.
+    # Complementary sources increase recall and corroboration.
     for fallback_name in ("fmp", "finnhub"):
+        if fallback_name == primary_name:
+            continue
         try:
             fallback_provider = build_news_provider(fallback_name, config=config)
             raw_fb = fetch_raw_news_data(ticker, config=config, provider=fallback_provider)
@@ -1175,7 +1180,6 @@ def fetch_and_normalize_news(
             if news_fb:
                 news_items.extend(news_fb)
         except Exception:
-            # Ignore and continue to next fallback
             continue
     
     # Alpha Vantage provides a separate news/sentiment feed when configured.
@@ -1184,20 +1188,24 @@ def fetch_and_normalize_news(
     except Exception:
         pass
 
-    # Try yfinance as additional source
-    try:
-        yf_news = _fetch_yfinance_news(ticker)
-        if yf_news:
-            news_items.extend(yf_news)
-    except Exception:
-        pass
+    if primary_name != "yfinance":
+        try:
+            yfinance_provider = build_news_provider("yfinance", config=config)
+            raw_yf = fetch_raw_news_data(
+                ticker, config=config, provider=yfinance_provider
+            )
+            news_items.extend(news_from_raw(raw_yf))
+        except Exception:
+            pass
     
     # Deduplicate by URL and sort by date
     seen_urls = set()
     unique_news = []
+    seen_keys: set[str] = set()
     for news in news_items:
-        if news.url not in seen_urls:
-            seen_urls.add(news.url)
+        key = news.url.strip() if news.url else f"{news.title}|{news.published_at.isoformat()}"
+        if key not in seen_keys:
+            seen_keys.add(key)
             unique_news.append(news)
     
     # Sort by date (most recent first)
@@ -1292,9 +1300,9 @@ def _fetch_yfinance_news(ticker: str) -> list[News]:
                 
                 if provider_publish_time:
                     # Convertir timestamp Unix a datetime
-                    published_at = datetime.fromtimestamp(provider_publish_time)
+                    published_at = datetime.fromtimestamp(provider_publish_time, timezone.utc)
                 else:
-                    published_at = datetime.now()
+                    continue
                 
                 # Extraer source si está disponible
                 source = news_item.get("publisher", "yfinance") or "yfinance"

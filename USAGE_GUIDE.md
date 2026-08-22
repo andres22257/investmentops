@@ -27,20 +27,20 @@ Cada métrica incluye una puntuación de confianza basada en cantidad de datos.
 
 ## Cómo usar
 
-### Comando: earnings-screener
+### Comando: momentum-screener
 
 ```bash
 # Escanear todo el mercado
-python -m investmentops earnings-screener
+python -m investmentops momentum-screener
 
 # Analizar un ticker específico
-python -m investmentops earnings-screener --ticker DELL
+python -m investmentops momentum-screener --ticker DELL
 
 # Limitar a N días hasta earnings
-python -m investmentops earnings-screener --days 15
+python -m investmentops momentum-screener --days 15
 
 # Usar watchlist como universo
-python -m investmentops earnings-screener --universe watchlist
+python -m investmentops momentum-screener --universe watchlist
 ```
 
 ### Interpretando los resultados
@@ -159,7 +159,7 @@ python -m pytest investmentops/tests/test_earnings_screener.py -q
 python -m pytest investmentops/tests/test_portfolio_recommendation.py investmentops/tests/test_core_orchestrator_review_portfolio.py -q
 
 # Prueba con ticker real (requiere internet)
-python -m investmentops earnings-screener --ticker DELL --limit 1
+python -m investmentops momentum-screener --ticker DELL --limit 1
 ```
 
 ---

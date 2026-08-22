@@ -624,9 +624,42 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
 
+    news_trading_parser = subparsers.add_parser(
+        "news-trading",
+        help="Detecta catalizadores globales y empresas para investigar después.",
+    )
+    news_trading_parser.add_argument(
+        "--ticker",
+        help="Ticker opcional para revisar noticias dirigidas; sin él usa noticias globales.",
+    )
+    news_trading_parser.add_argument(
+        "--days",
+        type=int,
+        default=10,
+        help="Ventana de frescura de noticias a considerar (por defecto 10 días).",
+    )
+    news_trading_parser.add_argument(
+        "--limit",
+        type=int,
+        default=5,
+        help="Número máximo de eventos noticiosos resumidos para enviar a la IA (por defecto 5).",
+    )
+    news_trading_parser.add_argument(
+        "--universe-limit",
+        type=int,
+        default=30,
+        help="Máximo de tickers extraídos del feed global (por defecto 30).",
+    )
+    news_trading_parser.add_argument(
+        "--output-dir",
+        default="reports",
+        help="Carpeta donde guardar el reporte Markdown (por defecto reports).",
+    )
+
     earnings_screener_parser = subparsers.add_parser(
-        "earnings-screener",
-        help="Encuentra oportunidades estadísticas alrededor de earnings.",
+        "momentum-screener",
+        aliases=["earnings-screener"],
+        help="Encuentra oportunidades de trading de corto plazo basadas en momentum.",
     )
     earnings_screener_parser.add_argument(
         "--ticker",
@@ -636,7 +669,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--days",
         type=int,
         default=30,
-        help="Número máximo de días hasta earnings para considerar una empresa (por defecto 30).",
+        help=argparse.SUPPRESS,
     )
     earnings_screener_parser.add_argument(
         "--limit",
@@ -654,7 +687,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--universe",
         choices=["market", "watchlist", "file"],
         default="market",
-        help="Fuente de tickers para el universode earnings: 'market', 'watchlist' o 'file'.",
+        help="Fuente de tickers para el universo de mercado: 'market', 'watchlist' o 'file'.",
     )
     earnings_screener_parser.add_argument(
         "--market",
@@ -907,7 +940,19 @@ def dispatch(
             formats=_FORMAT_TO_REPORT_FORMATS[requested_format],
         )
 
-    if args.command == "earnings-screener":
+    if args.command == "news-trading":
+        from investmentops.news_trading import screen_news_trading
+
+        ticker = getattr(args, "ticker", None)
+        return screen_news_trading(
+            ticker,
+            days=getattr(args, "days", 10),
+            limit=getattr(args, "limit", 5),
+            universe_limit=getattr(args, "universe_limit", 30),
+            config=config,
+        )
+
+    if args.command in {"momentum-screener", "earnings-screener"}:
         ticker = getattr(args, "ticker", None)
         if ticker:
             from investmentops.earnings_screener import analyze_ticker_earnings_opportunity
@@ -940,7 +985,7 @@ def dispatch(
             days=getattr(args, "days", 30),
             limit=getattr(args, "limit", 20),
             min_market_cap=getattr(args, "min_market_cap", 0.0),
-            output_dir=output_dir,
+            output_dir=None,
         )
         return results
 

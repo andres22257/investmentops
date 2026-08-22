@@ -20,11 +20,12 @@ cumplirse al agregarse esa nueva sección después.
 """
 
 from datetime import datetime, timezone
+from types import SimpleNamespace
 
 from investmentops.analysis_engines.contracts import AnalysisProvenance, AnalysisResult
 from investmentops.core.orchestrator import assemble_research_result
 from investmentops.data_layer import Company
-from investmentops.core.research_result import ResearchResult
+from investmentops.core.research_result import ResearchFailure, ResearchResult
 from investmentops.reports import render_markdown
 
 
@@ -369,6 +370,39 @@ def test_render_includes_both_sections_when_both_agents_present() -> None:
     val_start = output.index("## Valoración")
     assert "hallazgo de salud financiera" in output[fh_start:val_start]
     assert "hallazgo de valoración" in output[val_start:]
+
+
+def test_render_includes_price_statistics_and_partial_failures() -> None:
+    price_statistics = SimpleNamespace(
+        current_price=100.0,
+        current_percentile=60.0,
+        position_classification="FAIR",
+        p10=80.0,
+        p25=90.0,
+        p50=100.0,
+        p75=110.0,
+        p90=120.0,
+        sma50=98.0,
+        sma200=95.0,
+        volatility=0.2,
+        drawdown=-0.05,
+        max_drawdown=-0.3,
+        observations=250,
+    )
+    result = ResearchResult(
+        company=Company(ticker="AAPL", name="Apple", sector="Technology", market="US"),
+        analysis_results=[],
+        failures=[ResearchFailure("data_provider", "trend_analysis", "histórico no disponible")],
+        generated_at=datetime(2026, 8, 21, tzinfo=timezone.utc),
+        price_statistics=price_statistics,
+    )
+
+    output = render_markdown(result)
+
+    assert "## Estadísticas históricas de precio" in output
+    assert "SMA50/SMA200" in output
+    assert "## Fallos parciales" in output
+    assert "histórico no disponible" in output
 
 
 # --- Fuentes/procedencia de IA (proveedor, modelo, fecha) --------------------

@@ -185,7 +185,7 @@ def test_score_without_technical_setup_is_not_strong_opportunity() -> None:
     }
 
 
-def test_score_requires_earnings_signal_not_just_generic_momentum() -> None:
+def test_score_requires_current_technical_evidence() -> None:
     score = calculate_earnings_opportunity_score(
         days_to_earnings=30,
         eps_beat_rate=None,
@@ -198,7 +198,531 @@ def test_score_requires_earnings_signal_not_just_generic_momentum() -> None:
         risk=0.0,
     )
 
-    assert score < 25
+    assert score == 0.0
+
+
+def test_technical_setup_can_score_without_earnings_history() -> None:
+    score = calculate_earnings_opportunity_score(
+        days_to_earnings=None,
+        eps_beat_rate=None,
+        revenue_beat_rate=None,
+        avg_next_day_return=None,
+        positive_next_day_rate=None,
+        revenue_growth=None,
+        eps_growth=None,
+        momentum=0.12,
+        risk=0.15,
+        rsi_14=43.0,
+        rsi_signal="neutral",
+        ema_9=101.0,
+        ema_21=99.0,
+        ema_signal="bullish",
+        bollinger_upper=112.0,
+        bollinger_lower=95.0,
+        bollinger_position="neutral",
+        rvol=3.2,
+        rvol_signal="high",
+        bid_ask_ratio=1.2,
+        order_flow_signal="buy",
+        short_interest=0.12,
+        short_interest_signal="high",
+        days_to_cover=5.0,
+        put_call_ratio=0.55,
+        put_call_signal="bullish",
+        sector_etf_momentum=0.07,
+        news_sentiment_score=0.4,
+        news_sentiment_label="very_positive",
+        recent_news_count=5,
+    )
+
+    assert score > 50
+
+
+def test_default_universe_includes_active_trade_tickers_like_kgc() -> None:
+    tickers = resolve_default_earnings_universe()
+
+    assert "KGC" in tickers
+
+
+def test_screen_earnings_opportunities_filters_out_low_quality_momentum_candidates(monkeypatch) -> None:
+    def fake_analyze(ticker: str):
+        if ticker == "BAD":
+            return EarningsOpportunityCandidate(
+                ticker="BAD",
+                company_name="Bad Setup",
+                earnings_date=date(2026, 2, 1),
+                days_to_earnings=12,
+                score=51.0,
+                classification="WATCH",
+                eps_beat_rate=0.5,
+                revenue_beat_rate=0.5,
+                avg_eps_surprise=0.01,
+                avg_revenue_surprise=0.01,
+                avg_next_day_return=0.0,
+                positive_next_day_rate=0.4,
+                revenue_growth=0.08,
+                eps_growth=0.05,
+                momentum=-0.01,
+                volatility=0.04,
+                sector="Materials",
+                market_cap=900_000_000.0,
+                rsi_14=82.0,
+                rsi_signal="overbought",
+                ema_9=52.0,
+                ema_21=54.0,
+                ema_signal="bearish",
+                bollinger_upper=58.0,
+                bollinger_lower=49.0,
+                bollinger_position="above_upper",
+                rvol=0.6,
+                rvol_signal="low",
+                bid_ask_ratio=0.72,
+                order_flow_signal="sell",
+                news_sentiment_label="neutral",
+                news_sentiment_score=0.02,
+                recent_news_count=1,
+            )
+        if ticker == "GOOD":
+            return EarningsOpportunityCandidate(
+                ticker="GOOD",
+                company_name="Good Setup",
+                earnings_date=date(2026, 2, 1),
+                days_to_earnings=12,
+                score=82.0,
+                classification="OPPORTUNITY",
+                eps_beat_rate=0.75,
+                revenue_beat_rate=0.7,
+                avg_eps_surprise=0.05,
+                avg_revenue_surprise=0.04,
+                avg_next_day_return=0.04,
+                positive_next_day_rate=0.75,
+                revenue_growth=0.14,
+                eps_growth=0.12,
+                momentum=0.06,
+                volatility=0.18,
+                sector="Materials",
+                market_cap=2_200_000_000.0,
+                rsi_14=58.0,
+                rsi_signal="neutral",
+                ema_9=102.0,
+                ema_21=98.0,
+                ema_signal="bullish",
+                bollinger_upper=108.0,
+                bollinger_lower=94.0,
+                bollinger_position="neutral",
+                rvol=3.2,
+                rvol_signal="high",
+                bid_ask_ratio=1.35,
+                order_flow_signal="buy",
+                news_sentiment_label="very_positive",
+                news_sentiment_score=0.45,
+                recent_news_count=5,
+            )
+        return None
+
+    monkeypatch.setattr("investmentops.earnings_screener.analyze_ticker_earnings_opportunity", fake_analyze)
+
+    results = screen_earnings_opportunities(["BAD", "GOOD"], days=30, limit=10)
+
+    assert [item.ticker for item in results] == ["GOOD"]
+
+
+def test_screen_earnings_opportunities_rejects_bearish_or_data_empty_candidates(monkeypatch) -> None:
+    def fake_analyze(ticker: str):
+        if ticker == "BEAR":
+            return EarningsOpportunityCandidate(
+                ticker=ticker,
+                company_name="Bearish Setup",
+                earnings_date=date(2026, 2, 1),
+                days_to_earnings=12,
+                score=88.0,
+                classification="STRONG_OPPORTUNITY",
+                momentum=0.04,
+                rsi_14=55.0,
+                ema_signal="bearish",
+                rvol_signal="high",
+                order_flow_signal="buy",
+            )
+        return EarningsOpportunityCandidate(
+            ticker=ticker,
+            company_name="No Technical Data",
+            earnings_date=date(2026, 2, 1),
+            days_to_earnings=12,
+            score=88.0,
+            classification="STRONG_OPPORTUNITY",
+            momentum=0.04,
+        )
+
+    monkeypatch.setattr("investmentops.earnings_screener.analyze_ticker_earnings_opportunity", fake_analyze)
+
+    results = screen_earnings_opportunities(["BEAR", "EMPTY"], limit=10)
+
+    assert results == []
+
+
+def test_ticker_news_normalizes_current_yfinance_shape(monkeypatch) -> None:
+    class FakeTicker:
+        news = [{
+            "content": {
+                "title": "Company raises guidance after strong quarter",
+                "pubDate": "2026-08-21T10:00:00Z",
+                "canonicalUrl": {"url": "https://example.test/news"},
+            }
+        }]
+
+    monkeypatch.setattr("yfinance.Ticker", lambda ticker: FakeTicker())
+    monkeypatch.setattr(
+        "investmentops.earnings_screener.load_config",
+        lambda: {"data_providers": {"fundamentals": {"api_key": ""}, "alpha_vantage": {"api_key": ""}}},
+    )
+
+    from investmentops.earnings_screener import _fetch_ticker_specific_news
+
+    news = _fetch_ticker_specific_news("TEST")
+
+    assert news[0]["title"] == "Company raises guidance after strong quarter"
+    assert news[0]["source"] == "yfinance"
+
+
+def test_screen_earnings_opportunities_keeps_reviewable_overbought_setup(monkeypatch) -> None:
+    def fake_analyze(ticker: str):
+        if ticker == "UPTREND":
+            return EarningsOpportunityCandidate(
+                ticker="UPTREND",
+                company_name="Still Rising",
+                earnings_date=date(2026, 2, 1),
+                days_to_earnings=12,
+                score=80.0,
+                classification="OPPORTUNITY",
+                eps_beat_rate=0.8,
+                revenue_beat_rate=0.7,
+                avg_eps_surprise=0.05,
+                avg_revenue_surprise=0.04,
+                avg_next_day_return=0.06,
+                positive_next_day_rate=0.8,
+                revenue_growth=0.17,
+                eps_growth=0.2,
+                momentum=0.08,
+                volatility=0.16,
+                sector="Materials",
+                market_cap=1_800_000_000.0,
+                rsi_14=78.0,
+                rsi_signal="overbought",
+                ema_9=104.0,
+                ema_21=101.0,
+                ema_signal="bullish",
+                bollinger_upper=109.0,
+                bollinger_lower=96.0,
+                bollinger_position="neutral",
+                rvol=2.8,
+                rvol_signal="high",
+                bid_ask_ratio=1.7,
+                order_flow_signal="strong_buy",
+                news_sentiment_label="very_positive",
+                news_sentiment_score=0.55,
+                recent_news_count=7,
+            )
+        return None
+
+    monkeypatch.setattr("investmentops.earnings_screener.analyze_ticker_earnings_opportunity", fake_analyze)
+
+    results = screen_earnings_opportunities(["UPTREND"], days=30, limit=10)
+
+    assert [item.ticker for item in results] == ["UPTREND"]
+
+
+def test_screen_earnings_opportunities_keeps_reviewable_partial_data_candidates(monkeypatch) -> None:
+    def fake_analyze(ticker: str):
+        if ticker == "RISKY":
+            return EarningsOpportunityCandidate(
+                ticker="RISKY",
+                company_name="Risky Setup",
+                earnings_date=date(2026, 2, 1),
+                days_to_earnings=12,
+                score=79.0,
+                classification="WATCH",
+                eps_beat_rate=0.8,
+                revenue_beat_rate=0.75,
+                avg_eps_surprise=0.04,
+                avg_revenue_surprise=0.03,
+                avg_next_day_return=0.05,
+                positive_next_day_rate=0.8,
+                revenue_growth=0.12,
+                eps_growth=0.18,
+                momentum=0.07,
+                volatility=0.2,
+                sector="Industrials",
+                market_cap=1_500_000_000.0,
+                rsi_14=None,
+                rsi_signal=None,
+                ema_9=None,
+                ema_21=None,
+                ema_signal=None,
+                bollinger_upper=None,
+                bollinger_lower=None,
+                bollinger_position=None,
+                rvol=None,
+                rvol_signal=None,
+                bid_ask_ratio=None,
+                order_flow_signal=None,
+                news_sentiment_label="positive",
+                news_sentiment_score=0.2,
+                recent_news_count=2,
+                analysis_confidence=0.38,
+            )
+        if ticker == "SAFE":
+            return EarningsOpportunityCandidate(
+                ticker="SAFE",
+                company_name="Safe Setup",
+                earnings_date=date(2026, 2, 1),
+                days_to_earnings=12,
+                score=79.0,
+                classification="WATCH",
+                eps_beat_rate=0.8,
+                revenue_beat_rate=0.75,
+                avg_eps_surprise=0.04,
+                avg_revenue_surprise=0.03,
+                avg_next_day_return=0.05,
+                positive_next_day_rate=0.8,
+                revenue_growth=0.12,
+                eps_growth=0.18,
+                momentum=0.07,
+                volatility=0.2,
+                sector="Industrials",
+                market_cap=1_500_000_000.0,
+                rsi_14=58.0,
+                rsi_signal="neutral",
+                ema_9=103.0,
+                ema_21=100.0,
+                ema_signal="bullish",
+                bollinger_upper=108.0,
+                bollinger_lower=98.0,
+                bollinger_position="neutral",
+                rvol=2.7,
+                rvol_signal="high",
+                bid_ask_ratio=1.3,
+                order_flow_signal="buy",
+                news_sentiment_label="positive",
+                news_sentiment_score=0.2,
+                recent_news_count=2,
+                analysis_confidence=0.91,
+            )
+        return None
+
+    monkeypatch.setattr("investmentops.earnings_screener.analyze_ticker_earnings_opportunity", fake_analyze)
+
+    results = screen_earnings_opportunities(["RISKY", "SAFE"], days=30, limit=10)
+
+    assert [item.ticker for item in results] == ["SAFE", "RISKY"]
+
+
+def test_screen_earnings_opportunities_keeps_low_volume_setup_for_ai_review(monkeypatch) -> None:
+    candidate = EarningsOpportunityCandidate(
+        ticker="NEWS",
+        company_name="News Momentum",
+        earnings_date=None,
+        days_to_earnings=None,
+        score=55.0,
+        classification="WATCH",
+        eps_beat_rate=None,
+        revenue_beat_rate=None,
+        avg_eps_surprise=None,
+        avg_revenue_surprise=None,
+        avg_next_day_return=None,
+        positive_next_day_rate=None,
+        revenue_growth=None,
+        eps_growth=None,
+        momentum=0.03,
+        volatility=0.04,
+        rsi_14=58.0,
+        ema_signal="bullish",
+        rvol_signal="low",
+        order_flow_signal="buy",
+        news_sentiment_label="very_positive",
+        news_sentiment_score=0.7,
+    )
+    monkeypatch.setattr(
+        "investmentops.earnings_screener.analyze_ticker_earnings_opportunity",
+        lambda ticker: candidate,
+    )
+
+    results = screen_earnings_opportunities(["NEWS"], limit=10)
+
+    assert [item.ticker for item in results] == ["NEWS"]
+
+
+def test_screen_earnings_opportunities_ranks_by_current_setup_score(monkeypatch) -> None:
+    def make_candidate(ticker: str, score: float):
+        return EarningsOpportunityCandidate(
+            ticker=ticker,
+            company_name=ticker,
+            earnings_date=None,
+            days_to_earnings=None,
+            score=score,
+            classification="WATCH",
+            eps_beat_rate=None,
+            revenue_beat_rate=None,
+            avg_eps_surprise=None,
+            avg_revenue_surprise=None,
+            avg_next_day_return=None,
+            positive_next_day_rate=None,
+            revenue_growth=None,
+            eps_growth=None,
+            momentum=0.03,
+            volatility=0.03,
+            rsi_14=55.0,
+            ema_signal="bullish",
+            rvol_signal="normal",
+            order_flow_signal="buy",
+            news_sentiment_label="neutral",
+        )
+
+    monkeypatch.setattr(
+        "investmentops.earnings_screener.analyze_ticker_earnings_opportunity",
+        lambda ticker: make_candidate(ticker, {"LOW": 55.0, "HIGH": 85.0}[ticker]),
+    )
+
+    results = screen_earnings_opportunities(["LOW", "HIGH"], limit=2)
+
+    assert [item.ticker for item in results] == ["HIGH", "LOW"]
+
+
+def test_summarize_earnings_screener_prompt_demands_concrete_money_management(monkeypatch) -> None:
+    captured: dict[str, object] = {}
+
+    class DummyProvider:
+        def complete(self, prompt: str, *, data: object | None = None):
+            captured["prompt"] = prompt
+            captured["data"] = data
+            return type("Response", (), {"content": "Invierto 20% del capital disponible y vendo al 8% de ganancia."})()
+
+    monkeypatch.setattr(
+        "investmentops.earnings_screener.load_prompt",
+        lambda agent_id: "Eres un trader de cortoplazo.",
+    )
+    monkeypatch.setattr(
+        "investmentops.earnings_screener.resolve_agent_provider",
+        lambda agent_id, config: type("Selection", (), {"provider": "deepseek"})(),
+    )
+    monkeypatch.setattr(
+        "investmentops.earnings_screener.build_ai_provider",
+        lambda provider_name, config=None, timeout=None: DummyProvider(),
+    )
+    monkeypatch.setattr(
+        "investmentops.earnings_screener.load_portfolio_profile",
+        lambda *args, **kwargs: type("Portfolio", (), {"cash": 100000.0, "risk_profile": "aggressive", "positions": []})(),
+    )
+
+    summarize_earnings_screener_with_ai([
+        EarningsOpportunityCandidate(
+            ticker="KGC",
+            company_name="Kinross Gold",
+            earnings_date=date(2026, 2, 1),
+            days_to_earnings=12,
+            score=83.0,
+            classification="OPPORTUNITY",
+            eps_beat_rate=0.8,
+            revenue_beat_rate=0.7,
+            avg_eps_surprise=0.04,
+            avg_revenue_surprise=0.03,
+            avg_next_day_return=0.05,
+            positive_next_day_rate=0.8,
+            revenue_growth=0.11,
+            eps_growth=0.2,
+            momentum=0.08,
+            volatility=0.2,
+            sector="Materials",
+            market_cap=10_000_000_000.0,
+            rsi_14=63.0,
+            rsi_signal="neutral",
+            ema_9=14.0,
+            ema_21=12.5,
+            ema_signal="bullish",
+            bollinger_upper=15.5,
+            bollinger_lower=12.8,
+            bollinger_position="neutral",
+            rvol=3.5,
+            rvol_signal="high",
+            bid_ask_ratio=1.25,
+            order_flow_signal="buy",
+            news_sentiment_label="very_positive",
+            news_sentiment_score=0.52,
+            recent_news_count=6,
+        )
+    ])
+
+    prompt = captured["prompt"]
+    assert "capital" in prompt.lower() or "inversi" in prompt.lower()
+    assert "venta" in prompt.lower() or "exit" in prompt.lower()
+
+
+def test_prompt_removes_legacy_earnings_filter_language(monkeypatch) -> None:
+    captured: dict[str, object] = {}
+
+    class DummyProvider:
+        def complete(self, prompt: str, *, data: object | None = None):
+            captured["prompt"] = prompt
+            return type("Response", (), {"content": "LONG / BUY / SELL"})()
+
+    monkeypatch.setattr(
+        "investmentops.earnings_screener.load_prompt",
+        lambda agent_id: "Eres un trader de cortoplazo.",
+    )
+    monkeypatch.setattr(
+        "investmentops.earnings_screener.resolve_agent_provider",
+        lambda agent_id, config: type("Selection", (), {"provider": "deepseek"})(),
+    )
+    monkeypatch.setattr(
+        "investmentops.earnings_screener.build_ai_provider",
+        lambda provider_name, config=None, timeout=None: DummyProvider(),
+    )
+    monkeypatch.setattr(
+        "investmentops.earnings_screener.load_portfolio_profile",
+        lambda *args, **kwargs: type("Portfolio", (), {"cash": 100000.0, "risk_profile": "aggressive", "positions": []})(),
+    )
+
+    summarize_earnings_screener_with_ai([
+        EarningsOpportunityCandidate(
+            ticker="KGC",
+            company_name="Kinross Gold",
+            earnings_date=date(2026, 2, 1),
+            days_to_earnings=12,
+            score=83.0,
+            classification="OPPORTUNITY",
+            eps_beat_rate=0.8,
+            revenue_beat_rate=0.7,
+            avg_eps_surprise=0.04,
+            avg_revenue_surprise=0.03,
+            avg_next_day_return=0.05,
+            positive_next_day_rate=0.8,
+            revenue_growth=0.11,
+            eps_growth=0.2,
+            momentum=0.08,
+            volatility=0.2,
+            sector="Materials",
+            market_cap=10_000_000_000.0,
+            rsi_14=63.0,
+            rsi_signal="neutral",
+            ema_9=14.0,
+            ema_21=12.5,
+            ema_signal="bullish",
+            bollinger_upper=15.5,
+            bollinger_lower=12.8,
+            bollinger_position="neutral",
+            rvol=3.5,
+            rvol_signal="high",
+            bid_ask_ratio=1.25,
+            order_flow_signal="buy",
+            news_sentiment_label="very_positive",
+            news_sentiment_score=0.52,
+            recent_news_count=6,
+        )
+    ])
+
+    prompt = str(captured["prompt"]).lower()
+    assert "earnings como filtro" not in prompt
+    assert "si no hay earnings cercanos" not in prompt
+    assert "impulso real" in prompt or "momentum actual" in prompt
 
 
 def test_report_includes_key_columns() -> None:
@@ -262,6 +786,10 @@ def test_screen_earnings_opportunities_uses_default_universe_for_broad_market_sc
                 volatility=0.12,
                 sector="Industrials",
                 market_cap=120_000_000.0,
+                rsi_14=54.0,
+                ema_signal="bullish",
+                rvol_signal="normal",
+                order_flow_signal="buy",
             )
         return None
 
@@ -439,6 +967,15 @@ def test_cli_earnings_screener_parser_accepts_flags() -> None:
     assert args.min_market_cap == 1000000000.0
 
 
+def test_cli_exposes_momentum_screener_as_canonical_command() -> None:
+    from investmentops.cli import parse_args
+
+    args = parse_args(["momentum-screener", "--limit", "10"])
+
+    assert args.command == "momentum-screener"
+    assert args.limit == 10
+
+
 def test_render_earnings_screener_report_includes_ai_summary_section() -> None:
     candidates = [
         EarningsOpportunityCandidate(
@@ -466,6 +1003,101 @@ def test_render_earnings_screener_report_includes_ai_summary_section() -> None:
     report = render_earnings_screener_report(candidates, ai_summary="Resumen corto plazo: foco en momento y catalizador.")
     assert "Análisis de IA" in report
     assert "Resumen corto plazo" in report
+
+
+def test_render_earnings_screener_report_includes_final_decision() -> None:
+    candidate = EarningsOpportunityCandidate(
+        ticker="NVDA",
+        company_name="NVIDIA",
+        earnings_date=date(2026, 1, 14),
+        days_to_earnings=4,
+        score=88.0,
+        classification="STRONG_OPPORTUNITY",
+        eps_beat_rate=None,
+        revenue_beat_rate=None,
+        avg_eps_surprise=None,
+        avg_revenue_surprise=None,
+        avg_next_day_return=None,
+        positive_next_day_rate=None,
+        revenue_growth=None,
+        eps_growth=None,
+        momentum=0.08,
+        volatility=0.03,
+    )
+    ai_summary = """## Análisis\nSetup confirmado.\n\n## Decisión final\n- **Empresa principal:** NVDA - NVIDIA\n- **Acción concreta:** COMPRAR\n- **Entrada:** $100\n- **Salida:** $110\n- **Stop Loss:** $96\n- **Capital:** 10%\n- **Qué hacer ahora:** Comprar solo si mantiene volumen\n- **Argumento final:** Es el mejor momentum de la lista\n- **Riesgo principal:** Pérdida de EMA9"""
+
+    report = render_earnings_screener_report([candidate], ai_summary=ai_summary)
+
+    assert "## Decisión final" in report
+    assert "Qué hacer ahora" in report
+    assert "Es el mejor momentum de la lista" in report
+
+
+def test_render_earnings_screener_report_does_not_duplicate_final_decision() -> None:
+    candidate = EarningsOpportunityCandidate(
+        ticker="NVDA",
+        company_name="NVIDIA",
+        earnings_date=None,
+        days_to_earnings=None,
+        score=80.0,
+        classification="OPPORTUNITY",
+        eps_beat_rate=None,
+        revenue_beat_rate=None,
+        avg_eps_surprise=None,
+        avg_revenue_surprise=None,
+        avg_next_day_return=None,
+        positive_next_day_rate=None,
+        revenue_growth=None,
+        eps_growth=None,
+        momentum=0.08,
+        volatility=0.03,
+    )
+    ai_summary = """## Análisis\nSetup.\n\n## Decisión final\n- **Empresa principal:** NVDA\n- **Acción concreta:** COMPRAR"""
+
+    report = render_earnings_screener_report([candidate], ai_summary=ai_summary)
+
+    assert report.count("## Decisión final") == 1
+
+
+def test_render_earnings_screener_report_infers_missing_global_decision() -> None:
+    candidate = EarningsOpportunityCandidate(
+        ticker="DK",
+        company_name="Delek US Holdings, Inc.",
+        earnings_date=None,
+        days_to_earnings=None,
+        score=61.0,
+        classification="WATCH",
+        eps_beat_rate=None,
+        revenue_beat_rate=None,
+        avg_eps_surprise=None,
+        avg_revenue_surprise=None,
+        avg_next_day_return=None,
+        positive_next_day_rate=None,
+        revenue_growth=None,
+        eps_growth=None,
+        momentum=0.01,
+        volatility=0.04,
+    )
+    ai_summary = """## DK - Delek US Holdings, Inc.
+
+**Recomendación de Trading:**
+- **Action:** LONG
+- **Entry Price:** $71.47
+- **Exit Price:** $76.06
+- **Stop Loss:** $66.00
+- **Capital Allocation:** 15%
+
+## LAC - Lithium Americas Corp.
+
+**Recomendación de Trading:**
+- **Action:** AVOID
+"""
+
+    report = render_earnings_screener_report([candidate], ai_summary=ai_summary)
+
+    assert "DK: LONG" in report
+    assert "LAC: AVOID" in report
+    assert "la IA omitió el bloque global" in report
 
 
 def test_summarize_earnings_screener_with_ai_uses_trading_context(monkeypatch) -> None:

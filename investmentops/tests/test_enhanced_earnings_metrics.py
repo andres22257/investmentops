@@ -173,8 +173,8 @@ def test_enhanced_score_with_high_confidence():
     assert 0 <= score <= 100
 
 
-def test_enhanced_score_with_volatility_penalty():
-    """Test that high volatility penalties are applied."""
+def test_historical_earnings_volatility_does_not_change_trading_score():
+    """Post-report volatility is context only, not a trading input."""
     score_high_vol = calculate_earnings_opportunity_score(
         days_to_earnings=10,
         eps_beat_rate=0.8,
@@ -201,8 +201,7 @@ def test_enhanced_score_with_volatility_penalty():
         earnings_reaction_volatility=0.01,  # Low volatility
     )
     
-    # High volatility should result in lower score
-    assert score_high_vol < score_low_vol
+    assert score_high_vol == score_low_vol
 
 
 def test_enhanced_score_with_correlation_bonus():
@@ -284,8 +283,8 @@ def test_enhanced_score_with_trend_metrics():
     assert 0 <= score_without_trend <= 100
 
 
-def test_enhanced_score_with_streak_metrics():
-    """Test that consistent beat streaks improve score."""
+def test_earnings_beat_streak_does_not_change_trading_score():
+    """Historical beat streaks are not a current setup signal."""
     score_with_streak = calculate_earnings_opportunity_score(
         days_to_earnings=10,
         eps_beat_rate=0.8,
@@ -316,8 +315,7 @@ def test_enhanced_score_with_streak_metrics():
         eps_beat_streak_4=0,  # No streak
     )
     
-    # Perfect streak should improve score
-    assert score_with_streak > score_without_streak
+    assert score_with_streak == score_without_streak
 
 
 def test_revenue_beat_rate_na_handling():
