@@ -668,7 +668,7 @@ def calculate_revenue_growth(series: FinancialStatementSeries) -> RevenueGrowthR
     points: list[RevenueGrowthPoint] = []
 
     for current, previous in zip(statements, statements[1:]):
-        if previous.revenue == 0:
+        if previous.revenue == 0 or not math.isfinite(previous.revenue) or not math.isfinite(current.revenue):
             points.append(
                 RevenueGrowthPoint(
                     period_end=current.period_end,
@@ -741,7 +741,7 @@ def calculate_net_income_growth(
     points: list[NetIncomeGrowthPoint] = []
 
     for current, previous in zip(statements, statements[1:]):
-        if previous.net_income == 0:
+        if previous.net_income == 0 or not math.isfinite(previous.net_income) or not math.isfinite(current.net_income):
             points.append(
                 NetIncomeGrowthPoint(
                     period_end=current.period_end,
@@ -876,7 +876,13 @@ def _describe_trend(label: str, trend: SeriesTrend) -> str:
 
 
 def _calculate_cagr(latest_value: float, oldest_value: float, periods: int) -> float | None:
-    if periods < 2 or oldest_value <= 0 or latest_value <= 0:
+    if (
+        periods < 2
+        or not math.isfinite(latest_value)
+        or not math.isfinite(oldest_value)
+        or oldest_value <= 0
+        or latest_value <= 0
+    ):
         return None
     return (latest_value / oldest_value) ** (1 / (periods - 1)) - 1
 
@@ -900,9 +906,10 @@ def _volatility(values: Sequence[float]) -> float | None:
 
 def _positive_ratio(values: Sequence[float]) -> float | None:
     """Proporción (0..1) de valores estrictamente positivos."""
-    if not values:
+    finite_values = [value for value in values if math.isfinite(value)]
+    if not finite_values:
         return None
-    return sum(1 for value in values if value > 0) / len(values)
+    return sum(1 for value in finite_values if value > 0) / len(finite_values)
 
 
 def _max_drawdown(chronological_values: Sequence[float]) -> float | None:
@@ -927,6 +934,8 @@ def _max_drawdown(chronological_values: Sequence[float]) -> float | None:
     max_drawdown: float | None = None
 
     for value in chronological_values:
+        if not math.isfinite(value):
+            continue
         if peak is None or value > peak:
             if value > 0:
                 peak = value
@@ -1049,7 +1058,11 @@ def calculate_series_statistics(
     net_margin_by_period: dict[str, float | None] = {}
     for statement in statements:
         key = statement.period_end.isoformat()
-        if statement.revenue == 0:
+        if (
+            statement.revenue == 0
+            or not math.isfinite(statement.revenue)
+            or not math.isfinite(statement.net_income)
+        ):
             net_margin_by_period[key] = None
         else:
             net_margin_by_period[key] = statement.net_income / statement.revenue

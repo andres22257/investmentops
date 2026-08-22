@@ -234,7 +234,7 @@ def test_render_keeps_empty_financial_health_section_when_agent_absent() -> None
     section_start = output.index("## Salud financiera")
     section_end = output.index("## Valoración")
     section_body = output[section_start:section_end].replace("## Salud financiera", "").strip()
-    assert section_body == ""
+    assert "No disponible" in section_body
 
 
 def test_render_financial_health_section_ignores_other_analysis_results() -> None:
@@ -338,7 +338,7 @@ def test_render_keeps_empty_valuation_section_when_agent_absent() -> None:
     section_body = (
         output[section_start:section_end].replace("## Valoración", "").strip()
     )
-    assert section_body == ""
+    assert "No disponible" in section_body
 
 
 def test_render_valuation_section_ignores_other_analysis_results() -> None:

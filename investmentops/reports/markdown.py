@@ -433,6 +433,7 @@ Fuera de alcance de este módulo:
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -588,7 +589,7 @@ def _render_analysis_body(analysis: AnalysisResult) -> list[str]:
         lines.append("**Métricas de soporte:**")
         lines.append("")
         for key, value in analysis.supporting_metrics.items():
-            lines.append(f"- {key}: {value}")
+            lines.append(f"- {key}: {_format_metric_value(value)}")
         lines.append("")
 
     if analysis.limitations:
@@ -608,6 +609,19 @@ def _render_analysis_body(analysis: AnalysisResult) -> list[str]:
     return lines
 
 
+def _format_metric_value(value: Any) -> str:
+    """Evita filtrar NaN/inf y conserva valores legibles en el reporte."""
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            return "No disponible"
+        return str(value)
+    if isinstance(value, dict):
+        return str({key: _format_metric_value(item) for key, item in value.items()})
+    if isinstance(value, (list, tuple)):
+        return str([_format_metric_value(item) for item in value])
+    return str(value)
+
+
 def _format_growth_percentage(value: Any) -> str:
     """Formatea una variación relativa (ej. ``0.083``) como porcentaje con signo.
 
@@ -616,7 +630,7 @@ def _format_growth_percentage(value: Any) -> str:
     valor". El signo siempre se muestra explícitamente (``+`` o ``-``),
     con un decimal.
     """
-    if value is None:
+    if value is None or not isinstance(value, (int, float)) or not math.isfinite(value):
         return "—"
     return f"{value * 100:+.1f}%"
 
@@ -628,7 +642,7 @@ def _format_optional_ratio(value: Any) -> str:
     mismo símbolo ya usado por `_format_growth_percentage` y
     `_format_comparable_value`.
     """
-    if value is None:
+    if value is None or not isinstance(value, (int, float)) or not math.isfinite(value):
         return "—"
     return f"{value * 100:.1f}%"
 
@@ -837,7 +851,7 @@ def _render_comparables_body(analysis: AnalysisResult) -> list[str]:
         lines.append("**Métricas de la empresa:**")
         lines.append("")
         for key, value in company_metric_items:
-            lines.append(f"- {key}: {value}")
+            lines.append(f"- {key}: {_format_metric_value(value)}")
         lines.append("")
 
     comparisons: dict[str, list[dict[str, Any]]] = analysis.supporting_metrics.get(
@@ -900,6 +914,19 @@ def _render_comparables_body(analysis: AnalysisResult) -> list[str]:
     lines.append("")
 
     return lines
+
+
+def _format_metric_value(value: Any) -> str:
+    """Evita filtrar NaN/inf y conserva valores legibles en el reporte."""
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            return "No disponible"
+        return str(value)
+    if isinstance(value, dict):
+        return str({key: _format_metric_value(item) for key, item in value.items()})
+    if isinstance(value, (list, tuple)):
+        return str([_format_metric_value(item) for item in value])
+    return str(value)
 
 
 def render_markdown(
@@ -1043,30 +1070,45 @@ def render_markdown(
     financial_health_result = _find_analysis(result, FINANCIAL_HEALTH_AGENT_ID)
     if financial_health_result is not None:
         lines.extend(_render_analysis_body(financial_health_result))
+    else:
+        lines.append("No disponible: el análisis de salud financiera no pudo completarse.")
+        lines.append("")
 
     lines.append("## Valoración")
     lines.append("")
     valuation_result = _find_analysis(result, VALUATION_AGENT_ID)
     if valuation_result is not None:
         lines.extend(_render_analysis_body(valuation_result))
+    else:
+        lines.append("No disponible: el análisis de valoración no pudo completarse.")
+        lines.append("")
 
     lines.append("## Evolución de ingresos y beneficios")
     lines.append("")
     trend_analysis_result = _find_analysis(result, TREND_ANALYSIS_AGENT_ID)
     if trend_analysis_result is not None:
         lines.extend(_render_trend_analysis_body(trend_analysis_result))
+    else:
+        lines.append("No disponible: no se obtuvo una serie histórica suficiente.")
+        lines.append("")
 
     lines.append("## Noticias recientes relevantes")
     lines.append("")
     news_relevance_result = _find_analysis(result, NEWS_RELEVANCE_AGENT_ID)
     if news_relevance_result is not None:
         lines.extend(_render_news_relevance_body(news_relevance_result))
+    else:
+        lines.append("No disponible: no se pudieron obtener noticias recientes.")
+        lines.append("")
 
     lines.append("## Comparables del sector")
     lines.append("")
     comparables_result = _find_analysis(result, COMPARABLES_AGENT_ID)
     if comparables_result is not None:
         lines.extend(_render_comparables_body(comparables_result))
+    else:
+        lines.append("No disponible: no se pudieron obtener comparables del sector.")
+        lines.append("")
 
     lines.append("## Lecturas por estrategia de inversión")
     lines.append("")
@@ -1076,6 +1118,29 @@ def render_markdown(
         strategy_result = _find_analysis(result, agent_id)
         if strategy_result is not None:
             lines.extend(_render_analysis_body(strategy_result))
+        else:
+            lines.append("No disponible: esta lectura estratégica no pudo completarse.")
+            lines.append("")
+
+    summary_result = _find_analysis(result, "research_summary")
+    lines.append("## Resumen ejecutivo")
+    lines.append("")
+    if summary_result is not None:
+        summary_lines = list(summary_result.findings)
+        if summary_lines and summary_lines[0].lstrip().lower().startswith("## resumen ejecutivo"):
+            summary_lines[0] = summary_lines[0].split("\n", 1)[-1]
+        for summary in summary_lines:
+            lines.append(summary)
+        lines.append("")
+        lines.append(
+            f"**Generado por:** {summary_result.provenance.ai_provider} "
+            f"({summary_result.provenance.ai_model}) el "
+            f"{summary_result.provenance.generated_at.isoformat()}"
+        )
+        lines.append("")
+    else:
+        lines.append("No disponible: la IA no pudo generar el resumen ejecutivo.")
+        lines.append("")
 
     if change_summary is not None:
         lines.append("## Cambios desde la última ejecución")

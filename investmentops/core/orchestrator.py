@@ -498,7 +498,7 @@ from __future__ import annotations
 import json
 import logging
 import requests
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from math import isfinite
 from pathlib import Path
@@ -648,6 +648,7 @@ NEWS_RELEVANCE_AI_MODEL = "deterministic"
 #: "Por qué no se usa AnalysisResult/AnalysisProvenance").
 COMPARABLES_AI_PROVIDER = "none"
 COMPARABLES_AI_MODEL = "deterministic"
+RESEARCH_SUMMARY_AGENT_ID = "research_summary"
 
 
 def _has_usable_fundamentals_payload(raw_data: RawProviderData) -> bool:
@@ -2892,6 +2893,45 @@ def assemble_research_result(
     )
 
 
+def run_research_summary_engine(
+    result: ResearchResult,
+    *,
+    config: dict[str, Any] | None = None,
+) -> AnalysisResult:
+    """Pide a la IA una síntesis final basada solo en datos del resultado."""
+    cfg = config if config is not None else load_config()
+    prompt = load_prompt("report")
+    selection = resolve_agent_provider("report", cfg)
+    provider = build_ai_provider(selection.provider, config=cfg)
+    data = {
+        "company": asdict(result.company),
+        "analysis_results": [
+            {
+                "analysis_id": analysis.analysis_id,
+                "findings": list(analysis.findings),
+                "supporting_metrics": analysis.supporting_metrics,
+                "limitations": list(analysis.limitations),
+            }
+            for analysis in result.analysis_results
+            if analysis.analysis_id != RESEARCH_SUMMARY_AGENT_ID
+        ],
+        "price_statistics": asdict(result.price_statistics) if result.price_statistics else None,
+        "failures": [asdict(failure) for failure in result.failures],
+    }
+    response = provider.complete(prompt, data=data)
+    return AnalysisResult(
+        analysis_id=RESEARCH_SUMMARY_AGENT_ID,
+        findings=[response.content],
+        supporting_metrics={},
+        limitations=(),
+        provenance=AnalysisProvenance(
+            ai_provider=response.provider,
+            ai_model=response.model,
+            generated_at=response.generated_at,
+        ),
+    )
+
+
 def investigate(
     ticker: str,
     *,
@@ -3197,9 +3237,35 @@ def investigate(
         # Si falla el cálculo de estadísticas, no romper el flujo
         pass
 
-    return assemble_research_result(
+    result = assemble_research_result(
         ticker, analysis_results, failures=failures, price_statistics=price_statistics
     )
+    if provider is None:
+        try:
+            summary = run_research_summary_engine(result, config=config)
+            result = assemble_research_result(
+                ticker,
+                [*result.analysis_results, summary],
+                failures=result.failures,
+                price_statistics=result.price_statistics,
+                generated_at=result.generated_at,
+            )
+        except (PromptError, AgentProviderSelectionError, AIProviderError) as exc:
+            failures.append(
+                ResearchFailure(
+                    stage="analysis_engine",
+                    identifier=RESEARCH_SUMMARY_AGENT_ID,
+                    reason=str(exc),
+                )
+            )
+            result = assemble_research_result(
+                ticker,
+                result.analysis_results,
+                failures=failures,
+                price_statistics=price_statistics,
+                generated_at=result.generated_at,
+            )
+    return result
 
 
 def generate_reports(
