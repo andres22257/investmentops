@@ -682,26 +682,15 @@ def render_news_trading_report(
     news_observed_count: int | None = None,
     provider_status: dict[str, str] | None = None,
 ) -> str:
-    """Genera un reporte del comando nuevo con análisis y decisión final clara."""
-    decision_marker = re.search(
-        r"^##\s*(?:Decisi[oó]n final|Resultado del radar)\s*$",
-        ai_summary or "",
+    """Genera un reporte informativo con empresas para investigar."""
+    review_text = ai_summary.strip() if ai_summary else "Sin empresas para revisar"
+    result_marker = re.search(
+        r"^##\s*(?:Resultado del radar|Empresas a revisar)\s*$",
+        review_text,
         re.IGNORECASE | re.MULTILINE,
     )
-    final_decision = (
-        ai_summary[decision_marker.end():].strip()
-        if ai_summary and decision_marker
-        else "La IA no entregó una decisión final explícita. Requiere revisión antes de operar."
-    )
-    if re.search(r"\b(?:COMPRAR|BUY|ENTRADA|STOP|CAPITAL)\b", final_decision, re.IGNORECASE):
-        final_decision = (
-            "Radar informativo: no se autoriza COMPRAR, asignar capital, definir entrada "
-            "ni stop desde news-trading. Conclusión: validar el ticker con investigate."
-        )
-
-    analysis_text = ai_summary.strip() if ai_summary else "No hay análisis de IA disponible."
-    if ai_summary and decision_marker:
-        analysis_text = ai_summary[:decision_marker.start()].strip()
+    if result_marker:
+        review_text = review_text[result_marker.end():].strip()
 
     lines = [
         f"# Global News Catalyst Radar - {ticker}",
@@ -752,11 +741,8 @@ def render_news_trading_report(
 
     if ai_summary:
         lines.append("")
-        lines.append("## Análisis de IA")
-        lines.append(analysis_text)
-        lines.append("")
-        lines.append("## Resultado del radar")
-        lines.append(final_decision)
+        lines.append("## Empresas a revisar")
+        lines.append(review_text)
 
     return "\n".join(lines)
 
@@ -796,7 +782,7 @@ def summarize_news_for_trading(
         "Recibe noticias relevantes resumidas, sin ruido. Debes pensar como un trader de corto plazo. "
         "Prioriza eventos con impacto claro, rapidez de reacción y validación técnica. "
         "No conviertas cada noticia en una compra automática: analiza si el evento tiene visibilidad en el precio, si el impulso está vivo, y si el volumen o la tendencia lo apoyan. "
-        "Tu respuesta es un radar de investigación, no una orden de compra. No recomiendes COMPRAR ni asignes capital. Explica qué tickers parecen beneficiarse y qué debe verificarse después con investigate. Termina con '## Resultado del radar' y una lista de tickers candidatos, catalizador y riesgos; si no hay evidencia suficiente, indica 'Sin candidato validado'."
+        "Devuelve únicamente una lista breve de empresas a revisar. Evalúa todos los tickers presentes en los eventos y en technical_snapshots: una noticia puede beneficiar a varias empresas y debes listar cada candidato con relación clara, no escoger solo uno por defecto. Incluye por ticker el catalizador en una frase, un motivo breve para investigarlo y el comando investigate. No hagas tablas, análisis técnico completo, conclusión, decisión, recomendación de compra o venta, precios, stops ni asignación de capital. Si no hay candidatos, indica 'Sin empresas para revisar'."
     )
     prompt = f"{prompt}{custom_instruction}"
     selection = resolve_agent_provider("portfolio", cfg)
@@ -834,29 +820,20 @@ def summarize_news_for_trading(
         "technical_snapshot": snapshots.get(primary_ticker, {}),
         "trade_context": contexts,
         "provider_status": provider_status or {},
-        "instruction": "Este comando solo detecta oportunidades globales para investigar después. No emitas órdenes, entradas, stops ni porcentajes de capital. Usa news_events para identificar tickers beneficiados, material_category, relevance_score, relevance_reasons, fuente, fecha y riesgos. Usa SEC EDGAR, si aparece en trade_context, para señalar filings materiales, pero no lo conviertas en una recomendación. Usa cualquier contexto técnico disponible solo como contexto, nunca para recomendar comprar. La salida debe terminar con ## Resultado del radar y listar candidatos para ejecutar luego: python -m investmentops investigate TICKER.",
+        "instruction": "Este comando solo devuelve empresas para investigar después. Usa news_events para identificar tickers beneficiados y su relación con cada noticia. Usa cualquier contexto técnico, SEC u opciones solo como apoyo breve. Devuelve únicamente ## Empresas a revisar con una lista priorizada; no incluyas conclusión, decisión, recomendación operativa, precios, stops ni capital. Cada entrada debe incluir el comando: python -m investmentops investigate TICKER.",
     }
 
     try:
         response = provider.complete(prompt, data=payload)
     except Exception as exc:
         return (
-            "## Análisis\n"
-            f"No se pudo completar el análisis de IA ({type(exc).__name__}). "
-            "Los eventos y estadísticas quedan disponibles para revisión manual.\n\n"
-            "## Decisión final\n"
-            "- **Ticker:** n/a\n"
-            "- **Acción:** ESPERAR\n"
-            "- **Entrada:** n/a\n"
-            "- **Salida:** n/a\n"
-            "- **Stop:** n/a\n"
-            "- **Capital:** 0%\n"
-            "- **Conclusión:** No operar hasta recuperar la respuesta del proveedor de IA."
+            "## Empresas a revisar\n"
+            f"No se pudo obtener la lista de empresas ({type(exc).__name__})."
         )
     content = getattr(response, "content", response)
     text = str(content).strip()
     if not text:
-        return "## Análisis\nNo se identificó un catalizador claro para operar.\n\n## Decisión final\n- **Acción:** ESPERAR\n- **Entrada:** n/a\n- **Salida:** n/a\n- **Stop:** n/a\n- **Capital:** 0%\n- **Conclusión:** No operar sin catalyst claro."
+        return "## Empresas a revisar\nSin empresas para revisar"
     return text
 
 
@@ -895,10 +872,8 @@ def screen_news_trading(
             "tickers": [],
             "days": days,
             "summary": (
-                "## Análisis\n"
-                "No se pudo obtener un universo de mercado con noticias utilizables.\n\n"
-                "## Resultado del radar\n"
-                "Sin candidato validado: se requiere una fuente de noticias disponible."
+                "## Empresas a revisar\n"
+                "Sin empresas para revisar"
             ),
             "news": [],
             "technical_snapshot": {},

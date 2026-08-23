@@ -672,8 +672,8 @@ def build_parser() -> argparse.ArgumentParser:
     earnings_screener_parser.add_argument(
         "--limit",
         type=int,
-        default=20,
-        help="Número máximo de resultados a mostrar (por defecto 20).",
+        default=25,
+        help="Número máximo de resultados a mostrar y enviar a la IA (por defecto 25).",
     )
     earnings_screener_parser.add_argument(
         "--min-market-cap",

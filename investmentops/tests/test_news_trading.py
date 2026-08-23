@@ -94,17 +94,10 @@ def test_compress_news_events_deduplicates_and_limits() -> None:
     assert any("AI" in item["summary"] or "datacenter" in item["summary"].lower() for item in compressed)
 
 
-def test_render_news_trading_report_includes_final_decision() -> None:
-    ai_summary = """## Análisis
-La noticia del acuerdo de IA es positiva y mide la reacción.
-
-## Decisión final
-- **Acción:** COMPRAR
-- **Entrada:** $100
-- **Salida:** $110
-- **Stop:** $96
-- **Capital:** 15%
-- **Conclusión:** Comprar solo si el precio mantiene el soporte de la EMA9.
+def test_render_news_trading_report_includes_only_companies_to_review() -> None:
+    ai_summary = """## Empresas a revisar
+- **Candidatos priorizados:**
+    1. **NVDA:** acuerdo de IA; revisar el catalizador; ejecutar `python -m investmentops investigate NVDA`
 """
     report = render_news_trading_report("NVDA", ai_summary=ai_summary, events=[{
         "title": "NVIDIA agreement boosts AI demand",
@@ -114,10 +107,12 @@ La noticia del acuerdo de IA es positiva y mide la reacción.
         "published_at": "2026-08-20T09:00:00",
     }])
 
-    assert "## Resultado del radar" in report
-    assert "COMPRAR" in report
-    assert "Conclusión" in report
-    assert "no entregó una decisión" not in report
+    assert "## Empresas a revisar" in report
+    assert "NVDA" in report
+    assert "## Análisis de IA" not in report
+    assert "## Resultado del radar" not in report
+    assert "COMPRAR" not in report
+    assert "Conclusión" not in report
 
 
 def test_render_news_trading_report_distinguishes_received_but_filtered_news() -> None:
@@ -266,6 +261,32 @@ def test_ai_payload_contains_per_ticker_events_and_statistics() -> None:
     assert captured["tickers"] == ["NVDA"]
     assert captured["news_events"][0]["related_tickers"] == ["NVDA"]
     assert captured["technical_snapshots"]["NVDA"]["relative_volume"] == 2.1
+
+
+def test_ai_prompt_requires_all_validated_news_candidates() -> None:
+    captured: dict[str, object] = {}
+
+    class FakeProvider:
+        def complete(self, prompt: str, *, data: dict[str, object]):
+            captured["prompt"] = prompt
+            return "## Resultado del radar\nSin candidato validado"
+
+    with patch("investmentops.news_trading.build_ai_provider", return_value=FakeProvider()):
+        summarize_news_for_trading(
+            "FCX,GS",
+            compact_events=[
+                {"title": "Copper demand rises", "related_tickers": ["FCX", "GS"]}
+            ],
+            technical_snapshots={
+                "FCX": {"trend": "bullish"},
+                "GS": {"trend": "neutral"},
+            },
+            config={"agents": {"portfolio": "fake"}},
+        )
+
+    prompt = str(captured["prompt"])
+    assert "todos los tickers" in prompt
+    assert "lista breve de empresas a revisar" in prompt
 
 
 def test_ai_payload_contains_sec_and_professional_context() -> None:

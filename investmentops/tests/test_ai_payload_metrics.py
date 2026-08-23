@@ -152,3 +152,52 @@ def test_ai_payload_contains_enhanced_post_earnings_metrics():
     assert opp["surprise_to_reaction_correlation"] == 0.5
     assert "num_earnings_observations" in opp
     assert opp["num_earnings_observations"] == 10
+
+
+def test_ai_payload_includes_all_25_candidates():
+    """Test that the AI payload does not truncate the screener result list."""
+    candidates = [
+        EarningsOpportunityCandidate(
+            ticker=f"T{i:02d}",
+            company_name=f"Test Company {i}",
+            earnings_date=None,
+            days_to_earnings=None,
+            score=75 - i,
+            classification="OPPORTUNITY",
+            eps_beat_rate=None,
+            revenue_beat_rate=None,
+            avg_eps_surprise=None,
+            avg_revenue_surprise=None,
+            avg_next_day_return=None,
+            positive_next_day_rate=None,
+            revenue_growth=None,
+            eps_growth=None,
+            momentum=0.01,
+            volatility=0.03,
+        )
+        for i in range(25)
+    ]
+    captured_payload = {}
+
+    def mock_provider_complete(prompt, data):
+        captured_payload.update(data)
+        return type("MockResponse", (), {"content": "Mock AI response"})()
+
+    with patch("investmentops.earnings_screener.build_ai_provider") as mock_build:
+        mock_provider = MagicMock()
+        mock_provider.complete = mock_provider_complete
+        mock_build.return_value = mock_provider
+        with patch("investmentops.earnings_screener.resolve_agent_provider") as mock_resolve:
+            mock_resolve.return_value = type("Selection", (), {"provider": "test"})()
+            with patch("investmentops.earnings_screener.load_prompt", return_value="Mock prompt"):
+                with patch("investmentops.earnings_screener.load_portfolio_profile") as mock_portfolio:
+                    mock_portfolio.return_value = MagicMock(
+                        cash=10000.0,
+                        risk_profile="aggressive",
+                        positions=[],
+                    )
+                    summarize_earnings_screener_with_ai(candidates)
+
+    assert [item["ticker"] for item in captured_payload["opportunities"]] == [
+        f"T{i:02d}" for i in range(25)
+    ]

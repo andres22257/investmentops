@@ -967,6 +967,14 @@ def test_cli_earnings_screener_parser_accepts_flags() -> None:
     assert args.min_market_cap == 1000000000.0
 
 
+def test_cli_earnings_screener_defaults_to_25_candidates_for_ai() -> None:
+    from investmentops.cli import parse_args
+
+    args = parse_args(["earnings-screener"])
+
+    assert args.limit == 25
+
+
 def test_cli_exposes_momentum_screener_as_canonical_command() -> None:
     from investmentops.cli import parse_args
 

@@ -2713,7 +2713,7 @@ def summarize_earnings_screener_with_ai(
                     "sector_etf_ticker": candidate.sector_etf_ticker,
                     "sector_etf_momentum": candidate.sector_etf_momentum,
                 }
-                for candidate in candidates[:10]
+                for candidate in candidates
             ],
         }
 
@@ -2801,7 +2801,7 @@ def screen_earnings_opportunities(
     tickers: Iterable[str],
     *,
     days: int = 30,
-    limit: int = 20,
+    limit: int = 25,
     min_market_cap: float = 0.0,
     output_dir: str | Path | None = None,
 ) -> list[EarningsOpportunityCandidate]:

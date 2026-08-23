@@ -1,6 +1,6 @@
 # Portfolio Report
 
-**Generado:** 2026-08-22 17:23:44 UTC
+**Generado:** 2026-08-23 17:56:38 UTC
 
 ## Recomendación final
 
@@ -255,7 +255,7 @@ Shortlist enviado a IA: **30** empresas.
 - Score screeners: 5.00
 - Screeners: fmp_yfinance_combined
 - Motivo: crecimiento sólido; rentabilidad saludable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo
-- Componentes: growth=0.890671740009193, quality=0.22322893940998578, valuation=0.44230626150966357, momentum=0.2685283910504118, risk=0.5992, consistency=0.3602522597446135
+- Componentes: growth=0.890671740009193, quality=0.22322893940998578, valuation=0.4423877259664553, momentum=0.2685283910504118, risk=0.5992, consistency=0.3602522597446135
 - Fundamentales: market_cap=437656911872.00, revenue=56654000000.00, net_income=10180000000.00, debt=28093000000.00
 
 ### 31. DHR (descartada)
@@ -749,8 +749,8 @@ Shortlist enviado a IA: **30** empresas.
 - Debilidades: calidad financiera moderada
 
 ### CSCO (score=0.5425)
-- Categorías: momentum=0.2685283910504118, valuation=0.44230626150966357, growth=0.890671740009193, quality=0.22322893940998578, risk=0.5992, consistency=0.3602522597446135
-- Datos: price=111.04, market_cap=437656911872.00, revenue=56654000000.00, net_income=10180000000.00, debt=28093000000.00, forward_pe=20.03692, momentum_30d=-0.015253646577845115, volume_spike=None, current_ratio=0.931, liquidity_score=0.4655, free_cashflow=11568000000.00, profit_margins=0.20951, return_on_assets=0.07981, quality_score=0.22322893940998578, consistency_score=0.3602522597446135
+- Categorías: momentum=0.2685283910504118, valuation=0.4423877259664553, growth=0.890671740009193, quality=0.22322893940998578, risk=0.5992, consistency=0.3602522597446135
+- Datos: price=111.04, market_cap=437656911872.00, revenue=56654000000.00, net_income=10180000000.00, debt=28093000000.00, forward_pe=20.017342, momentum_30d=-0.015253646577845115, volume_spike=None, current_ratio=0.931, liquidity_score=0.4655, free_cashflow=11568000000.00, profit_margins=0.20951, return_on_assets=0.07981, quality_score=0.22322893940998578, consistency_score=0.3602522597446135
 - Último filing SEC: 4 (2026-08-20) — https://www.sec.gov/ix?doc=/Archives/edgar/data/858877/000201528726000017/xslF345X06/wk-form4_1787258920.xml
 - Fortalezas: crecimiento excepcional
 - Debilidades: calidad financiera moderada
@@ -766,7 +766,7 @@ Shortlist enviado a IA: **30** empresas.
   - Percentil histórico: 96.9%
   - Posición: VERY_EXPENSIVE
   - Precio recomendado de compra (P25): $4.79
-  - Precio recomendado de venta (P75): $14.68
+  - Precio recomendado de venta (P75): $14.69
 - Acciones actuales: 3.885
 
 ### GOOGL — **WAIT**
@@ -777,8 +777,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 94.7%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $123.65
-  - Precio recomendado de venta (P75): $187.56
+  - Precio recomendado de compra (P25): $123.61
+  - Precio recomendado de venta (P75): $187.57
 - Acciones actuales: 0
 
 ### MSFT — **WAIT**
@@ -789,7 +789,7 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 90.0%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $288.11
+  - Precio recomendado de compra (P25): $288.10
   - Precio recomendado de venta (P75): $419.07
 - Acciones actuales: 0
 
@@ -801,8 +801,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 99.9%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $102.20
-  - Precio recomendado de venta (P75): $119.08
+  - Precio recomendado de compra (P25): $102.22
+  - Precio recomendado de venta (P75): $119.09
 - Acciones actuales: 0
 
 ### MS — **WAIT**
@@ -811,10 +811,10 @@ Shortlist enviado a IA: **30** empresas.
 - Precio objetivo: 236.61905
 - Comprar <= 224.78809749999996 | Vender >= 248.4500025
 - Análisis estadístico de precio:
-  - Percentil histórico: 97.5%
+  - Percentil histórico: 97.4%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $78.20
-  - Precio recomendado de venta (P75): $130.46
+  - Precio recomendado de compra (P25): $78.19
+  - Precio recomendado de venta (P75): $130.62
 - Acciones actuales: 0
 
 ### VLO — **WAIT**
@@ -825,7 +825,7 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 99.9%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $105.86
+  - Precio recomendado de compra (P25): $105.95
   - Precio recomendado de venta (P75): $145.85
 - Acciones actuales: 0
 
@@ -837,20 +837,20 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 99.8%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $322.68
-  - Precio recomendado de venta (P75): $847.52
+  - Precio recomendado de compra (P25): $322.71
+  - Precio recomendado de venta (P75): $847.87
 - Acciones actuales: 0
 
 ### BLK — **WAIT**
 - Motivo: La IA no entregó una decisión ejecutable.
 - Precio actual: 1156.55
-- Precio objetivo: 1315.8125
-- Comprar <= 1250.021875 | Vender >= 1381.603125
+- Precio objetivo: 1320.8125
+- Comprar <= 1254.771875 | Vender >= 1386.853125
 - Análisis estadístico de precio:
   - Percentil histórico: 99.3%
   - Posición: VERY_EXPENSIVE
   - Precio recomendado de compra (P25): $650.56
-  - Precio recomendado de venta (P75): $982.48
+  - Precio recomendado de venta (P75): $982.54
 - Acciones actuales: 0
 
 ### COP — **WAIT**
@@ -861,8 +861,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 99.9%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $87.75
-  - Precio recomendado de venta (P75): $106.30
+  - Precio recomendado de compra (P25): $87.77
+  - Precio recomendado de venta (P75): $106.31
 - Acciones actuales: 0
 
 ### BMY — **WAIT**
@@ -883,10 +883,10 @@ Shortlist enviado a IA: **30** empresas.
 - Precio objetivo: 1141.65
 - Comprar <= 1084.5675 | Vender >= 1198.7325
 - Análisis estadístico de precio:
-  - Percentil histórico: 97.1%
+  - Percentil histórico: 97.0%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $314.17
-  - Precio recomendado de venta (P75): $615.80
+  - Precio recomendado de compra (P25): $314.14
+  - Precio recomendado de venta (P75): $615.94
 - Acciones actuales: 0
 
 ### ORCL — **WAIT**
@@ -897,8 +897,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 67.4%
   - Posición: ABOVE_MEDIAN
-  - Precio recomendado de compra (P25): $84.07
-  - Precio recomendado de venta (P75): $162.46
+  - Precio recomendado de compra (P25): $84.08
+  - Precio recomendado de venta (P75): $162.48
 - Acciones actuales: 0
 
 ### SCHW — **WAIT**
@@ -921,31 +921,31 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 99.8%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $102.56
+  - Precio recomendado de compra (P25): $102.59
   - Precio recomendado de venta (P75): $168.96
 - Acciones actuales: 0
 
 ### CRM — **WAIT**
 - Motivo: La IA no entregó una decisión ejecutable.
 - Precio actual: 209.17
-- Precio objetivo: 243.0798
-- Comprar <= 230.92580999999998 | Vender >= 255.23379000000003
+- Precio objetivo: 243.98425
+- Comprar <= 231.7850375 | Vender >= 256.1834625
 - Análisis estadístico de precio:
   - Percentil histórico: 41.8%
   - Posición: BELOW_MEDIAN
-  - Precio recomendado de compra (P25): $185.91
-  - Precio recomendado de venta (P75): $264.83
+  - Precio recomendado de compra (P25): $185.88
+  - Precio recomendado de venta (P75): $264.85
 - Acciones actuales: 0
 
 ### AAPL — **WAIT**
 - Motivo: La IA no entregó una decisión ejecutable.
 - Precio actual: 309.35
-- Precio objetivo: 326.3415
-- Comprar <= 310.024425 | Vender >= 342.658575
+- Precio objetivo: 324.45282
+- Comprar <= 308.23017899999996 | Vender >= 340.675461
 - Análisis estadístico de precio:
-  - Percentil histórico: 97.5%
+  - Percentil histórico: 97.4%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $161.04
+  - Precio recomendado de compra (P25): $161.13
   - Precio recomendado de venta (P75): $230.79
 - Acciones actuales: 0
 
@@ -957,8 +957,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 89.2%
   - Posición: EXPENSIVE
-  - Precio recomendado de compra (P25): $155.74
-  - Precio recomendado de venta (P75): $297.85
+  - Precio recomendado de compra (P25): $155.75
+  - Precio recomendado de venta (P75): $297.88
 - Acciones actuales: 0
 
 ### PSX — **WAIT**
@@ -969,19 +969,19 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 99.9%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $85.35
-  - Precio recomendado de venta (P75): $129.20
+  - Precio recomendado de compra (P25): $85.37
+  - Precio recomendado de venta (P75): $129.21
 - Acciones actuales: 0
 
 ### TJX — **WAIT**
 - Motivo: La IA no entregó una decisión ejecutable.
 - Precio actual: 140.53
-- Precio objetivo: 174.2
-- Comprar <= 165.48999999999998 | Vender >= 182.91
+- Precio objetivo: 172.8
+- Comprar <= 164.16 | Vender >= 181.44000000000003
 - Análisis estadístico de precio:
   - Percentil histórico: 82.8%
   - Posición: EXPENSIVE
-  - Precio recomendado de compra (P25): $71.11
+  - Precio recomendado de compra (P25): $71.18
   - Precio recomendado de venta (P75): $123.73
 - Acciones actuales: 0
 
@@ -993,7 +993,7 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 99.6%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $133.17
+  - Precio recomendado de compra (P25): $133.18
   - Precio recomendado de venta (P75): $148.39
 - Acciones actuales: 0
 
@@ -1005,7 +1005,7 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 99.5%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $91.13
+  - Precio recomendado de compra (P25): $91.15
   - Precio recomendado de venta (P75): $109.95
 - Acciones actuales: 0
 
@@ -1017,8 +1017,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 53.1%
   - Posición: ABOVE_MEDIAN
-  - Precio recomendado de compra (P25): $240.82
-  - Precio recomendado de venta (P75): $288.53
+  - Precio recomendado de compra (P25): $240.83
+  - Precio recomendado de venta (P75): $288.56
 - Acciones actuales: 0
 
 ### LMT — **WAIT**
@@ -1029,8 +1029,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 91.7%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $401.56
-  - Precio recomendado de venta (P75): $469.96
+  - Precio recomendado de compra (P25): $401.64
+  - Precio recomendado de venta (P75): $470.17
 - Acciones actuales: 0
 
 ### ABBV — **WAIT**
@@ -1041,8 +1041,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 99.9%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $129.59
-  - Precio recomendado de venta (P75): $185.78
+  - Precio recomendado de compra (P25): $129.60
+  - Precio recomendado de venta (P75): $185.85
 - Acciones actuales: 0
 
 ### COST — **WAIT**
@@ -1053,8 +1053,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 78.6%
   - Posición: EXPENSIVE
-  - Precio recomendado de compra (P25): $495.47
-  - Precio recomendado de venta (P75): $935.35
+  - Precio recomendado de compra (P25): $495.51
+  - Precio recomendado de venta (P75): $935.51
 - Acciones actuales: 0
 
 ### BAC — **WAIT**
@@ -1065,7 +1065,7 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 98.5%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $31.21
+  - Precio recomendado de compra (P25): $31.20
   - Precio recomendado de venta (P75): $44.98
 - Acciones actuales: 0
 
@@ -1077,8 +1077,8 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 98.6%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $130.84
-  - Precio recomendado de venta (P75): $260.40
+  - Precio recomendado de compra (P25): $130.83
+  - Precio recomendado de venta (P75): $260.44
 - Acciones actuales: 0
 
 ### USB — **WAIT**
@@ -1089,27 +1089,27 @@ Shortlist enviado a IA: **30** empresas.
 - Análisis estadístico de precio:
   - Percentil histórico: 97.5%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $36.99
-  - Precio recomendado de venta (P75): $46.69
+  - Precio recomendado de compra (P25): $36.98
+  - Precio recomendado de venta (P75): $46.70
 - Acciones actuales: 0
 
 ### AMZN — **WAIT**
 - Motivo: La IA no entregó una decisión ejecutable.
 - Precio actual: 258.63
-- Precio objetivo: 326.83734
-- Comprar <= 310.49547299999995 | Vender >= 343.179207
+- Precio objetivo: 327.004
+- Comprar <= 310.6538 | Vender >= 343.35420000000005
 - Análisis estadístico de precio:
   - Percentil histórico: 96.7%
   - Posición: VERY_EXPENSIVE
-  - Precio recomendado de compra (P25): $132.03
-  - Precio recomendado de venta (P75): $213.47
+  - Precio recomendado de compra (P25): $131.93
+  - Precio recomendado de venta (P75): $213.48
 - Acciones actuales: 0
 
 ### CSCO — **WAIT**
 - Motivo: La IA no entregó una decisión ejecutable.
 - Precio actual: 111.04
-- Precio objetivo: 136.04546
-- Comprar <= 129.24318699999998 | Vender >= 142.847733
+- Precio objetivo: 136.27274
+- Comprar <= 129.459103 | Vender >= 143.086377
 - Análisis estadístico de precio:
   - Percentil histórico: 94.8%
   - Posición: VERY_EXPENSIVE
@@ -1122,8 +1122,8 @@ Shortlist enviado a IA: **30** empresas.
 ## Resumen de IA
 
 WAIT
-- Los pocos con percentiles aceptables (ORCL 67.4, CRM 41.8, MCD 53.2) tienen precios actuales por encima de sus precios de entrada recomendados (ORCL $84.07, CRM $185.91, MCD $240.82), por lo que comprar ahora sería entrar en un nivel no óptimo.
-Mientras no se dé cualquiera de esas condiciones, conservar el efectivo es la decisión correcta.
+Por lo tanto, es más prudente conservar el efectivo y esperar una corrección que acerque los precios a los niveles de entrada recomendados o que mejore la combinación de fundamentales y valoración.
+Condición que cambiaría la recomendación: que alguno de los candidatos muestre un current_percentile < 70 junto con momentum_30d > 0 y una valoración razonable (forward PE < 20, PEG < 1, o precio ≤ recommended_buy_price). En ese caso, se podría considerar comprar la empresa con mejor score (por ejemplo, CRM si retrocede a ~185.88).
 
 ## Decisión final del portafolio
 
