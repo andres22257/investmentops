@@ -119,9 +119,9 @@ Para cada empresa, verifica las siguientes métricas de sobrevaloración disponi
 **Cómo usar estas métricas para decisiones de VENTA/HOLD:**
 
 1. **Portfolio-review (posiciones existentes):**
-   - Si múltiples métricas de sobrevaloración están presentes (per_z_score > 2.0, erp_inverse <= 0, price_margin_divergence > 0.30) → VENDER o TRIM fuerte
+  - Si múltiples métricas de sobrevaloración están presentes (per_z_score > 2.0, erp_inverse <= 0, price_margin_divergence > 0.30) y además hay deterioro o reversión → VENDER o TRIM fuerte
    - Si ROIC < WACC (roic_vs_wacc < 0) + deterioro de márgenes → VENDER
-   - Si RSI > 80 + ruptura de EMA → VENDER
+  - Si RSI > 80 + ruptura de EMA → VENDER; RSI > 80 sin ruptura y con momentum/fundamentales positivos → MANTENER con protección
    - Si solo hay una señal de sobrevaloración pero fundamentales sólidos → MANTENER con monitoreo
 
 2. **Portfolio (nuevas compras):**
@@ -135,11 +135,15 @@ Para cada empresa, verifica las siguientes métricas de sobrevaloración disponi
 - Alta valoración + crecimiento sólido + ROIC > WACC + márgenes estables → PUEDE MANTENERSE
 - Alta valoración + deterioro de márgenes + ROIC < WACC + RSI alto → VENDER/TRIM
 - La clave es la TENDENCIA de fundamentales, no solo el nivel de valoración
+- Momentum positivo y noticias favorables pueden justificar seguir montado en la tendencia; usa un stop dinámico y define qué señal confirmaría la salida
+- Si momentum, volumen, tendencia/EMAs y noticias o sentimiento siguen siendo favorables, estima el target de continuación usando resistencia reciente, Bollinger, volatilidad, rango de precio y target de analistas. La sobrecompra aumenta el riesgo, pero no obliga a vender.
+- Distingue siempre entre precio caro, target de continuación e invalidación de la tendencia.
 
 **Si faltan estas métricas:**
-- No penalices por falta de datos
-- Usa las métricas disponibles (fundamentales, valoración existente, técnicos)
-- Menciónalo como limitación en tu análisis
+- Reduce la confianza y la prioridad según la cobertura de datos disponible
+- No recomiendes comprar si faltan datos críticos de precio, valoración o fundamentales
+- Mantén la empresa en observación si tiene señales interesantes, pero no inventes métricas ni completes huecos
+- Una empresa pequeña, mediana o grande debe competir por la calidad de sus argumentos, no por su tamaño
 
 ## ANALYST ESTIMATES (COMPLEMENTARIOS, NO PRINCIPALES)
 
@@ -268,10 +272,12 @@ Para CADA posición existente, proporciona:
 3. **DECISIÓN**: MANTENER / VENDER PARCIALMENTE / VENDER TODO
 4. **CANTIDAD a vender** si aplica (número exacto de acciones)
 5. **RAZÓN**: fundamentada en técnicos, fundamentales, noticias Y MÉTRICAS DE SOBREVALORACIÓN
+6. **TARGET DE CONTINUACIÓN** si la tendencia sigue alcista: precio o rango razonable para tomar ganancias mientras la ola continúa
+7. **INVALIDACIÓN**: señal concreta que indicaría que la ola terminó y activaría una reducción o venta
 
 **Ejemplos de decisiones:**
-- `current_percentile >= 90` + noticias positivas → VENDER PARCIALMENTE (pico por emoción)
-- `current_percentile >= 85` + momentum muy alto → VENDER PARCIALMENTE (subida exagerada)
+- `current_percentile >= 90` + pérdida de momentum, ruptura de EMA o deterioro fundamental → VENDER PARCIALMENTE (pico confirmado)
+- `current_percentile >= 85` pero momentum_30d/90d positivo y sin deterioro fundamental → MANTENER con stop dinámico/HOLD ABOVE; la sobrecompra aislada no confirma un techo
 - `current_percentile` 50-75 + momentum positivo → MANTENER (subida saludable)
 - `current_percentile < 50` + fundamentales sólidos → AGREGAR (espacio para subir)
 - `recommended_buy_price` cercano al precio actual + momentum positivo → BUENA ENTRADA (similar a RSI 30-70 + tendencia)
@@ -290,8 +296,8 @@ Para CADA posición existente, proporciona:
 - `momentum_7d`, `momentum_30d`, `momentum_90d`: Momentum por período
 - `drawdown`: Caída máxima desde pico (equivalente a distancia de EMA)
 - `volatility`: Volatilidad del precio (equivalente a RVOL)
-- `recommended_buy_price`: Precio recomendado de compra según análisis técnico
-- `recommended_sell_price`: Precio recomendado de venta según análisis técnico
+- `recommended_buy_price`: Referencia estadística de retroceso, calculada con el P25 de los últimos 12 meses; no es valor justo ni precio objetivo
+- `recommended_sell_price`: Referencia estadística de rango, calculada con el P75 de los últimos 12 meses; no es precio objetivo
 - `forward_pe`: PER forward
 - `quality_score`, `growth_score`, `valuation_score`: Scores por categoría
 - `revenue_growth`, `earnings_growth`: Crecimiento
@@ -400,7 +406,7 @@ Junto con este prompt se te entregarán:
       - `current_price` vs `target_price` (si `current_price` está muy por encima del `target_price`, sugiere esperar).
       - `current_percentile` (si >= 95 sugiere que la acción está cara y recomienda esperar).
       - `recommended_buy_price` o `position_classification` (si `position_classification` indica "EXPENSIVE"/"VERY_EXPENSIVE", sugiere esperar).
-   - Si el candidato tiene un buen score fundamental pero la calidad de entrada es pobre (precio alto/percentil elevado), emite "Esperar" y explica qué debería ocurrir (por ejemplo, corrección del X% o caída por debajo de `recommended_buy_price`) para convertirlo en una recomendación de compra.
+  - Si el candidato tiene un buen score fundamental pero la calidad de entrada es pobre (precio alto/percentil elevado), emite "Esperar" y explica qué debería ocurrir (por ejemplo, una corrección razonable o mejora del percentil). No trates `recommended_buy_price` como un precio obligatorio ni como valor intrínseco.
    - Cuando recomiendes comprar, explica por qué el precio actual es una buena entrada (p. ej., porcentaje por debajo del target, percentil relativo aceptable, o señal de valor técnico) y cita las métricas exactas usadas.
    - **Noticias del sector (`sector_news`)**: Usa las noticias del sector como contexto macro para entender tendencias de la industria. Si el sector tiene noticias negativas (ej. "mining stocks en caída"), ajusta tu recomendación hacia mayor cautela. Si el sector tiene noticias positivas, puede ser un apoyo adicional. Las noticias del sector son COMPLEMENTARIAS, no el factor principal de decisión.
    - **Analyst Ratings (`analyst_ratings`)**: Si hay ratings de analistas disponibles, úsalos como referencia adicional al consenso de Wall Street. Si el consenso es "Buy" con target price significativamente más alto que el precio actual, puede ser un apoyo adicional. Si el consenso es "Sell" o "Hold", justifica tu decisión aún más fuertemente. Los analyst ratings son COMPLEMENTARIOS, no el factor principal de decisión.

@@ -44,9 +44,9 @@ class PriceStatisticsResult:
     position_classification:
         Clasificación de la posición del precio actual (VERY_CHEAP, CHEAP, etc.).
     recommended_buy_price:
-        Precio recomendado de compra (P25).
+        Referencia de compra basada en el P25 de los últimos 12 meses.
     recommended_sell_price:
-        Precio recomendado de venta (P75).
+        Referencia de venta basada en el P75 de los últimos 12 meses.
     buy_signal:
         Señal de compra (STRONG_BUY, BUY, HOLD).
     sell_signal:
@@ -161,9 +161,11 @@ def calculate_price_statistics(ticker: str, *, years: int = 5) -> PriceStatistic
     # Clasificar posición del precio actual
     position_classification = _classify_position(current_percentile)
 
-    # Precios recomendados (determinista: P25 y P75)
-    recommended_buy_price = p25
-    recommended_sell_price = p75
+    # La posición usa cinco años para detectar extremos. Las referencias de
+    # entrada/salida usan el último año para no anclarse en etapas antiguas.
+    recent_prices = prices[-min(252, len(prices)):]
+    recommended_buy_price = np.percentile(recent_prices, 25)
+    recommended_sell_price = np.percentile(recent_prices, 75)
 
     # Calcular señales
     buy_signal = _calculate_buy_signal(current_price, p10, p25)

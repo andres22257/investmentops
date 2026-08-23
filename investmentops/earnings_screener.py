@@ -45,6 +45,7 @@ class EarningsOpportunityCandidate:
     market_cap: float | None = None
     suggested_exit_price: float | None = None
     suggested_entry_price: float | None = None
+    suggested_stop_loss: float | None = None
     median_eps_surprise: float | None = None
     median_revenue_surprise: float | None = None
     num_eps_beats: int | None = None
@@ -477,7 +478,9 @@ def _estimate_suggested_exit_price(
         else:
             return None
 
-    current_volatility = volatility or 0.02
+    # Earnings reaction volatility is the most relevant risk measure for this
+    # short-term exit; use general volatility only as a fallback.
+    current_volatility = earnings_reaction_volatility or volatility or 0.02
     momentum_tail = max(0.0, momentum or 0.0) * 0.50
     target_return = max(0.03, min(0.20, current_volatility * 1.5 + momentum_tail))
     target_multiple = 1.0 + target_return
@@ -501,22 +504,34 @@ def _estimate_suggested_entry_price(
         else:
             return None
 
-    # Descuento base más agresivo para evitar sobrevaloración
-    discount = 0.10  # 10% descuento base (era 5%)
-    
-    # Aumentar descuento si hay volatilidad (permite entrar más barato)
+    # La entrada es una referencia de retroceso, no un valor fundamental.
+    # Mantenerla acotada evita exigir caídas poco realistas en acciones fuertes.
+    discount = 0.05
+
+    # Ajustar moderadamente por volatilidad anualizada.
     if volatility is not None:
-        discount += min(0.20, volatility * 0.8)  # Más sensible a volatilidad
-    
-    # Momentum negativo = mejor oportunidad de entrar más barato
+        discount += min(0.10, volatility * 0.5)
+
+    # Momentum negativo justifica esperar un retroceso algo mayor.
     if momentum is not None and momentum < 0:
-        discount += min(0.15, abs(momentum) * 0.8)
-    
-    # Mantener una entrada disciplinada sin premiar historial de earnings.
-    discount = max(0.05, min(0.35, discount))
+        discount += min(0.05, abs(momentum) * 0.5)
+
+    discount = max(0.05, min(0.20, discount))
     
     entry_price = current_price * (1.0 - discount)
     return round(entry_price, 2)
+
+
+def _estimate_suggested_stop_loss(
+    suggested_entry_price: float | None,
+    *,
+    volatility: float | None,
+) -> float | None:
+    """Calcula un stop loss explícito y conservador para el trade."""
+    if suggested_entry_price is None or suggested_entry_price <= 0:
+        return None
+    risk = min(0.10, max(0.05, (volatility or 0.02) * 0.5))
+    return round(suggested_entry_price * (1.0 - risk), 2)
 
 
 def _compute_surprise_statistics(
@@ -1840,6 +1855,10 @@ def analyze_ticker_earnings_opportunity(
         revenue_beat_rate=revenue_beat_rate,
         market_cap=market_cap,
     )
+    suggested_stop_loss = _estimate_suggested_stop_loss(
+        suggested_entry_price,
+        volatility=volatility,
+    )
     classification = classify_earnings_opportunity(score)
     technical_setup_ready = (
         rsi_14 is not None
@@ -1883,6 +1902,7 @@ def analyze_ticker_earnings_opportunity(
         market_cap=market_cap,
         suggested_exit_price=suggested_exit_price,
         suggested_entry_price=suggested_entry_price,
+        suggested_stop_loss=suggested_stop_loss,
         num_eps_beats=eps_beats_misses.get("num_beats"),
         num_eps_misses=eps_beats_misses.get("num_misses"),
         num_revenue_beats=revenue_beats_misses.get("num_beats"),
@@ -2005,6 +2025,8 @@ def _trading_universe_from_yahooquery() -> list[str]:
     except Exception:
         return []
 
+    from investmentops.data_providers.universe_profiles import TRADING_SCREENERS
+
     trading_screeners = [
         # Actividad y volumen (liquidez)
         "most_actives",
@@ -2062,14 +2084,19 @@ def _trading_universe_from_yahooquery() -> list[str]:
         "small_cap_most_actives",
         "mid_cap_most_actives",
     ]
+    # El perfil oficial usa los nombres actuales; los alias solo permiten
+    # compatibilidad con instalaciones antiguas de YahooQuery.
+    requested_screeners = TRADING_SCREENERS
     try:
         screener = Screener()
         available_screeners = getattr(screener, "available_screeners", None)
-        valid_names = trading_screeners if available_screeners is None else [
-            name for name in trading_screeners if name in available_screeners
+        valid_names = requested_screeners if available_screeners is None else [
+            name for name in requested_screeners if name in available_screeners
         ]
+        if not valid_names and available_screeners:
+            valid_names = [name for name in trading_screeners if name in available_screeners]
         if not valid_names:
-            valid_names = trading_screeners
+            valid_names = requested_screeners
         collected: list[str] = []
         seen: set[str] = set()
         for name in valid_names:
@@ -2103,11 +2130,26 @@ def resolve_default_earnings_universe(*, market: str = "world") -> list[str]:
     merged: list[str] = []
     seen: set[str] = set()
 
-    for ticker in _trading_universe_from_yahooquery():
-        symbol = str(ticker).strip().upper()
-        if symbol and symbol not in seen:
-            seen.add(symbol)
-            merged.append(symbol)
+    provider_universes: list[list[str]] = [_trading_universe_from_yahooquery()]
+    try:
+        from investmentops.data_providers.fmp_screener import get_comprehensive_universe
+
+        provider_universes.append(get_comprehensive_universe(limit_per_screener=50, profile="trading"))
+    except Exception:
+        pass
+    try:
+        from investmentops.data_providers.yfinance_screener import get_yfinance_universe
+
+        provider_universes.append(get_yfinance_universe(limit_per_screener=50, profile="trading"))
+    except Exception:
+        pass
+
+    for provider_universe in provider_universes:
+        for ticker in provider_universe:
+            symbol = str(ticker).strip().upper()
+            if symbol and symbol not in seen:
+                seen.add(symbol)
+                merged.append(symbol)
 
     # No usar portfolio universe - earnings-screener debe tener su propio universo de trading
     # try:
@@ -2151,9 +2193,6 @@ def _fallback_earnings_candidates() -> list[EarningsOpportunityCandidate]:
         try:
             candidate = analyze_ticker_earnings_opportunity(ticker)
             if candidate is not None:
-                # Marcar como fallback (sin earnings próximos)
-                candidate.days_to_earnings = None
-                candidate.earnings_date = None
                 candidates.append(candidate)
         except Exception:
             continue
@@ -2492,7 +2531,7 @@ def summarize_earnings_screener_with_ai(
         
         custom_instruction = (
             "\n\nINSTRUCIÓN DE CONTEXTO PARA EARNINGS SCREENER - TRADING DE IMPULSO REAL: "
-            "Este flujo ya NO está centrado en filtrar por cercanía a earnings ni en reglas viejas de 30 días. "
+            "Este flujo es un screener de momentum de corto plazo. "
             "La prioridad es detectar acciones que estén subiendo de verdad en el momento del análisis, con volumen, flujo positivo y noticias relevantes. "
             "NO evalúes mérito de negocio ni valor intrínseco. Tu misión es decidir qué ya está rompiendo al alza y cuánto capital conviene poner en ello. "
             "La mejor oportunidad es la empresa que sigue en subida, aún no llegó al pico, y tiene noticias positivas que sostienen el impulso. "
@@ -2545,18 +2584,17 @@ def summarize_earnings_screener_with_ai(
             "- Si una acción tiene setup fuerte y está aún subiendo, recomiendo concretamente y doy nivel de salida. "
             "- Si la acción NO tiene setup limpio, no inventes una compra. Di 'AVOID' y explica por qué. "
             "- No te quedes en análisis genérico; debes decidir 'qué comprar', 'cuánto', 'a qué precio vender'. "
-            "- La lista que revisas debe ser corta y de las mejores 10 ideas, no un universo amplio. "
+            "- La lista recibida puede contener hasta 25 ideas; compáralas todas y resume solo las más relevantes. "
             "\n\nSI HAY NOTICIAS: "
             "- Revisa si la noticia es directa del ticker y si coincide con el impulso actual. "
             "- Si la noticia es positiva y la acción sigue subiendo con volumen, eso fortalece la recomendación. "
             "- Si la noticia es buena pero el precio ya está extendido y el RSI está alto, di que el riesgo de pico supera el beneficio. "
             "- No uses noticias sectoriales vagas como argumento principal para comprar. "
-            "\n\nLÍMITE DE SALIDA OBLIGATORIO: analiza los datos de las 10 oportunidades recibidas, "
-            "pero resume como máximo las 5 mejores. Usa exactamente una línea por ticker con el formato "
-            "'## TICKER - Empresa' seguida de 'Action | Entry | Exit | Stop | Capital | Motivo | Riesgo'. "
-            "No incluyas Setup Técnico, secciones de Riesgos extensas, separadores, introducciones ni explicaciones repetidas. "
-            "Después de las líneas de tickers, escribe un bloque final de máximo 3 líneas. "
-            "La respuesta completa debe caber en 700 palabras y terminar siempre con '## Decisión final'. "
+            "\n\nLÍMITE DE SALIDA OBLIGATORIO: analiza las hasta 25 oportunidades recibidas, "
+            "pero resume como máximo las 5 más relevantes en formato breve. No repitas todas las métricas ni hagas fichas extensas. "
+            "Después escribe una conclusión global breve, de máximo 5 líneas, bajo '## Decisión final', comparando el conjunto y diciendo si hay una oportunidad operable o si conviene esperar. "
+            "No inventes precios irreales: usa precios actuales y referencias técnicas disponibles; las referencias históricas no son valor justo. "
+            "La respuesta completa debe caber en 500 palabras. "
         )
         prompt = f"{prompt}{custom_instruction}"
         # Try to use portfolio agent, fallback to default if not configured
@@ -2589,8 +2627,8 @@ def summarize_earnings_screener_with_ai(
                 provider._timeout = 600.0
         print(f"[DEBUG] AI provider built successfully: {provider}")
         payload = {
-            "screening_type": "earnings_screener",
-            "screening_goal": "momentum_news_peak_risk_trading",
+            "screening_type": "momentum_trading_screener",
+            "screening_goal": "current_momentum_news_peak_risk_trading",
             "risk_profile": risk_profile,
             "context_focus": context_focus,
             "portfolio_context": {
@@ -2626,11 +2664,9 @@ def summarize_earnings_screener_with_ai(
                     "company": candidate.company_name,
                     "score": round(candidate.score, 2),
                     "classification": candidate.classification,
-                    "days_to_earnings": candidate.days_to_earnings,
-                    "sec_filing_days": candidate.sec_filing_days,
-                    "earnings_date": candidate.earnings_date.isoformat() if candidate.earnings_date else None,
                     "suggested_entry_price": candidate.suggested_entry_price,
                     "suggested_exit_price": candidate.suggested_exit_price,
+                    "suggested_stop_loss": candidate.suggested_stop_loss,
                     # EPS metrics
                     "eps_beat_rate": candidate.eps_beat_rate,
                     "avg_eps_surprise": candidate.avg_eps_surprise,
@@ -2821,11 +2857,15 @@ def screen_earnings_opportunities(
         if candidate is None:
             continue
 
-        if candidate.days_to_earnings is not None and (
-            candidate.days_to_earnings < 0 or candidate.days_to_earnings > days
-        ):
-            continue
-
+        strong_current_setup = (
+            candidate.rsi_14 is not None
+            and 30.0 <= candidate.rsi_14 <= 70.0
+            and candidate.ema_signal == "bullish"
+            and candidate.rvol_signal in {"high", "very_high"}
+            and candidate.order_flow_signal in {"buy", "strong_buy"}
+            and candidate.momentum is not None
+            and candidate.momentum > 0
+        )
         # Primera pasada deliberadamente amplia: conserva setups revisables y
         # deja la decisión final de trading a la combinación ranking + IA.
         if min_market_cap and (candidate.market_cap is None or candidate.market_cap < min_market_cap):
@@ -2865,7 +2905,7 @@ def screen_earnings_opportunities(
             print(f"[DEBUG] {ticker}: Skipped - very negative sentiment")
             continue
 
-        print(f"[DEBUG] {ticker}: Added - days_to_earnings={candidate.days_to_earnings}, score={candidate.score:.1f}")
+        print(f"[DEBUG] {ticker}: Added - current momentum score={candidate.score:.1f}")
         candidates.append(candidate)
 
     print(f"[DEBUG] Total candidates after filter: {len(candidates)}")
@@ -3087,28 +3127,23 @@ def render_earnings_screener_report(
     lines = [
         "# Short-Term Momentum Trading Screener",
         "",
-        "| Ticker | Company | Earnings | Days | Score | EPS Beat Rate | Revenue Beat Rate | Avg Next Day | Median Next Day | Best Next Day | Worst Next Day | Positive Rate | Obs | Revenue Growth | Momentum | Risk | Entry Target | Exit Target |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Ticker | Company | Score | RSI | Trend | RVOL | Flow | News | Momentum | Risk | Entry Target | Exit Target | Stop Loss |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
 
     for candidate in candidates:
-        earnings_text = candidate.earnings_date.isoformat() if candidate.earnings_date is not None else "n/a"
-        days_text = str(candidate.days_to_earnings) if candidate.days_to_earnings is not None else "n/a"
-        eps = "n/a" if candidate.eps_beat_rate is None else f"{candidate.eps_beat_rate:.0%}"
-        revenue = "n/a" if candidate.revenue_beat_rate is None else f"{candidate.revenue_beat_rate:.0%}"
-        next_day = "n/a" if candidate.avg_next_day_return is None else f"{candidate.avg_next_day_return:+.1%}"
-        median_next = "n/a" if candidate.median_next_day_return is None else f"{candidate.median_next_day_return:+.1%}"
-        best_next = "n/a" if candidate.best_next_day_return is None else f"{candidate.best_next_day_return:+.1%}"
-        worst_next = "n/a" if candidate.worst_next_day_return is None else f"{candidate.worst_next_day_return:+.1%}"
-        positive = "n/a" if candidate.positive_next_day_rate is None else f"{candidate.positive_next_day_rate:.0%}"
-        obs = "n/a" if candidate.num_earnings_observations is None else str(candidate.num_earnings_observations)
-        revenue_growth = "n/a" if candidate.revenue_growth is None else f"{candidate.revenue_growth:+.1%}"
+        rsi = "n/a" if candidate.rsi_14 is None else f"{candidate.rsi_14:.1f}"
+        trend = candidate.ema_signal or "n/a"
+        rvol = "n/a" if candidate.rvol is None else f"{candidate.rvol:.2f}"
+        flow = candidate.order_flow_signal or "n/a"
+        news = candidate.news_sentiment_label or "n/a"
         momentum = "n/a" if candidate.momentum is None else f"{candidate.momentum:+.1%}"
         risk = "n/a" if candidate.volatility is None else f"{candidate.volatility:.1%}"
         entry_price = "n/a" if candidate.suggested_entry_price is None else f"${candidate.suggested_entry_price:.2f}"
         exit_price = "n/a" if candidate.suggested_exit_price is None else f"${candidate.suggested_exit_price:.2f}"
+        stop_price = "n/a" if candidate.suggested_stop_loss is None else f"${candidate.suggested_stop_loss:.2f}"
         lines.append(
-            f"| {candidate.ticker} | {candidate.company_name} | {earnings_text} | {days_text} | {candidate.score:.0f} | {eps} | {revenue} | {next_day} | {median_next} | {best_next} | {worst_next} | {positive} | {obs} | {revenue_growth} | {momentum} | {risk} | {entry_price} | {exit_price} |"
+            f"| {candidate.ticker} | {candidate.company_name} | {candidate.score:.0f} | {rsi} | {trend} | {rvol} | {flow} | {news} | {momentum} | {risk} | {entry_price} | {exit_price} | {stop_price} |"
         )
 
     lines.append("")
@@ -3118,16 +3153,14 @@ def render_earnings_screener_report(
     lines.append("- WATCH: score >= 50")
     lines.append("- LOW_OPPORTUNITY: score < 50")
     lines.append("")
-    lines.append("## Precios Recomendados")
+    lines.append("## Niveles de Trading")
     lines.append("- **Entry Target**: Precio único con el que vale la pena comprar (disciplina de entrada)")
     lines.append("- **Exit Target**: Precio con el que debe vender si se alcanza durante el día (profit-taking)")
     lines.append("")
-    lines.append("## Métricas Clave para Trading")
-    lines.append("- **Avg Next**: Promedio de movimiento al día siguiente a earnings")
-    lines.append("- **Median Next**: Mediana de movimiento (más robusta que promedio)")
-    lines.append("- **Best/Worst**: Mejor y peor movimiento histórico")
-    lines.append("- **Obs**: Número de observaciones históricas (más alto = más confiable)")
-    lines.append("- **Pos Rate**: % de veces que el movimiento fue positivo")
+    lines.append("## Señales Clave para Trading")
+    lines.append("- **RSI, Trend, RVOL y Flow**: confirmación técnica del movimiento actual")
+    lines.append("- **News**: sentimiento de noticias recientes asociadas al ticker")
+    lines.append("- **Momentum**: dirección reciente del precio; **Risk**: volatilidad observada")
     if safe_ai_summary:
         lines.append("")
         lines.append("## Análisis de IA")
@@ -3320,10 +3353,6 @@ def render_earnings_screener_detail(candidate: EarningsOpportunityCandidate) -> 
     lines.append(f"Company: {candidate.company_name}")
     lines.append(f"Sector: {candidate.sector or 'n/a'}")
     lines.append(f"Market cap: {candidate.market_cap if candidate.market_cap is not None else 'n/a'}")
-    lines.append(f"Next earnings: {candidate.earnings_date.isoformat() if candidate.earnings_date is not None else 'n/a'}")
-    lines.append(f"Days to earnings: {candidate.days_to_earnings if candidate.days_to_earnings is not None else 'n/a'}")
-    lines.append(f"SEC filing date: {candidate.sec_filing_date.isoformat() if candidate.sec_filing_date is not None else 'n/a'}")
-    lines.append(f"SEC filing days: {candidate.sec_filing_days if candidate.sec_filing_days is not None else 'n/a'}")
     lines.append(f"Beat probability proxy: {candidate.beat_probability:.0%}" if candidate.beat_probability is not None else "Beat probability proxy: n/a")
     lines.append(f"Score: {candidate.score:.1f}")
     lines.append(f"Classification: {candidate.classification}")

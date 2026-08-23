@@ -794,7 +794,13 @@ def summarize_news_for_trading(
 
     if compact_events is None:
         news_items = _merge_news_across_tickers(tickers, config=cfg, limit=50)
-        compact_events = compress_news_events(news_items, days=days, max_items=limit, positive_only=True)
+        compact_events = compress_news_events(
+            news_items,
+            days=days,
+            max_items=limit,
+            positive_only=False,
+            relevant_only=True,
+        )
     primary_ticker = tickers[0]
     snapshots = (
         technical_snapshots
@@ -901,18 +907,10 @@ def screen_news_trading(
         news_items,
         days=days,
         max_items=limit,
-        positive_only=True,
+        positive_only=False,
+        relevant_only=True,
         ticker_by_url=ticker_by_url,
     )
-    if not compact_events and news_items:
-        compact_events = compress_news_events(
-            news_items,
-            days=days,
-            max_items=limit,
-            positive_only=False,
-            relevant_only=True,
-            ticker_by_url=ticker_by_url,
-        )
     event_tickers = {
         ticker
         for event in compact_events

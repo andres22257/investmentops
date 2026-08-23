@@ -118,3 +118,30 @@ def test_earnings_candidate_has_exit_price():
     # Verificar que tiene precios de entrada y salida
     assert candidate.suggested_exit_price == 165.0
     assert candidate.suggested_entry_price == 148.0
+
+
+def test_earnings_candidate_has_explicit_stop_loss():
+    candidate = EarningsOpportunityCandidate(
+        ticker="AAPL",
+        company_name="Apple Inc.",
+        earnings_date=None,
+        days_to_earnings=None,
+        score=60.0,
+        classification="MODERATE",
+        eps_beat_rate=None,
+        revenue_beat_rate=None,
+        avg_eps_surprise=None,
+        avg_revenue_surprise=None,
+        avg_next_day_return=None,
+        positive_next_day_rate=None,
+        revenue_growth=None,
+        eps_growth=None,
+        momentum=0.05,
+        volatility=0.20,
+        suggested_entry_price=100.0,
+        suggested_exit_price=110.0,
+        suggested_stop_loss=95.0,
+    )
+
+    assert candidate.suggested_stop_loss == 95.0
+    assert candidate.suggested_stop_loss < candidate.suggested_entry_price

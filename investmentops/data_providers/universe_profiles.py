@@ -1,0 +1,86 @@
+"""Perfiles de universo independientes para los comandos de mercado."""
+
+from __future__ import annotations
+
+from yfinance import EquityQuery
+
+
+INVESTMENT_SCREENERS = [
+    "undervalued_growth_stocks",
+    "aggressive_small_caps",
+    "growth_technology_stocks",
+    "undervalued_large_caps",
+    "strong_undervalued_stocks",
+    "morningstar_5_star_stocks",
+    "undervalued_wide_moat_stocks",
+    "solid_mid_cap_growth_stocks",
+    "solid_large_growth_stocks",
+]
+
+INVESTMENT_QUERIES = [
+    EquityQuery("and", [
+        EquityQuery("gte", ["intradaymarketcap", 300_000_000]),
+        EquityQuery("gte", ["intradayprice", 3]),
+        EquityQuery("gt", ["epsgrowth.lasttwelvemonths", 15]),
+    ]),
+    EquityQuery("and", [
+        EquityQuery("gte", ["intradaymarketcap", 300_000_000]),
+        EquityQuery("lt", ["intradaymarketcap", 10_000_000_000]),
+        EquityQuery("gte", ["intradayprice", 3]),
+        EquityQuery("gt", ["epsgrowth.lasttwelvemonths", 15]),
+    ]),
+    EquityQuery("and", [
+        EquityQuery("gte", ["intradaymarketcap", 10_000_000_000]),
+        EquityQuery("gte", ["intradayprice", 5]),
+    ]),
+    EquityQuery("and", [
+        EquityQuery("gte", ["intradaymarketcap", 300_000_000]),
+        EquityQuery("gte", ["intradayprice", 3]),
+        EquityQuery("gt", ["epsgrowth.lasttwelvemonths", 20]),
+        EquityQuery("lt", ["peratio.lasttwelvemonths", 30]),
+    ]),
+]
+
+TRADING_SCREENERS = [
+    "most_active_stocks",
+    "day_gainer_stocks",
+    "day_loser_stocks",
+    "small_cap_gainers",
+    "aggressive_small_caps",
+    "most_shorted_stocks",
+    "most_active_penny_stocks",
+    "recent_52_week_highs",
+    "recent_52_week_lows",
+    "bullish_stocks_right_now",
+    "bearish_stocks_right_now",
+    "upside_breakout_stocks",
+]
+
+TRADING_QUERIES = [
+    EquityQuery("and", [
+        EquityQuery("gte", ["intradayprice", 1]),
+        EquityQuery("gt", ["dayvolume", 100_000]),
+    ]),
+    EquityQuery("and", [
+        EquityQuery("gte", ["intradayprice", 1]),
+        EquityQuery("gt", ["percentchange", 3]),
+        EquityQuery("gt", ["dayvolume", 100_000]),
+    ]),
+    EquityQuery("and", [
+        EquityQuery("gte", ["intradaymarketcap", 300_000_000]),
+        EquityQuery("lt", ["intradaymarketcap", 2_000_000_000]),
+        EquityQuery("gte", ["intradayprice", 1]),
+        EquityQuery("gt", ["percentchange", 5]),
+    ]),
+    EquityQuery("and", [
+        EquityQuery("gte", ["intradayprice", 2]),
+        EquityQuery("gt", ["percentchange", 2]),
+        EquityQuery("gt", ["dayvolume", 500_000]),
+    ]),
+    EquityQuery("and", [
+        EquityQuery("gte", ["intradayprice", 1]),
+        EquityQuery("lt", ["intradayprice", 10]),
+        EquityQuery("gt", ["percentchange", 3]),
+        EquityQuery("gt", ["dayvolume", 500_000]),
+    ]),
+]

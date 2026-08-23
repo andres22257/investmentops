@@ -8,7 +8,7 @@ al final, return %) para validar señales históricamente.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from math import isfinite
 from typing import Any, Dict, Iterable, List, Optional, Sequence
 
@@ -75,7 +75,7 @@ def _fetch_price_history(ticker: str, *, days: int) -> Optional[Any]:
         return None
     try:
         asset = yf.Ticker(ticker)
-        start = (datetime.utcnow() - timedelta(days=days)).date()
+        start = (datetime.now(UTC) - timedelta(days=days)).date()
         df = asset.history(start=start)
         return df
     except Exception:
@@ -191,7 +191,7 @@ def score_ticker(ticker: str, *, config=None) -> DiscoveryEntry:
 
 def backtest_portfolio(tickers: Iterable[str], *, days: int = 90) -> Dict[str, float]:
     """Simple backtest: buy at start, sell at end, return % per ticker."""
-    end = datetime.utcnow().date()
+    end = datetime.now(UTC).date()
     start = end - timedelta(days=days)
     results: Dict[str, float] = {}
     if yf is None:
@@ -226,7 +226,7 @@ def realistic_backtest(
     """
     if yf is None:
         return {}
-    end = datetime.utcnow().date()
+    end = datetime.now(UTC).date()
     start = end - timedelta(days=days)
 
     # descargar históricos diarios en bloque

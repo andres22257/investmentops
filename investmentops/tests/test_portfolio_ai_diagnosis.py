@@ -42,6 +42,17 @@ def test_parse_ai_portfolio_actions_supports_buy_and_wait():
     ]
 
 
+def test_parse_ai_portfolio_actions_supports_bold_ticker_format():
+    parsed = _parse_ai_portfolio_actions(
+        "- **ORCL:** COMPRAR a $146.47 (entrada) | VENDER a $221.39 (salida)",
+        ["ORCL"],
+    )
+
+    assert parsed == [
+        {"ticker": "ORCL", "action": "buy", "buy_price": 146.47, "sell_price": 221.39}
+    ]
+
+
 def test_parse_ai_portfolio_actions_supports_natural_language_plan():
     text = (
         "**Decisión principal:** Comprar CRM (Salesforce)\n"

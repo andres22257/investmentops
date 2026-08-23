@@ -565,7 +565,7 @@ class FMPScreener:
             pass
         return []
 
-    def all_screeners(self, limit_per_screener: int = 50) -> List[str]:
+    def all_screeners(self, limit_per_screener: int = 50, profile: str = "portfolio") -> List[str]:
         """Ejecuta todos los screeners y devuelve tickers únicos.
         
         Obtiene tickers de múltiples screeners para maximizar el universo
@@ -583,14 +583,27 @@ class FMPScreener:
         """
         all_tickers = set()
         
-        # Ejecutar screeners de actividad
-        for screener_func in [
-            self.most_active,
-            self.day_gainers,
-            self.day_losers,
-            self.unusual_volume,
-            self.most_volatile,
-        ]:
+        if profile == "trading":
+            screener_functions = [
+                self.most_active,
+                self.day_gainers,
+                self.day_losers,
+                self.unusual_volume,
+                self.most_volatile,
+                self.small_cap_gainers,
+            ]
+        else:
+            screener_functions = [
+                self.momentum,
+                self.growth_tech,
+                self.growth_stocks,
+                self.value_stocks,
+                self.small_cap_gainers,
+                self.mid_cap_gainers,
+                self.large_cap_gainers,
+            ]
+
+        for screener_func in screener_functions:
             try:
                 results = screener_func(limit=limit_per_screener)
                 for item in results:
@@ -601,54 +614,10 @@ class FMPScreener:
             except Exception:
                 continue
         
-        # Ejecutar screeners de market cap
-        for screener_func in [
-            self.small_cap_gainers,
-            self.mid_cap_gainers,
-            self.large_cap_gainers,
-        ]:
-            try:
-                results = screener_func(limit=limit_per_screener)
-                for item in results:
-                    if isinstance(item, dict):
-                        ticker = item.get("symbol") or item.get("ticker")
-                        if ticker:
-                            all_tickers.add(ticker.upper())
-            except Exception:
-                continue
-        
-        # Ejecutar screeners de growth/value
-        for screener_func in [
-            self.momentum,
-            self.growth_tech,
-            self.growth_stocks,
-            self.value_stocks,
-        ]:
-            try:
-                results = screener_func(limit=limit_per_screener)
-                for item in results:
-                    if isinstance(item, dict):
-                        ticker = item.get("symbol") or item.get("ticker")
-                        if ticker:
-                            all_tickers.add(ticker.upper())
-            except Exception:
-                continue
-        
-        # Ejecutar screener de IPOs
-        try:
-            ipo_results = self.recent_ipo(limit=limit_per_screener)
-            for item in ipo_results:
-                if isinstance(item, dict):
-                    ticker = item.get("symbol") or item.get("ticker")
-                    if ticker:
-                        all_tickers.add(ticker.upper())
-        except Exception:
-            pass
-        
-        return list(all_tickers)
+        return sorted(all_tickers)
 
 
-def get_comprehensive_universe(config: dict[str, Any] | None = None, limit_per_screener: int = 50) -> List[str]:
+def get_comprehensive_universe(config: dict[str, Any] | None = None, limit_per_screener: int = 50, profile: str = "portfolio") -> List[str]:
     """Obtiene universo comprehensivo usando todos los screeners de FMP.
     
     Esta función ejecuta múltiples screeners de FMP para maximizar el universo
@@ -681,7 +650,7 @@ def get_comprehensive_universe(config: dict[str, Any] | None = None, limit_per_s
     
     try:
         screener = FMPScreener(api_key=fmp_api_key)
-        tickers = screener.all_screeners(limit_per_screener=limit_per_screener)
+        tickers = screener.all_screeners(limit_per_screener=limit_per_screener, profile=profile)
         
         if tickers:
             return tickers

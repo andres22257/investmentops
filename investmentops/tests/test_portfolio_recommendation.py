@@ -299,6 +299,10 @@ def test_resolve_portfolio_universe_uses_yahooquery_screeners(monkeypatch) -> No
             }
 
     monkeypatch.setitem(sys.modules, "yahooquery", types.SimpleNamespace(Screener=FakeScreener))
+    monkeypatch.setattr(
+        "investmentops.data_providers.yfinance_screener.get_combined_universe",
+        lambda config=None, limit_per_screener=50: [],
+    )
 
     tickers, context = resolve_portfolio_universe("world", config={})
 

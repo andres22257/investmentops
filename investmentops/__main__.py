@@ -106,7 +106,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
 
     try:
-        dispatch_result = dispatch(args)
+        dispatch_output_dir = (
+            getattr(args, "output_dir", None)
+            or ("reports" if args.command == "investigate" else None)
+        )
+        dispatch_result = dispatch(args, output_dir=dispatch_output_dir)
     except ConfigError as exc:
         print(f"Error de configuración: {exc}", file=sys.stderr)
         return 1

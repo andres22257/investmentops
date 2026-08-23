@@ -3943,6 +3943,16 @@ def _build_portfolio_category_scores(
 ) -> dict[str, float]:
     metrics = entry.metrics or {}
     if metrics.get("growth_score") is not None and metrics.get("valuation_score") is not None:
+        required_metrics = (
+            metrics.get("current_price"),
+            metrics.get("growth_score"),
+            metrics.get("valuation_score"),
+            metrics.get("quality_score"),
+            metrics.get("momentum_score"),
+            metrics.get("consistency_score"),
+            metrics.get("revenue"),
+            metrics.get("net_income"),
+        )
         return {
             "momentum": float(metrics.get("momentum_score") or 0.0),
             "valuation": float(metrics.get("valuation_score") or 0.0),
@@ -3951,6 +3961,7 @@ def _build_portfolio_category_scores(
             "risk": float(metrics.get("risk_score") or 0.5),
             "dividend": float(metrics.get("dividend_score") or 0.0),
             "consistency": float(metrics.get("consistency_score") or 0.5),  # Neutral cuando no hay datos
+            "data_quality": sum(value is not None for value in required_metrics) / len(required_metrics),
         }
     market_data = normalized.market_data if normalized is not None else None
     statement = normalized.financial_statement if normalized is not None else None
@@ -4089,6 +4100,29 @@ def _build_portfolio_category_scores(
         else 0.5
     )
 
+    revenue_value = (
+        statement.revenue if statement is not None else _safe_portfolio_metric(metrics.get("revenue"))
+    )
+    net_income_value = (
+        statement.net_income if statement is not None else _safe_portfolio_metric(metrics.get("net_income"))
+    )
+    debt_value = (
+        statement.debt if statement is not None else _safe_portfolio_metric(metrics.get("debt"))
+    )
+    data_quality_fields = (
+        current_price,
+        target_price,
+        forward_pe or price_to_book or pe or ps,
+        earnings_growth,
+        revenue_value,
+        net_income_value,
+        debt_value,
+        momentum_value,
+        metrics.get("consistency_score"),
+        metrics.get("volatility") or metrics.get("beta"),
+    )
+    data_quality = sum(value is not None for value in data_quality_fields) / len(data_quality_fields)
+
     beta = _portfolio_metric_from_info(
         market_data.multiples if market_data is not None else {},
         "beta",
@@ -4116,6 +4150,7 @@ def _build_portfolio_category_scores(
         "risk": risk_score,
         "consistency": _safe_portfolio_metric(metrics.get("consistency_score")) or 0.5,
         "expected_return": expected_return,
+        "data_quality": data_quality,
     }
 
 
@@ -5103,14 +5138,15 @@ def _rank_portfolio_candidates(
     # Default weights tuned to prioritize fundamentals/statistics.
     # Momentum and dividend are complementary signals (lower default weight).
     weights = {
-        "quality": float(portfolio_cfg.get("weight_quality", portfolio_cfg.get("quality_weight", 0.30)) or 0.30),
-        "growth": float(portfolio_cfg.get("weight_growth", portfolio_cfg.get("growth_weight", 0.28)) or 0.28),
-        "valuation": float(portfolio_cfg.get("weight_valuation", portfolio_cfg.get("valuation_weight", 0.20)) or 0.20),
+        "quality": float(portfolio_cfg.get("weight_quality", portfolio_cfg.get("quality_weight", 0.26)) or 0.26),
+        "growth": float(portfolio_cfg.get("weight_growth", portfolio_cfg.get("growth_weight", 0.24)) or 0.24),
+        "valuation": float(portfolio_cfg.get("weight_valuation", portfolio_cfg.get("valuation_weight", 0.18)) or 0.18),
         "risk": float(portfolio_cfg.get("weight_risk", portfolio_cfg.get("risk_weight", 0.05)) or 0.05),
         "momentum": float(portfolio_cfg.get("weight_momentum", 0.03) or 0.03),
         "dividend": float(portfolio_cfg.get("weight_dividend", 0.02) or 0.02),
         "consistency": float(portfolio_cfg.get("weight_consistency", 0.04) or 0.04),
-        "expected_return": float(portfolio_cfg.get("weight_expected_return", 0.08) or 0.08),
+        "expected_return": float(portfolio_cfg.get("weight_expected_return", 0.06) or 0.06),
+        "data_quality": float(portfolio_cfg.get("weight_data_quality", 0.12) or 0.12),
     }
     weight_total = sum(weights.values())
     if weight_total > 0:
@@ -5121,12 +5157,13 @@ def _rank_portfolio_candidates(
     for entry in entries:
         normalized, _ = normalized_candidates.get(entry.ticker, (None, []))
         category_scores = _build_portfolio_category_scores(entry, normalized)
+        entry.metrics["data_quality"] = category_scores["data_quality"]
         scored_candidates.append({
             "entry": entry,
             **category_scores,
         })
 
-    categories = ["momentum", "valuation", "growth", "dividend", "quality", "risk", "consistency", "expected_return"]
+    categories = ["momentum", "valuation", "growth", "dividend", "quality", "risk", "consistency", "expected_return", "data_quality"]
     for category in categories:
         values = [candidate[category] for candidate in scored_candidates]
         percentiles = _percentile_rank(values)
@@ -6196,7 +6233,9 @@ def _parse_ai_portfolio_actions(
     actions: list[dict[str, Any]] = []
     action_by_ticker: dict[str, dict[str, Any]] = {}
     for line in text.splitlines():
-        match = explicit_pattern.search(line) or natural_pattern.search(line.replace("**", ""))
+        normalized_line = line.strip().replace("**", "")
+        normalized_line = re.sub(r"^[-*]\s+", "", normalized_line)
+        match = explicit_pattern.search(normalized_line) or natural_pattern.search(normalized_line)
         if match is None:
             continue
         if match.re is explicit_pattern:
@@ -6364,8 +6403,12 @@ def _summarize_review_with_ai(
             "volatilidad, drawdown, y volume_spike. Úsalos para fundamentar tus recomendaciones de HOLD ABOVE y SELL IF BELOW. "
             "Un drawdown alto o volatilidad elevada puede justificar niveles de salida más conservadores. "
             "Un volume_spike alto puede indicar cambios importantes en el sentimiento del mercado. "
-            "Si peak_risk_flags contiene varias señales, prioriza VENDER PARCIALMENTE o REDUCIR aunque los fundamentales sean buenos. "
-            "Una empresa puede seguir siendo excelente y, aun así, estar en un pico temporal. "
+            "Las peak_risk_flags no obligan a vender: sobrecompra, percentil alto o aceleración pueden coexistir con una tendencia alcista válida. "
+            "Si momentum_30d/90d es positivo, el precio mantiene sus medias y los fundamentales/noticias siguen apoyando, prioriza MANTENER y usa un stop dinámico o HOLD ABOVE para proteger ganancias. "
+            "Solo recomienda VENDER PARCIALMENTE o REDUCIR cuando además exista pérdida de momentum, ruptura de EMA, deterioro fundamental, noticia negativa material o una extensión extrema con reversión confirmada. "
+            "Una empresa puede estar sobrecomprada y seguir subiendo; distingue riesgo de corrección de evidencia suficiente para liquidar. "
+            "Cuando la ola siga viva, estima también un TARGET DE CONTINUACIÓN para tomar ganancias: combina resistencia reciente, banda superior de Bollinger, rango/volatilidad, momentum, volumen, sentimiento/noticias y target de analistas. "
+            "No uses automáticamente P25, percentil alto o una caída fija como precio de venta; indica un rango razonable, la confianza de la estimación y la señal que confirmaría que la ola terminó. "
             "Usa también analyst_context y sec_context como evidencia complementaria, nunca como sustituto de precio y fundamentales."
         )
         prompt = f"{prompt}{custom_instruction}"
@@ -6492,7 +6535,12 @@ def _summarize_review_with_ai(
             position_news = news_analysis.get(position.ticker, {"recent_news_count": 0, "headlines": [], "sentiment_summary": "No disponible"})
             position_sector_news = sector_news_analysis.get(position.ticker, {"sector_news_count": 0, "headlines": [], "context": "No disponible"})
             position_tech = technical_metrics.get(position.ticker, {})
-            company_metadata = getattr(result.company, "metadata", {}) if result and result.company else {}
+            position_result = (ticker_results or {}).get(position.ticker)
+            company_metadata = (
+                getattr(position_result[0].company, "metadata", {})
+                if position_result and position_result[0].company
+                else {}
+            )
             sec_context: dict[str, Any] = {}
             try:
                 from investmentops.sec_edgar import fetch_filings_metadata, analyze_filings_for_insights
@@ -6941,8 +6989,8 @@ def save_portfolio_report(
                 f"- Precio objetivo: {action.target_price if action.target_price is not None else 'n/d'}"
             )
             lines.append(
-                f"- Comprar <= {action.buy_price if action.buy_price is not None else 'n/d'} | "
-                f"Vender >= {action.sell_price if action.sell_price is not None else 'n/d'}"
+                f"- Umbral de compra (objetivo -5%): {action.buy_price if action.buy_price is not None else 'n/d'} | "
+                f"Umbral de venta (objetivo +5%): {action.sell_price if action.sell_price is not None else 'n/d'}"
             )
             
             # Add statistical price analysis if available
@@ -6954,9 +7002,9 @@ def save_portfolio_report(
                 if ps.position_classification is not None:
                     lines.append(f"  - Posición: {ps.position_classification}")
                 if ps.recommended_buy_price is not None:
-                    lines.append(f"  - Precio recomendado de compra (P25): ${ps.recommended_buy_price:.2f}")
+                    lines.append(f"  - Referencia de compra (P25 últimos 12 meses): ${ps.recommended_buy_price:.2f}")
                 if ps.recommended_sell_price is not None:
-                    lines.append(f"  - Precio recomendado de venta (P75): ${ps.recommended_sell_price:.2f}")
+                    lines.append(f"  - Referencia de venta (P75 últimos 12 meses): ${ps.recommended_sell_price:.2f}")
                 # Eliminamos señales binarias para no confundir a la IA con contradicciones
                 # if ps.buy_signal is not None:
                 #     lines.append(f"  - Señal de compra: {ps.buy_signal}")
@@ -7330,6 +7378,12 @@ def review_portfolio(
                     price = info.get("currentPrice") or info.get("regularMarketPrice")
                     if price is not None:
                         current_prices[ticker] = float(price)
+                        continue
+                history = asset.history(period="5d", interval="1d", auto_adjust=True)
+                if history is not None and not history.empty:
+                    close = history["Close"].dropna()
+                    if not close.empty:
+                        current_prices[ticker] = float(close.iloc[-1])
             except Exception:
                 pass
     except Exception:
@@ -7447,9 +7501,9 @@ def review_portfolio(
             if ps.position_classification is not None:
                 lines.append(f"- Posición: {ps.position_classification}")
             if ps.recommended_buy_price is not None:
-                lines.append(f"- Precio recomendado de compra (P25): ${ps.recommended_buy_price:.2f}")
+                lines.append(f"- Referencia de compra (P25 últimos 12 meses): ${ps.recommended_buy_price:.2f}")
             if ps.recommended_sell_price is not None:
-                lines.append(f"- Precio recomendado de venta (P75): ${ps.recommended_sell_price:.2f}")
+                lines.append(f"- Referencia de venta (P75 últimos 12 meses): ${ps.recommended_sell_price:.2f}")
             # Eliminamos señales binarias para no confundir a la IA con contradicciones
             # if ps.buy_signal is not None:
             #     lines.append(f"- Señal de compra: {ps.buy_signal}")
@@ -9116,6 +9170,7 @@ def recommend_portfolio(
             and metrics.get("net_income") is not None
             and metrics.get("revenue") > 0
             and metrics.get("net_income") > 0
+            and float(metrics.get("data_quality", 0.0) or 0.0) >= 0.70
             and (
                 metrics.get("forward_pe") is not None
                 or metrics.get("price_to_sales") is not None

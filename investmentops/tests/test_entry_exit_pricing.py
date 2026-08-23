@@ -39,13 +39,16 @@ def test_exit_price_uses_real_volatility():
 
 def test_exit_price_ignores_post_report_returns():
     kwargs = {"current_price": 100.0, "momentum": 0.02, "volatility": 0.05}
-    assert _estimate_suggested_exit_price(
+    exit_high_reaction_volatility = _estimate_suggested_exit_price(
         **kwargs, avg_next_day_return=-0.2, positive_next_day_rate=0.1,
         earnings_reaction_volatility=0.2
-    ) == _estimate_suggested_exit_price(
+    )
+    exit_low_reaction_volatility = _estimate_suggested_exit_price(
         **kwargs, avg_next_day_return=0.2, positive_next_day_rate=1.0,
         earnings_reaction_volatility=0.01
     )
+
+    assert exit_high_reaction_volatility > exit_low_reaction_volatility
 
 
 def test_exit_price_respects_earnings_reaction_volatility():

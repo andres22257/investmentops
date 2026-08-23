@@ -292,17 +292,17 @@ def resolve_portfolio_universe(
     # Try FMP + yfinance combined first (principal providers)
     try:
         from investmentops.data_providers.yfinance_screener import get_combined_universe
-        combined_tickers = get_combined_universe(config=config, limit_per_screener=50)
+        screener_context: dict[str, dict[str, Any]] = {}
+        combined_tickers = get_combined_universe(
+            config=config,
+            limit_per_screener=50,
+            profile="portfolio",
+            screener_context=screener_context,
+        )
         
         if combined_tickers:
-            screener_context = {
-                ticker: {
-                    "screeners": ["fmp_yfinance_combined"],
-                    "screener_score": 5.0,
-                    "source": "fmp_yfinance"
-                }
-                for ticker in combined_tickers
-            }
+            for context in screener_context.values():
+                context["source"] = "multi_provider_combined"
             return combined_tickers, screener_context
     except Exception:
         pass  # Fallback to YahooQuery
@@ -922,7 +922,7 @@ def dispatch(
     """
     if args.command == "investigate":
         requested_format = getattr(args, "format", None)
-        if requested_format is None:
+        if requested_format is None or output_dir is None:
             return investigate(
                 args.ticker,
                 config=config,
@@ -1163,9 +1163,9 @@ def format_research_result(result: ResearchResult) -> str:
         if ps.position_classification is not None:
             lines.append(f"Posición: {ps.position_classification}")
         if ps.recommended_buy_price is not None:
-            lines.append(f"Precio recomendado de compra (P25): ${ps.recommended_buy_price:.2f}")
+            lines.append(f"Referencia de compra (P25 últimos 12 meses): ${ps.recommended_buy_price:.2f}")
         if ps.recommended_sell_price is not None:
-            lines.append(f"Precio recomendado de venta (P75): ${ps.recommended_sell_price:.2f}")
+            lines.append(f"Referencia de venta (P75 últimos 12 meses): ${ps.recommended_sell_price:.2f}")
         if ps.buy_signal is not None:
             lines.append(f"Señal de compra: {ps.buy_signal}")
         if ps.sell_signal is not None:
@@ -1520,7 +1520,7 @@ def format_portfolio_recommendation(result: PortfolioRecommendation) -> str:
                 else ""
             )
             lines.append(
-                f"  - {action.ticker}: {action.action.upper()} | acciones actuales: {action.held_shares:g} | precio actual: {current_price} | objetivo: {target_price} | comprar <= {buy_price} | vender >= {sell_price}{pnl_text}{shares_text}"
+                f"  - {action.ticker}: {action.action.upper()} | acciones actuales: {action.held_shares:g} | precio actual: {current_price} | objetivo: {target_price} | umbral compra (objetivo -5%): {buy_price} | umbral venta (objetivo +5%): {sell_price}{pnl_text}{shares_text}"
             )
             lines.append(f"    {action.reason}")
 

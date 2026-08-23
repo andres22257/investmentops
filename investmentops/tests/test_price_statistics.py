@@ -51,8 +51,24 @@ class TestPriceStatistics:
         assert result.p90 is not None
         assert result.current_percentile is not None
         assert result.position_classification is not None
-        assert result.recommended_buy_price == result.p25
-        assert result.recommended_sell_price == result.p75
+        assert result.recommended_buy_price == np.percentile(prices[-252:], 25)
+        assert result.recommended_sell_price == np.percentile(prices[-252:], 75)
+
+    @patch("investmentops.analysis_engines.price_statistics.yf.Ticker")
+    def test_recent_references_do_not_use_old_five_year_prices(self, mock_ticker):
+        """Recent references must reflect the current price regime."""
+        mock_asset = Mock()
+        mock_ticker.return_value = mock_asset
+        prices = np.concatenate((np.linspace(10, 20, 998), np.linspace(100, 200, 252)))
+        dates = pd.date_range(start="2019-01-01", periods=len(prices), freq="D")
+        mock_asset.history.return_value = pd.DataFrame({"Close": prices}, index=dates)
+        mock_asset.info = {"currentPrice": 200.0}
+
+        result = calculate_price_statistics("TEST")
+
+        assert result.p25 < 20.0
+        assert result.recommended_buy_price > 100.0
+        assert result.recommended_buy_price != result.p25
         assert result.buy_signal is not None
         assert result.sell_signal is not None
         assert result.price_confidence is not None
@@ -351,7 +367,7 @@ class TestRecommendationLogic:
 
     @patch("investmentops.analysis_engines.price_statistics.yf.Ticker")
     def test_recommended_buy_price_equals_p25(self, mock_ticker):
-        """Test that recommended_buy_price equals P25 exactly."""
+        """Test that recommended_buy_price uses the recent P25 reference."""
         mock_asset = Mock()
         mock_ticker.return_value = mock_asset
         
@@ -363,12 +379,12 @@ class TestRecommendationLogic:
         
         result = calculate_price_statistics("TEST")
         
-        assert result.recommended_buy_price == result.p25
+        assert result.recommended_buy_price == np.percentile(prices[-252:], 25)
         assert result.recommended_buy_price is not None
 
     @patch("investmentops.analysis_engines.price_statistics.yf.Ticker")
     def test_recommended_sell_price_equals_p75(self, mock_ticker):
-        """Test that recommended_sell_price equals P75 exactly."""
+        """Test that recommended_sell_price uses the recent P75 reference."""
         mock_asset = Mock()
         mock_ticker.return_value = mock_asset
         
@@ -380,7 +396,7 @@ class TestRecommendationLogic:
         
         result = calculate_price_statistics("TEST")
         
-        assert result.recommended_sell_price == result.p75
+        assert result.recommended_sell_price == np.percentile(prices[-252:], 75)
         assert result.recommended_sell_price is not None
 
     @patch("investmentops.analysis_engines.price_statistics.yf.Ticker")
@@ -397,9 +413,9 @@ class TestRecommendationLogic:
         
         result = calculate_price_statistics("TEST")
         
-        # Even with MEDIUM confidence, recommendations should still be P25/P75
-        assert result.recommended_buy_price == result.p25
-        assert result.recommended_sell_price == result.p75
+        # Confidence must not alter the recent-window references.
+        assert result.recommended_buy_price == np.percentile(prices[-252:], 25)
+        assert result.recommended_sell_price == np.percentile(prices[-252:], 75)
 
 
 class TestResearchResultIntegration:
