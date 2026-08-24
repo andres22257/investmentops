@@ -47,10 +47,10 @@ análisis no pudo completarse, y por qué.
   `## Decisión de corto plazo (trading)`, seguido de `- **Acción:**
   [INVERTIR / ESPERAR / NO INVERTIR]`, `- **Motivo:** [una frase corta]`,
   `- **Qué debe confirmarse:** [una frase corta]`; y `## Decisión de
-  mediano-largo plazo (inversión)`, seguido de los mismos tres campos.
+  decisión de inversión a 1-2 años`, seguido de los mismos tres campos.
   La primera decisión debe ponderar momentum, RSI, EMA, RVOL, flujo,
   volatilidad, noticias e impacto confirmado por el precio. La segunda
-  debe seguir el marco de `portfolio`: pondera principalmente fundamentales
+  debe evaluar exclusivamente un horizonte máximo de 12-24 meses y seguir el marco de `portfolio`: pondera principalmente fundamentales
   (crecimiento de ingresos y beneficios, rentabilidad, ROE/ROIC si están
   disponibles), valoración, calidad del negocio, endeudamiento, riesgo y
   calidad de entrada (precio actual frente a referencias, percentil y

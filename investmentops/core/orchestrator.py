@@ -2928,14 +2928,28 @@ def run_research_summary_engine(
             if analysis.analysis_id != RESEARCH_SUMMARY_AGENT_ID
         ],
         "price_statistics": asdict(result.price_statistics) if result.price_statistics else None,
-        "portfolio_style_long_term_context": {
+        "portfolio_style_1_to_2_year_context": {
+            "investment_horizon": PORTFOLIO_INVESTMENT_HORIZON,
             "metrics": portfolio_metrics,
             "preanalysis_score": portfolio_score,
             "reason": portfolio_reason,
             "interpretation_rules": {
                 "fundamentals_and_valuation": "primary",
                 "entry_quality_and_risk": "primary",
-                "momentum_30d_90d": "long_term_trend",
+                "momentum_30d_90d": "trend_for_the_next_12_to_24_months_only",
+                "momentum_7d_news_and_analyst_estimates": "timing_only",
+                "missing_metrics": "reduce_confidence_and_prefer_waiting",
+            },
+        },
+        "portfolio_style_long_term_context": {
+            "investment_horizon": PORTFOLIO_INVESTMENT_HORIZON,
+            "metrics": portfolio_metrics,
+            "preanalysis_score": portfolio_score,
+            "reason": portfolio_reason,
+            "interpretation_rules": {
+                "fundamentals_and_valuation": "primary",
+                "entry_quality_and_risk": "primary",
+                "momentum_30d_90d": "trend_for_the_next_12_to_24_months_only",
                 "momentum_7d_news_and_analyst_estimates": "timing_only",
                 "missing_metrics": "reduce_confidence_and_prefer_waiting",
             },
@@ -3367,7 +3381,9 @@ def investigate(
     try:
         from investmentops.analysis_engines.price_statistics import calculate_price_statistics
 
-        price_statistics = calculate_price_statistics(ticker)
+        price_statistics = calculate_price_statistics(
+            ticker, years=PORTFOLIO_PRICE_HISTORY_YEARS
+        )
     except Exception:
         # Si falla el cálculo de estadísticas, no romper el flujo
         pass
@@ -5556,7 +5572,9 @@ def _build_portfolio_summary_data(
         metrics = entry.metrics
         if metrics.get("current_percentile") is None or metrics.get("position_classification") is None:
             try:
-                price_stats = calculate_price_statistics(entry.ticker)
+                price_stats = calculate_price_statistics(
+                    entry.ticker, years=PORTFOLIO_PRICE_HISTORY_YEARS
+                )
                 for metric_name in (
                     "recommended_buy_price",
                     "recommended_sell_price",
@@ -5902,6 +5920,7 @@ def _build_portfolio_summary_data(
             "holdings_count": len(holdings_list),
             "holdings_tickers": list(holdings_list),
             "fractional_shares_allowed": True,
+            "investment_horizon": PORTFOLIO_INVESTMENT_HORIZON,
         },
         "positions": portfolio_positions,
         "universe_size": len(full_entries),  # Número real de empresas enviadas a la IA
@@ -5914,6 +5933,7 @@ def _build_portfolio_summary_data(
             notes=(
                 f"Perfil de riesgo: {risk_profile}.",
                 f"Efectivo disponible: {portfolio_cash:.2f}.",
+                f"Horizonte de inversión: {PORTFOLIO_INVESTMENT_HORIZON}; los targets de analistas son referencias aproximadas de 12 meses.",
                 "Si algunas métricas no están disponibles en yfinance, menciónalo como una limitación.",
                 "El usuario puede comprar acciones fraccionarias; sugiere asignaciones basadas en porcentajes y no solo en cantidades enteras de acciones.",
             ),
@@ -5922,6 +5942,8 @@ def _build_portfolio_summary_data(
 
 
 AI_SUMMARY_SHORTLIST_LIMIT = 30
+PORTFOLIO_PRICE_HISTORY_YEARS = 2
+PORTFOLIO_INVESTMENT_HORIZON = "12-24 meses"
 
 
 def _build_ai_signal_payload(data: dict[str, Any]) -> dict[str, Any]:
@@ -6127,7 +6149,7 @@ def _build_ai_signal_payload(data: dict[str, Any]) -> dict[str, Any]:
 
     action_items = data.get("candidate_actions") or []
     clean_actions: list[dict[str, Any]] = []
-    for action in action_items[:10]:
+    for action in action_items:
         if not isinstance(action, dict):
             continue
         clean_actions.append({
@@ -6143,6 +6165,7 @@ def _build_ai_signal_payload(data: dict[str, Any]) -> dict[str, Any]:
 
     return {
         "portfolio_profile": data.get("portfolio_profile") or {},
+        "price_recommendations": data.get("price_recommendations") or {},
         "positions": data.get("positions") or [],
         "analysis_context": {
             "available_sections": context.get("available_sections") or [],
@@ -6201,7 +6224,7 @@ def _summarize_portfolio_with_ai(
             "\n\nFORMATO ESTRICTO DEL RESUMEN: "
             "No muestres razonamiento paso a paso ni deliberaciones internas. Evalúa las 30 empresas recibidas antes de decidir. "
             "Responde solo con: 1) decisión global BUY, HOLD o WAIT; 2) todas las compras que realmente cumplan los criterios, "
-            "hasta un máximo de 3 compras ejecutables; "
+            "todas las compras que realmente cumplan los criterios, sin un límite artificial de cantidad; "
             "3) efectivo que se usaría y efectivo que se conservaría; 4) una razón breve y datos clave por acción; "
             "5) condición que invalidaría cada acción. Si ninguna empresa cumple los criterios de entrada, responde WAIT "
             "y di explícitamente que conservar el efectivo es la decisión correcta. Nunca recomiendes comprar solo porque hay efectivo disponible. "
@@ -6212,7 +6235,10 @@ def _summarize_portfolio_with_ai(
             "Formato esperado: 'Ticker: COMPRAR a $XX.XX (entrada) | VENDER a $YY.YY (salida) | Razón: [breve explicación]'. "
             "Si recomiendas MANTENER, proporciona solo el exit_price. "
             "Si recomiendas VENDER, proporciona solo el precio al que ya se debió haber vendido. "
-            "El objetivo es que el trader tenga precios específicos para tomar acciones concretas."
+            "El objetivo es que el trader tenga precios específicos para tomar acciones concretas. "
+            "HORIZONTE OBLIGATORIO: evalúa las compras para 12-24 meses como máximo. "
+            "Trata target_mean_price como referencia aproximada de 12 meses, no como promesa ni como objetivo de largo plazo. "
+            "Si la evidencia solo sirve para más de 2 años, responde WAIT y dilo explícitamente."
         )
         prompt = f"{prompt}{custom_instruction}"
         selection = resolve_agent_provider("portfolio", cfg)
@@ -6241,6 +6267,8 @@ def _summarize_portfolio_with_ai(
         data["price_recommendations"] = {
             "entry_price_label": "Único precio con el que vale la pena comprar o aumentar posición",
             "exit_price_label": "Precio con el que debe vender la posición si se alcanza",
+            "investment_horizon": PORTFOLIO_INVESTMENT_HORIZON,
+            "target_price_horizon": "Los targets de analistas son referencias aproximadas de 12 meses; no son objetivos de más de 2 años.",
             "format_expected": "Ticker: COMPRAR a $XX.XX (entrada) | VENDER a $YY.YY (salida) | Razón: [explicación]",
         }
 
@@ -6263,16 +6291,43 @@ def _summarize_portfolio_with_ai(
 
 
 def _compact_portfolio_ai_summary(text: str) -> str:
-    """Conserva solo la parte accionable de la respuesta del modelo."""
+    """Conserva solo las decisiones explícitas y evita la deliberación."""
     lines = [line.strip() for line in text.strip().splitlines() if line.strip()]
-    action_terms = (
-        "BUY", "SELL", "HOLD", "WAIT", "COMPRAR", "VENDER", "MANTENER", "ESPERAR",
-        "ACCION", "ACCIÓN", "DECISION", "DECISIÓN", "EFECTIVO", "CAPITAL",
+    decision_pattern = re.compile(
+        r"(?:decisi[oó]n(?:\s+global|\s+principal)?|decision)\s*[:\-]\s*"
+        r"(?:\*\*)?\s*(BUY|SELL|HOLD|WAIT|COMPRAR|VENDER|MANTENER|ESPERAR)\b",
+        re.IGNORECASE,
     )
-    actionable = [line for line in lines if any(term in line.upper() for term in action_terms)]
-    if actionable:
-        return "\n".join(actionable[:18])
-    return "\n".join(lines[:8])
+    action_pattern = re.compile(
+        r"^(?:[-*]\s*)?(?:\*\*)?[A-Z][A-Z0-9.-]{0,9}\*{0,2}\s*:\s*\*{0,2}\s*"
+        r"(?:COMPRAR|BUY|VENDER|SELL|MANTENER|HOLD|ESPERAR|WAIT)\b",
+        re.IGNORECASE,
+    )
+    natural_action_pattern = re.compile(
+        r"^(?:[-*]\s*)?(?:COMPRAR|BUY|VENDER|SELL|MANTENER|HOLD|ESPERAR|WAIT)\b"
+        r"(?:\s*$|\s+[0-9]+(?:\.[0-9]+)?\s+(?:acciones?|shares?)\b"
+        r"|\s+(?:de|en|for)\s+(?:\*\*)?[A-Z][A-Z0-9.-]{0,9}\b)",
+        re.IGNORECASE,
+    )
+    labelled_action_pattern = re.compile(
+        r"^(?:[-*]\s*)?(?:\*\*)?(?:acci[oó]n|raz[oó]n)(?:\*\*)?\s*:",
+        re.IGNORECASE,
+    )
+    compacted: list[str] = []
+    for line in lines:
+        if decision_pattern.search(line):
+            compacted.append(line)
+            continue
+        if action_pattern.match(line) or natural_action_pattern.match(line):
+            compacted.append(line)
+            continue
+        if labelled_action_pattern.match(line):
+            compacted.append(line)
+            continue
+        lowered = line.lower()
+        if lowered.startswith(("- efectivo", "efectivo", "- cash", "cash")):
+            compacted.append(line)
+    return "\n".join(compacted[: AI_SUMMARY_SHORTLIST_LIMIT + 2]) or (lines[0] if lines else "WAIT\n- Motivo: La IA no entregó una decisión ejecutable.")
 
 
 def _parse_ai_portfolio_actions(
@@ -6287,7 +6342,7 @@ def _parse_ai_portfolio_actions(
         re.IGNORECASE,
     )
     natural_pattern = re.compile(
-        r"\b(COMPRAR|BUY|VENDER|SELL|MANTENER|HOLD|ESPERAR|WAIT)\b"
+        r"^(?:[-*]\s*)?(COMPRAR|BUY|VENDER|SELL|MANTENER|HOLD|ESPERAR|WAIT)\b"
         r"(?:\s+[0-9]+(?:\.[0-9]+)?\s+(?:acciones?|shares?))?"
         r"(?:\s+(?:de|en|for)\s+)?(?:\*\*)?([A-Z][A-Z0-9.-]{0,9})\b",
         re.IGNORECASE,
@@ -7105,32 +7160,27 @@ def save_portfolio_report(
     lines.extend(["## Decisión final del portafolio", ""])
     
     if recommendation.ai_summary:
-        # Usar el análisis de IA que ya contiene la decisión ejecutable
-        lines.append("Basado en el análisis de IA anterior, la recomendación ejecutable es:")
+        lines.append(f"**Decisión global: {recommendation.recommendation.upper()}**")
         lines.append("")
-        
-        # Extraer la decisión principal del análisis de IA
-        ai_lines = recommendation.ai_summary.split('\n')
-        decision_found = False
-        for i, line in enumerate(ai_lines):
-            if 'Decisión principal' in line or 'decisión principal' in line.lower():
-                # Buscar las siguientes líneas que contienen la decisión
-                for j in range(i+1, min(i+5, len(ai_lines))):
-                    if ai_lines[j].strip() and not ai_lines[j].strip().startswith('#'):
-                        lines.append(f"**{ai_lines[j].strip()}**")
-                        decision_found = True
-                        break
-                break
-        
-        if not decision_found:
-            # Si no se encuentra la sección específica, mostrar las primeras líneas significativas
-            for line in ai_lines:
-                if line.strip() and not line.strip().startswith('#') and len(line.strip()) > 10:
-                    lines.append(f"**{line.strip()}**")
-                    break
-        
+        executable_actions = [
+            action for action in recommendation.actions
+            if action.action in {"buy", "sell", "hold"}
+        ]
+        if executable_actions:
+            lines.append("### Acción ejecutable")
+            for action in executable_actions:
+                details = [action.action.upper(), action.ticker]
+                if action.suggested_shares is not None:
+                    details.append(f"{action.suggested_shares:g} acciones")
+                if action.buy_price is not None:
+                    details.append(f"entrada ${action.buy_price:.2f}")
+                if action.sell_price is not None:
+                    details.append(f"salida ${action.sell_price:.2f}")
+                lines.append(f"- {' | '.join(details)}")
+        else:
+            lines.append("- No hay ninguna operación ejecutable; conservar el efectivo.")
         lines.append("")
-        lines.append("Para el plan de acción detallado, ver la sección de resumen de IA arriba.")
+        lines.append("El detalle de la respuesta de IA se conserva en la sección anterior.")
     else:
         # Fallback: usar la recomendación determinista del sistema
         lines.append("### Decisión del sistema (sin análisis de IA disponible)")
@@ -8708,7 +8758,9 @@ def recommend_portfolio(
             # Calcular price_statistics y volume_spike solo si está activado en configuración
             if compute_price_statistics:
                 try:
-                    price_stats = calc_price_stats(entry.ticker, years=5)
+                    price_stats = calc_price_stats(
+                        entry.ticker, years=PORTFOLIO_PRICE_HISTORY_YEARS
+                    )
                     if price_stats and entry.metrics is not None:
                         entry.metrics["price_statistics"] = price_stats
                         # Agregar solo métricas útiles de price_statistics al nivel superior (NO señales binarias)
@@ -9289,7 +9341,9 @@ def recommend_portfolio(
         price_statistics = None
         try:
             from investmentops.analysis_engines.price_statistics import calculate_price_statistics
-            price_statistics = calculate_price_statistics(ticker)
+            price_statistics = calculate_price_statistics(
+                ticker, years=PORTFOLIO_PRICE_HISTORY_YEARS
+            )
         except Exception:
             pass
 

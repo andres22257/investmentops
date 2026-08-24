@@ -1,17 +1,17 @@
 # Investigación: TIGR
 
-Generado: 2026-08-24T15:14:32.008305+00:00
+Generado: 2026-08-24T19:50:12.133988+00:00
 
 ## Decisión
 
 ## Decisión de corto plazo (trading)
-- **Acción:** ESPERAR
-- **Motivo:** baja oportunidad técnica (score bajo, RVOL bajo, flujo vendedor) y necesidad de confirmación de momentum y volumen.
-- **Qué debe confirmarse:** aumento del RVOL y cambio del flujo de órdenes a compra, junto con ruptura de precios por encima de la EMA.
+- **Acción:** NO INVERTIR
+- **Motivo:** bajo score técnico, flujo vendedor y RVOL bajo indican setup desfavorable.
+- **Qué debe confirmarse:** cambio a flujo comprador, aumento del RVOL y cierre por encima de la resistencia inmediata.
 
-## Decisión de mediano-largo plazo (inversión)
+## Decisión de decisión de inversión a 1-2 años
 - **Acción:** INVERTIR
-- **Motivo:** fundamentales fuertes (margen neto ~28%, deuda moderada), valoración baja (P/E 5.4, P/S 1.5) y crecimiento sostenido de ingresos y beneficios.
-- **Qué debe confirmarse:** sostenibilidad de los márgenes y disponibilidad de datos de liquidez, así como la resolución de la falta de datos de comparables.
+- **Motivo:** crecimiento sólido de ingresos, rentabilidad alta, valoración atractiva y apoyo institucional, pese a apalancamiento y limitaciones de liquidez.
+- **Qué debe confirmarse:** mantenimiento del crecimiento de ingresos, mejora de la liquidez y reducción del endeudamiento, así como acercamiento del precio al objetivo medio.
 
 **Avisos:** Falta la API key del proveedor de comparables (FMP). Configúrala en config.local.toml, sección [data_providers.comparables] (ver CONFIGURATION.md).

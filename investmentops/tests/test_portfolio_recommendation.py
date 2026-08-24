@@ -223,6 +223,26 @@ def test_portfolio_ai_payload_includes_fractional_shares_flag() -> None:
     assert "fraccion" in " ".join(payload["analysis_context"]["notes"]).lower()
 
 
+def test_portfolio_ai_payload_declares_one_to_two_year_horizon() -> None:
+    from investmentops.core.orchestrator import (
+        PORTFOLIO_INVESTMENT_HORIZON,
+        _build_ai_signal_payload,
+    )
+
+    clean_payload = _build_ai_signal_payload(
+        {
+            "portfolio_profile": {},
+            "price_recommendations": {
+                "investment_horizon": PORTFOLIO_INVESTMENT_HORIZON,
+                "target_price_horizon": "12 meses",
+            },
+        }
+    )
+
+    assert clean_payload["price_recommendations"]["investment_horizon"] == "12-24 meses"
+    assert clean_payload["price_recommendations"]["target_price_horizon"] == "12 meses"
+
+
 def test_ai_payload_excludes_explanatory_note_fields() -> None:
     from investmentops.core.orchestrator import _build_portfolio_summary_data, _build_ai_signal_payload
 

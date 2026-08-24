@@ -30,6 +30,21 @@ def test_compact_portfolio_ai_summary_keeps_actions_only():
     assert "Mantener efectivo" in compact
 
 
+def test_compact_portfolio_ai_summary_discards_long_reasoning():
+    text = """We need to evaluate all candidates before deciding.
+    BUY is attractive in theory, but we should discuss many possibilities.
+    **Decisión global:** BUY
+    - **INTR:** COMPRAR a $5.55 | VENDER a $8.75 | Razón: entrada barata.
+    """
+
+    compact = _compact_portfolio_ai_summary(text)
+
+    assert "We need" not in compact
+    assert "possibilities" not in compact
+    assert "Decisión global" in compact
+    assert "INTR" in compact
+
+
 def test_parse_ai_portfolio_actions_supports_buy_and_wait():
     parsed = _parse_ai_portfolio_actions(
         "BUY\n- CRM: COMPRAR a $100 | VENDER a $120\n- ORCL: ESPERAR",
