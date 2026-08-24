@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from unittest.mock import MagicMock, patch
 
 from investmentops.earnings_screener import (
     EarningsOpportunityCandidate,
@@ -967,12 +968,45 @@ def test_cli_earnings_screener_parser_accepts_flags() -> None:
     assert args.min_market_cap == 1000000000.0
 
 
-def test_cli_earnings_screener_defaults_to_25_candidates_for_ai() -> None:
+def test_cli_earnings_screener_defaults_to_30_candidates_for_ai() -> None:
     from investmentops.cli import parse_args
 
     args = parse_args(["earnings-screener"])
 
-    assert args.limit == 25
+    assert args.limit == 30
+
+
+def test_earnings_screener_sends_30_candidates_to_ai() -> None:
+    captured: dict[str, object] = {}
+
+    class DummyProvider:
+        def complete(self, prompt: str, *, data: object | None = None):
+            captured["data"] = data
+            return type("Response", (), {"content": "Esperar"})()
+
+    candidates = []
+    for index in range(30):
+        candidate = MagicMock()
+        candidate.ticker = f"TICK{index}"
+        candidate.company_name = f"Company {index}"
+        candidate.score = float(index)
+        candidate.classification = "WATCH"
+        candidates.append(candidate)
+
+    with patch(
+        "investmentops.earnings_screener.resolve_agent_provider",
+        return_value=MagicMock(provider="test"),
+    ), patch(
+        "investmentops.earnings_screener.build_ai_provider",
+        return_value=DummyProvider(),
+    ):
+        summarize_earnings_screener_with_ai(candidates)
+
+    payload = captured["data"]
+    assert isinstance(payload, dict)
+    assert len(payload["opportunities"]) == 30
+    assert payload["opportunities"][0]["ticker"] == "TICK0"
+    assert payload["opportunities"][-1]["ticker"] == "TICK29"
 
 
 def test_cli_exposes_momentum_screener_as_canonical_command() -> None:

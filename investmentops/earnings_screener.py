@@ -2584,13 +2584,13 @@ def summarize_earnings_screener_with_ai(
             "- Si una acción tiene setup fuerte y está aún subiendo, recomiendo concretamente y doy nivel de salida. "
             "- Si la acción NO tiene setup limpio, no inventes una compra. Di 'AVOID' y explica por qué. "
             "- No te quedes en análisis genérico; debes decidir 'qué comprar', 'cuánto', 'a qué precio vender'. "
-            "- La lista recibida puede contener hasta 25 ideas; compáralas todas y resume solo las más relevantes. "
+            "- La lista recibida puede contener hasta 30 ideas; compáralas todas y resume solo las más relevantes. "
             "\n\nSI HAY NOTICIAS: "
             "- Revisa si la noticia es directa del ticker y si coincide con el impulso actual. "
             "- Si la noticia es positiva y la acción sigue subiendo con volumen, eso fortalece la recomendación. "
             "- Si la noticia es buena pero el precio ya está extendido y el RSI está alto, di que el riesgo de pico supera el beneficio. "
             "- No uses noticias sectoriales vagas como argumento principal para comprar. "
-            "\n\nLÍMITE DE SALIDA OBLIGATORIO: analiza las hasta 25 oportunidades recibidas, "
+            "\n\nLÍMITE DE SALIDA OBLIGATORIO: analiza las hasta 30 oportunidades recibidas, "
             "pero resume como máximo las 5 más relevantes en formato breve. No repitas todas las métricas ni hagas fichas extensas. "
             "Después escribe una conclusión global breve, de máximo 5 líneas, bajo '## Decisión final', comparando el conjunto y diciendo si hay una oportunidad operable o si conviene esperar. "
             "No inventes precios irreales: usa precios actuales y referencias técnicas disponibles; las referencias históricas no son valor justo. "
@@ -2627,7 +2627,8 @@ def summarize_earnings_screener_with_ai(
                 provider._timeout = 600.0
         print(f"[DEBUG] AI provider built successfully: {provider}")
         payload = {
-            "screening_type": "momentum_trading_screener",
+            "screening_type": "earnings_screener",
+            "strategy_type": "current_momentum_trading",
             "screening_goal": "current_momentum_news_peak_risk_trading",
             "risk_profile": risk_profile,
             "context_focus": context_focus,
@@ -2837,7 +2838,7 @@ def screen_earnings_opportunities(
     tickers: Iterable[str],
     *,
     days: int = 30,
-    limit: int = 25,
+    limit: int = 30,
     min_market_cap: float = 0.0,
     output_dir: str | Path | None = None,
 ) -> list[EarningsOpportunityCandidate]:

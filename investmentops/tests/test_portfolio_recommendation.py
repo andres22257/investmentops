@@ -58,7 +58,7 @@ def test_parse_args_portfolio_default_top_is_15() -> None:
     assert args.top == 30
 
 
-def test_portfolio_ai_summary_uses_shortlist_limit_of_25() -> None:
+def test_portfolio_ai_summary_uses_shortlist_limit_of_30() -> None:
     from investmentops.core.orchestrator import _summarize_portfolio_with_ai
 
     class DummyProvider:

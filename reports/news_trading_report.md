@@ -55,6 +55,5 @@
   - Volumen relativo: 0.40
 
 ## Empresas a revisar
-- **Candidatos priorizados:**
-	1. **CRM:** Salesforce adds a no‑code contract management app on AgentExchange, expanding its product suite; new integration could boost near‑term revenue and platform stickiness; ejecutar `python -m investmentops investigate CRM`
-	2. **FFAI:** Faraday Future upgraded to Zacks Rank #2 (Buy) on improved earnings outlook; analyst upgrade signals strengthening fundamentals and may attract buying interest; ejecutar `python -m investmentops investigate FFAI`
+- **FFAI:** Upgraded to Zacks Rank #2 (Buy) on earnings optimism; recent analyst upgrade suggests near-term upside; ejecutar `python -m investmentops investigate FFAI`
+- **CRM:** Salesforce launched a no‑code contract management app on AgentExchange; new product expansion could drive revenue growth; ejecutar `python -m investmentops investigate CRM`
