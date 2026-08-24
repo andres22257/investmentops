@@ -255,7 +255,7 @@ Además de los criterios principales, tienes acceso a estas métricas adicionale
 - NO gastes el efectivo solo por gastarlo
 
 **OBLIGATORIO SOLO CUANDO HAY BUENAS OPORTUNIDADES:**
-1. Recomienda QUÉ comprar (1-3 mejores empresas del ranking)
+1. Recomienda QUÉ comprar 
 2. Indica CUÁNTAS acciones o FRACCIONES de acciones comprar (puedes comprar fracciones)
 3. Indica a qué PRECIO EXACTO de entrada comprar
 4. Indica a qué PRECIO EXACTO de salida vender

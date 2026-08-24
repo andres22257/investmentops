@@ -81,6 +81,54 @@ def test_parse_ai_portfolio_actions_supports_natural_language_plan():
     ]
 
 
+def test_reconcile_actions_allows_more_than_three_valid_buys():
+    actions = [
+        PortfolioAction(ticker=ticker, action="wait", current_price=10.0)
+        for ticker in ("AAA", "BBB", "CCC", "DDD")
+    ]
+    summary = "\n".join(
+        f"- **{ticker}:** COMPRAR a $10 | VENDER a $12"
+        for ticker in ("AAA", "BBB", "CCC", "DDD")
+    )
+
+    reconciled, mode = _reconcile_actions_with_ai(
+        summary,
+        actions,
+        portfolio_cash=500.0,
+        cash_buffer=50.0,
+        portfolio_value=500.0,
+        max_position_pct=0.5,
+    )
+
+    assert mode == "ai_authoritative"
+    assert sum(action.action == "buy" for action in reconciled) == 4
+    assert sum(action.suggested_shares or 0 for action in reconciled) * 10.0 <= 450.0
+
+
+def test_clean_ai_payload_keeps_all_candidate_actions():
+    from investmentops.core.orchestrator import _build_ai_signal_payload
+
+    actions = [
+        {"ticker": ticker, "action": "buy", "current_price": 10.0}
+        for ticker in ("AAA", "BBB", "CCC", "DDD")
+    ]
+    payload = _build_ai_signal_payload(
+        {
+            "portfolio_profile": {"investment_horizon": "12-24 meses"},
+            "candidate_actions": actions,
+            "ranked_candidates": [
+                {"ticker": ticker, "score": 0.9}
+                for ticker in ("AAA", "BBB", "CCC", "DDD")
+            ],
+            "universe": [],
+        }
+    )
+
+    assert [action["ticker"] for action in payload["candidate_actions"]] == [
+        "AAA", "BBB", "CCC", "DDD"
+    ]
+
+
 def test_reconcile_actions_uses_ai_selection_and_budget():
     actions = [
         PortfolioAction(ticker="CRM", action="wait", current_price=100.0),

@@ -6406,6 +6406,7 @@ def _reconcile_actions_with_ai(
 
     decisions = {item["ticker"]: item for item in parsed}
     remaining_cash = max(0.0, portfolio_cash - cash_buffer)
+    remaining_buy_decisions = sum(item["action"] == "buy" for item in parsed)
     reconciled: list[PortfolioAction] = []
     for current in actions:
         decision = decisions.get(current.ticker.upper())
@@ -6432,7 +6433,9 @@ def _reconcile_actions_with_ai(
             continue
 
         price = current.current_price
-        budget = min(remaining_cash, max(0.0, portfolio_value * max_position_pct))
+        equal_budget = remaining_cash / remaining_buy_decisions if remaining_buy_decisions else 0.0
+        budget = min(equal_budget, max(0.0, portfolio_value * max_position_pct))
+        remaining_buy_decisions -= 1
         shares = round(budget / price, 3) if price and price > 0 else 0.0
         if shares <= 0:
             reconciled.append(
