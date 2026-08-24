@@ -1,8 +1,8 @@
 # Review del Portafolio
 
-**Fecha y hora de generación:** 2026-08-23T14:51:22.261254
+**Fecha y hora de generación:** 2026-08-24T08:51:39.897001
 **Perfil de riesgo:** aggressive
-**Efectivo disponible:** $759.21
+**Efectivo disponible:** $788.54
 **Número de posiciones:** 1
 
 ## Fuentes de Datos Utilizadas
@@ -19,25 +19,25 @@
 
 ### KGC
 
-**Cantidad:** 3.885
+**Cantidad:** 3.0
 **Precio promedio:** $25.74
-**Precio actual:** $32.76
-**Ganancia/Pérdida no realizada:** $27.27 (+27.27%)
-**Valor de la posición:** $127.27
-**Peso en el portafolio:** 14.36%
+**Precio actual:** $33.12
+**Ganancia/Pérdida no realizada:** $22.13 (+28.65%)
+**Valor de la posición:** $99.34
+**Peso en el portafolio:** 11.19%
 
 **Análisis Estadístico de Precio:**
-- Precio actual: $32.76
-- Percentil histórico: 96.9%
+- Precio actual: $33.12
+- Percentil histórico: 97.2%
 - Posición: VERY_EXPENSIVE
 - Referencia de compra (P25 últimos 12 meses): $24.13
 - Referencia de venta (P75 últimos 12 meses): $31.31
 - Confianza: HIGH
 
 **Momentum:**
-- Retorno 7d: +20.12%
-- Retorno 30d: +38.59%
-- Retorno 90d: +14.38%
+- Retorno 7d: +19.62%
+- Retorno 30d: +39.03%
+- Retorno 90d: +17.21%
 - Momentum score: 1.00
 Lectura de momentum: Positivo (impulso reciente)
 
@@ -47,30 +47,24 @@ Lectura de momentum: Positivo (impulso reciente)
 - (SEC data complementa datos financieros, no los reemplaza)
 
 **Análisis Fundamental:**
-- **Interpretación de las métricas disponibles**
-
-- **Margen neto (net_margin):** 0.339, es decir, aproximadamente **33.9 %** de cada peso de ingreso se convierte en beneficio neto. Este nivel es alto para la mayoría de los sectores y indica que la empresa es muy rentable en el periodo reportado (2025...
 - **Interpretación de los múltiplos de valoración**
 
-- **Price‑to‑Earnings (P/E) = 16.26**  
-  Este múltiplo indica que, por cada unidad de beneficio neto que la empresa generó en el último año, los inversionistas están pagando aproximadamente 16.26 veces esa cantidad. En términos simples, si la empre...
+- **Price‑to‑Earnings (P/E) = 16.47**  
+  Este múltiplo indica que, por cada unidad de beneficio neto que la empresa generó en el último año reportado, los inversionistas están pagando aproximadamente 16.5 veces esa cantidad en el precio de la acció...
 - Los ingresos muestran una tendencia creciente en los periodos analizados. Los beneficios muestran una tendencia creciente en los periodos analizados. La variación de ingresos tiene una volatilidad de 7.0% y fue positiva en el 100% de los periodos comparables. El margen neto está en expansión: varió ...
 - Se encontraron 2 noticias recientes relevantes en los últimos 7 día(s)....
 - Este bloque reúne evidencia técnica, liquidez, noticias y reacción histórica de earnings para evaluar una operación de corto plazo....
 - **Lectura desde el marco de value investing**
 
 - **Múltiplos de valoración disponibles**  
-  - **Precio/Beneficio (P/E)**: ≈ 16,3. Esto indica que, por cada unidad de beneficio neto anual, el mercado paga alrededor de 16,3 veces esa cantidad.  
-  - **Precio/Ventas (P/S)**: ≈ 5,5. Significa que el pr...
+  - **Precio/Beneficio (P/E)**: 16,4 veces. Esto indica que, por cada unidad de beneficio neto anual, el mercado está pagando aproximadamente 16,4 veces esa cantidad.  
+  - **Precio/Ventas (P/S)**: 5,6 veces. ...
 - **Lectura desde el marco de calidad (quality investing)**  
 
-- **Rentabilidad (net_margin):** El margen neto de la empresa es del **≈ 33,9 %**, lo que significa que por cada peso de ingresos retiene casi 34 centavos como beneficio neto. Este nivel es elevado y sugiere que el negocio genera ganancias...
-- **Lectura desde el enfoque de growth investing**
+- **Rentabilidad (net_margin):** 0,339 ≈ 33,9 %. Esto significa que, por cada peso de ingresos, la empresa genera casi 34 centavos de beneficio neto. Un margen neto tan elevado sugiere que el negocio tiene una fuerte capacidad para convert...
+- **Interpretación desde el enfoque de growth investing**
 
-- **Tendencia agregada**: Tanto los ingresos como el beneficio neto presentan una tendencia **“creciente”** según el análisis de toda la serie disponible. Esto indica que, en el horizonte considerado, la empresa ha ido incrementando de forma general ...
-- ## Resumen ejecutivo
-
-**KGC** presenta un margen neto elevado (≈ 33,9 % de cada peso de ingreso se convierte en beneficio neto) y una deuda relativamente baja frente a sus ingresos (deuda/ingresos ≈ 0,105). Esta combinación indica una rentabilidad sólida y una carga de deuda manejable, aunque el aná...
+- **Tendencia agregada**: Tanto los ingresos como el beneficio neto presentan una tendencia **“creciente”** según el indicador `revenue_trend` y `net_income_trend`. Esto indica que, en el periodo analizado, la empresa ha mostrado un patrón gen...
 
 
 **Análisis Táctico (Picos Históricos, Precio vs Fundamentales, Momentum, RSI):**
@@ -84,12 +78,12 @@ Lectura de momentum: Positivo (impulso reciente)
 **Confianza (datos disponibles):** 7/7
 
 **Razones:**
-- Ganancia del 27.3% sin señales claras de fundamentales
+- Ganancia del 28.7% sin señales claras de fundamentales
 - Precio de entrada no favorable según estadísticas históricas — preferir esperar entradas adicionales.
 
 **Acción sugerida:**
 - Considerar esperar para añadir más posiciones: el precio actual no es favorable para entrada.
-- **Condición de venta:** Considerar ventas parciales por encima de $42.59
+- **Condición de venta:** Considerar ventas parciales por encima de $43.05
 - **Próxima revisión:** 14 días
 
 ## Noticias Recientes (Información Complementaria)
@@ -132,7 +126,7 @@ Lectura de momentum: Positivo (impulso reciente)
 
 **Estado general del portafolio:** Concentrado en una sola posición
 **Nivel de riesgo:** aggressive
-**Valor total del portafolio:** $886.48
+**Valor total del portafolio:** $887.88
 **Diversificación:** 1 posición
 **Advertencia:** Portafolio concentrado en una sola posición. Considerar diversificar.
 
@@ -142,7 +136,7 @@ Lectura de momentum: Positivo (impulso reciente)
 
 ### 🟢 KGC - MANTENER
 
-**Peso en portafolio:** 14.4%
+**Peso en portafolio:** 11.2%
 **Confianza:** Baja
 **Acción:** Considerar esperar para añadir más posiciones: el precio actual no es favorable para entrada.
 
@@ -157,19 +151,17 @@ Lectura de momentum: Positivo (impulso reciente)
 
 ## Análisis de IA - Recomendaciones de Entry/Exit
 
-**Decisión principal:** Mantener la posición en KGC con una reducción parcial y establecer niveles de stop.
+**Decisión principal:** Mantener la posición con un stop de protección.
 
-**Por qué:** KGC muestra fundamentales sólidos (margen neto ~34%, deuda/ingresos ~10%, crecimiento de ingresos +36.9% y utilidad +151.9% YoY) y momentum positivo a 30‑ y 90‑días. Sin embargo, el precio está en percentil 96.9, RSI semanal y mensual >80, y cotiza por encima de la banda superior de Bollinger, indicando sobrecompra extrema y riesgo de corrección a corto plazo.
+**Por qué:** KGC muestra señales de sobrecompra histórica (percentil 97,2, RSI semanal 86,9 y mensual 80,6, precio por encima de la banda superior de Bollinger) pero sus fundamentales son sólidos: margen neto ~34 %, deuda/ingresos solo 0,10, crecimiento de ingresos y utilidades positivo en los últimos años. En un perfil agresivo, es razonable proteger ganancias y dejar correr la tendencia mientras el precio se mantenga por encima de un nivel de soporte razonable.
 
-**Plan de acción específico:**
-- Vender **0.5 acciones** de KGC ahora (≈ $16.4) para reducir exposición y asegurar parte de la ganancia acumulada (+27.3% vs costo).
-- Mantener las **3.385 acciones restantes** con:
-  - **HOLD ABOVE:** $30.00 (mantener si el precio se mantiene por encima de este nivel).
-  - **SELL IF BELOW:** $28.00 (vender la posición restante si el precio cae bajo este nivel).
-- **TARGET DE CONTINUACIÓN:** Si el precio rompe y se mantiene por encima de la resistencia actual (~$32.00‑$33.00), el próximo objetivo razonable está en el rango $38‑$40 (máximo reciente y posible extensión de la tendencia alcista).
-- **INVALIDACIÓN:** Caída sostenida bajo $28.00 acompañada de aumento de volumen, RSI < 50 o deterioro fundamental (margen neto < 20% o aumento significativo de deuda/ingresos) activaría la venta total.
+**Plan de acción:**  
+- KGC: **MANTENER** si está > **$30,00** | **VENDER** si cae < **$28,00**  
+- Razón: Sobrecompra técnica con fundamentales de calidad; el stop en $28 brinda un margen de seguridad frente a una posible corrección, mientras que mantenerse arriba de $30 permite seguir participando en la tendencia alcista.
 
-**Nivel de confianza:** 7/10 (fundamentales fuertes, pero señales técnicas de sobrecompra elevan la incertidumbre a corto plazo).
+**Nivel de confianza:** 7/10 (fundamentos fuertes, pero técnico muy extendido).
 
-**Qué tendría que pasar para cambiar la recomendación:** Un retroceso claro que lleve el precio bajo $28.00 con volumen elevado y sin señales de recuperación en los próximos 3‑5 días, o una noticia negativa material que afecte los márgenes o la deuda, haría que se recomiende vender la posición restante. Por el contrario, si el precio se mantiene por encima de $32.00 y muestra fuerza relativa frente al sector, se podría considerar mantener la posición completa y subir el stop.
+**Qué tendría que pasar para cambiar la recomendación:**  
+- Si el precio rompe y se mantiene por encima de $35 con volumen y momentum sostenidos, podríamos elevar el stop.  
+- Si el precio cae por debajo de $28 o se deterioran los fundamentales (margen neto en descenso, aumento significativo de deuda o guía negativa), venderíamos la posición.
 

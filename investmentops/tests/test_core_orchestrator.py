@@ -19,6 +19,7 @@ detener el resto del flujo, dejándolo explícito en el resultado"
 """
 
 from datetime import date, datetime, timezone
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import pytest
@@ -36,6 +37,7 @@ from investmentops.core.orchestrator import (
     fetch_raw_data,
     investigate,
     run_analysis_engines,
+    run_short_term_trading_engine,
 )
 from investmentops.core.research_result import ResearchFailure, ResearchResult
 from investmentops.data_layer import Company, FinancialStatement, MarketData
@@ -684,3 +686,45 @@ def test_investigate_result_is_immutable() -> None:
 
     with pytest.raises(AttributeError):
         result.failures = []  # type: ignore[misc]
+
+
+def test_short_term_trading_forwards_news_evidence(monkeypatch: pytest.MonkeyPatch) -> None:
+    candidate = SimpleNamespace(
+        score=62.0,
+        classification="WATCH",
+        current_price=100.0,
+        momentum=0.03,
+        volatility=0.02,
+        rsi_14=55.0,
+        ema_9=101.0,
+        ema_21=99.0,
+        ema_signal="bullish",
+        bollinger_position="between",
+        rvol=2.0,
+        rvol_signal="high",
+        order_flow_signal="buy",
+        eps_beat_rate=None,
+        revenue_beat_rate=None,
+        num_earnings_observations=0,
+        avg_next_day_return=None,
+        median_next_day_return=None,
+        best_next_day_return=None,
+        worst_next_day_return=None,
+        positive_next_day_rate=None,
+        earnings_reaction_volatility=None,
+        recent_news_count=1,
+        news_sentiment_score=0.9,
+        news_sentiment_label="very_positive",
+        recent_news_items=[{"title": "Contrato confirmado", "text": "Impacto directo."}],
+        suggested_entry_price=98.0,
+        suggested_exit_price=105.0,
+    )
+    monkeypatch.setattr(
+        "investmentops.core.orchestrator.analyze_ticker_earnings_opportunity",
+        lambda ticker: candidate,
+    )
+
+    result = run_short_term_trading_engine("AAPL")
+
+    assert result.supporting_metrics["news_sentiment_score"] == 0.9
+    assert result.supporting_metrics["recent_news"] == candidate.recent_news_items

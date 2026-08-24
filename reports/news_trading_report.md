@@ -1,40 +1,40 @@
 # Global News Catalyst Radar - AAMI, AAOI, AAPL, AAUC, ACDC, AI, AMIX, AS, BBY, CANG, CPB, CRM, DCH, EDIT, EL, EOSE, EROC, EZPW, FFAI, FLNC, GFI, GPRO, GRPN, HMY, HTZ, INDI, INHD, JACK, JBLU, KOS
 
 ## Eventos noticiosos comprimidos
-1. **Faraday Future Intelligent Electric (FFAI) Moves to Buy: Rationale Behind the Upgrade** [positive | conf 0.60]
+1. **Apple Vs. Nvidia: He Who Controls Compute Wins** [positive | conf 0.60]
+   - Fecha: 2026-08-24T11:08:09+00:00
+   - Tickers afectados: AAPL
+   - Score positivo: 3
+   - Relevancia: 5 (contract)
+   - Resumen: NVIDIA sells the infrastructure powering the AI era while Apple bets the compute battle gets won at the edge, and right now both strategies are printing money. Which position actually controls the stack that matters most...
+
+2. **Investors May Want To Own Workday Before August 27th** [positive | conf 0.60]
+   - Fecha: 2026-08-24T12:42:21+00:00
+   - Tickers afectados: CRM
+   - Score positivo: 2
+   - Relevancia: 5 (earnings)
+   - Resumen: A prediction market near certainty, buyout rumors from a major private equity firm, and four straight earnings beats have put Workday in a position few enterprise software stocks ever occupy heading into a quarterly repo...
+
+3. **Faraday Future Intelligent Electric (FFAI) Moves to Buy: Rationale Behind the Upgrade** [positive | conf 0.60]
    - Fecha: 2026-08-21T16:00:05+00:00
    - Tickers afectados: FFAI
    - Score positivo: 2
    - Relevancia: 5 (earnings)
    - Resumen: Faraday Future Intelligent Electric (FFAI) has been upgraded to a Zacks Rank #2 (Buy), reflecting growing optimism about the company's earnings prospects. This might drive the stock higher in the near term.
 
-2. **4 Low-Cost ETFs Every Investor Should Own** [positive | conf 0.60]
-   - Fecha: 2026-08-23T11:00:29+00:00
+4. **Apple vs. Adobe: Seasonal Peaks vs. Steady Growth in Revenue** [positive | conf 0.60]
+   - Fecha: 2026-08-24T12:20:01+00:00
    - Tickers afectados: AAPL
    - Score positivo: 1
-   - Relevancia: 3 (general)
-   - Resumen: A four-fund portfolio can cover every major slice of the US market while keeping fees so low they barely register, but the real trick is knowing which funds belong together and why the combination matters more than any s...
-
-3. **Adobe Stock Looks Cheap for a Reason. Here’s Why I’m Buying.** [positive | conf 0.60]
-   - Fecha: 2026-08-22T16:10:40+00:00
-   - Tickers afectados: CRM
-   - Score positivo: 1
    - Relevancia: 5 (earnings)
-   - Resumen: Adobe has lost nearly a quarter of its value over the past year while posting record revenue and tripling its AI earnings rate, and that contradiction points to either a serious structural problem or the most mispriced l...
+   - Resumen: Apple's revenue swings wildly with holiday seasons, while Adobe's climbs steadily quarter after quarter—a tale of two growth strategies.
 
-4. **Salesforce (CRM) Adds No Code Contract Management App To Its AgentExchange** [positive | conf 0.60]
-   - Fecha: 2026-08-22T05:08:17+00:00
-   - Tickers afectados: CRM
+5. **Good News For United Airlines Stock Fans** [positive | conf 0.60]
+   - Fecha: 2026-08-24T12:18:05+00:00
+   - Tickers afectados: JBLU
    - Score positivo: 1
-   - Relevancia: 5 (contract)
-   - Resumen: Agiloft launched a no-code enterprise contract management app for Salesforce (NYSE:CRM) on AgentExchange, integrating contract workflows directly into the CRM environment. The app connects CRM, legal, finance, and sales...
-
-5. **Arista Networks vs. Salesforce: Which Technology Stock Is a Better Buy in 2026?** [positive | conf 0.60]
-   - Fecha: 2026-08-22T00:12:39+00:00
-   - Tickers afectados: CRM
-   - Score positivo: 1
-   - Relevancia: 5 (earnings)
-   - Resumen: Arista Networks is growing faster and more profitably than Salesforce right now, but investors are paying a premium for that performance.
+   - Relevancia: 5 (partnership)
+   - Resumen: United Airlines Eyes a Bigger JFK Footprint as Global Expansion Accelerates
 
 ## Contexto técnico útil
 - Estado de fuentes: fmp=http_429, alpha_vantage=empty_or_unusable, yfinance=fallback_ok_60
@@ -53,7 +53,13 @@
   - EMA9/EMA21: 3.68 / 4.08
   - Tendencia: bearish
   - Volumen relativo: 0.40
+- **JBLU**: precio $4.89
+  - RSI(14): 21.8
+  - EMA9/EMA21: 5.22 / 5.48
+  - Tendencia: bearish
+  - Volumen relativo: 0.70
 
 ## Empresas a revisar
-- **FFAI:** Upgraded to Zacks Rank #2 (Buy) on earnings optimism; recent analyst upgrade suggests near-term upside; ejecutar `python -m investmentops investigate FFAI`
-- **CRM:** Salesforce launched a no‑code contract management app on AgentExchange; new product expansion could drive revenue growth; ejecutar `python -m investmentops investigate CRM`
+- **Candidatos priorizados:**
+	1. **AAPL:** contrato positivo con Nvidia y perspectiva de ingresos estacionales; noticias recientes de contrato y análisis de ingresos sugieren potencial alza; ejecutar `python -m investmentops investigate AAPL`
+	2. **FFAI:** upgrade a Zacks Rank #2 (Buy) por mejora en perspectivas de ganancias; señal positiva de analistas y reciente filing 8-K indican momentum; ejecutar `python -m investmentops investigate FFAI`

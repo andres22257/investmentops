@@ -199,6 +199,25 @@ def test_investigate_and_generate_reports_returns_result_and_paths(
     assert paths[1].is_file()
 
 
+@patch("investmentops.ai_providers.anthropic_provider.requests.post")
+def test_investigate_and_generate_reports_defaults_to_concise_reports(
+    mock_post: Mock, tmp_path: Path
+) -> None:
+    mock_post.side_effect = [
+        _mock_anthropic_response("La empresa muestra un margen saludable."),
+        _mock_anthropic_response("La empresa parece razonablemente valorada."),
+    ]
+    config = _analysis_config()
+    result, paths = investigate_and_generate_reports(
+        "AAPL", config=config, provider=_DummyProvider(), output_dir=tmp_path
+    )
+
+    markdown_content = paths[0].read_text(encoding="utf-8")
+    assert "**Acción:** NO INVERTIR" in markdown_content
+    assert "## Salud financiera" not in markdown_content
+    assert "## Trading de corto plazo" not in markdown_content
+
+
 def test_investigate_and_generate_reports_still_generates_reports_on_data_provider_failure(
     tmp_path: Path,
 ) -> None:

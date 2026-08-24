@@ -931,7 +931,10 @@ def _format_metric_value(value: Any) -> str:
 
 
 def render_markdown(
-    result: ResearchResult, *, change_summary: ChangeSummary | None = None
+    result: ResearchResult,
+    *,
+    change_summary: ChangeSummary | None = None,
+    concise: bool = False,
 ) -> str:
     """Renderiza un `ResearchResult` como reporte Markdown.
 
@@ -1011,6 +1014,21 @@ def render_markdown(
 
     lines.append(f"Generado: {result.generated_at.isoformat()}")
     lines.append("")
+
+    if concise:
+        summary_result = _find_analysis(result, "research_summary")
+        lines.append("## Decisión")
+        lines.append("")
+        if summary_result is not None and summary_result.findings:
+            lines.extend(summary_result.findings)
+        else:
+            lines.append("- **Acción:** NO INVERTIR")
+            lines.append("- **Motivo:** No se pudo generar una decisión ejecutiva confiable.")
+            lines.append("- **Qué debe confirmarse:** Disponibilidad de datos y análisis completo.")
+        if result.failures:
+            lines.append("")
+            lines.append("**Avisos:** " + "; ".join(failure.reason for failure in result.failures))
+        return "\n".join(lines).rstrip("\n") + "\n"
 
     if result.price_statistics is not None:
         statistics = result.price_statistics

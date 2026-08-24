@@ -2974,7 +2974,9 @@ def run_short_term_trading_engine(ticker: str) -> AnalysisResult:
         "positive_next_day_rate": candidate.positive_next_day_rate,
         "earnings_reaction_volatility": candidate.earnings_reaction_volatility,
         "recent_news_count": candidate.recent_news_count,
+        "news_sentiment_score": candidate.news_sentiment_score,
         "news_sentiment_label": candidate.news_sentiment_label,
+        "recent_news": candidate.recent_news_items or [],
         "suggested_entry_price": candidate.suggested_entry_price,
         "suggested_exit_price": candidate.suggested_exit_price,
     }
@@ -3349,6 +3351,7 @@ def generate_reports(
     output_dir: str | Path | None = None,
     config: dict[str, Any] | None = None,
     formats: Sequence[str] | None = None,
+    concise: bool = False,
 ) -> list[Path]:
     """Genera y guarda los reportes de un `ResearchResult`, en el/los
     formato(s) solicitado(s).
@@ -3421,13 +3424,13 @@ def generate_reports(
     paths: list[Path] = []
 
     if "markdown" in selected_formats:
-        markdown_content = render_markdown(result)
+        markdown_content = render_markdown(result, concise=concise)
         paths.append(
             save_markdown_report(ticker, markdown_content, output_dir=output_dir, config=config)
         )
 
     if "html" in selected_formats:
-        html_content = render_html(result)
+        html_content = render_html(result, concise=concise)
         paths.append(
             save_html_report(ticker, html_content, output_dir=output_dir, config=config)
         )
@@ -3443,6 +3446,7 @@ def investigate_and_generate_reports(
     news_provider: FMPNewsProvider | None = None,
     output_dir: str | Path | None = None,
     formats: Sequence[str] | None = None,
+    concise: bool = True,
 ) -> tuple[ResearchResult, list[Path]]:
     """Ejecuta `investigate(...)` y genera+guarda sus reportes.
 
@@ -3494,7 +3498,7 @@ def investigate_and_generate_reports(
         ticker, config=config, provider=provider, news_provider=news_provider
     )
     report_paths = generate_reports(
-        result, output_dir=output_dir, config=config, formats=formats
+        result, output_dir=output_dir, config=config, formats=formats, concise=concise
     )
     return result, report_paths
 # --- Bloque nuevo, insertado al final del archivo, después de

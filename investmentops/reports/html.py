@@ -920,7 +920,10 @@ def _render_result_body_lines(result: ResearchResult) -> list[str]:
 
 
 def render_html(
-    result: ResearchResult, *, change_summary: ChangeSummary | None = None
+    result: ResearchResult,
+    *,
+    change_summary: ChangeSummary | None = None,
+    concise: bool = False,
 ) -> str:
     """Renderiza un `ResearchResult` como reporte HTML.
 
@@ -976,7 +979,25 @@ def render_html(
         terminado en un único salto de línea final.
     """
     ticker = escape(result.company.ticker)
-    body_lines = _render_result_body_lines(result)
+    if concise:
+        summary_result = _find_analysis(result, "research_summary")
+        body_lines = [f"<h1>Decisión: {ticker}</h1>"]
+        if summary_result is not None and summary_result.findings:
+            body_lines.extend(f"<p>{escape(finding)}</p>" for finding in summary_result.findings)
+        else:
+            body_lines.extend(
+                [
+                    "<p><strong>Acción:</strong> NO INVERTIR</p>",
+                    "<p><strong>Motivo:</strong> No se pudo generar una decisión ejecutiva confiable.</p>",
+                    "<p><strong>Qué debe confirmarse:</strong> Disponibilidad de datos y análisis completo.</p>",
+                ]
+            )
+        if result.failures:
+            body_lines.append(
+                f"<p><strong>Avisos:</strong> {escape('; '.join(failure.reason for failure in result.failures))}</p>"
+            )
+    else:
+        body_lines = _render_result_body_lines(result)
 
     if change_summary is not None:
         body_lines.append("<h2>Cambios desde la última ejecución</h2>")
