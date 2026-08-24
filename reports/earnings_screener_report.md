@@ -2,36 +2,36 @@
 
 | Ticker | Company | Score | RSI | Trend | RVOL | Flow | News | Momentum | Risk | Entry Target | Exit Target | Stop Loss |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| CMTOY | Cementos Argos S.A. | 67 | 0.0 | bearish_strong | n/a | sell | positive | -0.4% | 1.8% | $16.29 | $17.87 | $15.48 |
-| XPBR31.SA | XP INC      DR1 | 66 | 50.9 | bullish | 2.59 | sell | positive | +0.1% | 2.0% | $81.97 | $89.80 | $77.87 |
-| YAR.OL | YARA INTERNATIONAL | 63 | 60.3 | bullish | 2.39 | sell | neutral | +0.1% | 2.1% | $422.97 | $464.10 | $401.82 |
-| ZTO | ZTO Express (Cayman) Inc. | 61 | 18.3 | bearish_strong | 0.78 | sell | very_positive | -0.3% | 1.8% | $20.07 | $22.01 | $19.07 |
-| VETN.SW | VETROPACK N | 61 | 45.7 | bullish | 4.35 | n/a | neutral | +0.1% | 2.4% | $17.79 | $19.65 | $16.90 |
-| EOG | EOG Resources, Inc. | 61 | 59.9 | bullish_strong | 1.09 | sell | positive | +0.5% | 2.3% | $143.63 | $158.74 | $136.45 |
-| PG | Procter & Gamble Company (The) | 60 | 49.0 | bullish | 1.00 | sell | positive | -0.0% | 1.1% | $136.66 | $149.02 | $129.83 |
-| XP | XP Inc. | 60 | 47.5 | bullish | 1.53 | sell | positive | +0.0% | 2.4% | $15.77 | $17.41 | $14.98 |
-| LAC | Lithium Americas Corp. | 59 | 56.2 | bullish | 1.30 | sell | positive | -0.1% | 3.8% | $2.92 | $3.32 | $2.77 |
-| LAR | Lithium Argentina AG | 59 | 58.6 | bullish | 1.24 | sell | positive | -0.1% | 4.9% | $6.32 | $7.33 | $6.00 |
-| EZPW | EZCORP, Inc. | 59 | 58.2 | bullish | 2.17 | sell | positive | -0.1% | 3.6% | $30.01 | $33.95 | $28.51 |
-| CANG | Cango Inc. | 58 | 62.9 | bullish | 12.52 | sell | neutral | +0.5% | 9.8% | $1.93 | $2.46 | $1.83 |
-| ZYRX.JK | Zyrexindo Mandiri Buana Tbk. | 57 | 69.0 | bullish_strong | 2.11 | n/a | neutral | +0.1% | 1.8% | $124.23 | $135.96 | $118.02 |
-| AI | C3.ai, Inc. | 57 | 59.0 | bullish_strong | 1.41 | sell | positive | +0.5% | 2.9% | $9.64 | $10.77 | $9.16 |
-| DCH | Dauch Corporation | 56 | 67.0 | bullish_strong | 1.44 | sell | neutral | +1.1% | 3.7% | $6.41 | $7.30 | $6.09 |
-| YATRA.NS | YATRA ONLINE LIMITED | 56 | 62.6 | bullish_strong | 1.36 | n/a | positive | +0.1% | 2.6% | $109.89 | $121.84 | $104.40 |
-| RXRX | Recursion Pharmaceuticals, Inc. | 55 | 60.8 | bullish_strong | 1.40 | sell | positive | +0.0% | 4.3% | $3.25 | $3.72 | $3.09 |
-| Z45.F | Alvotech S.A.S                A | 55 | 55.8 | bullish_strong | n/a | n/a | neutral | +1.0% | 5.9% | $3.35 | $3.98 | $3.18 |
-| GOLD | Gold.com, Inc. | 55 | 63.0 | bullish_strong | 1.37 | sell | neutral | +0.6% | 3.2% | $43.16 | $48.56 | $41.00 |
-| ZIM | ZIM Integrated Shipping Service | 55 | 59.1 | bullish_strong | 1.12 | sell | positive | +0.6% | 2.8% | $26.44 | $29.52 | $25.12 |
-| VYX | NCR Voyix Corporation | 54 | 41.5 | bullish | 0.94 | sell | neutral | +0.0% | 4.0% | $7.36 | $8.38 | $6.99 |
-| XTB.WA | XTB | 52 | 64.7 | bullish_strong | 1.06 | sell | neutral | +0.9% | 2.6% | $157.66 | $175.75 | $149.78 |
-| ADBE | Adobe Inc. | 52 | 64.0 | bullish_strong | 0.87 | buy | neutral | +0.8% | 3.3% | $256.94 | $290.11 | $244.09 |
-| PYPL | PayPal Holdings, Inc. | 51 | 67.7 | bullish_strong | 1.02 | sell | neutral | +1.0% | 3.3% | $57.44 | $64.95 | $54.57 |
-| WGO.V | WHITE GOLD CORP | 51 | 73.9 | bullish_strong | 2.03 | sell | positive | +0.8% | 4.1% | $1.93 | $2.22 | $1.83 |
-| ZUARIIND.NS | ZUARI INDUSTRIES LIMITED | 51 | 64.6 | bullish_strong | 2.76 | n/a | positive | +0.1% | 2.1% | $260.94 | $286.92 | $247.89 |
-| XYZ | Block, Inc. | 51 | 50.2 | bullish_strong | 1.36 | sell | neutral | +0.2% | 2.4% | $77.05 | $85.27 | $73.20 |
-| VETNZ.XC | Vetropack Holding AG | 51 | 43.9 | bullish | 0.95 | sell | neutral | +0.1% | 2.1% | $17.63 | $19.36 | $16.75 |
-| C | Citigroup, Inc. | 50 | 46.2 | bearish_strong | 1.21 | sell | positive | -0.2% | 2.0% | $123.62 | $135.63 | $117.44 |
-| LLY | Eli Lilly and Company | 50 | 69.8 | bullish_strong | 0.87 | sell | neutral | +0.2% | 2.2% | $1178.59 | $1298.85 | $1119.66 |
+| XELPMOC.NS | XELPMOC DESIGN & TECH LTD | 67 | 53.5 | bullish | 2.11 | n/a | positive | +0.0% | 2.3% | $78.05 | $86.02 | $74.15 |
+| CMTOY | Cementos Argos S.A. | 65 | 0.0 | bullish | n/a | sell | positive | -0.4% | 1.8% | $16.90 | $18.54 | $16.05 |
+| YAL.XA | YANCOAL FPO [YAL] | 59 | 64.3 | bullish_strong | 2.23 | sell | positive | +0.2% | 2.3% | $5.61 | $6.20 | $5.33 |
+| XELPMOC.BO | Xelpmoc Design and Tech Limite | 58 | 53.8 | bullish | 4.34 | sell | positive | +0.0% | 2.4% | $78.28 | $86.48 | $74.37 |
+| VETNZ.XC | Vetropack Holding AG | 58 | 53.7 | bullish | 1.91 | sell | neutral | +0.2% | 2.3% | $18.64 | $20.57 | $17.71 |
+| EOG | EOG Resources, Inc. | 57 | 60.8 | bullish_strong | 0.14 | n/a | positive | +0.3% | 2.2% | $142.16 | $156.73 | $135.05 |
+| LAC | Lithium Americas Corp. | 56 | 51.4 | bullish | 0.23 | n/a | positive | +0.0% | 3.6% | $2.90 | $3.29 | $2.75 |
+| AXP | American Express Company | 56 | 46.0 | bullish | 0.25 | n/a | positive | -0.1% | 1.6% | $322.75 | $353.00 | $306.61 |
+| ZTO | ZTO Express (Cayman) Inc. | 56 | 20.2 | bearish_strong | 0.22 | n/a | very_positive | -0.4% | 1.8% | $19.91 | $21.84 | $18.91 |
+| ADBE | Adobe Inc. | 54 | 62.4 | bullish_strong | 0.24 | buy | positive | +0.7% | 3.3% | $259.32 | $292.52 | $246.35 |
+| ZYDUSWELL.NS | ZYDUS WELLNESS LIMITED | 54 | 33.2 | bullish | 1.43 | n/a | positive | -0.5% | 2.5% | $478.04 | $530.12 | $454.14 |
+| CANG | Cango Inc. | 53 | 68.7 | bullish_strong | 2.59 | n/a | neutral | +1.3% | 10.3% | $2.29 | $2.96 | $2.17 |
+| AI | C3.ai, Inc. | 53 | 54.0 | bullish_strong | 0.12 | n/a | positive | +0.4% | 2.9% | $9.60 | $10.73 | $9.12 |
+| YKBNK.IS | YAPI VE KREDI BANK. | 53 | 62.0 | bullish_strong | 1.10 | sell | positive | +0.1% | 2.1% | $34.23 | $37.63 | $32.52 |
+| ZV5.F | Lithium Argentina AG          N | 53 | 53.6 | bullish | 0.00 | sell | positive | -0.2% | 5.0% | $5.39 | $6.27 | $5.12 |
+| BA | Boeing Company (The) | 53 | 16.9 | bearish_strong | 0.33 | n/a | positive | -0.1% | 2.4% | $196.57 | $217.16 | $186.74 |
+| LLY | Eli Lilly and Company | 52 | 66.7 | bullish_strong | 0.14 | n/a | neutral | +0.2% | 2.3% | $1158.84 | $1277.42 | $1100.90 |
+| SID | Companhia Siderurgica Nacional  | 52 | 62.7 | bullish | 0.16 | n/a | neutral | +0.1% | 3.7% | $0.96 | $1.09 | $0.91 |
+| ZIM | ZIM Integrated Shipping Service | 51 | 56.0 | bullish_strong | 0.34 | n/a | positive | +0.7% | 2.8% | $26.81 | $29.94 | $25.47 |
+| GOLD | Gold.com, Inc. | 51 | 60.8 | bullish_strong | 0.34 | n/a | neutral | +0.7% | 3.1% | $42.98 | $48.29 | $40.83 |
+| ADIG | ADI Global Distribution Inc. | 51 | 51.2 | n/a | n/a | n/a | neutral | +0.7% | 7.3% | $20.55 | $25.05 | $19.52 |
+| WACLY | Wacoal Holdings Corp. | 51 | 37.7 | bullish | n/a | sell | very_positive | -0.3% | 3.5% | $128.00 | $144.76 | $121.60 |
+| XOM | ExxonMobil Holdings Corporation | 51 | 69.1 | bullish_strong | 0.14 | n/a | neutral | +0.4% | 1.4% | $154.28 | $168.50 | $146.57 |
+| VLA.SG | Voltalia S.A. | 51 | 41.7 | bullish | 0.41 | sell | neutral | +0.0% | 1.7% | $6.29 | $6.88 | $5.98 |
+| YNA1.F | Yantai North Andre Juice Co.  S | 51 | 60.3 | bullish_strong | 10.00 | sell | neutral | +1.2% | 6.5% | $2.13 | $2.56 | $2.02 |
+| YAL.AX | YANCOAL FPO [YAL] | 50 | 71.6 | bullish_strong | 2.06 | sell | positive | +0.4% | 2.3% | $5.59 | $6.18 | $5.31 |
+| YDUQ3.SA | YDUQS PART  ON      NM | 50 | 58.5 | bullish | 1.16 | sell | positive | +0.0% | 3.4% | $8.21 | $9.25 | $7.80 |
+| NSSC | NAPCO Security Technologies, In | 50 | 63.1 | bullish_strong | 3.40 | sell | positive | +0.6% | 2.8% | $40.02 | $44.70 | $38.02 |
+| BMY | Bristol-Myers Squibb Company | 50 | 53.2 | bullish_strong | 0.10 | n/a | neutral | +0.4% | 1.8% | $62.87 | $68.81 | $59.73 |
+| AAMI | Acadian Asset Management Inc. | 49 | 55.9 | bullish_strong | 0.12 | n/a | positive | +0.6% | 1.7% | $87.78 | $96.05 | $83.39 |
 
 ## Criterio de clasificación
 - STRONG_OPPORTUNITY: score >= 85
@@ -48,16 +48,8 @@
 - **News**: sentimiento de noticias recientes asociadas al ticker
 - **Momentum**: dirección reciente del precio; **Risk**: volatilidad observada
 
-## Análisis de IA
-Ningún ticker muestra simultáneamente RSI en zona saludable (30‑70), precio por encima de EMA9 y EMA21, RVOL > 2, Bid/Ask > 1 y noticias positivas que confirmen el impulso; los mejores candidatos presentan flujo vendedor o volumen insuficiente.
-
 ## Decisión final
 - **Empresa principal:** N/A
 - **Acción concreta:** NO OPERAR
-- **Entrada:** N/A
-- **Salida:** N/A
-- **Stop Loss:** N/A
-- **Capital:** 0%
-- **Qué hacer ahora:** Mantener el efectivo en espera de una señal con volumen real y flujo comprador.
-- **Argumento final:** Tras revisar todas las oportunidades, ninguna combina momentum técnico sano, validación de volumen (RVOL > 2) y flujo de órdenes positivo (Bid/Ask > 1); operar ahora implicaría asumir riesgo de pico o entrar en un movimiento débil.
-- **Riesgo principal:** Falta de confirmación de volumen y flujo comprador, lo que aumenta la probabilidad de falsos rompimientos y reversiones rápidas.
+- **Qué hacer ahora:** no abrir posiciones.
+- **Argumento final:** La IA no entregó una acción estructurada que pudiera validarse contra los datos del screener.

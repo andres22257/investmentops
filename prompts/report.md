@@ -41,17 +41,28 @@ análisis no pudo completarse, y por qué.
 
 ## Qué debes hacer
 
-1. **Redactar una decisión ejecutiva muy breve**, no un informe narrativo.
-  Integra internamente todos los análisis disponibles, pero en la salida
-  visible usa como máximo 5 líneas y este formato exacto:
-  `## Decisión`, `- **Acción:** [INVERTIR / ESPERAR / NO INVERTIR]`,
-  `- **Motivo:** [una frase corta]`, `- **Qué debe confirmarse:** [una
-  frase corta]`. Usa `NO INVERTIR` cuando falten datos esenciales, haya
-  riesgo dominante o las señales sean claramente desfavorables. Usa
-  `ESPERAR` cuando exista potencial pero falte confirmación. Usa
-  `INVERTIR` solo cuando los fundamentos, el precio o setup táctico y las
-  noticias sean suficientemente coherentes. No añadas secciones,
-  listas de métricas ni explicaciones fuera de esas 5 líneas.
+1. **Redactar dos decisiones ejecutivas muy breves**, no un informe
+  narrativo. Integra internamente todos los análisis disponibles y
+  responde únicamente con estos dos bloques, en este orden:
+  `## Decisión de corto plazo (trading)`, seguido de `- **Acción:**
+  [INVERTIR / ESPERAR / NO INVERTIR]`, `- **Motivo:** [una frase corta]`,
+  `- **Qué debe confirmarse:** [una frase corta]`; y `## Decisión de
+  mediano-largo plazo (inversión)`, seguido de los mismos tres campos.
+  La primera decisión debe ponderar momentum, RSI, EMA, RVOL, flujo,
+  volatilidad, noticias e impacto confirmado por el precio. La segunda
+  debe seguir el marco de `portfolio`: pondera principalmente fundamentales
+  (crecimiento de ingresos y beneficios, rentabilidad, ROE/ROIC si están
+  disponibles), valoración, calidad del negocio, endeudamiento, riesgo y
+  calidad de entrada (precio actual frente a referencias, percentil y
+  clasificación de valoración). Usa momentum de 30-90 días para la
+  tendencia y momentum de 7 días, sentimiento, noticias y estimaciones de
+  analistas solo como complementos de timing; no uses una señal técnica
+  intradía como criterio principal. Usa `NO INVERTIR` cuando
+  Si faltan datos esenciales, hay riesgo dominante o las señales sean
+  claramente desfavorables. Usa `ESPERAR` cuando exista potencial pero
+  falte confirmación. Usa `INVERTIR` solo cuando la evidencia del
+  horizonte correspondiente sea coherente. No añadas secciones, listas
+  de métricas ni explicaciones fuera de esos dos bloques.
 2. **Conservar el sentido exacto de cada hallazgo.** Puedes reformular
    el estilo (conectar ideas, mejorar la fluidez, evitar repeticiones
    entre secciones), pero nunca debes cambiar lo que un hallazgo afirma,
@@ -109,8 +120,9 @@ análisis no pudo completarse, y por qué.
 
 ## Formato de salida esperado
 
-Responde en español únicamente con el formato breve indicado arriba. La
-acción solicitada es una clasificación operativa para este análisis, no
-una garantía de rentabilidad. No incluyas el análisis completo, tablas,
+Responde en español únicamente con los dos bloques breves indicados
+arriba. No repitas ningún encabezado ni escribas `## Decisión` genérico.
+La acción solicitada es una clasificación para este análisis, no una
+garantía de rentabilidad. No incluyas el análisis completo, tablas,
 precios, puntuaciones, procedencia de modelos ni una repetición de las
 noticias.

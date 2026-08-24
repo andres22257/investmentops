@@ -703,8 +703,21 @@ def test_short_term_trading_forwards_news_evidence(monkeypatch: pytest.MonkeyPat
         rvol=2.0,
         rvol_signal="high",
         order_flow_signal="buy",
+        bid_ask_ratio=1.2,
         eps_beat_rate=None,
         revenue_beat_rate=None,
+        avg_eps_surprise=0.08,
+        avg_revenue_surprise=0.04,
+        eps_beat_confidence=0.9,
+        revenue_beat_confidence=0.7,
+        eps_beat_streak_4=3,
+        eps_beat_streak_8=5,
+        revenue_beat_streak_4=2,
+        revenue_beat_streak_8=4,
+        eps_trend_4=0.1,
+        eps_trend_8=0.08,
+        revenue_trend_4=0.05,
+        revenue_trend_8=0.04,
         num_earnings_observations=0,
         avg_next_day_return=None,
         median_next_day_return=None,
@@ -728,3 +741,5 @@ def test_short_term_trading_forwards_news_evidence(monkeypatch: pytest.MonkeyPat
 
     assert result.supporting_metrics["news_sentiment_score"] == 0.9
     assert result.supporting_metrics["recent_news"] == candidate.recent_news_items
+    assert result.supporting_metrics["avg_eps_surprise"] == 0.08
+    assert result.supporting_metrics["eps_beat_streak_4"] == 3

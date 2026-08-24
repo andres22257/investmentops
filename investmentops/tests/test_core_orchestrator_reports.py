@@ -15,10 +15,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+from investmentops.analysis_engines.contracts import AnalysisProvenance, AnalysisResult
 from investmentops.core.orchestrator import (
+    assemble_research_result,
     generate_reports,
     investigate,
     investigate_and_generate_reports,
+    run_research_summary_engine,
 )
 from investmentops.core.research_result import ResearchFailure
 from investmentops.data_providers.contracts import (
@@ -216,6 +219,78 @@ def test_investigate_and_generate_reports_defaults_to_concise_reports(
     assert "**Acción:** NO INVERTIR" in markdown_content
     assert "## Salud financiera" not in markdown_content
     assert "## Trading de corto plazo" not in markdown_content
+
+
+def test_concise_report_has_distinct_trading_and_long_term_decisions(
+    tmp_path: Path,
+) -> None:
+    result = investigate("NOPE", provider=_FailingProvider())
+    summary = AnalysisResult(
+        analysis_id="research_summary",
+        findings=[
+            "## Decisión de corto plazo (trading)\n"
+            "- **Acción:** ESPERAR\n"
+            "- **Motivo:** Falta confirmación técnica.\n"
+            "- **Qué debe confirmarse:** Momentum y volumen.\n\n"
+            "## Decisión de mediano-largo plazo (inversión)\n"
+            "- **Acción:** NO INVERTIR\n"
+            "- **Motivo:** Datos fundamentales insuficientes.\n"
+            "- **Qué debe confirmarse:** Liquidez y valoración comparativa."
+        ],
+        supporting_metrics={},
+        limitations=(),
+        provenance=AnalysisProvenance(
+            ai_provider="test",
+            ai_model="test",
+            generated_at=datetime.now(timezone.utc),
+        ),
+    )
+    result = assemble_research_result("NOPE", [summary], failures=result.failures)
+
+    from investmentops.reports.markdown import render_markdown
+
+    report = render_markdown(result, concise=True)
+
+    assert report.count("## Decisión de corto plazo") == 1
+    assert report.count("## Decisión de mediano-largo plazo") == 1
+    assert report.count("## Decisión\n") == 1
+
+
+def test_research_summary_receives_portfolio_style_context(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict[str, object] = {}
+
+    class DummySummaryProvider:
+        def complete(self, prompt: str, *, data: object | None = None):
+            captured["data"] = data
+            return type(
+                "Response",
+                (),
+                {
+                    "content": "## Decisión de corto plazo (trading)\n- **Acción:** ESPERAR\n\n"
+                    "## Decisión de mediano-largo plazo (inversión)\n- **Acción:** ESPERAR",
+                    "provider": "test",
+                    "model": "test",
+                    "generated_at": datetime.now(timezone.utc),
+                },
+            )()
+
+    result = investigate("NOPE", provider=_FailingProvider())
+    monkeypatch.setattr(
+        "investmentops.core.orchestrator.build_ai_provider",
+        lambda *args, **kwargs: DummySummaryProvider(),
+    )
+    monkeypatch.setattr(
+        "investmentops.core.orchestrator._portfolio_preanalysis_from_yfinance",
+        lambda *args, **kwargs: ({"quality_score": 0.8}, 0.72, "Fortaleza financiera"),
+    )
+
+    run_research_summary_engine(result, config={"agents": {"report": "test"}})
+
+    context = captured["data"]["portfolio_style_long_term_context"]
+    assert context["metrics"]["quality_score"] == 0.8
+    assert context["preanalysis_score"] == 0.72
 
 
 def test_investigate_and_generate_reports_still_generates_reports_on_data_provider_failure(

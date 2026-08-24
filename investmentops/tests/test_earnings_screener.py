@@ -1144,6 +1144,34 @@ def test_render_earnings_screener_report_infers_missing_global_decision() -> Non
     assert "la IA omitió el bloque global" not in report
 
 
+def test_render_earnings_screener_report_closes_unstructured_ai_response() -> None:
+    candidate = EarningsOpportunityCandidate(
+        ticker="UAL",
+        company_name="United Airlines",
+        earnings_date=None,
+        days_to_earnings=None,
+        score=50.0,
+        classification="WATCH",
+        eps_beat_rate=None,
+        revenue_beat_rate=None,
+        avg_eps_surprise=None,
+        avg_revenue_surprise=None,
+        avg_next_day_return=None,
+        positive_next_day_rate=None,
+        revenue_growth=None,
+        eps_growth=None,
+        momentum=-0.01,
+        volatility=0.02,
+    )
+    report = render_earnings_screener_report(
+        [candidate], ai_summary="We need to scan the candidates and identify the best one."
+    )
+
+    assert "## Decisión final" in report
+    assert "**Acción concreta:** NO OPERAR" in report
+    assert "We need to scan" not in report
+
+
 def test_summarize_earnings_screener_with_ai_uses_trading_context(monkeypatch) -> None:
     calls: dict[str, object] = {}
 

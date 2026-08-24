@@ -983,7 +983,14 @@ def render_html(
         summary_result = _find_analysis(result, "research_summary")
         body_lines = [f"<h1>Decisión: {ticker}</h1>"]
         if summary_result is not None and summary_result.findings:
-            body_lines.extend(f"<p>{escape(finding)}</p>" for finding in summary_result.findings)
+            decision_text = "\n\n".join(summary_result.findings).strip()
+            if decision_text.lower().startswith("## decisión\n"):
+                decision_text = decision_text.split("\n", 1)[-1].lstrip()
+            body_lines.extend(
+                f"<p>{escape(line)}</p>"
+                for line in decision_text.splitlines()
+                if line.strip()
+            )
         else:
             body_lines.extend(
                 [

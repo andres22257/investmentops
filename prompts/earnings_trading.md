@@ -66,7 +66,7 @@ Para cada candidato, evalúa:
 
 ## Output format
 
-No repitas todos los datos recibidos ni hagas una ficha extensa por empresa. Resume la comparación en un máximo de cinco líneas, mencionando solo los tickers realmente relevantes, el catalizador, la señal decisiva y el riesgo principal.
+No repitas todos los datos recibidos ni hagas una ficha extensa por empresa. Resume la comparación en un máximo de cinco líneas, mencionando solo los tickers realmente relevantes, el catalizador, la señal decisiva y el riesgo principal. No describas tu proceso de razonamiento ni escribas frases como "we need to", "let's scan" o "now identify".
 
 ```
 ## [TICKER] - [Company Name]
@@ -101,6 +101,13 @@ No repitas todos los datos recibidos ni hagas una ficha extensa por empresa. Res
 Después de comparar todos los candidatos, termina siempre con este bloque exacto y una sola conclusión global. La conclusión debe explicar brevemente por qué esos candidatos son los mejores o por qué no hay una operación válida. No inventes precios de entrada irreales: usa el precio actual y los niveles técnicos disponibles como referencia; las referencias históricas de compra no son valor justo.
 
 ```
+
+El bloque `## Decisión final` es obligatorio y debe aparecer incluso si
+no hay ningún candidato operable. Si faltan datos, hay señales
+contradictorias o ninguna empresa cumple volumen y flujo, usa `NO OPERAR`
+o `ESPERAR`; nunca dejes la decisión vacía. La respuesta debe comenzar
+directamente con el análisis de candidatos o con `## Decisión final`, y
+tener como máximo 500 palabras.
 ## Decisión final
 - **Empresa principal:** [TICKER - nombre]
 - **Acción concreta:** [COMPRAR / ESPERAR / VENDER / NO OPERAR]

@@ -2906,6 +2906,15 @@ def run_research_summary_engine(
     prompt = load_prompt("report")
     selection = resolve_agent_provider("report", cfg)
     provider = build_ai_provider(selection.provider, config=cfg)
+    try:
+        portfolio_metrics, portfolio_score, portfolio_reason = _portfolio_preanalysis_from_yfinance(
+            result.company.ticker,
+            config=cfg,
+        )
+    except Exception as exc:
+        portfolio_metrics = {}
+        portfolio_score = 0.0
+        portfolio_reason = f"No se pudo ejecutar el preanálisis de portfolio: {exc}"
     data = {
         "company": asdict(result.company),
         "analysis_results": [
@@ -2919,6 +2928,18 @@ def run_research_summary_engine(
             if analysis.analysis_id != RESEARCH_SUMMARY_AGENT_ID
         ],
         "price_statistics": asdict(result.price_statistics) if result.price_statistics else None,
+        "portfolio_style_long_term_context": {
+            "metrics": portfolio_metrics,
+            "preanalysis_score": portfolio_score,
+            "reason": portfolio_reason,
+            "interpretation_rules": {
+                "fundamentals_and_valuation": "primary",
+                "entry_quality_and_risk": "primary",
+                "momentum_30d_90d": "long_term_trend",
+                "momentum_7d_news_and_analyst_estimates": "timing_only",
+                "missing_metrics": "reduce_confidence_and_prefer_waiting",
+            },
+        },
         "failures": [asdict(failure) for failure in result.failures],
     }
     response = provider.complete(prompt, data=data)
@@ -2964,8 +2985,25 @@ def run_short_term_trading_engine(ticker: str) -> AnalysisResult:
         "rvol": candidate.rvol,
         "rvol_signal": candidate.rvol_signal,
         "order_flow_signal": candidate.order_flow_signal,
+        "bid_ask_ratio": getattr(candidate, "bid_ask_ratio", None),
+        "bollinger_upper": getattr(candidate, "bollinger_upper", None),
+        "bollinger_lower": getattr(candidate, "bollinger_lower", None),
         "eps_beat_rate": candidate.eps_beat_rate,
         "revenue_beat_rate": candidate.revenue_beat_rate,
+        "avg_eps_surprise": getattr(candidate, "avg_eps_surprise", None),
+        "avg_revenue_surprise": getattr(candidate, "avg_revenue_surprise", None),
+        "median_eps_surprise": getattr(candidate, "median_eps_surprise", None),
+        "median_revenue_surprise": getattr(candidate, "median_revenue_surprise", None),
+        "eps_beat_confidence": getattr(candidate, "eps_beat_confidence", None),
+        "revenue_beat_confidence": getattr(candidate, "revenue_beat_confidence", None),
+        "eps_beat_streak_4": getattr(candidate, "eps_beat_streak_4", None),
+        "eps_beat_streak_8": getattr(candidate, "eps_beat_streak_8", None),
+        "revenue_beat_streak_4": getattr(candidate, "revenue_beat_streak_4", None),
+        "revenue_beat_streak_8": getattr(candidate, "revenue_beat_streak_8", None),
+        "eps_trend_4": getattr(candidate, "eps_trend_4", None),
+        "eps_trend_8": getattr(candidate, "eps_trend_8", None),
+        "revenue_trend_4": getattr(candidate, "revenue_trend_4", None),
+        "revenue_trend_8": getattr(candidate, "revenue_trend_8", None),
         "num_earnings_observations": candidate.num_earnings_observations,
         "avg_next_day_return": candidate.avg_next_day_return,
         "median_next_day_return": candidate.median_next_day_return,
@@ -2973,6 +3011,26 @@ def run_short_term_trading_engine(ticker: str) -> AnalysisResult:
         "worst_next_day_return": candidate.worst_next_day_return,
         "positive_next_day_rate": candidate.positive_next_day_rate,
         "earnings_reaction_volatility": candidate.earnings_reaction_volatility,
+        "next_day_return_std": getattr(candidate, "next_day_return_std", None),
+        "avg_2day_return": getattr(candidate, "avg_2day_return", None),
+        "avg_3day_return": getattr(candidate, "avg_3day_return", None),
+        "avg_5day_return": getattr(candidate, "avg_5day_return", None),
+        "avg_positive_return_magnitude": getattr(candidate, "avg_positive_return_magnitude", None),
+        "avg_negative_return_magnitude": getattr(candidate, "avg_negative_return_magnitude", None),
+        "surprise_to_reaction_correlation": getattr(candidate, "surprise_to_reaction_correlation", None),
+        "current_eps_estimate": getattr(candidate, "current_eps_estimate", None),
+        "current_revenue_estimate": getattr(candidate, "current_revenue_estimate", None),
+        "analysis_confidence": getattr(candidate, "analysis_confidence", None),
+        "short_interest": getattr(candidate, "short_interest", None),
+        "short_interest_signal": getattr(candidate, "short_interest_signal", None),
+        "days_to_cover": getattr(candidate, "days_to_cover", None),
+        "put_call_ratio": getattr(candidate, "put_call_ratio", None),
+        "put_call_signal": getattr(candidate, "put_call_signal", None),
+        "implied_volatility": getattr(candidate, "implied_volatility", None),
+        "iv_signal": getattr(candidate, "iv_signal", None),
+        "sector_etf_correlation": getattr(candidate, "sector_etf_correlation", None),
+        "sector_etf_ticker": getattr(candidate, "sector_etf_ticker", None),
+        "sector_etf_momentum": getattr(candidate, "sector_etf_momentum", None),
         "recent_news_count": candidate.recent_news_count,
         "news_sentiment_score": candidate.news_sentiment_score,
         "news_sentiment_label": candidate.news_sentiment_label,

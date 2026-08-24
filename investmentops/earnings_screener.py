@@ -3119,6 +3119,8 @@ def render_earnings_screener_report(
     safe_ai_summary = _enforce_trading_data_gate(ai_summary, candidates)
     final_decision = _extract_ai_final_decision(safe_ai_summary)
     analysis_text = _remove_ai_final_decision(safe_ai_summary)
+    if "La IA no entregó una acción estructurada" in final_decision:
+        analysis_text = ""
     if not candidates:
         message = "No se encontraron setups operables de momentum con datos técnicos suficientes."
         if ai_summary:
@@ -3163,9 +3165,10 @@ def render_earnings_screener_report(
     lines.append("- **News**: sentimiento de noticias recientes asociadas al ticker")
     lines.append("- **Momentum**: dirección reciente del precio; **Risk**: volatilidad observada")
     if safe_ai_summary:
-        lines.append("")
-        lines.append("## Análisis de IA")
-        lines.append(analysis_text)
+        if analysis_text:
+            lines.append("")
+            lines.append("## Análisis de IA")
+            lines.append(analysis_text)
         lines.append("")
         lines.append("## Decisión final")
         lines.append(final_decision)
@@ -3300,8 +3303,11 @@ def _infer_ai_final_decision(ai_summary: str) -> str:
 
     if not actions:
         return (
-            "La IA no emitió un bloque global ni una acción estructurada. "
-            "El análisis completo se conserva arriba; no abrir una posición sin confirmación explícita."
+            "- **Empresa principal:** N/A\n"
+            "- **Acción concreta:** NO OPERAR\n"
+            "- **Qué hacer ahora:** no abrir posiciones.\n"
+            "- **Argumento final:** La IA no entregó una acción estructurada "
+            "que pudiera validarse contra los datos del screener."
         )
 
     actionable = [(ticker, action) for ticker, action in actions if action in {"LONG", "COMPRAR"}]

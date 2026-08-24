@@ -1020,7 +1020,10 @@ def render_markdown(
         lines.append("## Decisión")
         lines.append("")
         if summary_result is not None and summary_result.findings:
-            lines.extend(summary_result.findings)
+            decision_text = "\n\n".join(summary_result.findings).strip()
+            if decision_text.lower().startswith("## decisión\n"):
+                decision_text = decision_text.split("\n", 1)[-1].lstrip()
+            lines.extend(decision_text.splitlines())
         else:
             lines.append("- **Acción:** NO INVERTIR")
             lines.append("- **Motivo:** No se pudo generar una decisión ejecutiva confiable.")
