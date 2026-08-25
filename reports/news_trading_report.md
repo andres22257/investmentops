@@ -1,26 +1,26 @@
-# Global News Catalyst Radar - AAL, AAMI, AAOI, AAPL, AAUC, ABBV, AMC, AMIX, AS, BMEA, CANG, CPB, CRM, CVRX, EOSE, FFAI, FLNC, GFI, GPRO, GRPN, INDI, INHD, ISSC, JACK, JBLU, KOS, KPTI, KSS, LAC, LANV
+# Global News Catalyst Radar - AI, AMIX, ANGX, AS, BBAI, BBY, BRBR, BRCC, CANG, CAPR, CMPS, CPB, CRM, DQ, EOSE, FFAI, FLNC, FNKO, GCL, GFI, GOSS, GPRO, GRPN, HAIN, INDI, INHD, JACK, JBLU, JELD, KOS
 
 ## Eventos noticiosos comprimidos
-1. **Apple Vs. Nvidia: He Who Controls Compute Wins** [positive | conf 0.60]
-   - Fecha: 2026-08-24T11:08:09+00:00
-   - Tickers afectados: AAPL
-   - Score positivo: 3
-   - Relevancia: 5 (contract)
-   - Resumen: NVIDIA sells the infrastructure powering the AI era while Apple bets the compute battle gets won at the edge, and right now both strategies are printing money. Which position actually controls the stack that matters most...
-
-2. **The AI Opportunity Qualcomm Investors May Be Underestimating** [positive | conf 0.60]
-   - Fecha: 2026-08-24T13:30:01+00:00
-   - Tickers afectados: AAPL
-   - Score positivo: 2
-   - Relevancia: 5 (contract)
-   - Resumen: Wall Street treats Qualcomm like a handset company in slow decline, but a closer look at its data center roadmap and two confirmed hyperscaler wins suggests investors are pricing in the wrong business entirely.
-
-3. **Investors May Want To Own Workday Before August 27th** [positive | conf 0.60]
-   - Fecha: 2026-08-24T12:42:21+00:00
+1. **Salesforce Earnings Due. Will Sales Growth Reacceleration Theme Hold Up?** [positive | conf 0.60]
+   - Fecha: 2026-08-24T15:20:11+00:00
    - Tickers afectados: CRM
    - Score positivo: 2
+   - Relevancia: 5 (leadership)
+   - Resumen: Salesforce stock approaches Q2 earnings with investors watching Agentforce traction, contract renewals, acquisitions and management changes.
+
+2. **Can NOW's Tech Mahindra Deal Boost Its AI Edge Over CRM & MSFT?** [positive | conf 0.60]
+   - Fecha: 2026-08-24T16:12:00+00:00
+   - Tickers afectados: CRM
+   - Score positivo: 1
+   - Relevancia: 5 (contract)
+   - Resumen: ServiceNow's expanded Tech Mahindra deal aims to scale enterprise AI, strengthen governance and support AI monetization amid rising competition.
+
+3. **S&P 500 Annual Earnings, Revenue Growth Slows From Last Week, Oppenheimer Says** [positive | conf 0.60]
+   - Fecha: 2026-08-24T15:47:53+00:00
+   - Tickers afectados: CRM
+   - Score positivo: 1
    - Relevancia: 5 (earnings)
-   - Resumen: A prediction market near certainty, buyout rumors from a major private equity firm, and four straight earnings beats have put Workday in a position few enterprise software stocks ever occupy heading into a quarterly repo...
+   - Resumen: S&P 500 companies' second-quarter earnings and revenue growth eased week over week as the reporting
 
 4. **United Airlines CEO Scott Kirby eyes JFK expansion, new routes** [positive | conf 0.60]
    - Fecha: 2026-08-24T13:31:15+00:00
@@ -29,31 +29,26 @@
    - Relevancia: 5 (partnership)
    - Resumen: Scott Kirby said United could acquire slots from carriers not flying profitable routes out of JFK, and plans to announce new international destinations this week
 
-5. **Apple vs. Adobe: Seasonal Peaks vs. Steady Growth in Revenue** [positive | conf 0.60]
-   - Fecha: 2026-08-24T12:20:01+00:00
-   - Tickers afectados: AAPL
+5. **Good News For United Airlines Stock Fans** [positive | conf 0.60]
+   - Fecha: 2026-08-24T12:18:05+00:00
+   - Tickers afectados: JBLU
    - Score positivo: 1
-   - Relevancia: 5 (earnings)
-   - Resumen: Apple's revenue swings wildly with holiday seasons, while Adobe's climbs steadily quarter after quarter—a tale of two growth strategies.
+   - Relevancia: 5 (partnership)
+   - Resumen: United Airlines Eyes a Bigger JFK Footprint as Global Expansion Accelerates
 
 ## Contexto técnico útil
 - Estado de fuentes: fmp=http_429, alpha_vantage=empty_or_unusable, yfinance=fallback_ok_60
-- **AAPL**: precio $311.71
-  - RSI(14): 53.3
-  - EMA9/EMA21: 310.49 / 312.04
-  - Tendencia: neutral
-  - Volumen relativo: 0.08
-- **CRM**: precio $212.50
-  - RSI(14): 66.7
-  - EMA9/EMA21: 202.68 / 193.96
+- **CRM**: precio $209.06
+  - RSI(14): 64.8
+  - EMA9/EMA21: 201.99 / 193.65
   - Tendencia: bullish
-  - Volumen relativo: 0.11
-- **JBLU**: precio $4.89
-  - RSI(14): 15.5
-  - EMA9/EMA21: 5.16 / 5.43
+  - Volumen relativo: 0.57
+- **JBLU**: precio $4.95
+  - RSI(14): 17.7
+  - EMA9/EMA21: 5.17 / 5.43
   - Tendencia: bearish
-  - Volumen relativo: 0.05
+  - Volumen relativo: 0.50
 
 ## Empresas a revisar
 - **Candidatos priorizados:**
-	1. **AAPL:** Apple vs. Nvidia destaca la ventaja de Apple en computación de borde tras nuevos contratos; motivo breve para investigarlo: noticia reciente de contrato positivo y análisis de posición competitiva; ejecutar `python -m investmentops investigate AAPL`
+	1. **CRM:** Salesforce Q2 earnings due; focus on Agentforce adoption and contract renewals; ejecutar `python -m investmentops investigate CRM`

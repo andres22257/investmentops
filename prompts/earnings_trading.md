@@ -8,6 +8,12 @@ Analiza la lista de candidatos como un trader de momentum, no como un analista d
 
 Tu enfoque es puramente técnico y de corto plazo (días a semanas), no inversión a largo plazo.
 
+La fecha de earnings y `days_to_earnings` son únicamente contexto informativo
+histórico o de calendario. No selecciones, filtres ni descartes una empresa por
+estar cerca o lejos de su próximo reporte trimestral, ni intentes predecir si
+superará expectativas. Este comando usa momentum actual, sentimiento, noticias,
+volumen, flujo y confirmación técnica.
+
 ## Indicadores técnicos clave
 
 ### 1. RSI (14 periodos)

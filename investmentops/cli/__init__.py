@@ -657,7 +657,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     earnings_screener_parser = subparsers.add_parser(
         "earnings-screener",
-        help="Encuentra oportunidades próximas a earnings y sus sorpresas históricas.",
+        help="Encuentra oportunidades de momentum, volumen, sentimiento y noticias para trading corto.",
     )
     earnings_screener_parser.add_argument(
         "--ticker",
