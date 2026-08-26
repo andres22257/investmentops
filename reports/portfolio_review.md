@@ -1,6 +1,6 @@
 # Review del Portafolio
 
-**Fecha y hora de generación:** 2026-08-25T13:01:30.782919
+**Fecha y hora de generación:** 2026-08-26T07:09:58.608359
 **Perfil de riesgo:** aggressive
 **Efectivo disponible:** $388.54
 **Número de posiciones:** 3
@@ -21,23 +21,23 @@
 
 **Cantidad:** 3.0
 **Precio promedio:** $25.74
-**Precio actual:** $33.16
-**Ganancia/Pérdida no realizada:** $22.28 (+28.85%)
-**Valor de la posición:** $99.50
-**Peso en el portafolio:** 11.21%
+**Precio actual:** $33.48
+**Ganancia/Pérdida no realizada:** $23.22 (+30.07%)
+**Valor de la posición:** $100.44
+**Peso en el portafolio:** 11.24%
 
 **Análisis Estadístico de Precio:**
-- Precio actual: $33.20
-- Percentil histórico: 93.4%
+- Precio actual: $33.48
+- Percentil histórico: 94.4%
 - Posición: VERY_EXPENSIVE
 - Referencia de compra (P25 últimos 12 meses): $24.17
 - Referencia de venta (P75 últimos 12 meses): $31.43
 - Confianza: MEDIUM
 
 **Momentum:**
-- Retorno 7d: +22.45%
-- Retorno 30d: +38.84%
-- Retorno 90d: +12.61%
+- Retorno 7d: +23.62%
+- Retorno 30d: +40.15%
+- Retorno 90d: +13.68%
 - Momentum score: 1.00
 Lectura de momentum: Positivo (impulso reciente)
 
@@ -47,26 +47,29 @@ Lectura de momentum: Positivo (impulso reciente)
 - (SEC data complementa datos financieros, no los reemplaza)
 
 **Análisis Fundamental:**
-- **Interpretación de las métricas disponibles**
+- **Interpretación del margen neto**  
+El margen neto de la empresa es aproximadamente **0.34**, es decir, **33.9 %**. Esto significa que, por cada peso (o dólar) de ingresos que la empresa genera, conserva alrededor de 34 centavos como beneficio neto después de pagar todos los costos, impuestos y gas...
+- **Interpretación de los múltiplos de valoración**
 
-- **Margen neto (net_margin):** 0.3389, es decir, aproximadamente **33.9 %**. Esto significa que, por cada peso de ingresos que la empresa genera, conserva alrededor de 34 centavos como beneficio neto después de pagar todos los costos, impuestos y gast...
-- **Interpretación del múltiplo P/E (price‑to‑earnings)**  
-El ratio P/E de la empresa es **≈ 16.5**. Esto significa que, por cada unidad de beneficio neto que la compañía generó en el último año reportado, los inversionistas están pagando aproximadamente 16.5 veces esa cantidad en el precio de la acc...
+- **Price‑to‑Earnings (P/E) = 16.6**  
+  Este múltiplo indica que, por cada unidad de beneficio neto que la empresa generó en el último año, los inversionistas están pagando aproximadamente 16.6 veces esa cantidad en el precio de la acción. En otras...
 - Los ingresos muestran una tendencia creciente en los periodos analizados. Los beneficios muestran una tendencia creciente en los periodos analizados. La variación de ingresos tiene una volatilidad de 7.0% y fue positiva en el 100% de los periodos comparables. El margen neto está en expansión: varió ...
 - Se encontraron 2 noticias recientes relevantes en los últimos 7 día(s)....
 - Este bloque reúne evidencia técnica, liquidez, noticias y reacción histórica de earnings para evaluar una operación de corto plazo....
-- **Perspectiva de calidad (quality investing)**  
+- **Lectura desde el marco de value investing**
 
-- **Rentabilidad (net_margin)**: el margen neto de la empresa es del ≈ 33.9 %, lo que indica que por cada peso de ingresos genera casi 34 centavos de beneficio neto. Este nivel alto sugiere que el negocio es capaz de convertir sus ventas en ganancias...
-- **Interpretación desde el enfoque de growth investing**
+- **Múltiplo precio/beneficio (P/E)**: 16,6 veces. Esto indica que, por cada unidad de beneficio neto anual que la empresa genera, el mercado está pagando aproximadamente 16,6 veces esa cantidad. En términos de valor, un P/E alrededor de 15‑20 suele con...
+- **Lectura desde el marco de calidad (quality investing)**  
 
-- **Tendencia agregada**: Tanto los ingresos (`revenue_trend`) como el beneficio neto (`net_income_trend`) muestran una tendencia **creciente** en el periodo analizado. Esto indica que, en términos generales, la empresa ha ido incrementando ta...
+- **Rentabilidad (net_margin):** El margen neto de la empresa es del ≈ 33,9 %. Esto significa que, por cada 100 pesos de ingresos, la compañía genera casi 34 pesos de beneficio neto después de todos los gastos e impuestos. Un margen tan el...
+- **Lectura desde el marco de growth investing**
+
+- **Tendencia agregada**  
+  Tanto los ingresos (`revenue_trend`) como el beneficio neto (`net_income_trend`) presentan una tendencia **creciente** en el periodo analizado. Esto indica que, de forma general, la empresa ha ido aumentando sus ventas y su...
 - ## Decisión de corto plazo (trading)
-- **Acción:** NO INVERTIR
-- **Motivo:** flujo vendedor, RSI sobrecomprado y bajo volumen relativo pese a leve momentum positivo.
-- **Qué debe confirmarse:** entrada de precio por debajo del nivel sugerido y recuperación del flujo de órdenes y del RVOL.
-
-## Decisi...
+- **Acción:** ESPERAR  
+- **Motivo:** RSI sobrecomprado (≈80) y baja oportunidad técnica (score ≈ 46) sugieren esperar un retroceso antes de entrar.  
+- **Qué debe confirmarse:** Precio acercándose al nivel de entrada sugerido (~31,25) y RSI descendiendo bajo 70,...
 
 
 **Análisis Táctico (Picos Históricos, Precio vs Fundamentales, Momentum, RSI):**
@@ -80,12 +83,12 @@ El ratio P/E de la empresa es **≈ 16.5**. Esto significa que, por cada unida
 **Confianza (datos disponibles):** 7/7
 
 **Razones:**
-- Ganancia del 28.8% sin señales claras de fundamentales
+- Ganancia del 30.1% sin señales claras de fundamentales
 - Precio de entrada no favorable según estadísticas históricas — preferir esperar entradas adicionales.
 
 **Acción sugerida:**
 - Considerar esperar para añadir más posiciones: el precio actual no es favorable para entrada.
-- **Condición de venta:** Considerar ventas parciales por encima de $43.11
+- **Condición de venta:** Considerar ventas parciales por encima de $43.52
 - **Próxima revisión:** 14 días
 
 ## Noticias Recientes (Información Complementaria)
@@ -116,13 +119,13 @@ El ratio P/E de la empresa es **≈ 16.5**. Esto significa que, por cada unida
   *Fecha: 2026-08-17 07:00:00+00:00*
   *Fuente: The Motley Fool*
 
-- **Are Basic Materials Stocks Lagging Gold Fields Limited (GFI) This Year? - Yahoo Finance**
-  *Fecha: 2026-02-05 08:00:00+00:00*
-  *Fuente: Yahoo Finance*
-
 - **Basic Materials Stocks Investing - MarketBeat**
   *Fecha: 2026-07-31 17:29:33+00:00*
   *Fuente: MarketBeat*
+
+- **TSX gains more than 300 points on basic materials stocks - Yahoo! Finance Canada**
+  *Fecha: 2026-07-03 07:00:00+00:00*
+  *Fuente: Yahoo! Finance Canada*
 
 ### TIGR - Últimas Noticias
 
@@ -143,9 +146,9 @@ El ratio P/E de la empresa es **≈ 16.5**. Esto significa que, por cada unida
   *Fecha: 2026-08-03 07:00:00+00:00*
   *Fuente: U.S. Bank*
 
-- **The Best Bank Stocks to Buy - Morningstar**
-  *Fecha: 2026-08-10 07:00:00+00:00*
-  *Fuente: Morningstar*
+- **Jefferies Financial Group (JEF) Issues New Notes, Is The Stock Fully Valued? - Yahoo Finance**
+  *Fecha: 2026-08-15 07:00:00+00:00*
+  *Fuente: Yahoo Finance*
 
 ### INTR - Últimas Noticias
 
@@ -166,65 +169,73 @@ El ratio P/E de la empresa es **≈ 16.5**. Esto significa que, por cada unida
 
 ### INTR - Noticias del Sector (Contexto Macro)
 
+- **Q2 Earnings Roundup: Simmons First National (NASDAQ:SFNC) And The Rest Of The Regional Banks Segment - StockStory**
+  *Fecha: 2026-08-26 09:19:34+00:00*
+  *Fuente: StockStory*
+
 - **Regional Banks Stocks Q2 Results: Benchmarking Amalgamated Financial (NASDAQ:AMAL) - Yahoo Finance**
   *Fecha: 2026-08-25 16:46:44+00:00*
   *Fuente: Yahoo Finance*
 
-- **The Best Bank Stocks to Buy - Morningstar**
-  *Fecha: 2026-08-10 07:00:00+00:00*
-  *Fuente: Morningstar*
-
-- **Peoples Financial Services: A Small-Cap Regional Bank With Mixed Results - Seeking Alpha**
-  *Fecha: 2026-08-22 03:03:43+00:00*
-  *Fuente: Seeking Alpha*
+- **A Look Back at Regional Banks Stocks’ Q2 Earnings: ServisFirst Bancshares (NYSE:SFBS) Vs The Rest Of The Pack - TradingView**
+  *Fecha: 2026-08-26 03:33:00+00:00*
+  *Fuente: TradingView*
 
 ### TIGR
 
 **Cantidad:** 36.7647
 **Precio promedio:** $5.54
-**Precio actual:** $5.43
-**Ganancia/Pérdida no realizada:** $-4.18 (-2.05%)
-**Valor de la posición:** $199.50
-**Peso en el portafolio:** 22.48%
+**Precio actual:** $5.46
+**Ganancia/Pérdida no realizada:** $-2.76 (-1.35%)
+**Valor de la posición:** $200.92
+**Peso en el portafolio:** 22.49%
 
 **Análisis Estadístico de Precio:**
-- Precio actual: $5.42
-- Percentil histórico: 18.0%
+- Precio actual: $5.46
+- Percentil histórico: 17.8%
 - Posición: CHEAP
 - Referencia de compra (P25 últimos 12 meses): $5.30
 - Referencia de venta (P75 últimos 12 meses): $9.53
 - Confianza: MEDIUM
 
 **Momentum:**
-- Retorno 7d: +13.52%
-- Retorno 30d: +10.52%
-- Retorno 90d: +8.31%
-- Momentum score: 0.65
+- Retorno 7d: +14.33%
+- Retorno 30d: +11.30%
+- Retorno 90d: +9.08%
+- Momentum score: 0.67
 Lectura de momentum: Positivo (impulso reciente)
 
 **Contexto Regulatorio SEC Edgar:**
-- Último filing: 4 (2026-06-29)
-- Enlace: https://www.sec.gov/ix?doc=/Archives/edgar/data/1756699/000119312526286775/xslF345X06/ownership.xml
+- Último filing: 6-K (2026-08-26)
+- Enlace: https://www.sec.gov/ix?doc=/Archives/edgar/data/1756699/000119312526365784/tigr-6k-2026_q2.htm
 - (SEC data complementa datos financieros, no los reemplaza)
 
 **Análisis Fundamental:**
 - **Interpretación de las métricas disponibles**
 
-- **Margen neto (net_margin = 0.279 ≈ 27.9 %)**  
-  Este valor indica que, por cada peso de ingresos, la empresa genera aproximadamente 28 centavos de beneficio neto después de restar todos los costos, impuestos y gastos. Un margen neto cercano al 28 %...
+- **Margen neto (net_margin = 0.279)**  
+  El margen neto indica qué proporción de cada peso de ingreso se queda como beneficio neto después de restar todos los costos, impuestos y gastos. Un valor de 0.279 equivale a aproximadamente **27.9 %**, lo que...
 - **Interpretación de los múltiplos de valoración**
 
-- **Price‑to‑Earnings (P/E = 5.66)**  
-  Este múltiplo indica que, por cada unidad de beneficio neto que la empresa generó en el último periodo, los inversores están pagando aproximadamente 5.66 veces esa cantidad en el precio de la acción. En térmi...
+- **Price‑to‑Earnings (P/E) = 5.71**  
+  Este múltiplo indica que, por cada unidad de beneficio neto que la empresa generó en el último año, los inversionistas están pagando aproximadamente 5.7 veces esa cantidad. Un P/E de alrededor de 5‑6 se consi...
 - Los ingresos muestran una tendencia creciente en los periodos analizados. Los beneficios muestran una tendencia creciente en los periodos analizados. La variación de ingresos tiene una volatilidad de 14.6% y fue positiva en el 100% de los periodos comparables. El margen neto está en expansión: varió...
 - Se encontraron 1 noticia reciente relevante en los últimos 7 día(s)....
 - Este bloque reúne evidencia técnica, liquidez, noticias y reacción histórica de earnings para evaluar una operación de corto plazo....
-- **Lectura desde el marco de calidad (quality investing)**  
+- **Lectura desde el marco de value investing**
 
-- **Rentabilidad (net_margin):** El margen neto es del ≈ 27,9 %. Esto significa que, por cada 100 de ingresos, la empresa genera casi 28 de beneficio neto después de todos los gastos e impuestos. Un margen tan alto indica que el negocio es...
-- **Lectura desde el marco de growth investing**
+- **Múltiplo precio/beneficio (P/E)**: 5,71.  
+  Este número indica que, por cada unidad de beneficio neto que la empresa generó en el último año, los inversionistas están pagando aproximadamente 5,7 veces ese beneficio. En términos de value investing, ...
+- **Perspectiva de calidad (quality investing)**  
 
-- **Tendencia agregada**: Tanto los ingresos como el beneficio neto presentan una tendencia **“creciente”** según el indicador `revenue_trend` y `net_income_trend`. Esto indica que, en el periodo analizado, la empresa ha ido incrementando de forma sost...
+- **Rentabilidad (net_margin)**: el margen neto de la empresa es aproximadamente **28 %**, lo que significa que por cada 100  unidades de ingreso genera alrededor de 28  unidades de beneficio neto. Este nivel alto indica que el negocio es capaz de co...
+- **Interpretación desde el enfoque de growth investing**
+
+- **Tendencia agregada**: Tanto los ingresos (`revenue_trend`) como el beneficio neto (`net_income_trend`) muestran una tendencia **creciente** en el periodo analizado. Esto indica que, de forma general, la empresa ha ido aumentando sus ventas...
+- ## Decisión de corto plazo (trading)
+- **Acción:** NO INVERTIR  
+- **Motivo:** Flujo de órdenes vendedor fuerte y precio por encima de la banda superior de Bollinger, junto con un score bajo de oportunidad (≈40) y poca confianza en el análisis, indican posible corrección a corto plazo.  
+- **Qué deb...
 
 
 **Análisis Táctico (Picos Históricos, Precio vs Fundamentales, Momentum, RSI):**
@@ -276,13 +287,13 @@ Lectura de momentum: Positivo (impulso reciente)
   *Fecha: 2026-08-17 07:00:00+00:00*
   *Fuente: The Motley Fool*
 
-- **Are Basic Materials Stocks Lagging Gold Fields Limited (GFI) This Year? - Yahoo Finance**
-  *Fecha: 2026-02-05 08:00:00+00:00*
-  *Fuente: Yahoo Finance*
-
 - **Basic Materials Stocks Investing - MarketBeat**
   *Fecha: 2026-07-31 17:29:33+00:00*
   *Fuente: MarketBeat*
+
+- **TSX gains more than 300 points on basic materials stocks - Yahoo! Finance Canada**
+  *Fecha: 2026-07-03 07:00:00+00:00*
+  *Fuente: Yahoo! Finance Canada*
 
 ### TIGR - Últimas Noticias
 
@@ -303,9 +314,9 @@ Lectura de momentum: Positivo (impulso reciente)
   *Fecha: 2026-08-03 07:00:00+00:00*
   *Fuente: U.S. Bank*
 
-- **The Best Bank Stocks to Buy - Morningstar**
-  *Fecha: 2026-08-10 07:00:00+00:00*
-  *Fuente: Morningstar*
+- **Jefferies Financial Group (JEF) Issues New Notes, Is The Stock Fully Valued? - Yahoo Finance**
+  *Fecha: 2026-08-15 07:00:00+00:00*
+  *Fuente: Yahoo Finance*
 
 ### INTR - Últimas Noticias
 
@@ -326,40 +337,40 @@ Lectura de momentum: Positivo (impulso reciente)
 
 ### INTR - Noticias del Sector (Contexto Macro)
 
+- **Q2 Earnings Roundup: Simmons First National (NASDAQ:SFNC) And The Rest Of The Regional Banks Segment - StockStory**
+  *Fecha: 2026-08-26 09:19:34+00:00*
+  *Fuente: StockStory*
+
 - **Regional Banks Stocks Q2 Results: Benchmarking Amalgamated Financial (NASDAQ:AMAL) - Yahoo Finance**
   *Fecha: 2026-08-25 16:46:44+00:00*
   *Fuente: Yahoo Finance*
 
-- **The Best Bank Stocks to Buy - Morningstar**
-  *Fecha: 2026-08-10 07:00:00+00:00*
-  *Fuente: Morningstar*
-
-- **Peoples Financial Services: A Small-Cap Regional Bank With Mixed Results - Seeking Alpha**
-  *Fecha: 2026-08-22 03:03:43+00:00*
-  *Fuente: Seeking Alpha*
+- **A Look Back at Regional Banks Stocks’ Q2 Earnings: ServisFirst Bancshares (NYSE:SFBS) Vs The Rest Of The Pack - TradingView**
+  *Fecha: 2026-08-26 03:33:00+00:00*
+  *Fuente: TradingView*
 
 ### INTR
 
 **Cantidad:** 36.101
 **Precio promedio:** $5.44
-**Precio actual:** $5.54
-**Ganancia/Pérdida no realizada:** $3.61 (+1.84%)
-**Valor de la posición:** $200.00
-**Peso en el portafolio:** 22.53%
+**Precio actual:** $5.64
+**Ganancia/Pérdida no realizada:** $7.22 (+3.68%)
+**Valor de la posición:** $203.61
+**Peso en el portafolio:** 22.79%
 
 **Análisis Estadístico de Precio:**
-- Precio actual: $5.53
-- Percentil histórico: 22.4%
-- Posición: CHEAP
+- Precio actual: $5.64
+- Percentil histórico: 27.1%
+- Posición: BELOW_MEDIAN
 - Referencia de compra (P25 últimos 12 meses): $6.04
 - Referencia de venta (P75 últimos 12 meses): $8.79
 - Confianza: MEDIUM
 
 **Momentum:**
-- Retorno 7d: +8.94%
-- Retorno 30d: -0.27%
-- Retorno 90d: -12.54%
-- Momentum score: 0.31
+- Retorno 7d: +10.81%
+- Retorno 30d: +1.44%
+- Retorno 90d: -11.04%
+- Momentum score: 0.35
 Lectura de momentum: Neutro/moderado
 
 **Contexto Regulatorio SEC Edgar:**
@@ -370,29 +381,27 @@ Lectura de momentum: Neutro/moderado
 **Análisis Fundamental:**
 - **Interpretación de las métricas disponibles**
 
-- **Margen neto (net_margin = 0.156)**  
-  El margen neto indica que, por cada peso de ingresos, la empresa conserva aproximadamente **0.156 pesos** como beneficio neto después de todos los gastos e impuestos. En términos porcentuales, esto equivale a ...
+- **Margen neto (net_margin):** 0.156 ≈ 15.6 %.  
+  Esto significa que, por cada 100 € de ingresos, la empresa obtuvo aproximadamente 15.6 € de beneficio neto después de pagar todos sus gastos, impuestos e intereses. Un margen neto alrededor del 15 % s...
 - **Interpretación de los múltiplos de valoración**
 
-- **Price‑to‑Earnings (P/E) = 49.35**  
-  Este múltiplo indica que, por cada unidad de beneficio neto que la empresa generó en el último año, los inversionistas están pagando aproximadamente 49.35 veces esa cantidad. Un P/E relativamente alto sugier...
+- **Price‑to‑Earnings (P/E = 50.18)**  
+  Este múltiplo indica que, por cada unidad de beneficio neto que la empresa generó en el último año, los inversionistas están pagando aproximadamente 50 veces esa cantidad. En otras palabras, el precio de la ...
 - Los ingresos muestran una tendencia creciente en los periodos analizados. Los beneficios muestran una tendencia creciente en los periodos analizados. La variación de ingresos tiene una volatilidad de 1.4% y fue positiva en el 100% de los periodos comparables. El margen neto está en expansión: varió ...
 - Se encontraron 3 noticias recientes relevantes en los últimos 7 día(s)....
 - Este bloque reúne evidencia técnica, liquidez, noticias y reacción histórica de earnings para evaluar una operación de corto plazo....
 - **Lectura desde el marco de value investing**
 
-- **Precio‑beneficio (P/E)**: 49,35.  
-  Este múltiplo indica que, por cada unidad de beneficio neto que la empresa genera, el mercado está pagando aproximadamente 49 veces esa cantidad. En términos de value investing, un P/E tan elevado sugiere que la ...
-- **Lectura desde el marco de *quality investing***  
+- **Múltiplo precio/beneficio (P/E):** 50,19. Esto indica que, según los datos disponibles, el mercado está pagando aproximadamente 50 veces el beneficio neto anual de la empresa. En el análisis de valor, un P/E tan elevado suele interpretarse como una ...
+- **Lectura desde el marco de calidad (quality investing)**  
 
-- **Rentabilidad (net_margin)**: el margen neto de la empresa es del **≈ 15,6 %**. Esto significa que, por cada 100 € de ingresos, la compañía genera alrededor de 15,6 € de beneficio neto después de todos los gastos e impuestos. Un margen positivo...
-- **Interpretación desde el enfoque de growth investing**
-
-- **Tendencia agregada**: Tanto los ingresos como el beneficio neto presentan una tendencia **“creciente”**. Esto indica que, a lo largo de los periodos para los que se pudo calcular el crecimiento, la empresa ha ido aumentando sus ventas y su...
+- **Rentabilidad (net_margin):** El margen neto de la empresa es del ≈ 15.6 %. Esto indica que, por cada peso de ingreso, la compañía genera alrededor de 15.6 centavos de beneficio neto. En el enfoque de calidad, un margen positivo y relat...
+- **Crecimiento de ingresos**  
+La tendencia agregada de los ingresos es **creciente**, lo que indica que, en el horizonte analizado, la empresa ha ido incrementando sus ventas de forma general. Al observar las variaciones por periodo, los ingresos crecieron aproximadamente un **33‑35 %** en los años ...
 - ## Decisión de corto plazo (trading)
-- **Acción:** ESPERAR
-- **Motivo:** momentum ligeramente negativo, bajo RVOL y flujo vendedor, pero EMA alcista y noticias positivas; se necesita confirmación de volumen y precio, aunque falta información de liquidez.
-- **Qué debe confirmarse:** ruptura al alza c...
+- **Acción:** NO INVERTIR  
+- **Motivo:** Momentum casi nulo, flujo de órdenes vendedor fuerte y RVOL bajo, pese a noticias positivas y EMA alcista, aunque faltan datos de liquidez.  
+- **Qué debe confirmarse:** Se necesita un giro en el flujo de órdenes y un aum...
 
 
 **Análisis Táctico (Picos Históricos, Precio vs Fundamentales, Momentum, RSI):**
@@ -440,13 +449,13 @@ Lectura de momentum: Neutro/moderado
   *Fecha: 2026-08-17 07:00:00+00:00*
   *Fuente: The Motley Fool*
 
-- **Are Basic Materials Stocks Lagging Gold Fields Limited (GFI) This Year? - Yahoo Finance**
-  *Fecha: 2026-02-05 08:00:00+00:00*
-  *Fuente: Yahoo Finance*
-
 - **Basic Materials Stocks Investing - MarketBeat**
   *Fecha: 2026-07-31 17:29:33+00:00*
   *Fuente: MarketBeat*
+
+- **TSX gains more than 300 points on basic materials stocks - Yahoo! Finance Canada**
+  *Fecha: 2026-07-03 07:00:00+00:00*
+  *Fuente: Yahoo! Finance Canada*
 
 ### TIGR - Últimas Noticias
 
@@ -467,9 +476,9 @@ Lectura de momentum: Neutro/moderado
   *Fecha: 2026-08-03 07:00:00+00:00*
   *Fuente: U.S. Bank*
 
-- **The Best Bank Stocks to Buy - Morningstar**
-  *Fecha: 2026-08-10 07:00:00+00:00*
-  *Fuente: Morningstar*
+- **Jefferies Financial Group (JEF) Issues New Notes, Is The Stock Fully Valued? - Yahoo Finance**
+  *Fecha: 2026-08-15 07:00:00+00:00*
+  *Fuente: Yahoo Finance*
 
 ### INTR - Últimas Noticias
 
@@ -490,23 +499,23 @@ Lectura de momentum: Neutro/moderado
 
 ### INTR - Noticias del Sector (Contexto Macro)
 
+- **Q2 Earnings Roundup: Simmons First National (NASDAQ:SFNC) And The Rest Of The Regional Banks Segment - StockStory**
+  *Fecha: 2026-08-26 09:19:34+00:00*
+  *Fuente: StockStory*
+
 - **Regional Banks Stocks Q2 Results: Benchmarking Amalgamated Financial (NASDAQ:AMAL) - Yahoo Finance**
   *Fecha: 2026-08-25 16:46:44+00:00*
   *Fuente: Yahoo Finance*
 
-- **The Best Bank Stocks to Buy - Morningstar**
-  *Fecha: 2026-08-10 07:00:00+00:00*
-  *Fuente: Morningstar*
-
-- **Peoples Financial Services: A Small-Cap Regional Bank With Mixed Results - Seeking Alpha**
-  *Fecha: 2026-08-22 03:03:43+00:00*
-  *Fuente: Seeking Alpha*
+- **A Look Back at Regional Banks Stocks’ Q2 Earnings: ServisFirst Bancshares (NYSE:SFBS) Vs The Rest Of The Pack - TradingView**
+  *Fecha: 2026-08-26 03:33:00+00:00*
+  *Fuente: TradingView*
 
 ## Resumen Ejecutivo
 
 **Estado general del portafolio:** Diversificado y equilibrado
 **Nivel de riesgo:** aggressive
-**Valor total del portafolio:** $887.53
+**Valor total del portafolio:** $893.51
 **Diversificación:** 3 posiciónes
 
 ## Acciones Inmediatas a Tomar
@@ -527,7 +536,7 @@ Lectura de momentum: Neutro/moderado
 
 ### 🟢 INTR - MANTENER
 
-**Peso en portafolio:** 22.5%
+**Peso en portafolio:** 22.8%
 **Confianza:** Media
 **Acción:** Mantener la posición. Revisar regularmente.
 
@@ -542,9 +551,9 @@ Lectura de momentum: Neutro/moderado
 
 ## Análisis de IA - Recomendaciones de Entry/Exit
 
-KGC: MANTENER si > $24.17 | VENDER si cae < $20.79 | Razón: Precio en percentil 97.2 (muy caro), RSI semanal/mensual >80 y momentum positivo, pero ruptura de la banda inferior de Bollinger señalaría debilidad y posible corrección; mantener mientras se mantenga por encima del nivel de entrada recomendado.
+KGC: MANTENER si > $31.40 | VENDER si cae < $28.00 | Razón: Sobrecompra extrema (percentil 98, RSI semanal/mensual >80), momentum positivo pero extendido; riesgo de corrección cercana a máximos históricos.
 
-TIGR: MANTENER si > $5.30 | VENDER si cae < $4.43 | Razón: Precio en percentil 60.2 con momentum 30‑90d positivo, pero cotiza por encima de la banda superior de Bollinger y muestra aceleración semanal; una caída bajo el soporte de Bollinger indicaría pérdida de tendencia alcista.
+TIGR: MANTENER si > $5.30 | VENDER si cae < $4.80 | Razón: Precio por encima de la banda superior de Bollinger, alta volatilidad y gran drawdown desde el pico; necesita mantenerse sobre el soporte de $5.30 para evitar reversión.
 
-INTR: MANTENER si > $6.04 | VENDER si cae < $4.97 | Razón: Precio en percentil 53.9, momentum 30‑90d ligeramente negativo y volatilidad moderada; el nivel de entrada recomendado ofrece un piso razonable, mientras que romper la banda inferior de Bollinger sugeriría un cambio de momentum a la baja.
+INTR: MANTENER si > $5.80 | VENDER si cae < $5.00 | Razón: Momentum a 90 d negativo y precio bajo la referencia de compra ($6.05); indica debilidad a más largo plazo, solo mantener si logra superar $5.80 y mostrar recuperación.
 

@@ -1,72 +1,83 @@
-# Global News Catalyst Radar - AAOI, AAPL, AAUC, ABSI, AEO, AI, AIXI, ALLO, AMIX, AS, BKKT, BMEA, CAPR, CPB, CRM, EDIT, EOSE, FFAI, FLNC, GEMI, GFI, GOSS, GPRO, GRPN, HMY, HUMA, INDI, INHD, JACK, JBLU
+# Global News Catalyst Radar - ADI, ADM, AIIR, AMD, AMGN, APO, AXP, BMY, BX, CFG, CI, CMG, CNTB, CRM, DAL, DLR, EIX, EXR, F, FDS, FIS, GDDY, GM, GOOGL, INTU, KDP, KKR, KVUE, MCO, MET
 
 ## Eventos noticiosos comprimidos
-1. **Zumiez Gains From Private Label Expansion & Category Momentum** [positive | conf 0.60]
-   - Fecha: 2026-08-25T12:23:00+00:00
-   - Tickers afectados: AEO
+1. **AIR Announces Results of Extraordinary General Meeting of Shareholders** [positive | conf 0.60]
+   - Fecha: 2026-08-26T11:03:06+00:00
+   - Tickers afectados: AIIR
    - Score positivo: 2
-   - Relevancia: 5 (regulation)
-   - Resumen: ZUMZ's record private-label penetration and product newness drive category momentum while supporting margin expansion.
+   - Relevancia: 5 (shareholder)
+   - Resumen: AIR Global PLC announced that all proposals submitted at its Extraordinary General Meeting (EGM) on August 24, 2026, were approved by shareholders. Key approvals included the repurchase of 5,000,000 ordinary shares from...
 
-2. **Fluence Energy Shares Surge After UBS Upgrades Stock to Neutral** [positive | conf 0.60]
-   - Fecha: 2026-08-25T10:56:03+00:00
-   - Tickers afectados: FLNC
+2. **Iowa backs ADM’s $55.5m precision fermentation expansion** [positive | conf 0.60]
+   - Fecha: 2026-08-26T11:03:02+00:00
+   - Tickers afectados: ADM
    - Score positivo: 2
-   - Relevancia: 5 (analyst)
-   - Resumen: Fluence Energy (NASDAQ:FLNC) shares jumped 8. 7% in pre-market trading after UBS upgraded the energy storage company to Neutral from Sell and raised its price target to $12.
-
-3. **Apex Adds Gemini to Prediction Markets Platform** [positive | conf 0.60]
-   - Fecha: 2026-08-24T21:12:09+00:00
-   - Tickers afectados: GEMI
-   - Score positivo: 2
-   - Relevancia: 5 (partnership)
-   - Resumen: The partnership will provide Apex's brokerage clients with regulated access to crypto event contracts through Gemini's platform, expanding beyond Kalshi.
-
-4. **Apple Launches New Mac Mini as It Bets Big on Consumer AI** [positive | conf 0.60]
-   - Fecha: 2026-08-25T15:46:00+00:00
-   - Tickers afectados: AAPL
-   - Score positivo: 1
    - Relevancia: 5 (product)
-   - Resumen: Apple is launching the next version of the Mac mini with two new chip options. The mini offers an affordable option for people looking to run AI workloads locally.
+   - Resumen: The Iowa Economic Development Authority (IEDA) Board has approved incentives for Archer Daniels Midland Company (ADM)'s $55.5 million expansion in Clinton, Iowa. This investment will transform an underutilized facility i...
 
-5. **Kraft Heinz Q2 Earnings Beat as 2026 Organic Sales Outlook Improves** [positive | conf 0.60]
-   - Fecha: 2026-08-25T15:40:00+00:00
-   - Tickers afectados: CPB
+3. **Keurig Dr Pepper stock holds steady as Q2 2026 earnings beat and 2026 guidance is reaffirmed** [positive | conf 0.60]
+   - Fecha: 2026-08-26T10:59:23+00:00
+   - Tickers afectados: KDP
    - Score positivo: 1
    - Relevancia: 5 (earnings)
-   - Resumen: Kraft Heinz beat Q2 earnings and sales estimates and raised its 2026 organic sales outlook, but weak North America volumes and margin pressure remain.
+   - Resumen: Keurig Dr Pepper (KDP) stock held steady in late August 2026 after the company reported Q2 2026 adjusted diluted EPS of $0.57, exceeding analyst expectations of $0.54, and reaffirmed its full-year 2026 guidance for net s...
+
+4. **Alphabet’s Buyback vs. Singtel’s Payout: Two Different Ways to Reward Shareholders** [neutral | conf 0.60]
+   - Fecha: 2026-08-26T11:30:00+00:00
+   - Tickers afectados: GOOGL, META, NVDA
+   - Score positivo: 0
+   - Relevancia: 4 (shareholder)
+   - Resumen: This article compares two methods of returning capital to shareholders: share buybacks and dividends, using Alphabet (GOOGL) and Singtel (Z74I) as case studies. Alphabet prioritizes buybacks to maintain flexibility for i...
+
+5. **Connect Biopharma stock rating reiterated at Buy by Canaccord** [neutral | conf 0.60]
+   - Fecha: 2026-08-26T11:27:34+00:00
+   - Tickers afectados: CNTB
+   - Score positivo: 0
+   - Relevancia: 4 (clinical)
+   - Resumen: Canaccord has reiterated a Buy rating for Connect Biopharma Holdings Ltd (NASDAQ: CNTB) with a $7.00 price target, anticipating nearly 186% upside from its current trading price of $2.45. The company is awaiting Phase II...
 
 ## Contexto técnico útil
-- Estado de fuentes: fmp=http_429, alpha_vantage=empty_or_unusable, yfinance=fallback_ok_60
-- **AAPL**: precio $309.49
-  - RSI(14): 48.4
-  - EMA9/EMA21: 310.07 / 311.69
+- Estado de fuentes: fmp=http_403, alpha_vantage=ok_50
+- **ADM**: precio $79.16
+  - RSI(14): 56.9
+  - EMA9/EMA21: 79.85 / 80.02
   - Tendencia: bearish
-  - Volumen relativo: 0.18
-- **AEO**: precio $16.74
-  - RSI(14): 39.5
-  - EMA9/EMA21: 16.62 / 16.86
+  - Volumen relativo: 1.02
+- **AIIR**: precio $6.86
+  - RSI(14): 55.8
+  - EMA9/EMA21: 7.25 / 7.00
   - Tendencia: neutral
-  - Volumen relativo: 0.29
-- **CPB**: precio $23.43
-  - RSI(14): 53.4
-  - EMA9/EMA21: 23.48 / 23.06
-  - Tendencia: neutral
-  - Volumen relativo: 0.23
-- **FLNC**: precio $11.28
-  - RSI(14): 23.5
-  - EMA9/EMA21: 11.83 / 12.86
-  - Tendencia: bearish
-  - Volumen relativo: 0.50
-- **GEMI**: precio $4.62
-  - RSI(14): 61.8
-  - EMA9/EMA21: 4.17 / 4.15
+  - Volumen relativo: 0.73
+- **CNTB**: precio $2.45
+  - RSI(14): 62.3
+  - EMA9/EMA21: 2.37 / 2.32
   - Tendencia: bullish
-  - Volumen relativo: 1.03
+  - Volumen relativo: 1.64
+- **GOOGL**: precio $346.96
+  - RSI(14): 32.3
+  - EMA9/EMA21: 346.22 / 347.78
+  - Tendencia: neutral
+  - Volumen relativo: 0.78
+- **KDP**: precio $31.84
+  - RSI(14): 56.9
+  - EMA9/EMA21: 31.45 / 31.06
+  - Tendencia: bullish
+  - Volumen relativo: 0.50
+- **META**: precio $570.05
+  - RSI(14): 42.5
+  - EMA9/EMA21: 563.74 / 575.88
+  - Tendencia: neutral
+  - Volumen relativo: 0.56
+- **NVDA**: precio $213.05
+  - RSI(14): 42.4
+  - EMA9/EMA21: 215.67 / 214.44
+  - Tendencia: neutral
+  - Volumen relativo: 1.05
 
 ## Empresas a revisar
-- **AEO:** Zumiez impulsa expansión de marca privada, beneficiando a American Eagle Outfitters por mayor demanda de ropa casual; tendencia neutral y bajo volumen sugieren cautela; ejecutar `python -m investmentops investigate AEO`
-- **FLNC:** Fluence Energy sube tras mejora de UBS a Neutral y precio objetivo aumentado; RSI sobrevendido (23.5) y impulso positivo de 1 día indican posible rebote; ejecutar `python -m investmentops investigate FLNC`
-- **GEMI:** Apec integra Gemini en su plataforma de mercados de predicción, ampliando acceso a contratos cripto; volumen relativo >1 y tendencia alcista respaldan el movimiento; ejecutar `python -m investmentops investigate GEMI`
-- **AAPL:** Apple lanza nuevo Mac Mini con foco en IA de consumo, potencial para impulsar ventas de hardware; tendencia bajista y volumen bajo requieren confirmación de precio; ejecutar `python -m investmentops investigate AAPL`
-- **CPB:** Kraft Heinz supera estimaciones de Q2 y eleva guía de ventas orgánicas 2026, mejorando outlook para Campbell's; tendencia neutral y volumen bajo, vigilar seguimiento de ganancias; ejecutar `python -m investmentops investigate CPB`
+- **Candidatos priorizados:**
+	1. **AIIR:** AIR Global PLC aprueba recompra de 5 M de acciones en su EGM; señal positiva de retorno de capital; ejecutar `python -m investmentops investigate AIIR`
+	2. **ADM:** Iowa aprueba incentivos para expansión de fermentación de precisión de $55,5 M; impulso de capacidad productiva; ejecutar `python -m investmentops investigate ADM`
+	3. **KDP:** Keurig Dr Pepper supera estimaciones Q2 2026 y reafirma guidance 2026; beat de earnings y guidance estable; ejecutar `python -m investmentops investigate KDP`
+	4. **GOOGL:** Alphabet destaca su estrategia de recompra de acciones frente a dividendos de Singtel; enfoque en retorno de capital vía buybacks; ejecutar `python -m investmentops investigate GOOGL`
+	5. **CNTB:** Canaccord mantiene rating Buy con objetivo $7,00 (~186 % upside); rating reiterado y potencial alcista; ejecutar `python -m investmentops investigate CNTB`
