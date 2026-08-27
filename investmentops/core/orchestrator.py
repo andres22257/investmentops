@@ -6347,7 +6347,7 @@ def _summarize_portfolio_with_ai(
 
 
 def _compact_portfolio_ai_summary(text: str) -> str:
-    """Conserva solo las decisiones explícitas y evita la deliberación."""
+    """Conserva la conclusión accionable y su justificación resumida."""
     lines = [line.strip() for line in text.strip().splitlines() if line.strip()]
     decision_pattern = re.compile(
         r"(?:decisi[oó]n(?:\s+global|\s+principal)?|decision)\s*[:\-]\s*"
@@ -6371,6 +6371,23 @@ def _compact_portfolio_ai_summary(text: str) -> str:
     )
     compacted: list[str] = []
     for line in lines:
+        lowered = line.lower()
+        if any(
+            marker in lowered
+            for marker in (
+                "we need to",
+                "we should analyze",
+                "let's analyze",
+                "i will analyze",
+                "according to the instructions",
+                "step-by-step",
+                "deliberation",
+                "razonamiento interno",
+                "voy a analizar",
+                "debemos analizar",
+            )
+        ):
+            continue
         decision_match = decision_pattern.search(line)
         if decision_match:
             decision = decision_match.group(1).upper()
@@ -6382,8 +6399,26 @@ def _compact_portfolio_ai_summary(text: str) -> str:
         if labelled_action_pattern.match(line):
             compacted.append(line)
             continue
-        lowered = line.lower()
         if lowered.startswith(("- efectivo", "efectivo", "- cash", "cash")):
+            compacted.append(line)
+            continue
+        if any(
+            label in lowered
+            for label in (
+                "motivo",
+                "razón",
+                "reason",
+                "riesgo",
+                "risk",
+                "invalid",
+                "invalidación",
+                "condición",
+                "condition",
+                "entrada",
+                "salida",
+                "conservar el efectivo",
+            )
+        ):
             compacted.append(line)
     return "\n".join(compacted[: AI_SUMMARY_SHORTLIST_LIMIT + 2]) or (lines[0] if lines else "WAIT\n- Motivo: La IA no entregó una decisión ejecutable.")
 

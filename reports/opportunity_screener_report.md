@@ -2,15 +2,46 @@
 
 ## Oportunidades evaluadas
 
-30 candidatos revisados.
+| Ticker | Score | Clase | Precio | Entrada | Salida | Riesgo | Confianza | Entrada |
+|---|---:|---|---:|---:|---:|---:|---:|---|
+| ASMB | 83.56 | STRONG_OPPORTUNITY | $35.39 | $33.45 | $38.93 | $30.53 | 1.00 | ESPERAR ENTRADA |
+| DRD | 82.65 | STRONG_OPPORTUNITY | $30.10 | $29.24 | $31.83 | $27.78 | 1.00 | ESPERAR ENTRADA |
+| MGTX | 81.16 | STRONG_OPPORTUNITY | $14.24 | $13.49 | $15.67 | $12.35 | 1.00 | ESPERAR ENTRADA |
+| AKTS | 80.13 | STRONG_OPPORTUNITY | $26.43 | $25.07 | $29.08 | $23.03 | 1.00 | ESPERAR ENTRADA |
+| NMM | 80.12 | STRONG_OPPORTUNITY | $88.74 | $86.42 | $93.39 | $82.09 | 1.00 | ESPERAR ENTRADA |
+| SRRK | 80.04 | STRONG_OPPORTUNITY | $59.47 | $57.16 | $64.07 | $53.71 | 0.83 | ESPERAR ENTRADA |
+| TNK | 79.89 | STRONG_OPPORTUNITY | $87.65 | $84.55 | $93.86 | $79.89 | 1.00 | ESPERAR ENTRADA |
+| ZUR.TA | 79.86 | STRONG_OPPORTUNITY | $1326.00 | $1293.43 | $1392.30 | $1228.76 | 1.00 | ESPERAR ENTRADA |
+| MRVI | 79.85 | STRONG_OPPORTUNITY | $8.55 | $8.04 | $9.40 | $7.28 | 1.00 | ESPERAR ENTRADA |
+| ZP1.F | 79.67 | STRONG_OPPORTUNITY | $17.65 | $17.23 | $18.53 | $16.37 | 1.00 | ESPERAR ENTRADA |
+| RVMD | 79.35 | STRONG_OPPORTUNITY | $220.74 | $213.03 | $236.16 | $201.47 | 0.83 | ESPERAR ENTRADA |
+| OKTA | 79.30 | STRONG_OPPORTUNITY | $170.62 | $163.23 | $185.39 | $152.16 | 1.00 | ESPERAR ENTRADA |
+| AVAH | 79.16 | STRONG_OPPORTUNITY | $13.62 | $12.93 | $14.99 | $11.89 | 1.00 | ESPERAR ENTRADA |
+| ZSV.F | 79.13 | STRONG_OPPORTUNITY | $32.97 | $31.94 | $35.04 | $30.34 | 1.00 | ESPERAR ENTRADA |
+| EZPW | 79.04 | STRONG_OPPORTUNITY | $34.24 | $32.70 | $37.30 | $30.41 | 1.00 | ESPERAR ENTRADA |
+| BVN | 78.99 | STRONG_OPPORTUNITY | $36.42 | $35.05 | $39.14 | $33.01 | 1.00 | ESPERAR ENTRADA |
+| PRAX | 78.54 | STRONG_OPPORTUNITY | $373.05 | $359.61 | $408.45 | $333.06 | 0.83 | ESPERAR ENTRADA |
+| AU | 78.49 | STRONG_OPPORTUNITY | $118.81 | $115.08 | $126.27 | $109.32 | 1.00 | ESPERAR ENTRADA |
+| DSX | 78.49 | STRONG_OPPORTUNITY | $2.68 | $2.58 | $2.87 | $2.44 | 1.00 | ESPERAR ENTRADA |
+| ZURA | 78.41 | STRONG_OPPORTUNITY | $5.96 | $5.78 | $6.56 | $5.23 | 0.83 | ESPERAR ENTRADA |
+| ANET | 78.24 | STRONG_OPPORTUNITY | $201.65 | $194.48 | $215.98 | $183.73 | 1.00 | ESPERAR ENTRADA |
+| SMCIP | 78.23 | STRONG_OPPORTUNITY | $64.47 | $61.54 | $70.35 | $57.14 | 0.83 | ESPERAR ENTRADA |
+| KKR-PD | 78.12 | STRONG_OPPORTUNITY | $47.21 | $47.21 | $49.99 | $44.84 | 1.00 | COMPRAR/ORDEN LIMITE |
+| ELVN | 77.93 | STRONG_OPPORTUNITY | $61.17 | $61.17 | $65.02 | $58.11 | 0.83 | COMPRAR/ORDEN LIMITE |
+| SENEB | 77.90 | STRONG_OPPORTUNITY | $193.67 | $193.51 | $203.35 | $183.83 | 1.00 | ESPERAR ENTRADA |
+| KURA | 77.83 | STRONG_OPPORTUNITY | $12.94 | $12.21 | $14.24 | $11.10 | 1.00 | ESPERAR ENTRADA |
+| SENEA | 77.82 | STRONG_OPPORTUNITY | $192.80 | $186.11 | $206.19 | $176.07 | 1.00 | ESPERAR ENTRADA |
+| IBRX | 77.70 | STRONG_OPPORTUNITY | $8.64 | $8.31 | $9.31 | $7.81 | 1.00 | ESPERAR ENTRADA |
+| HMY | 77.69 | STRONG_OPPORTUNITY | $21.12 | $20.49 | $22.39 | $19.46 | 1.00 | ESPERAR ENTRADA |
+| HBB | 77.68 | STRONG_OPPORTUNITY | $31.97 | $30.85 | $34.30 | $29.09 | 1.00 | ESPERAR ENTRADA |
 
 ## Decision
 
 **BUY**
 
 ## Acciones concretas
-- **NMM**: comprar a $83.20 | invertir $291.88 | vender a $89.80 | expected return 7.9% with low volatility 0.313
-- **AU**: comprar a $114.39 | invertir $291.88 | vender a $125.55 | expected return 9.8% with moderate volatility 0.622
+- **KKR-PD**: comprar a $47.21 | invertir $291.88 | vender a $49.99 | salir por riesgo a $44.84 | Meets entry criteria, reward/risk within target, favorable categories >=2, confidence high
+- **ELVN**: comprar a $61.17 | invertir $291.88 | vender a $65.02 | salir por riesgo a $58.11 | Meets entry criteria, reward/risk within target, favorable categories >=2, confidence high
 
 Capital utilizado: $583.76 de $729.70 desplegable.
 Efectivo conservado: $195.94.

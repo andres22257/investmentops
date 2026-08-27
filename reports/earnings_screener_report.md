@@ -2,36 +2,36 @@
 
 | Ticker | Company | Score | RSI | Trend | RVOL | Flow | News | Momentum | Risk | Entry Target | Exit Target | Stop Loss |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| CMTOY | Cementos Argos S.A. | 67 | 0.0 | bearish_strong | n/a | sell | positive | -0.4% | 1.8% | $16.29 | $17.87 | $15.48 |
-| Z4F.F | PowerX Inc.                   R | 62 | 53.1 | bullish | 20.00 | sell | very_positive | +0.5% | 7.1% | $9.06 | $10.97 | $8.61 |
-| ZUARIIND.NS | ZUARI INDUSTRIES LIMITED | 61 | 64.6 | bullish_strong | 2.54 | n/a | positive | +0.2% | 2.2% | $264.39 | $291.07 | $251.17 |
-| ZYDUSWELL.NS | ZYDUS WELLNESS LIMITED | 60 | 40.5 | bullish | 1.83 | n/a | positive | -0.4% | 2.7% | $491.13 | $546.79 | $466.57 |
-| WACLY | Wacoal Holdings Corp. | 59 | 45.5 | bullish | 1.33 | sell | very_positive | -0.1% | 3.7% | $125.11 | $141.72 | $118.85 |
-| VPLAY-B.ST | Viaplay Group AB ser. B | 59 | 47.6 | bullish_strong | 2.22 | sell | positive | +0.5% | 3.3% | $1.29 | $1.45 | $1.23 |
-| NTST | NetSTREIT Corp. | 57 | 42.8 | bullish | 0.14 | sell | positive | -0.1% | 1.5% | $19.45 | $21.27 | $18.48 |
-| AMIX | Autonomix Medical, Inc. | 56 | 28.9 | bullish | 1.93 | sell | neutral | +11.9% | 80.6% | $6.81 | $9.61 | $6.13 |
-| ZOTA.NS | ZOTA HEALTH CARE LIMITED | 55 | 23.2 | bearish_strong | 1.19 | n/a | very_positive | -0.8% | 2.4% | $1005.94 | $1114.78 | $955.64 |
-| LAC | Lithium Americas Corp. | 54 | 54.7 | bullish | 0.38 | sell | positive | +0.1% | 3.7% | $2.99 | $3.40 | $2.84 |
-| WB3.F | West Bancorporation Inc.      R | 54 | 50.4 | bullish_strong | 20.00 | sell | positive | +0.6% | 3.5% | $22.38 | $25.34 | $21.26 |
-| Y2U.F | CoinShares PLC                R | 53 | 57.1 | bullish_strong | 3.11 | sell | neutral | +1.1% | 5.5% | $4.47 | $5.27 | $4.25 |
-| LLY | Eli Lilly and Company | 53 | 64.8 | bullish_strong | 0.20 | sell | positive | +0.3% | 2.2% | $1180.92 | $1300.73 | $1121.87 |
-| SECZ | Securitize Corp. | 53 | 45.3 | bullish | 0.53 | sell | positive | +0.0% | 8.3% | $6.13 | $7.59 | $5.82 |
-| ZTO | ZTO Express (Cayman) Inc. | 52 | 23.5 | bearish_strong | 0.28 | sell | very_positive | -0.4% | 1.8% | $20.07 | $22.01 | $19.07 |
-| BA | Boeing Company (The) | 52 | 13.5 | bearish_strong | 0.36 | sell | positive | -0.1% | 2.4% | $198.53 | $219.26 | $188.60 |
-| ADBE | Adobe Inc. | 52 | 58.7 | bullish_strong | 0.33 | buy | neutral | +0.8% | 3.2% | $255.52 | $287.73 | $242.74 |
-| DE | Deere & Company | 52 | 56.5 | bullish_strong | 0.37 | sell | positive | +0.3% | 2.3% | $593.23 | $654.48 | $563.57 |
-| GOSS | Gossamer Bio, Inc. | 52 | 57.1 | bullish_strong | 0.74 | buy | neutral | +1.6% | 11.0% | $0.17 | $0.23 | $0.16 |
-| PG | Procter & Gamble Company (The) | 52 | 44.9 | bullish | 0.39 | sell | neutral | +0.0% | 1.0% | $137.38 | $149.77 | $130.51 |
-| HUMA | Humacyte, Inc. | 52 | 48.3 | bullish | 0.34 | sell | neutral | +0.3% | 7.4% | $0.64 | $0.79 | $0.61 |
-| ZIP.XA | ZIPCOLTD FPO [ZIP] | 52 | 43.7 | bearish_strong | 1.24 | sell | positive | -0.1% | 6.1% | $2.45 | $2.91 | $2.33 |
-| NRGV | Energy Vault Holdings, Inc. | 52 | 66.9 | bullish_strong | 0.25 | sell | positive | +0.8% | 7.1% | $3.57 | $4.34 | $3.39 |
-| ZURN.SW | ZURICH INSURANCE N | 51 | 37.8 | bullish | 1.03 | sell | positive | -0.1% | 0.9% | $562.20 | $612.85 | $534.09 |
-| YRRA.F | Zip Co. Ltd.                  R | 51 | 50.1 | bearish_strong | 20.00 | sell | positive | -0.2% | 6.2% | $1.47 | $1.75 | $1.40 |
-| MS | Morgan Stanley | 51 | 45.3 | bullish | 0.22 | sell | positive | -0.2% | 1.9% | $202.30 | $221.70 | $192.19 |
-| GTE | Gran Tierra Energy Inc. | 51 | 53.7 | bullish_strong | 0.08 | sell | neutral | +1.6% | 8.0% | $8.78 | $10.90 | $8.34 |
-| ZEAL.CO | Zealand Pharma A/S | 51 | 54.2 | bullish_strong | 1.71 | sell | neutral | +0.5% | 2.3% | $306.73 | $339.25 | $291.39 |
-| PRGO | Perrigo Company plc | 51 | 63.4 | bullish_strong | 0.27 | sell | neutral | +1.4% | 5.1% | $13.33 | $15.63 | $12.66 |
-| COST | Costco Wholesale Corporation | 51 | 57.9 | bullish_strong | 0.18 | buy | neutral | +0.2% | 1.2% | $908.54 | $991.36 | $863.11 |
+| ZYDUSLIFE.BO | Zydus Lifesciences Limited | 62 | 61.9 | bullish_strong | 2.61 | n/a | positive | +0.1% | 1.7% | $1119.30 | $1224.67 | $1063.33 |
+| VTMTF | VERTU MOTORS PLC | 60 | n/a | bullish_strong | n/a | sell | neutral | +0.3% | 1.9% | $1.01 | $1.10 | $0.96 |
+| Y6U.F | Enviri II Corp.               R | 60 | 52.5 | bullish | 20.00 | sell | positive | +0.0% | 3.0% | $18.32 | $20.50 | $17.40 |
+| WOCKPHARMA.NS | WOCKHARDT LIMITED | 59 | 44.5 | bullish | 1.80 | n/a | neutral | +0.2% | 2.1% | $1843.72 | $2024.20 | $1751.53 |
+| CMTOY | Cementos Argos S.A. | 59 | 50.0 | bullish | n/a | sell | positive | +0.0% | 0.9% | $17.01 | $18.54 | $16.16 |
+| YJ | Yunji Inc. - American Depositor | 58 | 48.1 | bullish_strong | 0.75 | buy | positive | +7.3% | 41.8% | $2.69 | $3.80 | $2.42 |
+| NVDA | NVIDIA Corporation | 56 | 51.4 | bullish_strong | 1.22 | buy | neutral | +0.3% | 2.6% | $211.37 | $234.59 | $200.80 |
+| ZYDUSLIFE.NS | ZYDUS LIFESCIENCES LTD | 56 | 62.2 | bullish_strong | 1.85 | n/a | positive | +0.1% | 1.8% | $1118.81 | $1224.88 | $1062.87 |
+| ZOM.SG | ZoomInfo Technologies Inc. | 55 | 48.3 | bullish_strong | n/a | sell | positive | +1.0% | 5.0% | $3.27 | $3.83 | $3.11 |
+| LDI | loanDepot, Inc. | 55 | 54.1 | bullish | 0.91 | sell | positive | -0.3% | 4.7% | $0.92 | $1.07 | $0.87 |
+| ZTO | ZTO Express (Cayman) Inc. | 55 | 17.5 | bearish_strong | 0.25 | sell | very_positive | -0.5% | 1.7% | $19.80 | $21.72 | $18.81 |
+| HMY | Harmony Gold Mining Company Lim | 55 | 58.1 | bearish | 1.35 | buy | positive | +1.3% | 3.9% | $19.79 | $22.64 | $18.80 |
+| ZURN.SW | ZURICH INSURANCE N | 55 | 47.2 | bearish_strong | 1.02 | n/a | positive | -0.1% | 0.9% | $558.37 | $608.52 | $530.45 |
+| WOOD.JK | Integra Indocabinet Tbk. | 55 | 40.0 | bearish_strong | 2.90 | sell | neutral | +0.4% | 4.8% | $194.44 | $225.60 | $184.72 |
+| LAC | Lithium Americas Corp. | 55 | 47.6 | bullish | 0.20 | sell | positive | +0.3% | 3.6% | $2.96 | $3.35 | $2.81 |
+| VW2.F | ExaWizards Inc.               R | 55 | 43.0 | bullish | 10.00 | sell | neutral | +0.0% | 4.4% | $3.88 | $4.46 | $3.69 |
+| XTRANET.NS | XTRANET TECHNOLOGIES LTD | 54 | 63.9 | bullish_strong | 5.65 | n/a | neutral | +1.3% | 4.9% | $152.04 | $177.38 | $144.44 |
+| NAT | Nordic American Tankers Limited | 54 | 59.3 | bullish_strong | 1.10 | sell | neutral | +0.4% | 2.5% | $6.41 | $7.11 | $6.09 |
+| UTN.F | UNITIKA LTD.                  R | 54 | 65.5 | bullish_strong | 10.00 | sell | neutral | +2.1% | 9.3% | $7.37 | $9.37 | $7.00 |
+| ZYDUSWELL.NS | ZYDUS WELLNESS LIMITED | 54 | 50.6 | bullish | 0.57 | n/a | positive | -0.4% | 2.4% | $501.14 | $554.24 | $476.08 |
+| DDD | 3D Systems Corporation | 53 | 44.2 | bullish_strong | 0.27 | sell | positive | +0.9% | 6.0% | $3.24 | $3.86 | $3.08 |
+| XPLRA.OL | XPLORA TECHNOLOGIES | 53 | 32.8 | bullish | 1.20 | sell | positive | -0.4% | 6.6% | $26.63 | $31.96 | $25.30 |
+| BKKT | Bakkt, Inc. | 52 | 60.5 | bullish_strong | 0.35 | sell | positive | +0.5% | 5.7% | $8.01 | $9.45 | $7.61 |
+| XTRANET.BO | XTRANET TECHNOLOGIES LIMITED | 52 | 64.4 | n/a | 7.38 | sell | neutral | +1.5% | 4.8% | $152.57 | $178.03 | $144.94 |
+| AI | C3.ai, Inc. | 51 | 51.4 | bullish_strong | 0.36 | sell | positive | +0.5% | 3.1% | $9.64 | $10.82 | $9.16 |
+| LBGJ | Li Bang International Corporati | 51 | 44.1 | bullish | 0.04 | sell | neutral | +749.7% | 3775.6% | $2.68 | $3.78 | $2.41 |
+| SMCI | Super Micro Computer, Inc. | 51 | 67.5 | bullish_strong | 0.43 | sell | positive | +1.7% | 6.5% | $34.94 | $42.15 | $33.19 |
+| LAES | SEALSQ Corp | 51 | 51.6 | bullish | 0.31 | sell | neutral | +0.3% | 3.7% | $2.43 | $2.76 | $2.31 |
+| NTST | NetSTREIT Corp. | 51 | 48.2 | bearish_strong | 0.04 | sell | positive | -0.2% | 1.3% | $19.38 | $21.19 | $18.41 |
+| WDC03.BK | WDC03_DR WDC#PI | 51 | 56.6 | bullish | 0.51 | sell | neutral | +0.2% | 8.1% | $1.81 | $2.23 | $1.72 |
 
 ## Criterio de clasificación
 - STRONG_OPPORTUNITY: score >= 85

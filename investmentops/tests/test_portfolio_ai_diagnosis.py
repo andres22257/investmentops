@@ -45,6 +45,21 @@ def test_compact_portfolio_ai_summary_discards_long_reasoning():
     assert "INTR" in compact
 
 
+def test_compact_portfolio_ai_summary_keeps_action_reason_and_risk():
+    text = """**Decisión global:** WAIT
+    - **INTR:** ESPERAR | Motivo: deuda elevada y liquidez insuficiente.
+    - Riesgo: la tesis depende de que mejore el margen.
+    - Condición de entrada: comprar solo si el precio cae 10%.
+    """
+
+    compact = _compact_portfolio_ai_summary(text)
+
+    assert "INTR" in compact
+    assert "deuda elevada" in compact
+    assert "Riesgo" in compact
+    assert "Condición de entrada" in compact
+
+
 def test_ai_prompt_echo_is_not_saved_as_summary():
     with patch("investmentops.core.orchestrator.load_prompt", return_value="Test prompt"), \
          patch("investmentops.core.orchestrator.resolve_agent_provider", return_value=MagicMock(provider="test")), \
