@@ -246,7 +246,10 @@ def test_ai_summary_generation_with_mocked_provider():
         # Crear un mock del proveedor que simule respuesta exitosa
         mock_provider = MagicMock()
         mock_response = MagicMock()
-        mock_response.content = "Este es un resumen de IA generado exitosamente para el portafolio."
+        mock_response.content = (
+            "**Decisión global:** WAIT\n"
+            "- Motivo: ninguna entrada cumple el margen de seguridad."
+        )
         mock_provider.complete.return_value = mock_response
         mock_build_provider.return_value = mock_provider
         
@@ -267,7 +270,7 @@ def test_ai_summary_generation_with_mocked_provider():
         
         # Verificar que se generó contenido
         assert result is not None
-        assert "Este es un resumen de IA generado exitosamente" in result
+        assert "Decisión global" in result
         assert "Error generando resumen de IA" not in result
         
         # Verificar que se llamó al proveedor de IA

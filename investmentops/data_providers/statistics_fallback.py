@@ -18,14 +18,15 @@ de una estadística específica.
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
+
 import yfinance as yf
 
 from investmentops.config import load_config
 from investmentops.data_providers.alpha_vantage import AlphaVantageEarningsProvider
 
 
-def _safe_float(val: Any) -> Optional[float]:
+def _safe_float(val: Any) -> float | None:
     """Convierte un valor a float de forma segura."""
     if val is None:
         return None
@@ -74,6 +75,22 @@ def fetch_company_statistics(ticker: str, *, config: dict[str, Any] | None = Non
                     income = data[0]
                     stats["revenue"] = {"value": _safe_float(income.get("revenue")), "source": "fmp"}
                     stats["net_income"] = {"value": _safe_float(income.get("netIncome")), "source": "fmp"}
+                    if len(data) > 1:
+                        previous = data[1]
+                        revenue = _safe_float(income.get("revenue"))
+                        previous_revenue = _safe_float(previous.get("revenue"))
+                        net_income = _safe_float(income.get("netIncome"))
+                        previous_net_income = _safe_float(previous.get("netIncome"))
+                        if revenue is not None and previous_revenue not in (None, 0):
+                            stats["revenue_growth"] = {
+                                "value": revenue / previous_revenue - 1,
+                                "source": "fmp",
+                            }
+                        if net_income is not None and previous_net_income not in (None, 0):
+                            stats["earnings_growth"] = {
+                                "value": net_income / previous_net_income - 1,
+                                "source": "fmp",
+                            }
             
             # Intentar balance sheet
             url = f"https://financialmodelingprep.com/api/v3/balance-sheet-statement/{ticker}?apikey={fmp_api_key}"
@@ -190,21 +207,25 @@ def fetch_company_statistics(ticker: str, *, config: dict[str, Any] | None = Non
     if stats.get("revenue", {}).get("value") and stats.get("net_income", {}).get("value"):
         revenue = stats["revenue"]["value"]
         net_income = stats["net_income"]["value"]
-        if revenue > 0 and net_income is not None:
-            if stats.get("profit_margins", {}).get("value") is None:
-                stats["profit_margins"] = {"value": net_income / revenue, "source": "calculated"}
+        if revenue > 0 and net_income is not None and stats.get("profit_margins", {}).get("value") is None:
+            stats["profit_margins"] = {"value": net_income / revenue, "source": "calculated"}
+
+    if stats.get("market_cap", {}).get("value") is not None and stats.get("revenue", {}).get("value"):
+        market_cap = stats["market_cap"]["value"]
+        revenue = stats["revenue"]["value"]
+        if revenue > 0 and stats.get("price_to_sales", {}).get("value") is None:
+            stats["price_to_sales"] = {"value": market_cap / revenue, "source": "calculated"}
     
     if stats.get("total_debt", {}).get("value") is not None and stats.get("total_equity", {}).get("value") is not None:
         debt = stats["total_debt"]["value"]
         equity = stats["total_equity"]["value"]
-        if equity > 0 and debt is not None:
-            if stats.get("debt_to_equity", {}).get("value") is None:
-                stats["debt_to_equity"] = {"value": debt / equity, "source": "calculated"}
+        if equity > 0 and debt is not None and stats.get("debt_to_equity", {}).get("value") is None:
+            stats["debt_to_equity"] = {"value": debt / equity, "source": "calculated"}
     
     return stats
 
 
-def get_statistics_value(stats: dict[str, Any], key: str) -> Optional[float]:
+def get_statistics_value(stats: dict[str, Any], key: str) -> float | None:
     """Obtiene el valor de una estadística del diccionario de estadísticas.
     
     Parameters
@@ -225,7 +246,7 @@ def get_statistics_value(stats: dict[str, Any], key: str) -> Optional[float]:
     return None
 
 
-def get_statistics_source(stats: dict[str, Any], key: str) -> Optional[str]:
+def get_statistics_source(stats: dict[str, Any], key: str) -> str | None:
     """Obtiene la fuente de una estadística del diccionario de estadísticas.
     
     Parameters

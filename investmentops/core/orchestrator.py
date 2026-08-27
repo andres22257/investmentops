@@ -5476,6 +5476,7 @@ def _build_portfolio_summary_data(
                     "momentum": metrics.get("momentum_score"),
                     "risk": metrics.get("risk_score"),
                     "consistency": metrics.get("consistency_score"),
+                    "data_quality": metrics.get("data_quality"),
                 },
                 "market_cap": metrics.get("market_cap"),
                 "revenue": metrics.get("revenue"),
@@ -5518,6 +5519,9 @@ def _build_portfolio_summary_data(
                 },
                 "company_news": company_news_cache.get(ticker, []),
                 "analyst_ratings": ticker_analyst_ratings,
+                "target_mean_price": metrics.get("target_mean_price"),
+                "analyst_count": metrics.get("analyst_count"),
+                "data_quality": metrics.get("data_quality"),
                 # NEW: volatility, sector, beta, screeners
                 "volatility": volatility,
                 "sector": sector,
@@ -5869,6 +5873,7 @@ def _build_portfolio_summary_data(
                     "momentum": metrics.get("momentum_score"),
                     "risk": metrics.get("risk_score"),
                     "consistency": metrics.get("consistency_score"),
+                    "data_quality": metrics.get("data_quality"),
                 },
                 "market_cap": metrics.get("market_cap"),
                 "revenue": metrics.get("revenue"),
@@ -5927,6 +5932,9 @@ def _build_portfolio_summary_data(
                 "drawdown": metrics.get("drawdown"),
                 "available_metrics": available_metrics,
                 "missing_metrics": missing_metrics,
+                "target_mean_price": metrics.get("target_mean_price"),
+                "analyst_count": metrics.get("analyst_count"),
+                "data_quality": metrics.get("data_quality"),
             }
         )
 
@@ -6078,6 +6086,7 @@ def _build_ai_signal_payload(data: dict[str, Any]) -> dict[str, Any]:
             # NEW: Add analyst ratings for confidence
             "target_mean_price": item.get("target_mean_price"),
             "analyst_count": item.get("analyst_count"),
+            "data_quality": item.get("data_quality"),
             # NEW: Add volume spike for confidence
             "volume_spike": item.get("volume_spike"),
             "available_metrics": item.get("available_metrics") or [],
@@ -6133,6 +6142,7 @@ def _build_ai_signal_payload(data: dict[str, Any]) -> dict[str, Any]:
             "forward_pe": item.get("forward_pe"),
             "return_on_equity": item.get("return_on_equity"),
             "quality_score": item.get("quality_score"),
+            "data_quality": item.get("data_quality"),
             "revenue_growth": item.get("revenue_growth"),
             "earnings_growth": item.get("earnings_growth"),
             "debt_to_equity": item.get("debt_to_equity"),
@@ -6297,24 +6307,37 @@ def _summarize_portfolio_with_ai(
                 _f.write(_json.dumps(data, default=str, ensure_ascii=False, indent=2))
 
         ai_payload = _build_ai_signal_payload(data)
-        # NEW: Add command type indicator to help AI distinguish portfolio vs portfolio-review
-        ai_payload["command_type"] = "portfolio"  # This is portfolio command, should recommend buys
+        ai_payload["command_type"] = "portfolio"
+        if (cfg.get("output") or {}).get("save_ai_payloads", False):
+            import json as _json
+            with open('.tmp_last_ai_signal_payload.json', 'w', encoding='utf-8') as _f:
+                _f.write(_json.dumps(ai_payload, default=str, ensure_ascii=False, indent=2))
         response = provider.complete(prompt, data=ai_payload)
-        compacted = _compact_portfolio_ai_summary(str(response.content))
-        if _parse_ai_portfolio_actions(compacted, [entry.ticker for entry in ai_selected]):
-            return compacted
-        lowered = compacted.lower()
+        raw_response = str(response.content)
+        lowered_response = raw_response.lower()
         if any(
-            marker in lowered
+            marker in lowered_response
             for marker in (
-                "we need to output",
-                "formato estricto del resumen",
-                "responde solo con",
-                "evalúa las 30 empresas",
+                "we need to",
+                "according to the instructions",
+                "the command_type is",
+                "we have cash",
+                "let's analyze",
+                "i will analyze",
             )
         ):
             return None
-        return compacted
+        compacted = _compact_portfolio_ai_summary(raw_response)
+        if _parse_ai_portfolio_actions(compacted, [entry.ticker for entry in ai_selected]):
+            return compacted
+        if re.search(
+            r"(?:decisi[oó]n(?:\s+global|\s+principal)?|decision)\s*[:\-]\s*"
+            r"(?:\*\*)?\s*(WAIT|HOLD|SELL|ESPERAR|MANTENER|VENDER)\b",
+            compacted,
+            re.IGNORECASE,
+        ):
+            return compacted
+        return None
     except Exception as exc:
         # Log the specific error for debugging and return error message
         import logging
@@ -6348,8 +6371,10 @@ def _compact_portfolio_ai_summary(text: str) -> str:
     )
     compacted: list[str] = []
     for line in lines:
-        if decision_pattern.search(line):
-            compacted.append(line)
+        decision_match = decision_pattern.search(line)
+        if decision_match:
+            decision = decision_match.group(1).upper()
+            compacted.append(f"**Decisión global:** {decision}")
             continue
         if action_pattern.match(line) or natural_action_pattern.match(line):
             compacted.append(line)
@@ -7188,7 +7213,9 @@ def save_portfolio_report(
         else:
             lines.append(recommendation.ai_summary)
     else:
-        lines.append("No se generó resumen de IA (posible error de tokens o conexión).")
+        lines.append(
+            "La IA no devolvió una conclusión accionable; se muestra la decisión del sistema como fallback."
+        )
     lines.append("")
 
     # Sección: Decisión final del portafolio (basada en acciones estructuradas)

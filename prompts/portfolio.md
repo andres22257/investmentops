@@ -369,7 +369,7 @@ Junto con este prompt se te entregarán:
 - **`universe_size`**: número total de tickers evaluados en el universo.
 - **`universe`**: lista completa de tickers analizados, con score, precio actual, precio objetivo, momentum, volumen, dividend yield, retorno histórico, información de screeners y métricas fundamentales (market cap, revenue, net income, debt, forward PE, ROE, category scores).
 - **`ranked_candidates`**: lista de los mejores tickers ordenada por score.
-- **`candidate_actions`**: sugerencias generadas por el sistema para cada candidato.
+- **`candidate_actions`**: referencia auxiliar generada antes del análisis de IA. No la trates como recomendación aprobada; valida cada acción contra el payload y puedes rechazarla.
 - **`analysis_context`**: indica qué secciones están disponibles y cuáles faltan.
 - **`sector_news`** (para cada candidato): noticias del sector para análisis de tendencias macro (ej. noticias de "Basic Materials" para empresas mineras).
 - **`analyst_ratings`** (para cada candidato): ratings de analistas de Wall Street, incluyendo consenso (Buy/Hold/Sell), target prices y número de analistas.
@@ -379,6 +379,8 @@ Junto con este prompt se te entregarán:
 1. **Analiza el estado actual del portafolio**: efectivo disponible, perfil de riesgo, posiciones actuales.
 
 2. **Evalúa los candidatos del ranking**: considera scores, momentum, precios objetivos, fundamentales, dividendos y aparición en screeners.
+
+  - Usa `data_quality` y `missing_metrics` como control obligatorio de confianza. No compres un candidato si faltan precio, fundamentales o valoración crítica, aunque su score sea alto.
 
 3. **EMITE UNA DECISIÓN CLARA**: Comprar, Esperar, No comprar nada, Vender posiciones, Mantener posiciones, Comprar parcialmente, Esperar una corrección, o Conservar efectivo.
    - **IMPORTANTE: SOLO recomienda comprar cuando la oportunidad vale realmente la pena.**

@@ -200,8 +200,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
             except Exception as exc:
                 ai_summary = (
-                    "## Decisión IA\n\n"
-                    f"**NO TRADE**: no se pudo generar el resumen ({type(exc).__name__})."
+                    "## Decision\n\n"
+                    "**NO TRADE**\n\n"
+                    f"No se pudo generar la decision automatica ({type(exc).__name__})."
                 )
             report = render_opportunity_report(
                 dispatch_result,

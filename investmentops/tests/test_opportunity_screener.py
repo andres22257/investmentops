@@ -7,6 +7,7 @@ from investmentops.opportunity_screener import (
     calculate_opportunity_score,
     calculate_recovery_metrics,
     calculate_trade_levels,
+    calculate_trade_quality,
     classify_opportunity,
     render_opportunity_report,
 )
@@ -54,6 +55,13 @@ def test_trade_levels_offer_small_target_and_risk_exit() -> None:
 def test_low_confidence_or_unreachable_return_is_no_trade() -> None:
     assert classify_opportunity(80, expected_return=0.04, data_confidence=1.0) == "NO_TRADE"
     assert classify_opportunity(80, expected_return=0.06, data_confidence=0.2) == "NO_TRADE"
+
+
+def test_trade_quality_uses_stop_distance_not_annual_volatility() -> None:
+    quality = calculate_trade_quality(entry_target=100, exit_target=110, risk_exit=95)
+
+    assert quality["risk_to_stop_pct"] == pytest.approx(0.05)
+    assert quality["reward_to_risk"] == pytest.approx(2.0)
 
 
 def test_empty_report_explicitly_declines_to_trade() -> None:
