@@ -467,6 +467,121 @@ def test_recommend_portfolio_uses_category_ranking() -> None:
     assert result.ranked_candidates[1][0] == "AAPL"
 
 
+def test_portfolio_data_quality_penalizes_missing_evidence() -> None:
+    from investmentops.core.orchestrator import _build_portfolio_category_scores
+
+    complete = type(
+        "Entry",
+        (),
+        {
+            "ticker": "SMALL",
+            "score": 0.7,
+            "metrics": {
+                "current_price": 10.0,
+                "growth_score": 0.8,
+                "valuation_score": 0.8,
+                "quality_score": 0.8,
+                "momentum_score": 0.7,
+                "consistency_score": 0.7,
+                "revenue": 100.0,
+                "net_income": 20.0,
+            },
+        },
+    )()
+    incomplete = type(
+        "Entry",
+        (),
+        {
+            "ticker": "PARTIAL",
+            "score": 0.7,
+            "metrics": {
+                "growth_score": 0.8,
+                "valuation_score": 0.8,
+                "quality_score": 0.8,
+            },
+        },
+    )()
+
+    complete_quality = _build_portfolio_category_scores(complete)["data_quality"]
+    incomplete_quality = _build_portfolio_category_scores(incomplete)["data_quality"]
+
+    assert complete_quality > incomplete_quality
+
+
+def test_complete_small_cap_can_beat_incomplete_large_cap() -> None:
+    from investmentops.core.orchestrator import _rank_portfolio_candidates
+
+    entries = [
+        type(
+            "Entry",
+            (),
+            {
+                "ticker": "SMALL",
+                "score": 0.5,
+                "metrics": {
+                    "current_price": 10.0,
+                    "growth_score": 0.9,
+                    "valuation_score": 0.9,
+                    "quality_score": 0.9,
+                    "momentum_score": 0.8,
+                    "consistency_score": 0.8,
+                    "revenue": 100.0,
+                    "net_income": 20.0,
+                },
+            },
+        )(),
+        type(
+            "Entry",
+            (),
+            {
+                "ticker": "LARGE",
+                "score": 0.9,
+                "metrics": {
+                    "growth_score": 0.9,
+                    "valuation_score": 0.9,
+                    "quality_score": 0.9,
+                },
+            },
+        )(),
+    ]
+
+    ranked = _rank_portfolio_candidates(entries, normalized_candidates={}, config={})
+
+    assert ranked[0].ticker == "SMALL"
+
+
+def test_cash_alone_does_not_create_a_buy() -> None:
+    with patch("investmentops.discovery.discover") as mock_discover:
+        mock_discover.return_value = [
+            type(
+                "Entry",
+                (),
+                {
+                    "ticker": "VALUE",
+                    "score": 0.8,
+                    "metrics": {
+                        "current_price": 100.0,
+                        "target_mean_price": 104.0,
+                        "forward_pe": 8.0,
+                        "revenue": 1_000_000.0,
+                        "net_income": 100_000.0,
+                        "momentum_30d": 0.05,
+                    },
+                },
+            )(),
+        ]
+
+        result = recommend_portfolio(
+            ["VALUE"],
+            portfolio=PortfolioProfile(cash=10_000.0, risk_profile="balanced", positions=()),
+            top_n=1,
+            backtest_days=0,
+        )
+
+    assert result.actions[0].action == "wait"
+    assert result.actions[0].suggested_shares is None
+
+
 def test_recommend_portfolio_uses_normalized_fundamentals_for_screening() -> None:
     with patch("investmentops.discovery.discover") as mock_discover, patch(
         "investmentops.core.orchestrator.fetch_and_normalize_partial"

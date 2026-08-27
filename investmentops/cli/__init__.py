@@ -719,6 +719,29 @@ def build_parser() -> argparse.ArgumentParser:
     ):
         momentum_screener_parser.add_argument(argument, **kwargs)
 
+    opportunity_parser = subparsers.add_parser(
+        "opportunity-screener",
+        help="Busca operaciones de corto/mediano plazo con objetivos pequenos.",
+    )
+    opportunity_parser.add_argument(
+        "--ticker", help="Ticker concreto a analizar en detalle."
+    )
+    opportunity_parser.add_argument(
+        "--limit", type=int, default=20,
+        help="Numero maximo de oportunidades (por defecto 20).",
+    )
+    opportunity_parser.add_argument(
+        "--universe", choices=["market", "watchlist", "file"], default="market",
+        help="Fuente del universo de candidatos.",
+    )
+    opportunity_parser.add_argument(
+        "--file", help="Archivo con un ticker por linea si --universe=file."
+    )
+    opportunity_parser.add_argument(
+        "--output-dir", default="reports",
+        help="Directorio del reporte markdown.",
+    )
+
     discover_parser = subparsers.add_parser(
         "discover",
         help="Escanea una lista de tickers y devuelve los más interesantes.",
@@ -896,6 +919,7 @@ def dispatch(
     | WatchlistRunResult
     | PortfolioRecommendation
     | Path
+    | list[Any]
     | None
 ):
     """Conecta el comando ya parseado con el orquestador/capa de datos.
@@ -1007,6 +1031,35 @@ def dispatch(
             min_market_cap=getattr(args, "min_market_cap", 0.0), output_dir=None,
         )
         return results
+
+    if args.command == "opportunity-screener":
+        from investmentops.opportunity_screener import (
+            analyze_opportunity_ticker,
+            resolve_opportunity_universe,
+            screen_opportunity_candidates,
+        )
+
+        ticker = getattr(args, "ticker", None)
+        if ticker:
+            return analyze_opportunity_ticker(ticker, config=config)
+        universe_source = getattr(args, "universe", "market")
+        if universe_source == "watchlist":
+            tickers = list_watchlist(config=config)
+        elif universe_source == "market":
+            tickers = resolve_opportunity_universe(config=config)
+        else:
+            path = getattr(args, "file", None)
+            if not path:
+                raise ValueError("--file debe indicarse cuando --universe=file")
+            file_path = Path(path)
+            if not file_path.exists():
+                raise ValueError(f"Archivo no encontrado: {path}")
+            tickers = _read_ticker_file(file_path)
+        return screen_opportunity_candidates(
+            tickers,
+            limit=getattr(args, "limit", 20),
+            config=config,
+        )
 
     if args.command == "discover":
         # collect universe

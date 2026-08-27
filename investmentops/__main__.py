@@ -185,6 +185,25 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("No se encontraron datos suficientes para este screener.")
         return 0
 
+    if args.command == "opportunity-screener":
+        from investmentops.opportunity_screener import render_opportunity_report
+
+        if isinstance(dispatch_result, list):
+            report = render_opportunity_report(dispatch_result)
+            print(report)
+            report_dir = getattr(args, "output_dir", "reports") or "reports"
+            report_path = Path(report_dir) / "opportunity_screener_report.md"
+            report_path.parent.mkdir(parents=True, exist_ok=True)
+            report_path.write_text(report, encoding="utf-8")
+            print()
+            print(f"Reporte guardado en: {report_path}")
+            return 0
+        if dispatch_result is not None:
+            print(render_opportunity_report([dispatch_result]))
+        else:
+            print("No se encontraron datos suficientes para este screener.")
+        return 0
+
     if args.command == "discover":
         # `dispatch` returns a simple string summary for discover
         print(dispatch_result)

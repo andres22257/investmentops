@@ -12,6 +12,8 @@ from investmentops.config import load_config
 from investmentops.data_providers.universe_profiles import (
     INVESTMENT_QUERIES,
     INVESTMENT_SCREENERS,
+    OPPORTUNITY_QUERIES,
+    OPPORTUNITY_SCREENERS,
     TRADING_QUERIES,
     TRADING_SCREENERS,
 )
@@ -21,7 +23,10 @@ def get_yahooquery_universe(profile: str = "portfolio", limit_per_screener: int 
     """Obtiene candidatos de YahooQuery usando exclusivamente un perfil."""
     from yahooquery import Screener
 
-    screeners = INVESTMENT_SCREENERS if profile == "portfolio" else TRADING_SCREENERS
+    screeners = {
+        "portfolio": INVESTMENT_SCREENERS,
+        "opportunity": OPPORTUNITY_SCREENERS,
+    }.get(profile, TRADING_SCREENERS)
     screener = Screener()
     available = getattr(screener, "available_screeners", None)
     names = [name for name in screeners if not available or name in available]
@@ -58,7 +63,10 @@ def get_yfinance_universe(limit_per_screener: int = 50, profile: str = "portfoli
         Lista de tickers únicos de yfinance.
     """
     all_tickers = set()
-    queries = INVESTMENT_QUERIES if profile == "portfolio" else TRADING_QUERIES
+    queries = {
+        "portfolio": INVESTMENT_QUERIES,
+        "opportunity": OPPORTUNITY_QUERIES,
+    }.get(profile, TRADING_QUERIES)
     for query in queries:
         try:
             result = yf.screen(query, count=limit_per_screener)
@@ -135,6 +143,11 @@ def get_combined_universe(
         Lista de tickers únicos combinados.
     """
     from investmentops.data_providers.fmp_screener import get_comprehensive_universe
+
+    if profile == "opportunity":
+        # Avoid an accidental unbounded request while allowing this profile
+        # to be materially broader than portfolio and trading.
+        limit_per_screener = max(50, min(int(limit_per_screener), 250))
     
     sources: list[tuple[str, List[str]]] = []
     try:

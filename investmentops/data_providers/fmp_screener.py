@@ -592,6 +592,22 @@ class FMPScreener:
                 self.most_volatile,
                 self.small_cap_gainers,
             ]
+        elif profile == "opportunity":
+            screener_functions = [
+                self.most_active,
+                self.day_gainers,
+                self.day_losers,
+                self.unusual_volume,
+                self.most_volatile,
+                self.momentum,
+                self.small_cap_gainers,
+                self.mid_cap_gainers,
+                self.large_cap_gainers,
+                self.growth_tech,
+                self.growth_stocks,
+                self.value_stocks,
+                self.recent_ipo,
+            ]
         else:
             screener_functions = [
                 self.momentum,
