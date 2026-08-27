@@ -4031,6 +4031,20 @@ def _build_portfolio_category_scores(
             metrics.get("revenue"),
             metrics.get("net_income"),
         )
+        current_price = _safe_portfolio_metric(metrics.get("current_price"))
+        target_price = _safe_portfolio_metric(
+            metrics.get("target_mean_price") or metrics.get("target_price")
+        )
+        target_upside = None
+        if current_price is not None and current_price > 0 and target_price is not None:
+            target_upside = (target_price / current_price) - 1.0
+        backtest_return = _safe_portfolio_metric(getattr(entry, "backtest_return", None))
+        expected_returns = [value for value in (target_upside, backtest_return) if value is not None]
+        expected_return = (
+            max(0.0, min(1.0, (sum(expected_returns) / len(expected_returns) + 0.20) / 0.70))
+            if expected_returns
+            else 0.5
+        )
         return {
             "momentum": float(metrics.get("momentum_score") or 0.0),
             "valuation": float(metrics.get("valuation_score") or 0.0),
@@ -4039,6 +4053,7 @@ def _build_portfolio_category_scores(
             "risk": float(metrics.get("risk_score") or 0.5),
             "dividend": float(metrics.get("dividend_score") or 0.0),
             "consistency": float(metrics.get("consistency_score") or 0.5),  # Neutral cuando no hay datos
+            "expected_return": expected_return,
             "data_quality": sum(value is not None for value in required_metrics) / len(required_metrics),
         }
     market_data = normalized.market_data if normalized is not None else None
@@ -4370,7 +4385,7 @@ def _build_portfolio_shortlist_evidence(
         ev_sales = _safe_portfolio_metric(metrics.get("ev_sales"))
         
         try:
-            score = float(entry.score)
+            score = float(getattr(entry, "category_global_score", entry.score))
         except Exception:
             score = None
         evidence_entries.append(
@@ -5180,6 +5195,9 @@ def _rank_portfolio_candidates(
                 "beta",
                 "profit_margins",
                 "debt_to_equity",
+                "growth_score",
+                "valuation_score",
+                "quality_score",
             )
         ):
             has_category_signal = True
@@ -5261,7 +5279,8 @@ def _rank_portfolio_candidates(
                 bonus += 0.04
             elif rank >= 0.95:
                 bonus += 0.02
-        candidate["global_score"] = min(1.0, base_score + bonus)
+        confidence_factor = 0.55 + (0.45 * candidate["data_quality"])
+        candidate["global_score"] = min(1.0, (base_score + bonus) * confidence_factor)
 
     scored_candidates.sort(
         key=lambda candidate: (
@@ -6281,7 +6300,21 @@ def _summarize_portfolio_with_ai(
         # NEW: Add command type indicator to help AI distinguish portfolio vs portfolio-review
         ai_payload["command_type"] = "portfolio"  # This is portfolio command, should recommend buys
         response = provider.complete(prompt, data=ai_payload)
-        return _compact_portfolio_ai_summary(str(response.content))
+        compacted = _compact_portfolio_ai_summary(str(response.content))
+        if _parse_ai_portfolio_actions(compacted, [entry.ticker for entry in ai_selected]):
+            return compacted
+        lowered = compacted.lower()
+        if any(
+            marker in lowered
+            for marker in (
+                "we need to output",
+                "formato estricto del resumen",
+                "responde solo con",
+                "evalúa las 30 empresas",
+            )
+        ):
+            return None
+        return compacted
     except Exception as exc:
         # Log the specific error for debugging and return error message
         import logging
@@ -8921,7 +8954,17 @@ def recommend_portfolio(
     normalized_candidates: dict[str, tuple[NormalizedCompanyData | None, list[tuple[str, str]]]] = {}
 
     if preanalysis_context is not None:
-        selected = valid_entries if top_n is None else valid_entries[:top_n]
+        ranked_by_categories = _rank_portfolio_candidates(
+            valid_entries,
+            normalized_candidates={},
+            config=config,
+        )
+        selected_entries = ranked_by_categories
+        selected = ranked_by_categories if top_n is None else ranked_by_categories[:top_n]
+        ranked_tickers = {entry.ticker: index for index, entry in enumerate(ranked_by_categories)}
+        preanalysis_rows_for_report.sort(
+            key=lambda row: ranked_tickers.get(row["ticker"], len(ranked_tickers))
+        )
     else:
         # If there are no explicit category metrics and no meaningful
         # normalized fundamentals available, fall back to the original

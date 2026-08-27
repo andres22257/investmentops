@@ -186,10 +186,27 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     if args.command == "opportunity-screener":
-        from investmentops.opportunity_screener import render_opportunity_report
+        from investmentops.config import load_config
+        from investmentops.opportunity_screener import (
+            render_opportunity_report,
+            summarize_opportunities_with_ai,
+        )
 
         if isinstance(dispatch_result, list):
-            report = render_opportunity_report(dispatch_result)
+            try:
+                ai_summary = summarize_opportunities_with_ai(
+                    dispatch_result,
+                    config=load_config(),
+                )
+            except Exception as exc:
+                ai_summary = (
+                    "## Decisión IA\n\n"
+                    f"**NO TRADE**: no se pudo generar el resumen ({type(exc).__name__})."
+                )
+            report = render_opportunity_report(
+                dispatch_result,
+                ai_summary=ai_summary,
+            )
             print(report)
             report_dir = getattr(args, "output_dir", "reports") or "reports"
             report_path = Path(report_dir) / "opportunity_screener_report.md"
@@ -199,7 +216,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"Reporte guardado en: {report_path}")
             return 0
         if dispatch_result is not None:
-            print(render_opportunity_report([dispatch_result]))
+            ai_summary = summarize_opportunities_with_ai(
+                [dispatch_result],
+                config=load_config(),
+            )
+            print(render_opportunity_report([dispatch_result], ai_summary=ai_summary))
         else:
             print("No se encontraron datos suficientes para este screener.")
         return 0

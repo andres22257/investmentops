@@ -12,6 +12,12 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 
+from investmentops.ai_providers.factory import build_ai_provider
+from investmentops.ai_providers.selection import resolve_agent_provider
+from investmentops.analysis_engines.prompts import load_prompt
+from investmentops.config import load_config
+from investmentops.data_layer.portfolio import load_portfolio_profile
+
 
 @dataclass(frozen=True)
 class OpportunityCandidate:
@@ -250,6 +256,7 @@ def screen_opportunity_candidates(
     cfg = (config or {}).get("opportunity_screener", {})
     target_pct = float(cfg.get("target_pct", target_pct) or target_pct)
     minimum_dollar_volume = float(cfg.get("minimum_average_dollar_volume", 0) or 0)
+    limit = min(max(1, int(limit)), int(cfg.get("max_candidates_in_report", 30) or 30), 30)
     candidates = []
     for ticker in dict.fromkeys(str(value).strip().upper() for value in tickers if str(value).strip()):
         candidate = analyze_opportunity_ticker(ticker, config=config)
@@ -272,12 +279,119 @@ def resolve_opportunity_universe(*, config: dict[str, Any] | None = None) -> lis
     )
 
 
-def render_opportunity_report(candidates: Iterable[OpportunityCandidate]) -> str:
+def build_opportunity_ai_payload(
+    candidates: Iterable[OpportunityCandidate],
+    *,
+    portfolio: Any,
+) -> dict[str, Any]:
+    """Construye el contrato compacto que recibe el agente de oportunidades."""
+    rows = list(candidates)[:30]
+    portfolio_cfg = {
+        "cash_available": portfolio.cash,
+        "cash_buffer": portfolio.cash_buffer,
+        "deployable_cash": max(0.0, portfolio.cash - portfolio.cash_buffer),
+        "risk_profile": portfolio.risk_profile,
+        "max_position_pct": portfolio.max_position_pct,
+        "max_position_amount": (
+            round(max(0.0, portfolio.cash - portfolio.cash_buffer) * portfolio.max_position_pct, 2)
+            if portfolio.max_position_pct is not None
+            else None
+        ),
+        "held_tickers": [position.ticker for position in portfolio.positions],
+    }
+    opportunities = []
+    for candidate in rows:
+        opportunities.append({
+            "ticker": candidate.ticker,
+            "company": candidate.company_name,
+            "score": candidate.score,
+            "classification": candidate.classification,
+            "current_price": candidate.current_price,
+            "horizon_days": candidate.horizon_days,
+            "entry_target": candidate.entry_target,
+            "exit_target": candidate.exit_target,
+            "extended_target": candidate.extended_target,
+            "risk_exit": candidate.risk_exit,
+            "expected_return": candidate.expected_return,
+            "expected_risk": candidate.expected_risk,
+            "data_confidence": candidate.data_confidence,
+            "missing_metrics": list(candidate.missing_metrics),
+            "metrics": {
+                key: value
+                for key, value in candidate.metrics.items()
+                if key not in {"recent_news_items"} and isinstance(value, (str, int, float, bool, type(None)))
+            },
+        })
+    return {
+        "screening_type": "opportunity_screener",
+        "objective": "capturar aproximadamente 5%-10% en menos de un ano",
+        "portfolio_context": portfolio_cfg,
+        "decision_rules": {
+            "do_not_force_trade": True,
+            "allowed_actions": ["BUY", "WATCH", "NO TRADE"],
+            "buy_only_from_payload": True,
+            "require_entry_exit_reason_and_amount": True,
+            "allocation_basis": "max_position_amount y deployable_cash del portfolio_context",
+        },
+        "opportunities": opportunities,
+        "opportunity_count": len(opportunities),
+    }
+
+
+def summarize_opportunities_with_ai(
+    candidates: Iterable[OpportunityCandidate],
+    *,
+    config: dict[str, Any] | None = None,
+) -> str:
+    """Pide una decisión breve y presupuestada al agente de portfolio."""
+    cfg = config if config is not None else load_config()
+    portfolio = load_portfolio_profile(None, config=cfg)
+    payload = build_opportunity_ai_payload(candidates, portfolio=portfolio)
+    if not payload["opportunities"]:
+        return "## Decisión IA\n\n**NO TRADE**: no hay oportunidades operables en el shortlist."
+    prompt = load_prompt("opportunity_screener")
+    prompt += (
+        "\n\nFORMATO DE SALIDA OBLIGATORIO Y CONCISO:\n"
+        "## Resumen IA\n"
+        "Decisión global: BUY o NO TRADE.\n"
+        "Para cada compra: Ticker | COMPRAR a precio/rango | invertir $importe (% del efectivo desplegable) | "
+        "salir a $precio | motivo breve.\n"
+        "Incluye WATCH sólo si falta confirmación. Explica el efectivo usado y conservado. "
+        "No recomiendes tickers fuera del payload, no inventes precios y no superes max_position_pct. "
+        "Máximo 300 palabras."
+    )
+    try:
+        selection = resolve_agent_provider("portfolio", cfg)
+        try:
+            provider = build_ai_provider(selection.provider, config=cfg, timeout=600.0)
+        except TypeError:
+            provider = build_ai_provider(selection.provider, config=cfg)
+        response = provider.complete(prompt, data=payload)
+        content = str(response.content).strip()
+        if not content:
+            raise ValueError("el proveedor devolvio una respuesta vacia")
+        return content
+    except Exception as exc:
+        return (
+            "## Decisión IA\n\n"
+            f"**NO TRADE**: no se pudo validar el resumen del agente ({type(exc).__name__}). "
+            "Conserve el efectivo y revise el shortlist manualmente."
+        )
+
+
+def render_opportunity_report(
+    candidates: Iterable[OpportunityCandidate],
+    *,
+    ai_summary: str | None = None,
+) -> str:
     rows = list(candidates)
     if not rows:
-        return "No hay oportunidades operables con una relacion retorno-riesgo suficiente."
+        base = "No hay oportunidades operables con una relacion retorno-riesgo suficiente."
+        return f"{base}\n\n{ai_summary}" if ai_summary else base
     lines = ["# Opportunity Screener", "", "| Ticker | Score | Clasificacion | Entry Target | Exit Target | Riesgo | Confianza |", "| --- | ---: | --- | ---: | ---: | ---: | ---:|"]
     for candidate in rows:
         fmt = lambda value: "n/a" if value is None else f"${value:.2f}"
         lines.append(f"| {candidate.ticker} | {candidate.score:.1f} | {candidate.classification} | {fmt(candidate.entry_target)} | {fmt(candidate.exit_target)} | {fmt(candidate.risk_exit)} | {candidate.data_confidence:.0%} |")
+    if ai_summary:
+        lines.extend(["", ai_summary])
     return "\n".join(lines)

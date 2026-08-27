@@ -1,0 +1,24 @@
+# Opportunity Screener
+
+| Ticker | Score | Clasificacion | Entry Target | Exit Target | Riesgo | Confianza |
+| --- | ---: | --- | ---: | ---: | ---: | ---:|
+| ASMB | 83.6 | STRONG_OPPORTUNITY | $33.49 | $38.96 | $30.60 | 100% |
+| DRD | 83.6 | STRONG_OPPORTUNITY | $29.11 | $31.76 | $27.65 | 100% |
+| MGTX | 82.2 | STRONG_OPPORTUNITY | $13.80 | $16.02 | $12.67 | 100% |
+| SRRK | 81.3 | STRONG_OPPORTUNITY | $57.63 | $64.87 | $54.01 | 83% |
+| AKTS | 80.6 | STRONG_OPPORTUNITY | $25.16 | $29.16 | $23.14 | 100% |
+| NMM | 80.5 | STRONG_OPPORTUNITY | $83.20 | $89.80 | $79.04 | 100% |
+| MRVI | 80.3 | STRONG_OPPORTUNITY | $8.37 | $9.79 | $7.57 | 100% |
+| ZIMLAB.NS | 80.3 | STRONG_OPPORTUNITY | $118.88 | $136.64 | $110.00 | 100% |
+| ZP1.F | 80.1 | STRONG_OPPORTUNITY | $17.07 | $18.42 | $16.21 | 100% |
+| ZURA | 80.0 | STRONG_OPPORTUNITY | $5.76 | $6.59 | $5.20 | 83% |
+| AU | 79.9 | STRONG_OPPORTUNITY | $114.39 | $125.55 | $108.67 | 100% |
+| AVAH | 79.8 | STRONG_OPPORTUNITY | $12.93 | $14.98 | $11.89 | 100% |
+| ZSV.F | 79.7 | STRONG_OPPORTUNITY | $32.25 | $35.61 | $30.56 | 100% |
+| VSECU | 79.7 | STRONG_OPPORTUNITY | $57.31 | $60.24 | $54.44 | 100% |
+| RVMD | 79.5 | STRONG_OPPORTUNITY | $207.64 | $231.03 | $195.95 | 83% |
+| ZR5.F | 79.4 | STRONG_OPPORTUNITY | $7.84 | $8.29 | $7.45 | 100% |
+| YATHARTH.NS | 79.3 | STRONG_OPPORTUNITY | $892.20 | $984.74 | $845.93 | 100% |
+| ELVN | 79.1 | STRONG_OPPORTUNITY | $60.87 | $64.85 | $57.82 | 83% |
+| DSX | 79.0 | STRONG_OPPORTUNITY | $2.56 | $2.88 | $2.41 | 100% |
+| HBB | 79.0 | STRONG_OPPORTUNITY | $31.04 | $35.24 | $28.94 | 100% |

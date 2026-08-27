@@ -727,8 +727,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--ticker", help="Ticker concreto a analizar en detalle."
     )
     opportunity_parser.add_argument(
-        "--limit", type=int, default=20,
-        help="Numero maximo de oportunidades (por defecto 20).",
+        "--limit", type=int, default=30,
+        help="Numero maximo de oportunidades (por defecto 30).",
     )
     opportunity_parser.add_argument(
         "--universe", choices=["market", "watchlist", "file"], default="market",
