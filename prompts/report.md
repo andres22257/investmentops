@@ -47,7 +47,7 @@ análisis no pudo completarse, y por qué.
   `## Decisión de corto plazo (trading)`, seguido de `- **Acción:**
   [INVERTIR / ESPERAR / NO INVERTIR]`, `- **Motivo:** [una frase corta]`,
   `- **Qué debe confirmarse:** [una frase corta]`; y `## Decisión de
-  decisión de inversión a 1-2 años`, seguido de los mismos tres campos.
+  inversión a 1-2 años`, seguido de los mismos tres campos.
   La primera decisión debe ponderar momentum, RSI, EMA, RVOL, flujo,
   volatilidad, noticias e impacto confirmado por el precio. La segunda
   debe evaluar exclusivamente un horizonte máximo de 12-24 meses y seguir el marco de `portfolio`: pondera principalmente fundamentales
@@ -57,8 +57,8 @@ análisis no pudo completarse, y por qué.
   clasificación de valoración). Usa momentum de 30-90 días para la
   tendencia y momentum de 7 días, sentimiento, noticias y estimaciones de
   analistas solo como complementos de timing; no uses una señal técnica
-  intradía como criterio principal. Usa `NO INVERTIR` cuando
-  Si faltan datos esenciales, hay riesgo dominante o las señales sean
+  intradía como criterio principal. Usa `NO INVERTIR` cuando falten
+  datos esenciales, haya riesgo dominante o las señales sean
   claramente desfavorables. Usa `ESPERAR` cuando exista potencial pero
   falte confirmación. Usa `INVERTIR` solo cuando la evidencia del
   horizonte correspondiente sea coherente. No añadas secciones, listas

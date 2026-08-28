@@ -25,8 +25,8 @@ def test_portfolio_prompt_includes_peak_detection_rules():
     assert "ev_ebitda_vs_sector" in prompt
     assert "price_margin_divergence" in prompt
     assert "roic_vs_wacc" in prompt
-    assert "rsi_weekly" in prompt
-    assert "rsi_monthly" in prompt
+    assert "rsi_14" in prompt
+    assert "rsi_20" in prompt
     assert "ema_breakdown" in prompt
 
 

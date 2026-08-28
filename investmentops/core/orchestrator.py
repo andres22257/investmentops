@@ -1504,82 +1504,25 @@ def _fetch_analyst_ratings(ticker: str, *, config: dict[str, Any] | None = None)
                 recommendation_key = info.get("recommendationKey", "").lower()
                 # Mapear recommendationKey a rating estándar
                 rating_map = {
+                    "strong buy": "Strong Buy",
                     "buy": "Buy",
-                    "strong buy": "Buy",
                     "hold": "Hold",
                     "sell": "Sell",
-                    "strong sell": "Sell",
+                    "strong sell": "Strong Sell",
                 }
                 rating = rating_map.get(recommendation_key, "Hold")
                 
-                # Crear ratingDetails basado en recommendationMean
+                # Crear ratingDetails basado en recommendationMean.
+                # Escala yfinance: 1 = Strong Buy, 5 = Strong Sell.
                 recommendation_mean = to_float(info.get("recommendationMean"))
                 if recommendation_mean is not None:
-                    # Mapear escala 1-5 a categorías
-                    if recommendation_mean >= 4:
+                    if recommendation_mean <= 1.5:
                         rating_details = {"strongBuy": 5, "buy": 0, "hold": 0, "sell": 0, "strongSell": 0}
-                    elif recommendation_mean >= 3:
+                    elif recommendation_mean <= 2.5:
                         rating_details = {"strongBuy": 0, "buy": 5, "hold": 0, "sell": 0, "strongSell": 0}
-                    elif recommendation_mean >= 2:
+                    elif recommendation_mean <= 3.5:
                         rating_details = {"strongBuy": 0, "buy": 0, "hold": 5, "sell": 0, "strongSell": 0}
-                    elif recommendation_mean >= 1:
-                        rating_details = {"strongBuy": 0, "buy": 0, "hold": 0, "sell": 5, "strongSell": 0}
-                    else:
-                        rating_details = {"strongBuy": 0, "buy": 0, "hold": 0, "sell": 0, "strongSell": 5}
-                else:
-                    rating_details = {}
-                
-                return {
-                    "source": "yfinance",
-                    "rating": rating,
-                    "ratingRecommended": rating,
-                    "ratingDetails": rating_details,
-                    "targetPrice": to_float(info.get("targetMeanPrice")),
-                    "targetPriceUp": to_float(info.get("targetHighPrice")),
-                    "targetPriceDown": to_float(info.get("targetLowPrice")),
-                    "numberOfAnalysts": to_float(info.get("numberOfAnalystOpinions")),
-                }
-        except Exception:
-            pass  # Fallback a Alpha Vantage
-        
-        # 2. Fallback a yfinance (datos muy completos)
-        try:
-            import yfinance as yf
-            ticker_obj = yf.Ticker(ticker)
-            info = ticker_obj.info
-            
-            if info and 'recommendationKey' in info:
-                # Mapear datos de yfinance al formato esperado
-                def to_float(val):
-                    if val is None:
-                        return None
-                    try:
-                        return float(val)
-                    except (ValueError, TypeError):
-                        return None
-                
-                recommendation_key = info.get("recommendationKey", "").lower()
-                # Mapear recommendationKey a rating estándar
-                rating_map = {
-                    "buy": "Buy",
-                    "strong buy": "Buy",
-                    "hold": "Hold",
-                    "sell": "Sell",
-                    "strong sell": "Sell",
-                }
-                rating = rating_map.get(recommendation_key, "Hold")
-                
-                # Crear ratingDetails basado en recommendationMean
-                recommendation_mean = to_float(info.get("recommendationMean"))
-                if recommendation_mean is not None:
-                    # Mapear escala 1-5 a categorías
-                    if recommendation_mean >= 4:
-                        rating_details = {"strongBuy": 5, "buy": 0, "hold": 0, "sell": 0, "strongSell": 0}
-                    elif recommendation_mean >= 3:
-                        rating_details = {"strongBuy": 0, "buy": 5, "hold": 0, "sell": 0, "strongSell": 0}
-                    elif recommendation_mean >= 2:
-                        rating_details = {"strongBuy": 0, "buy": 0, "hold": 5, "sell": 0, "strongSell": 0}
-                    elif recommendation_mean >= 1:
+                    elif recommendation_mean <= 4.5:
                         rating_details = {"strongBuy": 0, "buy": 0, "hold": 0, "sell": 5, "strongSell": 0}
                     else:
                         rating_details = {"strongBuy": 0, "buy": 0, "hold": 0, "sell": 0, "strongSell": 5}
@@ -1776,6 +1719,7 @@ def _fetch_fmp_estimates(ticker: str, *, config: dict[str, Any] | None = None) -
         api_key = cfg.get("data_providers", {}).get("fundamentals", {}).get("api_key", "")
         
         result = {}
+        result_source = "yfinance"
         
         # 1. Try FMP first (has detailed estimates)
         if api_key:
@@ -1789,6 +1733,7 @@ def _fetch_fmp_estimates(ticker: str, *, config: dict[str, Any] | None = None) -
                         latest = data[0]
                         result["earnings_estimate"] = latest.get("estimatedEPS")
                         result["earnings_estimate_date"] = latest.get("date")
+                        result_source = "fmp"
             except Exception:
                 pass
             
@@ -1802,6 +1747,7 @@ def _fetch_fmp_estimates(ticker: str, *, config: dict[str, Any] | None = None) -
                         latest = data[0]
                         result["revenue_estimate"] = latest.get("estimatedRevenue")
                         result["revenue_estimate_date"] = latest.get("date")
+                        result_source = "fmp"
             except Exception:
                 pass
         
@@ -1820,7 +1766,7 @@ def _fetch_fmp_estimates(ticker: str, *, config: dict[str, Any] | None = None) -
                 pass
         
         if result:
-            result["source"] = "fmp" if api_key and result else "yfinance"
+            result["source"] = result_source
         
         return result
     except Exception:
@@ -1864,7 +1810,9 @@ def _fetch_fmp_basic_data(ticker: str, *, config: dict[str, Any] | None = None) 
         
         result = {
             "current_price": quote.get("price"),
-            "market_cap": quote.get("marketCap"),
+            "market_cap": quote.get("marketCap") or quote.get("mktCap"),
+            "company_name": quote.get("name") or quote.get("companyName"),
+            "sector": quote.get("sector"),
             "source": "fmp",
         }
         result["revenue"] = income.get("revenue")
@@ -3002,39 +2950,6 @@ def run_short_term_trading_engine(ticker: str) -> AnalysisResult:
         "bid_ask_ratio": getattr(candidate, "bid_ask_ratio", None),
         "bollinger_upper": getattr(candidate, "bollinger_upper", None),
         "bollinger_lower": getattr(candidate, "bollinger_lower", None),
-        "eps_beat_rate": candidate.eps_beat_rate,
-        "revenue_beat_rate": candidate.revenue_beat_rate,
-        "avg_eps_surprise": getattr(candidate, "avg_eps_surprise", None),
-        "avg_revenue_surprise": getattr(candidate, "avg_revenue_surprise", None),
-        "median_eps_surprise": getattr(candidate, "median_eps_surprise", None),
-        "median_revenue_surprise": getattr(candidate, "median_revenue_surprise", None),
-        "eps_beat_confidence": getattr(candidate, "eps_beat_confidence", None),
-        "revenue_beat_confidence": getattr(candidate, "revenue_beat_confidence", None),
-        "eps_beat_streak_4": getattr(candidate, "eps_beat_streak_4", None),
-        "eps_beat_streak_8": getattr(candidate, "eps_beat_streak_8", None),
-        "revenue_beat_streak_4": getattr(candidate, "revenue_beat_streak_4", None),
-        "revenue_beat_streak_8": getattr(candidate, "revenue_beat_streak_8", None),
-        "eps_trend_4": getattr(candidate, "eps_trend_4", None),
-        "eps_trend_8": getattr(candidate, "eps_trend_8", None),
-        "revenue_trend_4": getattr(candidate, "revenue_trend_4", None),
-        "revenue_trend_8": getattr(candidate, "revenue_trend_8", None),
-        "num_earnings_observations": candidate.num_earnings_observations,
-        "avg_next_day_return": candidate.avg_next_day_return,
-        "median_next_day_return": candidate.median_next_day_return,
-        "best_next_day_return": candidate.best_next_day_return,
-        "worst_next_day_return": candidate.worst_next_day_return,
-        "positive_next_day_rate": candidate.positive_next_day_rate,
-        "earnings_reaction_volatility": candidate.earnings_reaction_volatility,
-        "next_day_return_std": getattr(candidate, "next_day_return_std", None),
-        "avg_2day_return": getattr(candidate, "avg_2day_return", None),
-        "avg_3day_return": getattr(candidate, "avg_3day_return", None),
-        "avg_5day_return": getattr(candidate, "avg_5day_return", None),
-        "avg_positive_return_magnitude": getattr(candidate, "avg_positive_return_magnitude", None),
-        "avg_negative_return_magnitude": getattr(candidate, "avg_negative_return_magnitude", None),
-        "surprise_to_reaction_correlation": getattr(candidate, "surprise_to_reaction_correlation", None),
-        "current_eps_estimate": getattr(candidate, "current_eps_estimate", None),
-        "current_revenue_estimate": getattr(candidate, "current_revenue_estimate", None),
-        "analysis_confidence": getattr(candidate, "analysis_confidence", None),
         "short_interest": getattr(candidate, "short_interest", None),
         "short_interest_signal": getattr(candidate, "short_interest_signal", None),
         "days_to_cover": getattr(candidate, "days_to_cover", None),
@@ -3049,17 +2964,18 @@ def run_short_term_trading_engine(ticker: str) -> AnalysisResult:
         "news_sentiment_score": candidate.news_sentiment_score,
         "news_sentiment_label": candidate.news_sentiment_label,
         "recent_news": candidate.recent_news_items or [],
-        "suggested_entry_price": candidate.suggested_entry_price,
-        "suggested_exit_price": candidate.suggested_exit_price,
+        "suggested_entry_price": getattr(candidate, "suggested_entry_price", None),
+        "suggested_exit_price": getattr(candidate, "suggested_exit_price", None),
+        "suggested_stop_loss": getattr(candidate, "suggested_stop_loss", None),
     }
     return AnalysisResult(
         analysis_id=SHORT_TERM_TRADING_AGENT_ID,
         findings=[
-            "Este bloque reúne evidencia técnica, liquidez, noticias y reacción histórica de earnings para evaluar una operación de corto plazo.",
+            "Este bloque reúne evidencia técnica, liquidez, noticias y flujo actual para evaluar una operación de corto plazo.",
         ],
         supporting_metrics=metrics,
         limitations=[
-            "Las métricas históricas de earnings y sus reacciones tienen valor contextual y no garantizan el comportamiento futuro.",
+            "La señal de trading es puntual: momentum, volumen y sentimiento actuales pueden revertirse sin previo aviso.",
             "La conclusión de trading debe considerar la fecha de los datos y la disponibilidad de una entrada ejecutable.",
         ],
         provenance=AnalysisProvenance(
@@ -4045,14 +3961,16 @@ def _build_portfolio_category_scores(
             if expected_returns
             else 0.5
         )
+        risk_score = _safe_portfolio_metric(metrics.get("risk_score"))
+        consistency_score = _safe_portfolio_metric(metrics.get("consistency_score"))
         return {
-            "momentum": float(metrics.get("momentum_score") or 0.0),
-            "valuation": float(metrics.get("valuation_score") or 0.0),
-            "growth": float(metrics.get("growth_score") or 0.0),
-            "quality": float(metrics.get("quality_score") or 0.0),
-            "risk": float(metrics.get("risk_score") or 0.5),
-            "dividend": float(metrics.get("dividend_score") or 0.0),
-            "consistency": float(metrics.get("consistency_score") or 0.5),  # Neutral cuando no hay datos
+            "momentum": _safe_portfolio_metric(metrics.get("momentum_score")) or 0.0,
+            "valuation": _safe_portfolio_metric(metrics.get("valuation_score")) or 0.0,
+            "growth": _safe_portfolio_metric(metrics.get("growth_score")) or 0.0,
+            "quality": _safe_portfolio_metric(metrics.get("quality_score")) or 0.0,
+            "risk": risk_score if risk_score is not None else 0.5,
+            "dividend": _safe_portfolio_metric(metrics.get("dividend_score")) or 0.0,
+            "consistency": consistency_score if consistency_score is not None else 0.5,  # Neutral cuando no hay datos
             "expected_return": expected_return,
             "data_quality": sum(value is not None for value in required_metrics) / len(required_metrics),
         }
@@ -4234,6 +4152,7 @@ def _build_portfolio_category_scores(
     #     market_cap_score = max(0.0, min(1.0, (market_data.market_cap / 1_000_000_000.0) / 100.0))
     #     quality_score = min(1.0, quality_score + 0.10 * market_cap_score)
 
+    consistency_value = _safe_portfolio_metric(metrics.get("consistency_score"))
     return {
         "momentum": momentum_score,
         "valuation": valuation_score,
@@ -4241,7 +4160,7 @@ def _build_portfolio_category_scores(
         "dividend": dividend_score,
         "quality": quality_score,
         "risk": risk_score,
-        "consistency": _safe_portfolio_metric(metrics.get("consistency_score")) or 0.5,
+        "consistency": consistency_value if consistency_value is not None else 0.5,
         "expected_return": expected_return,
         "data_quality": data_quality,
     }
@@ -4355,7 +4274,8 @@ def _build_portfolio_shortlist_evidence(
         profitability_score = _safe_portfolio_metric(metrics.get("profitability_score"))
         consistency_score = _safe_portfolio_metric(metrics.get("consistency_score"))
         revenue_growth = _safe_portfolio_metric(metrics.get("revenue_growth"))
-        earnings_growth = _safe_portfolio_metric(metrics.get("earnings_growth"))
+        if earnings_growth is None:
+            earnings_growth = _safe_portfolio_metric(metrics.get("earnings_growth"))
         debt_to_equity = _safe_portfolio_metric(metrics.get("debt_to_equity"))
         institutional_percent = _safe_portfolio_metric(metrics.get("institutional_percent"))
         institutional_score = _safe_portfolio_metric(metrics.get("institutional_score"))
@@ -4847,19 +4767,25 @@ def _portfolio_preanalysis_from_yfinance(
 
     revenue_series = _portfolio_financial_series(financials, "Total Revenue", "Revenue")
     net_income_series = _portfolio_financial_series(financials, "Net Income", "Net Income Common Stockholders")
+    equity_series = _portfolio_financial_series(
+        balance_sheet,
+        "Total Stockholder Equity",
+        "Common Stock Equity",
+        "Stockholders Equity",
+    )
     margin_series = [
         net_income_series[index] / revenue_series[index]
         for index in range(min(len(revenue_series), len(net_income_series)))
         if revenue_series[index] > 0
     ]
+    roe_series = [
+        net_income_series[index] / equity_series[index]
+        for index in range(min(len(equity_series), len(net_income_series)))
+        if equity_series[index] > 0
+    ]
     revenue_consistency = _portfolio_metric_stability(revenue_series)
     margin_consistency = _portfolio_metric_stability(margin_series)
-    roe_consistency = _portfolio_metric_stability(
-        [
-            net_income_series[index] / max(revenue_series[index], 1.0)
-            for index in range(min(len(revenue_series), len(net_income_series)))
-        ]
-    )
+    roe_consistency = _portfolio_metric_stability(roe_series)
     cashflow_series = _portfolio_financial_series(cashflow, "Free Cash Flow", "Operating Cash Flow")
     cashflow_consistency = _portfolio_metric_stability(cashflow_series)
 
@@ -5253,6 +5179,8 @@ def _rank_portfolio_candidates(
     for entry in entries:
         normalized, _ = normalized_candidates.get(entry.ticker, (None, []))
         category_scores = _build_portfolio_category_scores(entry, normalized)
+        if entry.metrics is None:
+            entry.metrics = {}
         entry.metrics["data_quality"] = category_scores["data_quality"]
         scored_candidates.append({
             "entry": entry,
@@ -5502,8 +5430,7 @@ def _build_portfolio_summary_data(
                 "ev_ebitda_vs_sector": metrics.get("ev_ebitda_vs_sector"),
                 "price_margin_divergence": metrics.get("price_margin_divergence"),
                 "roic_vs_wacc": metrics.get("roic_vs_wacc"),
-                "rsi_weekly": metrics.get("rsi_weekly"),
-                "rsi_monthly": metrics.get("rsi_monthly"),
+                "rsi_20": metrics.get("rsi_20"),
                 "ema_breakdown": metrics.get("ema_breakdown"),
                 "current_percentile": metrics.get("current_percentile"),
                 "position_classification": metrics.get("position_classification"),
@@ -5652,26 +5579,24 @@ def _build_portfolio_summary_data(
         import pandas as pd
         import yfinance as yf
 
-        rsi_weekly = None
-        rsi_monthly = None
+        rsi_14 = None
+        rsi_20 = None
         ema_breakdown = None
-        historical_pe = None  # Para per_z_score
 
         try:
             # Intentar obtener datos históricos para cálculos técnicos
             ticker_obj = yf.Ticker(entry.ticker)
-            history = ticker_obj.history(period="2y")  # 2 años para sufficient historical PE
+            history = ticker_obj.history(period="2y")  # 2 años para suficiente historia
 
             if not history.empty and len(history) >= 21:
                 closes = history["Close"]
 
-                # RSI semanal (14 periodos en datos diarios ≈ 2 semanas)
+                # RSI diario con 14 y 20 periodos (etiquetas honestas; no son
+                # RSI semanal/mensual reales, que requerirían resampling).
                 if len(closes) >= 14:
-                    rsi_weekly = _calculate_rsi(closes, period=14)
-
-                # RSI mensual (≈ 20 días hábiles)
+                    rsi_14 = _calculate_rsi(closes, period=14)
                 if len(closes) >= 20:
-                    rsi_monthly = _calculate_rsi(closes, period=20)
+                    rsi_20 = _calculate_rsi(closes, period=20)
 
                 # EMA breakdown: ruptura de EMA de 21 días
                 if len(closes) >= 21:
@@ -5680,29 +5605,14 @@ def _build_portfolio_summary_data(
                     if ema_21 is not None and historical_price is not None:
                         # Si precio < EMA21, hay ruptura bajista
                         ema_breakdown = historical_price < ema_21
-
-                # Calcular historical PE para per_z_score
-                # Necesitamos obtener earnings históricos también
-                if len(closes) >= 252:  # 1 año de datos diarios
-                    # Intentar obtener earnings históricos para calcular PE histórico
-                    try:
-                        info = ticker_obj.info
-                        trailing_pe = info.get("trailingPE")
-                        if trailing_pe is not None:
-                            # Aproximación: usar PE actual como base y simular variación
-                            # Esto es una aproximación - lo ideal sería usar earnings reales históricos
-                            pe_variation = (closes.pct_change().std() * 3)  # 3x desviación de precio
-                            historical_pe = [trailing_pe * (1 + pe_variation * (i / 50)) for i in range(-50, 51)]
-                    except Exception:
-                        pass
         except Exception:
             # Si falla el cálculo técnico, dejar como None
             pass
 
-        # Calcular per_z_score si tenemos historical_pe
+        # per_z_score requiere PE histórico real (serie de EPS), que no está
+        # disponible en este flujo. No se fabrica una serie simulada: sin dato
+        # real la métrica queda ausente para que la IA no decida sobre ruido.
         per_z_score = None
-        if historical_pe is not None and forward_pe is not None:
-            per_z_score = calculate_per_z_score(forward_pe, historical_pe)
 
         # Calcular ev_ebitda_vs_sector si hay datos de comparables
         ev_ebitda_vs_sector = None
@@ -5772,8 +5682,8 @@ def _build_portfolio_summary_data(
         metrics["erp_inverse"] = erp_inverse
         metrics["fcf_yield"] = fcf_yield
         metrics["price_margin_divergence"] = price_margin_divergence
-        metrics["rsi_weekly"] = rsi_weekly
-        metrics["rsi_monthly"] = rsi_monthly
+        metrics["rsi_14"] = rsi_14
+        metrics["rsi_20"] = rsi_20
         metrics["ema_breakdown"] = ema_breakdown
         metrics["per_z_score"] = per_z_score
         metrics["ev_ebitda_vs_sector"] = ev_ebitda_vs_sector
@@ -5823,8 +5733,8 @@ def _build_portfolio_summary_data(
             ("ev_ebitda_vs_sector", metrics.get("ev_ebitda_vs_sector")),
             ("price_margin_divergence", metrics.get("price_margin_divergence")),
             ("roic_vs_wacc", metrics.get("roic_vs_wacc")),
-            ("rsi_weekly", metrics.get("rsi_weekly")),
-            ("rsi_monthly", metrics.get("rsi_monthly")),
+            ("rsi_14", metrics.get("rsi_14")),
+            ("rsi_20", metrics.get("rsi_20")),
             ("ema_breakdown", metrics.get("ema_breakdown")),
             # Métricas clave para mediano/largo plazo
             ("fcf_yield", metrics.get("fcf_yield")),
@@ -5915,8 +5825,8 @@ def _build_portfolio_summary_data(
                 "ev_ebitda_vs_sector": metrics.get("ev_ebitda_vs_sector"),
                 "price_margin_divergence": metrics.get("price_margin_divergence"),
                 "roic_vs_wacc": metrics.get("roic_vs_wacc"),
-                "rsi_weekly": metrics.get("rsi_weekly"),
-                "rsi_monthly": metrics.get("rsi_monthly"),
+                "rsi_14": metrics.get("rsi_14"),
+                "rsi_20": metrics.get("rsi_20"),
                 "ema_breakdown": metrics.get("ema_breakdown"),
                 # Advertencias y razones
                 "warnings": metrics.get("warnings"),
@@ -6018,36 +5928,19 @@ def _build_ai_signal_payload(data: dict[str, Any]) -> dict[str, Any]:
             "current_volume": item.get("current_volume"),
             "average_volume": item.get("average_volume"),
             "liquidity_score": item.get("liquidity_score"),
-            "eps_beat_rate": item.get("eps_beat_rate"),
-            "revenue_beat_rate": item.get("revenue_beat_rate"),
-            "num_earnings_observations": item.get("num_earnings_observations"),
-            "avg_next_day_return": item.get("avg_next_day_return"),
-            "median_next_day_return": item.get("median_next_day_return"),
-            "earnings_reaction_volatility": item.get("earnings_reaction_volatility"),
-            "rsi_14": item.get("rsi_14"),
-            "ema_9": item.get("ema_9"),
-            "ema_21": item.get("ema_21"),
-            "ema_signal": item.get("ema_signal"),
-            "bollinger_upper": item.get("bollinger_upper"),
-            "bollinger_lower": item.get("bollinger_lower"),
-            "bollinger_position": item.get("bollinger_position"),
-            "rvol": item.get("rvol"),
-            "rvol_signal": item.get("rvol_signal"),
-            "current_volume": item.get("current_volume"),
-            "average_volume": item.get("average_volume"),
-            "liquidity_score": item.get("liquidity_score"),
-            "eps_beat_rate": item.get("eps_beat_rate"),
-            "revenue_beat_rate": item.get("revenue_beat_rate"),
-            "num_earnings_observations": item.get("num_earnings_observations"),
-            "avg_next_day_return": item.get("avg_next_day_return"),
-            "median_next_day_return": item.get("median_next_day_return"),
-            "earnings_reaction_volatility": item.get("earnings_reaction_volatility"),
             "backtest_return": item.get("backtest_return"),
             "momentum_7d": item.get("momentum_7d"),
             "momentum_30d": item.get("momentum_30d"),
             "momentum_90d": item.get("momentum_90d"),
             "volume_spike": item.get("volume_spike"),
             "market_cap": item.get("market_cap"),
+            "revenue": item.get("revenue"),
+            "net_income": item.get("net_income"),
+            "debt": item.get("debt"),
+            "beta": item.get("beta"),
+            "volatility": item.get("volatility"),
+            "sector": item.get("sector"),
+            "dividend_yield": item.get("dividend_yield"),
             "forward_pe": item.get("forward_pe"),
             "return_on_equity": item.get("return_on_equity"),
             "price_to_book": item.get("price_to_book"),
@@ -6068,8 +5961,7 @@ def _build_ai_signal_payload(data: dict[str, Any]) -> dict[str, Any]:
             "ev_ebitda_vs_sector": item.get("ev_ebitda_vs_sector"),
             "price_margin_divergence": item.get("price_margin_divergence"),
             "roic_vs_wacc": item.get("roic_vs_wacc"),
-            "rsi_weekly": item.get("rsi_weekly"),
-            "rsi_monthly": item.get("rsi_monthly"),
+            "rsi_20": item.get("rsi_20"),
             "ema_breakdown": item.get("ema_breakdown"),
             "current_percentile": item.get("current_percentile"),
             "position_classification": item.get("position_classification"),
@@ -6079,16 +5971,13 @@ def _build_ai_signal_payload(data: dict[str, Any]) -> dict[str, Any]:
             "preanalysis_reason": item.get("preanalysis_reason"),
             "warnings": item.get("warnings"),
             "screeners": item.get("screeners") or [],
-            "screener_score": item.get("screener_score"),  # NEW: Add explicit screener_score
+            "screener_score": item.get("screener_score"),
             "sector_news": item.get("sector_news") or {},
             "company_news": item.get("company_news") or [],
             "analyst_ratings": item.get("analyst_ratings") or {},
-            # NEW: Add analyst ratings for confidence
             "target_mean_price": item.get("target_mean_price"),
             "analyst_count": item.get("analyst_count"),
             "data_quality": item.get("data_quality"),
-            # NEW: Add volume spike for confidence
-            "volume_spike": item.get("volume_spike"),
             "available_metrics": item.get("available_metrics") or [],
             "missing_metrics": item.get("missing_metrics") or [],
         }
@@ -6253,7 +6142,7 @@ def _summarize_portfolio_with_ai(
             "\n\nFORMATO ESTRICTO DEL RESUMEN: "
             "No muestres razonamiento paso a paso ni deliberaciones internas. Evalúa las 30 empresas recibidas antes de decidir. "
             "Responde solo con: 1) decisión global BUY, HOLD o WAIT; 2) todas las compras que realmente cumplan los criterios, "
-            "todas las compras que realmente cumplan los criterios, sin un límite artificial de cantidad; "
+            "sin un límite artificial de cantidad; "
             "3) efectivo que se usaría y efectivo que se conservaría; 4) una razón breve y datos clave por acción; "
             "5) condición que invalidaría cada acción. Si ninguna empresa cumple los criterios de entrada, responde WAIT "
             "y di explícitamente que conservar el efectivo es la decisión correcta. Nunca recomiendes comprar solo porque hay efectivo disponible. "
@@ -6691,8 +6580,8 @@ def _summarize_review_with_ai(
                         current_close = float(closes.iloc[-1])
                         tech = technical_metrics.setdefault(position.ticker, {})
                         tech.update({
-                            "rsi_weekly": _calculate_rsi(closes, period=14),
-                            "rsi_monthly": _calculate_rsi(closes, period=20),
+                            "rsi_14": _calculate_rsi(closes, period=14),
+                            "rsi_20": _calculate_rsi(closes, period=20),
                             "ema_21": ema_21,
                             "ema_50": ema_50,
                             "ema_breakdown": bool(
@@ -6769,10 +6658,10 @@ def _summarize_review_with_ai(
             peak_risk_flags: list[str] = []
             if isinstance(position_tech.get("current_percentile"), (int, float)) and position_tech["current_percentile"] >= 90:
                 peak_risk_flags.append("historical_price_percentile_high")
-            if isinstance(position_tech.get("rsi_weekly"), (int, float)) and position_tech["rsi_weekly"] >= 70:
-                peak_risk_flags.append("weekly_overbought")
-            if isinstance(position_tech.get("rsi_monthly"), (int, float)) and position_tech["rsi_monthly"] >= 70:
-                peak_risk_flags.append("monthly_overbought")
+            if isinstance(position_tech.get("rsi_14"), (int, float)) and position_tech["rsi_14"] >= 70:
+                peak_risk_flags.append("daily_rsi_overbought")
+            if isinstance(position_tech.get("rsi_20"), (int, float)) and position_tech["rsi_20"] >= 70:
+                peak_risk_flags.append("daily_rsi20_overbought")
             if position_tech.get("bollinger_position") == "above_upper":
                 peak_risk_flags.append("above_upper_bollinger")
             if isinstance(position_tech.get("volume_spike"), (int, float)) and position_tech["volume_spike"] >= 2.0:
@@ -6788,8 +6677,8 @@ def _summarize_review_with_ai(
                 "volatility": position_tech.get("volatility"),
                 "drawdown": position_tech.get("drawdown"),
                 "volume_spike": position_tech.get("volume_spike"),
-                "rsi_weekly": position_tech.get("rsi_weekly"),
-                "rsi_monthly": position_tech.get("rsi_monthly"),
+                "rsi_14": position_tech.get("rsi_14"),
+                "rsi_20": position_tech.get("rsi_20"),
                 "ema_21": position_tech.get("ema_21"),
                 "ema_50": position_tech.get("ema_50"),
                 "ema_breakdown": position_tech.get("ema_breakdown"),
@@ -7689,12 +7578,12 @@ def review_portfolio(
         lines.append(f"**Valor de la posición:** {_format_value(position_value)}")
         
         try:
-            if __import__('math').isnan(position_weight) or __import__('math').isinf(position_weight):
-                lines.append("**Peso en el portafolio:** N/D (cálculo inválido)")
-            elif position_weight is not None:
-                lines.append(f"**Peso en el portafolio:** {position_weight:.2f}%")
-            else:
+            if position_weight is None:
                 lines.append("**Peso en el portafolio:** N/D (falta precio actual)")
+            elif __import__('math').isnan(position_weight) or __import__('math').isinf(position_weight):
+                lines.append("**Peso en el portafolio:** N/D (cálculo inválido)")
+            else:
+                lines.append(f"**Peso en el portafolio:** {position_weight:.2f}%")
         except Exception:
             lines.append("**Peso en el portafolio:** N/D (error de cálculo)")
         
@@ -8469,7 +8358,7 @@ def review_portfolio(
             "status": status,
             "confidence": confidence,
             "action": action,
-            "position_weight": f"{position_weight:.1f}%",
+            "position_weight": f"{position_weight:.1f}%" if position_weight is not None else "N/D",
         })
         
         # Incluir insights SEC/EDGAR de forma concisa y solo si hay alertas
@@ -8657,6 +8546,7 @@ def review_portfolio(
     
     # Sort by urgency: VENDER COMPLETAMENTE > VENDER PARCIALMENTE > REDUCIR > REVISAR > MANTENER
     urgency_order = {
+        "VENDER": 0,
         "VENDER COMPLETAMENTE": 0,
         "VENDER PARCIALMENTE": 1,
         "REDUCIR": 2,
@@ -8678,7 +8568,7 @@ def review_portfolio(
         
         # Add emoji for quick visual identification
         emoji = ""
-        if status == "VENDER COMPLETAMENTE":
+        if status in {"VENDER", "VENDER COMPLETAMENTE"}:
             emoji = "🔴"
         elif status == "VENDER PARCIALMENTE":
             emoji = "🟠"
@@ -8900,8 +8790,6 @@ def recommend_portfolio(
                     if target_momentum:
                         entry.metrics["target_upside_pct"] = target_momentum.get("target_upside_pct")
                         logging.info(f"Target momentum obtenido para {entry.ticker}: {target_momentum.get('target_upside_pct')}")
-                except Exception as e:
-                    logging.warning(f"Error obteniendo target momentum para {entry.ticker}: {e}")
                 except Exception as e:
                     logging.warning(f"Error obteniendo target momentum para {entry.ticker}: {e}")
             
@@ -9335,8 +9223,16 @@ def recommend_portfolio(
             elif available_cash > 0:
                 suggested_shares = int((available_cash * 0.25) / current_price)
 
+        # `ranked_candidates` guarda `category_global_score` (0-1) cuando se
+        # rankeó por categorías, o el `entry.score` firmado de discover() en el
+        # camino legado. Usar el mismo umbral para ambas escalas producía
+        # señales muertas (p. ej. "score <= -0.10" nunca se cumple en [0,1]).
+        is_category_score = getattr(entry, "category_global_score", None) is not None
+        weak_ranking = score <= 0.30 if is_category_score else score <= -0.10
+        good_ranking = score >= 0.55 if is_category_score else score >= 0.05
+
         strong_sell = is_held and (
-            score <= -0.10
+            weak_ranking
             or (
                 current_price is not None
                 and target_price is not None
@@ -9381,7 +9277,7 @@ def recommend_portfolio(
 
         strong_buy = (
             not is_held
-            and score >= 0.05
+            and good_ranking
             and target_price is not None
             and current_price is not None
             and current_price <= target_price * 0.95
@@ -9412,7 +9308,7 @@ def recommend_portfolio(
                 suggested_shares = int(min(available_cash, budget) / current_price)
         elif (
             not is_held
-            and score >= 0.05
+            and good_ranking
             and target_price is not None
             and current_price is not None
             and current_price <= target_price * 0.95
@@ -9487,18 +9383,35 @@ def recommend_portfolio(
             shortlist_evidence=(),
         )
 
-    positive_count = sum(1 for _, score in ranked_candidates if score >= 0.0)
-    negative_count = sum(1 for _, score in ranked_candidates if score < 0.0)
     top_ticker, top_score = ranked_candidates[0]
 
     sell_count = sum(1 for action in actions if action.action == "sell")
     buy_count = sum(1 for action in actions if action.action == "buy")
 
+    # `ranked_candidates` puede llevar scores de categoría (0-1, camino de
+    # preanálisis/market) o scores firmados de discover() (camino legado de
+    # file/watchlist). Normalizar los umbrales según la escala usada evita
+    # ramas muertas (p. ej. "negative_count" siempre 0 en la escala 0-1).
+    category_scored = any(
+        getattr(selected_by_ticker.get(t), "category_global_score", None) is not None
+        for t, _ in ranked_candidates
+    )
+    if category_scored:
+        top_is_bullish = top_score >= 0.55
+        half_are_bullish = sum(1 for _, s in ranked_candidates if s >= 0.55) >= max(2, len(ranked_candidates) // 2)
+        half_are_weak = sum(1 for _, s in ranked_candidates if s < 0.30) >= max(2, len(ranked_candidates) // 2)
+        top_is_weak = top_score < 0.30
+    else:
+        top_is_bullish = top_score >= 0.05
+        half_are_bullish = sum(1 for _, s in ranked_candidates if s >= 0.0) >= max(2, len(ranked_candidates) // 2)
+        half_are_weak = sum(1 for _, s in ranked_candidates if s < 0.0) >= max(2, len(ranked_candidates) // 2)
+        top_is_weak = top_score <= -0.05
+
     if sell_count > buy_count and sell_count >= max(1, len(actions) // 3):
         recommendation = "sell"
-    elif buy_count > 0 and positive_count >= max(2, len(ranked_candidates) // 2) and top_score >= 0.05:
+    elif buy_count > 0 and half_are_bullish and top_is_bullish:
         recommendation = "buy"
-    elif negative_count >= max(2, len(ranked_candidates) // 2) and top_score <= -0.05:
+    elif half_are_weak and top_is_weak:
         recommendation = "sell"
     else:
         recommendation = "wait" if buy_count == 0 and sell_count == 0 else "hold"
@@ -9507,8 +9420,8 @@ def recommend_portfolio(
         f"Universo analizado: {len(tickers)} empresa(s).",
         f"Shortlist determinista enviado a IA: {len(selected_for_payload)} empresa(s).",
         f"Mejor candidato: {top_ticker} con score {top_score:.4f}.",
-        f"Entre los {len(ranked_candidates)} candidatos finales, "
-        f"hay {positive_count} con score positivo y {negative_count} con score negativo.",
+        f"Entre los {len(ranked_candidates)} candidatos finales hay {buy_count} acción(es) "
+        f"de compra, {sell_count} de venta y el resto de mantener/esperar.",
     ]
     if preanalysis_context is not None and 'preanalysis_rows_for_report' in locals():
         # Add detailed universe statistics

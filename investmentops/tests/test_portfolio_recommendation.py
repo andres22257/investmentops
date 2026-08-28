@@ -714,6 +714,68 @@ def test_recommend_portfolio_uses_holdings_and_price_levels() -> None:
     assert result.actions[1].suggested_shares is None
 
 
+def test_weak_category_ranking_flags_held_position_for_sell() -> None:
+    """Una posición mantenida con score de categoría bajo debe marcarse 'sell'.
+
+    Antes, `strong_sell` exigía `score <= -0.10`, un umbral pensado para el
+    score firmado de discover(); con `category_global_score` en [0,1] ese
+    umbral nunca se cumplía y una posición débil quedaba en 'hold'.
+    """
+    with patch("investmentops.discovery.discover") as mock_discover:
+        mock_discover.return_value = [
+            type(
+                "Entry",
+                (),
+                {
+                    "ticker": "WEAK",
+                    "score": 0.5,
+                    "metrics": {
+                        "current_price": 50.0,
+                        "target_mean_price": 40.0,
+                        "momentum_30d": -0.30,
+                        "forward_pe": 80.0,
+                        "earnings_quarterly_growth": -0.20,
+                        "profit_margins": -0.20,
+                        "debt_to_equity": 8.0,
+                        "beta": 3.0,
+                    },
+                },
+            )(),
+            type(
+                "Entry",
+                (),
+                {
+                    "ticker": "STRONG",
+                    "score": 0.5,
+                    "metrics": {
+                        "current_price": 100.0,
+                        "target_mean_price": 120.0,
+                        "momentum_30d": 0.15,
+                        "forward_pe": 10.0,
+                        "earnings_quarterly_growth": 0.30,
+                        "profit_margins": 0.20,
+                        "debt_to_equity": 0.3,
+                        "beta": 0.8,
+                    },
+                },
+            )(),
+        ]
+
+        result = recommend_portfolio(
+            ["WEAK", "STRONG"],
+            portfolio=PortfolioProfile(
+                cash=0.0,
+                risk_profile="balanced",
+                positions=(PortfolioPosition(ticker="WEAK", shares=10.0, average_cost=55.0),),
+            ),
+            top_n=2,
+            backtest_days=0,
+        )
+
+    weak_action = next(action for action in result.actions if action.ticker == "WEAK")
+    assert weak_action.action == "sell"
+
+
 def test_recommend_portfolio_waits_when_target_price_is_missing() -> None:
     with patch("investmentops.discovery.discover") as mock_discover:
         mock_discover.return_value = [

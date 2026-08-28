@@ -8,11 +8,10 @@ Analiza la lista de candidatos como un trader de momentum, no como un analista d
 
 Tu enfoque es puramente técnico y de corto plazo (días a semanas), no inversión a largo plazo.
 
-La fecha de earnings y `days_to_earnings` son únicamente contexto informativo
-histórico o de calendario. No selecciones, filtres ni descartes una empresa por
-estar cerca o lejos de su próximo reporte trimestral, ni intentes predecir si
-superará expectativas. Este comando usa momentum actual, sentimiento, noticias,
-volumen, flujo y confirmación técnica.
+Este comando usa momentum actual, sentimiento, noticias, volumen, flujo y
+confirmación técnica. No intentes predecir si una empresa superará
+expectativas de resultados ni uses el calendario de reportes como criterio de
+selección: el payload que recibes no incluye ese tipo de datos.
 
 ## Indicadores técnicos clave
 
@@ -106,14 +105,13 @@ No repitas todos los datos recibidos ni hagas una ficha extensa por empresa. Res
 
 Después de comparar todos los candidatos, termina siempre con este bloque exacto y una sola conclusión global. La conclusión debe explicar brevemente por qué esos candidatos son los mejores o por qué no hay una operación válida. No inventes precios de entrada irreales: usa el precio actual y los niveles técnicos disponibles como referencia; las referencias históricas de compra no son valor justo.
 
-```
-
 El bloque `## Decisión final` es obligatorio y debe aparecer incluso si
 no hay ningún candidato operable. Si faltan datos, hay señales
 contradictorias o ninguna empresa cumple volumen y flujo, usa `NO OPERAR`
 o `ESPERAR`; nunca dejes la decisión vacía. La respuesta debe comenzar
 directamente con el análisis de candidatos o con `## Decisión final`, y
 tener como máximo 500 palabras.
+
 ## Decisión final
 - **Empresa principal:** [TICKER - nombre]
 - **Acción concreta:** [COMPRAR / ESPERAR / VENDER / NO OPERAR]
@@ -124,7 +122,6 @@ tener como máximo 500 palabras.
 - **Qué hacer ahora:** [instrucción directa para el usuario]
 - **Argumento final:** [por qué esta es la mejor decisión después de comparar la lista]
 - **Riesgo principal:** [riesgo que invalida o limita la operación]
-```
 
 No presentes varias empresas como ganadoras principales. Si ninguna tiene un setup operable, elige `NO OPERAR` o `ESPERAR`, indica que no debe abrirse posición y explica qué confirmación falta.
 

@@ -122,7 +122,8 @@ def test_fallback_limits_to_5_candidates():
 
 
 def test_fallback_marks_as_no_earnings():
-    """Test que el fallback marca los candidatos como sin earnings próximos."""
+    """El fallback no descarta ni manipula candidatos por proximidad de earnings:
+    la estrategia de momentum no depende del calendario de resultados."""
     mock_universe = ["AAPL"]
 
     with patch("investmentops.earnings_screener.resolve_default_earnings_universe") as mock_resolve:
@@ -131,7 +132,7 @@ def test_fallback_marks_as_no_earnings():
         # Mock que devuelve un candidato con earnings próximos
         mock_candidate = MagicMock()
         mock_candidate.ticker = "AAPL"
-        mock_candidate.days_to_earnings = 5  # Originalmente tiene earnings
+        mock_candidate.days_to_earnings = 5
         mock_candidate.earnings_date = "2024-02-15"
 
         with patch("investmentops.earnings_screener.analyze_ticker_earnings_opportunity") as mock_analyze:
@@ -139,7 +140,6 @@ def test_fallback_marks_as_no_earnings():
 
             candidates = _fallback_earnings_candidates()
 
-            # El fallback debe marcarlo como sin earnings
+            # El fallback conserva el candidato tal cual lo devuelve el analizador
             assert len(candidates) == 1
-            assert candidates[0].days_to_earnings is None
-            assert candidates[0].earnings_date is None
+            assert candidates[0].ticker == "AAPL"

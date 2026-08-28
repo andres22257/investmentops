@@ -78,6 +78,27 @@ def _volatility_fit_score(value: float | None) -> float | None:
     return _clamp(1.0 - ((value - 0.04) / 0.12))
 
 
+def _valuation_score(value: float | None, *, anchor: float) -> float | None:
+    """Mapea un múltiplo a [0,1] de forma suave y diferenciable.
+
+    A diferencia del mapeo lineal anterior, un múltiplo en el rango "normal"
+    no colapsa a 0.0: `1/(1 + value/anchor)` puntúa PE 5 ≈ 0.75, PE 15 ≈ 0.5
+    y PE 30 ≈ 0.33 con anchor=15, sin favorecer solo a empresas muy baratas.
+    """
+    if value is None or value <= 0:
+        return None
+    return _clamp(1.0 / (1.0 + float(value) / anchor))
+
+
+def _debt_score(value: float | None) -> float | None:
+    """Puntúa deuda/patrimonio: 0 = mejor, niveles altos penalizan suavemente."""
+    if value is None:
+        return None
+    if value < 0:
+        return 0.1  # patrimonio negativo: salud financiera pobre
+    return _clamp(1.0 / (1.0 + float(value) / 1.5))
+
+
 def calculate_recovery_metrics(closes: Iterable[float]) -> dict[str, float | None]:
     """Calcula drawdown y calidad de recuperación desde una serie de cierres."""
     prices = np.asarray([float(value) for value in closes if _number(value) and float(value) > 0])
@@ -172,9 +193,15 @@ def calculate_opportunity_score(metrics: dict[str, Any]) -> tuple[float, dict[st
             _volatility_fit_score(_number(metrics.get("atr14_pct"))),
         ) if value is not None),
         "growth": tuple(value for value in (_relative_score(_number(metrics.get("revenue_growth"))), _relative_score(_number(metrics.get("earnings_growth")))) if value is not None),
-        "valuation": tuple(value for value in (_relative_score(-_number(metrics.get("forward_pe")) / 100 if _number(metrics.get("forward_pe")) else None), _relative_score(-_number(metrics.get("price_to_sales")) / 20 if _number(metrics.get("price_to_sales")) else None)) if value is not None),
+        "valuation": tuple(value for value in (
+            _valuation_score(_number(metrics.get("forward_pe")), anchor=15.0),
+            _valuation_score(_number(metrics.get("price_to_sales")), anchor=2.0),
+        ) if value is not None),
         "catalyst": tuple(value for value in (_relative_score(_number(metrics.get("catalyst_score")), -1.0, 1.0),) if value is not None),
-        "financial_health": tuple(value for value in (_relative_score(_number(metrics.get("net_margin")), -0.30, 0.30), _relative_score(-_number(metrics.get("debt_to_equity")) / 300 if _number(metrics.get("debt_to_equity")) else None, -1.0, 1.0)) if value is not None),
+        "financial_health": tuple(value for value in (
+            _relative_score(_number(metrics.get("net_margin")), -0.30, 0.30),
+            _debt_score(_number(metrics.get("debt_to_equity"))),
+        ) if value is not None),
     }
     weights = {"momentum_trend": 0.25, "recovery": 0.15, "volatility_fit": 0.15, "growth": 0.12, "valuation": 0.10, "catalyst": 0.10, "financial_health": 0.08}
     category_scores = {name: sum(values) / len(values) for name, values in categories.items() if values}
@@ -279,7 +306,9 @@ def analyze_opportunity_ticker(ticker: str, *, config: dict[str, Any] | None = N
     metrics["catalyst_score"] = 0.0
     metrics["recent_news_items"] = []
     try:
-        if asset.calendar is not None:
+        # `asset.calendar` suele ser un dict vacío `{}` cuando no hay evento;
+        # solo contar un catalizador cuando realmente haya información.
+        if asset.calendar:
             metrics["catalyst_count"] += 1
             metrics["catalyst_score"] += 0.25
     except Exception:

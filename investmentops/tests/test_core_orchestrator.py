@@ -741,5 +741,8 @@ def test_short_term_trading_forwards_news_evidence(monkeypatch: pytest.MonkeyPat
 
     assert result.supporting_metrics["news_sentiment_score"] == 0.9
     assert result.supporting_metrics["recent_news"] == candidate.recent_news_items
-    assert result.supporting_metrics["avg_eps_surprise"] == 0.08
-    assert result.supporting_metrics["eps_beat_streak_4"] == 3
+    assert result.supporting_metrics["news_sentiment_label"] == "very_positive"
+    assert result.supporting_metrics["suggested_stop_loss"] is None
+    # La evidencia histórica de earnings ya no se envía en el bloque de trading
+    for legacy_key in ("avg_eps_surprise", "eps_beat_streak_4", "num_earnings_observations"):
+        assert legacy_key not in result.supporting_metrics

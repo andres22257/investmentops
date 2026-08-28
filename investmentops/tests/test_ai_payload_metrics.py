@@ -99,59 +99,37 @@ def test_ai_payload_contains_enhanced_post_earnings_metrics():
         except Exception:
             pass  # We just want to capture the payload
     
-    # Verify payload contains enhanced metrics
+    # Verify payload contains current trading evidence, not legacy earnings metrics
     assert "opportunities" in captured_payload
     assert len(captured_payload["opportunities"]) == 1
     
     opp = captured_payload["opportunities"][0]
     
-    # Verify enhanced post-earnings metrics are in payload
-    assert "median_next_day_return" in opp
-    assert opp["median_next_day_return"] == 0.035
-    assert "best_next_day_return" in opp
-    assert opp["best_next_day_return"] == 0.10
-    assert "worst_next_day_return" in opp
-    assert opp["worst_next_day_return"] == -0.05
-    assert "next_day_return_std" in opp
-    assert opp["next_day_return_std"] == 0.04
-    assert "earnings_reaction_volatility" in opp
-    assert opp["earnings_reaction_volatility"] == 0.045
-    assert "avg_2day_return" in opp
-    assert opp["avg_2day_return"] == 0.06
-    assert "avg_3day_return" in opp
-    assert opp["avg_3day_return"] == 0.08
-    assert "avg_5day_return" in opp
-    assert opp["avg_5day_return"] == 0.12
-    assert "avg_positive_return_magnitude" in opp
-    assert opp["avg_positive_return_magnitude"] == 0.06
-    assert "avg_negative_return_magnitude" in opp
-    assert opp["avg_negative_return_magnitude"] == -0.04
-    
-    # Verify trend and consistency metrics
-    assert "eps_beat_streak_4" in opp
-    assert opp["eps_beat_streak_4"] == 3
-    assert "eps_beat_streak_8" in opp
-    assert opp["eps_beat_streak_8"] == 5
-    assert "eps_trend_4" in opp
-    assert opp["eps_trend_4"] == 0.02
-    assert "eps_trend_8" in opp
-    assert opp["eps_trend_8"] == 0.015
-    assert "revenue_trend_4" in opp
-    assert opp["revenue_trend_4"] == 0.01
-    assert "revenue_trend_8" in opp
-    assert opp["revenue_trend_8"] == 0.008
-    
-    # Verify confidence metrics
-    assert "eps_beat_confidence" in opp
-    assert opp["eps_beat_confidence"] == 0.85
-    assert "revenue_beat_confidence" in opp
-    assert opp["revenue_beat_confidence"] == 0.80
-    
-    # Verify correlation and observation count
-    assert "surprise_to_reaction_correlation" in opp
-    assert opp["surprise_to_reaction_correlation"] == 0.5
-    assert "num_earnings_observations" in opp
-    assert opp["num_earnings_observations"] == 10
+    # La estrategia antigua de beats de earnings ya no se envía a la IA
+    for legacy_key in (
+        "median_next_day_return",
+        "best_next_day_return",
+        "worst_next_day_return",
+        "next_day_return_std",
+        "earnings_reaction_volatility",
+        "avg_2day_return",
+        "avg_3day_return",
+        "avg_5day_return",
+        "avg_positive_return_magnitude",
+        "avg_negative_return_magnitude",
+        "eps_beat_streak_4",
+        "eps_beat_streak_8",
+        "eps_trend_4",
+        "eps_trend_8",
+        "revenue_trend_4",
+        "revenue_trend_8",
+        "eps_beat_confidence",
+        "revenue_beat_confidence",
+        "surprise_to_reaction_correlation",
+        "num_earnings_observations",
+        "beat_probability",
+    ):
+        assert legacy_key not in opp, f"Legacy earnings metric {legacy_key} leaked into payload"
 
 
 def test_ai_payload_includes_all_25_candidates():

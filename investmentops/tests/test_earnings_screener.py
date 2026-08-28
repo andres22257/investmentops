@@ -816,7 +816,7 @@ def test_resolve_default_earnings_universe_is_market_wide() -> None:
 def test_trading_exit_price_is_estimated_for_short_term_candidates(monkeypatch) -> None:
     class FakeTicker:
         def __init__(self, ticker):
-            self.info = {"shortName": "NVIDIA", "sector": "Technology", "marketCap": 3_000_000_000.0}
+            self.info = {"shortName": "NVIDIA", "sector": "Technology", "marketCap": 3_000_000_000.0, "currentPrice": 120.0}
             self.calendar = {"Earnings Date": "2026-09-15"}
             self.earnings_history = [
                 {"epsActual": 1.2, "epsEstimate": 1.0, "revenueActual": 20.0, "revenueEstimate": 18.0},
@@ -830,7 +830,7 @@ def test_trading_exit_price_is_estimated_for_short_term_candidates(monkeypatch) 
     candidate = analyze_ticker_earnings_opportunity("NVDA")
     assert candidate is not None
     assert candidate.suggested_exit_price is not None
-    assert candidate.suggested_exit_price > candidate.market_cap / 1_000_000_000
+    assert candidate.suggested_exit_price > 120.0
 
 
 def test_default_universe_prefers_yahooquery_trading_screeners(monkeypatch) -> None:
@@ -1039,10 +1039,23 @@ def test_render_earnings_screener_report_includes_ai_summary_section() -> None:
             volatility=0.32,
             sector="Technology",
             market_cap=2_500_000_000.0,
+            current_price=150.0,
+            suggested_entry_price=148.0,
+            rsi_14=55.0,
+            ema_signal="bullish",
+            rvol_signal="high",
+            order_flow_signal="buy",
+            bollinger_position="between",
         )
     ]
 
-    report = render_earnings_screener_report(candidates, ai_summary="Resumen corto plazo: foco en momento y catalizador.")
+    ai_summary = (
+        "## Análisis\n"
+        "Resumen corto plazo: foco en momento y catalizador.\n\n"
+        "## Decisión final\n"
+        "- **Acción concreta:** COMPRAR"
+    )
+    report = render_earnings_screener_report(candidates, ai_summary=ai_summary)
     assert "Análisis de IA" in report
     assert "Resumen corto plazo" in report
 
@@ -1223,12 +1236,14 @@ def test_summarize_earnings_screener_with_ai_uses_trading_context(monkeypatch) -
 
     assert result is not None
     assert "corto plazo" in result.lower()
-    assert "comprar" in result.lower() or "esperar" in result.lower()
+    assert "catalyst" in result.lower()
     assert "Eres un trader de earnings a corto plazo" in calls["prompt"]
     payload = calls["data"]
     assert isinstance(payload, dict)
-    assert payload["opportunities"][0]["eps_beat_rate"] == 0.9
-    assert payload["opportunities"][0]["avg_eps_surprise"] == 0.06
+    # La evidencia histórica de earnings ya no se envía; solo métricas actuales
+    assert "eps_beat_rate" not in payload["opportunities"][0]
+    assert "avg_eps_surprise" not in payload["opportunities"][0]
+    assert payload["opportunities"][0]["momentum"] == 0.04
     assert payload["screening_type"] == "earnings_screener"
 
 

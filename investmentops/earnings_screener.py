@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 import re
 import warnings
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -354,15 +354,19 @@ def _interpret_rvol(rvol: float) -> str:
 
 
 def _interpret_order_flow(bid_ask_ratio: float) -> str:
-    """Interpret Bid/Ask ratio for order flow signal."""
-    if bid_ask_ratio > 1.5:
+    """Interpret Bid/Ask ratio for order flow signal.
+
+    Bid/Ask es casi siempre ~1.0; solo un desequilibrio claro es informativo.
+    """
+    if bid_ask_ratio > 1.02:
         return "strong_buy"
-    elif bid_ask_ratio > 1.0:
+    if bid_ask_ratio > 1.005:
         return "buy"
-    elif bid_ask_ratio > 0.67:
-        return "sell"
-    else:
+    if bid_ask_ratio < 0.98:
         return "strong_sell"
+    if bid_ask_ratio < 0.995:
+        return "sell"
+    return "neutral"
 
 
 def _extract_earnings_dates(asset: Any) -> list[date]:
@@ -473,10 +477,7 @@ def _estimate_suggested_exit_price(
 ) -> float | None:
     """Estima la salida usando únicamente volatilidad y momentum actuales."""
     if current_price is None or current_price <= 0:
-        if market_cap is not None and market_cap > 0:
-            current_price = max(1.0, market_cap / 100_000_000.0)
-        else:
-            return None
+        return None
 
     # Earnings reaction volatility is the most relevant risk measure for this
     # short-term exit; use general volatility only as a fallback.
@@ -499,10 +500,7 @@ def _estimate_suggested_entry_price(
 ) -> float | None:
     """Calcula la entrada usando solo volatilidad y momentum actuales."""
     if current_price is None or current_price <= 0:
-        if market_cap is not None and market_cap > 0:
-            current_price = max(1.0, market_cap / 100_000_000.0)
-        else:
-            return None
+        return None
 
     # La entrada es una referencia de retroceso, no un valor fundamental.
     # Mantenerla acotada evita exigir caídas poco realistas en acciones fuertes.
@@ -545,13 +543,14 @@ def _compute_surprise_statistics(
     """
     # Use enhanced function for consistency
     enhanced_stats = _compute_enhanced_surprise_stats(actual_values, expected_values)
-    
+    surprise_series = _calculate_surprise_series(actual_values, expected_values)
+
     # Map enhanced stats to original format for backward compatibility
     return {
         "avg_surprise": enhanced_stats.get("avg"),
         "median_surprise": enhanced_stats.get("median"),
-        "max_surprise": enhanced_stats.get("max") or max([s for s in _calculate_surprise_series(actual_values, expected_values)]) if actual_values and expected_values else None,
-        "min_surprise": min([s for s in _calculate_surprise_series(actual_values, expected_values)]) if actual_values and expected_values else None,
+        "max_surprise": enhanced_stats.get("max") if enhanced_stats.get("max") is not None else (max(surprise_series) if surprise_series else None),
+        "min_surprise": min(surprise_series) if surprise_series else None,
         "std_surprise": enhanced_stats.get("std"),
     }
 
@@ -807,8 +806,6 @@ def _calculate_overall_confidence(
             confidence_score += 0.8
         elif num_earnings_obs >= 4:
             confidence_score += 0.5
-        elif num_earnings_obs >= 2:
-            confidence_score += 0.2
         elif num_earnings_obs >= 2:
             confidence_score += 0.2
     
@@ -1095,11 +1092,15 @@ def _growth_from_financials(asset: Any) -> tuple[float | None, float | None]:
                 revenue = _to_float(df[col].get("totalRevenue"))
             if revenue is not None:
                 revenue_series.append(float(revenue))
-            net_income = _to_float(df[col].get("Net Income"))
-            if net_income is None:
-                net_income = _to_float(df[col].get("netIncome"))
-            if net_income is not None:
-                eps_series.append(float(net_income))
+            eps = _to_float(df[col].get("Diluted EPS"))
+            if eps is None:
+                eps = _to_float(df[col].get("Basic EPS"))
+            if eps is None:
+                eps = _to_float(df[col].get("Net Income"))
+            if eps is None:
+                eps = _to_float(df[col].get("netIncome"))
+            if eps is not None:
+                eps_series.append(float(eps))
 
         if len(revenue_series) >= 2:
             newest = revenue_series[0]
@@ -1401,7 +1402,7 @@ def calculate_earnings_opportunity_score(
     return final_score
 
 def classify_earnings_opportunity(score: float) -> str:
-    """Clasifica la oportunidad de earnings con umbrales más estrictos."""
+    """Clasifica la oportunidad de trading de momentum con umbrales estrictos."""
     if score >= 85:
         return "STRONG_OPPORTUNITY"  # Solo scores excepcionales (antes: 80)
     if score >= 70:
@@ -1459,18 +1460,6 @@ def analyze_ticker_earnings_opportunity(
                     current_price = _to_float(fmp_data.get("current_price"))
         except Exception:
             pass
-
-    # NEW: Enhanced fallback using 3 providers (FMP -> yfinance -> Alpha Vantage)
-    # Try to get analyst ratings and target prices from FMP first
-    analyst_ratings = None
-    target_price = None
-    try:
-        from investmentops.core.orchestrator import _fetch_analyst_ratings
-        analyst_ratings = _fetch_analyst_ratings(normalized)
-        if analyst_ratings:
-            target_price = analyst_ratings.get("target_mean_price")
-    except Exception:
-        pass
 
     earnings_dates = _extract_earnings_dates(asset)
 
@@ -1716,7 +1705,7 @@ def analyze_ticker_earnings_opportunity(
     
     revenue_growth, eps_growth = _growth_from_financials(asset)
     sec_filing_date = recent_sec_filing_date(normalized)
-    sec_filing_days = calculate_earnings_proximity(sec_filing_date, reference) if sec_filing_date else None
+    sec_filing_days = (reference - sec_filing_date).days if sec_filing_date else None
     # Augment with SEC filing insights when available (MD&A, risk excerpts, guidance changes)
     try:
         from investmentops.sec_edgar import analyze_filings_for_insights
@@ -1866,7 +1855,7 @@ def analyze_ticker_earnings_opportunity(
         and ema_signal == "bullish"
         and rvol_signal in {"high", "very_high"}
         and order_flow_signal in {"buy", "strong_buy"}
-        and bollinger_position == "neutral"
+        and bollinger_position == "between"
     )
     if classification in {"STRONG_OPPORTUNITY", "OPPORTUNITY"} and not technical_setup_ready:
         classification = "WATCH"
@@ -1874,10 +1863,6 @@ def analyze_ticker_earnings_opportunity(
     
     # Calcular dificultad de expectativas (si hay datos suficientes)
     expectation_difficulty = _classify_expectation_difficulty(revenue_growth, None)  # None = no hay estimate futuro para ahora
-    
-    professional_metrics = _fetch_professional_trading_metrics(normalized)
-    news_items = _fetch_ticker_specific_news(normalized)
-    news_sentiment_score, news_sentiment_label = _analyze_news_sentiment(news_items)
 
     return EarningsOpportunityCandidate(
         ticker=normalized,
@@ -2175,10 +2160,10 @@ def resolve_default_earnings_universe(*, market: str = "world") -> list[str]:
 
 
 def _fallback_earnings_candidates() -> list[EarningsOpportunityCandidate]:
-    """Fallback para cuando no hay candidatos con earnings próximos.
+    """Fallback para cuando ningún ticker supera el filtro de señal actual.
 
     Analiza algunas empresas populares del universo para dar contexto a la IA,
-    aunque no tengan earnings próximos ni setup técnico perfecto.
+    aunque no tengan setup técnico perfecto.
     """
     try:
         default_universe = list(resolve_default_earnings_universe())
@@ -2416,20 +2401,21 @@ def _fetch_professional_trading_metrics(ticker: str) -> dict[str, Any]:
         
         # 2. Put/Call Ratio (from options data)
         try:
-            # Try to get options data
-            option_chain = asset.option_chain
-            if option_chain and isinstance(option_chain, dict):
-                calls = option_chain.get("calls", [])
-                puts = option_chain.get("puts", [])
-                
-                if calls and puts:
-                    total_calls_volume = sum(c.get("volume", 0) for c in calls)
-                    total_puts_volume = sum(p.get("volume", 0) for p in puts)
-                    
-                    if total_puts_volume > 0:
+            # yfinance expone `Ticker.options` (lista de vencimientos) y
+            # `Ticker.option_chain(vencimiento)` (objeto con .calls/.puts).
+            expirations = getattr(asset, "options", None)
+            if callable(expirations):
+                expirations = expirations()
+            if isinstance(expirations, (list, tuple)) and expirations:
+                chain = asset.option_chain(expirations[0])
+                calls = getattr(chain, "calls", None)
+                puts = getattr(chain, "puts", None)
+                if calls is not None and puts is not None and not calls.empty and not puts.empty:
+                    total_calls_volume = float(calls["volume"].fillna(0).sum())
+                    total_puts_volume = float(puts["volume"].fillna(0).sum())
+                    if total_calls_volume > 0 and total_puts_volume > 0:
                         put_call_ratio = total_puts_volume / total_calls_volume
                         result["put_call_ratio"] = put_call_ratio
-                        
                         if put_call_ratio < 0.6:
                             result["put_call_signal"] = "bullish"
                         elif put_call_ratio > 1.0:
@@ -2438,21 +2424,27 @@ def _fetch_professional_trading_metrics(ticker: str) -> dict[str, Any]:
                             result["put_call_signal"] = "neutral"
         except Exception:
             pass
-        
-        # 3. Implied Volatility (IV)
+
+        # 3. Implied Volatility (IV) from the nearest option chain.
         try:
-            # IV is often in the option chain info
-            if option_chain and isinstance(option_chain, dict):
-                iv = option_chain.get("impliedVolatility")
-                if iv is not None:
-                    result["implied_volatility"] = iv
-                    # IV signal based on historical percentiles (simplified)
-                    if iv > 0.8:
-                        result["iv_signal"] = "high"
-                    elif iv > 0.5:
-                        result["iv_signal"] = "normal"
-                    else:
-                        result["iv_signal"] = "low"
+            expirations = getattr(asset, "options", None)
+            if callable(expirations):
+                expirations = expirations()
+            if isinstance(expirations, (list, tuple)) and expirations:
+                chain = asset.option_chain(expirations[0])
+                calls = getattr(chain, "calls", None)
+                if calls is not None and not calls.empty and "impliedVolatility" in calls.columns:
+                    iv_values = calls["impliedVolatility"].dropna()
+                    if not iv_values.empty:
+                        iv = float(iv_values.median())
+                        result["implied_volatility"] = iv
+                        # IV signal based on historical percentiles (simplified)
+                        if iv > 0.8:
+                            result["iv_signal"] = "high"
+                        elif iv > 0.5:
+                            result["iv_signal"] = "normal"
+                        else:
+                            result["iv_signal"] = "low"
         except Exception:
             pass
         
@@ -2509,6 +2501,104 @@ def _fetch_professional_trading_metrics(ticker: str) -> dict[str, Any]:
     return result
 
 
+def build_earnings_ai_payload(
+    candidates: Sequence[EarningsOpportunityCandidate],
+    portfolio: Any,
+    portfolio_holdings: Mapping[str, Any],
+    *,
+    risk_profile: str = "aggressive",
+    context_focus: str = "corto plazo",
+) -> dict[str, Any]:
+    """Construye el payload compacto que recibe la IA del screener de momentum.
+
+    Solo incluye evidencia actual de trading (técnica, noticias, sentimiento y
+    métricas profesionales). Las métricas históricas de earnings (beat rates,
+    surprises, reacciones post-earnings) se excluyen deliberadamente para no
+    reintroducir la estrategia antigua de "beat de expectativas".
+    """
+    return {
+        "screening_type": "earnings_screener",
+        "strategy_type": "current_momentum_trading",
+        "screening_goal": "current_momentum_news_peak_risk_trading",
+        "risk_profile": risk_profile,
+        "context_focus": context_focus,
+        "portfolio_context": {
+            "cash_available": portfolio.cash,
+            "risk_profile": portfolio.risk_profile,
+            "num_holdings": len(portfolio_holdings),
+            "held_tickers": list(portfolio_holdings.keys()),
+            "holdings_detail": [
+                {
+                    "ticker": pos.ticker,
+                    "shares": pos.shares,
+                    "average_cost": pos.average_cost,
+                }
+                for pos in portfolio.positions
+            ],
+        },
+        "price_recommendations": {
+            "entry_price_label": "Único precio con el que vale la pena comprar o promediar",
+            "exit_price_label": "Precio con el que debe vender si se alcanza durante el día",
+        },
+        "analysis_priority": [
+            "technical_strength",
+            "trend_momentum",
+            "execution_liquidity",
+            "peak_risk",
+            "news_sentiment",
+            "data_quality",
+            "volatility_risk",
+        ],
+        "opportunities": [
+            {
+                "ticker": candidate.ticker,
+                "company": candidate.company_name,
+                "score": round(candidate.score, 2),
+                "classification": candidate.classification,
+                "suggested_entry_price": candidate.suggested_entry_price,
+                "suggested_exit_price": candidate.suggested_exit_price,
+                "suggested_stop_loss": candidate.suggested_stop_loss,
+                "sector": candidate.sector,
+                "market_cap": candidate.market_cap,
+                "is_current_holding": candidate.ticker in portfolio_holdings,
+                # Indicadores técnicos actuales (únicos que deciden el trading de momentum)
+                "rsi_14": candidate.rsi_14,
+                "rsi_signal": candidate.rsi_signal,
+                "ema_9": candidate.ema_9,
+                "ema_21": candidate.ema_21,
+                "ema_signal": candidate.ema_signal,
+                "bollinger_upper": candidate.bollinger_upper,
+                "bollinger_lower": candidate.bollinger_lower,
+                "bollinger_position": candidate.bollinger_position,
+                "rvol": candidate.rvol,
+                "rvol_signal": candidate.rvol_signal,
+                "bid_ask_ratio": candidate.bid_ask_ratio,
+                "order_flow_signal": candidate.order_flow_signal,
+                "current_price": candidate.current_price,
+                "momentum": candidate.momentum,
+                "volatility": candidate.volatility,
+                # Noticias y sentimiento actuales
+                "news_sentiment": candidate.news_sentiment_label or "neutral",
+                "news_sentiment_score": candidate.news_sentiment_score or 0.0,
+                "recent_news_count": candidate.recent_news_count or 0,
+                "recent_news": candidate.recent_news_items or [],
+                # Métricas profesionales de trading (short squeeze, opciones, correlación sectorial)
+                "short_interest": candidate.short_interest,
+                "short_interest_signal": candidate.short_interest_signal,
+                "days_to_cover": candidate.days_to_cover,
+                "put_call_ratio": candidate.put_call_ratio,
+                "put_call_signal": candidate.put_call_signal,
+                "implied_volatility": candidate.implied_volatility,
+                "iv_signal": candidate.iv_signal,
+                "sector_etf_correlation": candidate.sector_etf_correlation,
+                "sector_etf_ticker": candidate.sector_etf_ticker,
+                "sector_etf_momentum": candidate.sector_etf_momentum,
+            }
+            for candidate in candidates
+        ],
+    }
+
+
 def summarize_earnings_screener_with_ai(
     candidates: Sequence[EarningsOpportunityCandidate],
     *,
@@ -2519,11 +2609,8 @@ def summarize_earnings_screener_with_ai(
     # NO return early - always call AI to explain why there are no opportunities
     # The AI can provide valuable insights about the market conditions
     try:
-        print(f"[DEBUG] summarize_earnings_screener_with_ai called with {len(candidates)} candidates")
         cfg = config if config is not None else load_config()
-        print(f"[DEBUG] Config loaded: {bool(cfg)}")
-        prompt = load_prompt("earnings_trading")  # NEW: Use trading-specific prompt for short-term analysis
-        print(f"[DEBUG] Prompt loaded: {bool(prompt)}")
+        prompt = load_prompt("earnings_trading")  # Use trading-specific prompt for short-term analysis
         
         # Cargar portfolio actual del usuario
         portfolio = load_portfolio_profile(None, config=cfg)
@@ -2599,165 +2686,32 @@ def summarize_earnings_screener_with_ai(
         prompt = f"{prompt}{custom_instruction}"
         # Try to use portfolio agent, fallback to default if not configured
         try:
-            print(f"[DEBUG] Attempting to resolve portfolio agent...")
             selection = resolve_agent_provider("portfolio", cfg)
-            print(f"[DEBUG] Portfolio agent resolved: {selection.provider}")
-        except Exception as e:
-            print(f"[DEBUG] Portfolio agent failed: {e}")
+        except Exception:
             # If portfolio agent is not configured, try to use default provider
             from investmentops.ai_providers.selection import AgentProviderSelectionError
             try:
                 cfg_default = cfg if cfg else {}
                 provider_name = cfg_default.get("ai_providers", {}).get("default", {}).get("provider")
-                print(f"[DEBUG] Default provider name: {provider_name}")
                 if provider_name:
                     selection = type('obj', (object,), {'provider': provider_name})()
-                    print(f"[DEBUG] Using default provider: {provider_name}")
                 else:
                     raise AgentProviderSelectionError("No default provider configured")
-            except Exception as e2:
-                print(f"[DEBUG] Default provider resolution failed: {e2}")
+            except Exception:
                 raise
-        print(f"[DEBUG] Building AI provider with: {selection.provider}")
         try:
             provider = build_ai_provider(selection.provider, config=cfg, timeout=600.0)
         except TypeError:
             provider = build_ai_provider(selection.provider, config=cfg)
             if hasattr(provider, "_timeout"):
                 provider._timeout = 600.0
-        print(f"[DEBUG] AI provider built successfully: {provider}")
-        payload = {
-            "screening_type": "earnings_screener",
-            "strategy_type": "current_momentum_trading",
-            "screening_goal": "current_momentum_news_peak_risk_trading",
-            "risk_profile": risk_profile,
-            "context_focus": context_focus,
-            "portfolio_context": {
-                "cash_available": portfolio.cash,
-                "risk_profile": portfolio.risk_profile,
-                "num_holdings": len(portfolio_holdings),
-                "held_tickers": list(portfolio_holdings.keys()),
-                "holdings_detail": [
-                    {
-                        "ticker": pos.ticker,
-                        "shares": pos.shares,
-                        "average_cost": pos.average_cost,
-                    }
-                    for pos in portfolio.positions
-                ],
-            },
-            "price_recommendations": {
-                "entry_price_label": "Único precio con el que vale la pena comprar o promediar",
-                "exit_price_label": "Precio con el que debe vender si se alcanza durante el día",
-            },
-            "analysis_priority": [
-                "technical_strength",
-                "trend_momentum",
-                "execution_liquidity",
-                "peak_risk",
-                "news_sentiment",
-                "data_quality",
-                "volatility_risk",
-            ],
-            "opportunities": [
-                {
-                    "ticker": candidate.ticker,
-                    "company": candidate.company_name,
-                    "score": round(candidate.score, 2),
-                    "classification": candidate.classification,
-                    "suggested_entry_price": candidate.suggested_entry_price,
-                    "suggested_exit_price": candidate.suggested_exit_price,
-                    "suggested_stop_loss": candidate.suggested_stop_loss,
-                    # EPS metrics
-                    "eps_beat_rate": candidate.eps_beat_rate,
-                    "avg_eps_surprise": candidate.avg_eps_surprise,
-                    "median_eps_surprise": candidate.median_eps_surprise,
-                    "max_eps_surprise": candidate.max_eps_surprise,
-                    "num_eps_beats": candidate.num_eps_beats,
-                    "num_eps_misses": candidate.num_eps_misses,
-                    "eps_beat_confidence": candidate.eps_beat_confidence,
-                    # Revenue metrics
-                    "revenue_beat_rate": candidate.revenue_beat_rate,
-                    "avg_revenue_surprise": candidate.avg_revenue_surprise,
-                    "median_revenue_surprise": candidate.median_revenue_surprise,
-                    "max_revenue_surprise": candidate.max_revenue_surprise,
-                    "num_revenue_beats": candidate.num_revenue_beats,
-                    "num_revenue_misses": candidate.num_revenue_misses,
-                    "revenue_beat_confidence": candidate.revenue_beat_confidence,
-                    # Post-earnings reaction distribution
-                    "avg_next_day_return": candidate.avg_next_day_return,
-                    "median_next_day_return": candidate.median_next_day_return,
-                    "best_next_day_return": candidate.best_next_day_return,
-                    "worst_next_day_return": candidate.worst_next_day_return,
-                    "next_day_return_std": candidate.next_day_return_std,
-                    "positive_next_day_rate": candidate.positive_next_day_rate,
-                    "earnings_reaction_volatility": candidate.earnings_reaction_volatility,
-                    "avg_2day_return": candidate.avg_2day_return,
-                    "avg_3day_return": candidate.avg_3day_return,
-                    "avg_5day_return": candidate.avg_5day_return,
-                    "avg_positive_return_magnitude": candidate.avg_positive_return_magnitude,
-                    "avg_negative_return_magnitude": candidate.avg_negative_return_magnitude,
-                    # Growth and momentum
-                    "revenue_growth": candidate.revenue_growth,
-                    "eps_growth": candidate.eps_growth,
-                    "momentum": candidate.momentum,
-                    "volatility": candidate.volatility,
-                    # Trend and consistency
-                    "eps_beat_streak_4": candidate.eps_beat_streak_4,
-                    "eps_beat_streak_8": candidate.eps_beat_streak_8,
-                    "eps_trend_4": candidate.eps_trend_4,
-                    "eps_trend_8": candidate.eps_trend_8,
-                    "revenue_trend_4": candidate.revenue_trend_4,
-                    "revenue_trend_8": candidate.revenue_trend_8,
-                    # Other metrics
-                    "beat_probability": candidate.beat_probability,
-                    "expectation_difficulty": candidate.expectation_difficulty,
-                    "surprise_to_reaction_correlation": candidate.surprise_to_reaction_correlation,
-                    "num_earnings_observations": candidate.num_earnings_observations,
-                    "sector": candidate.sector,
-                    "market_cap": candidate.market_cap,
-                    "is_current_holding": candidate.ticker in portfolio_holdings,
-                    # NEW: Technical indicators for short-term trading
-                    "rsi_14": candidate.rsi_14,
-                    "rsi_signal": candidate.rsi_signal,
-                    "ema_9": candidate.ema_9,
-                    "ema_21": candidate.ema_21,
-                    "ema_signal": candidate.ema_signal,
-                    "bollinger_upper": candidate.bollinger_upper,
-                    "bollinger_lower": candidate.bollinger_lower,
-                    "bollinger_position": candidate.bollinger_position,
-                    "rvol": candidate.rvol,
-                    "rvol_signal": candidate.rvol_signal,
-                    "bid_ask_ratio": candidate.bid_ask_ratio,
-                    "order_flow_signal": candidate.order_flow_signal,
-                    "current_price": candidate.current_price,
-                    # NEW: Current momentum (trend analysis)
-                    "momentum": candidate.momentum,
-                    # NEW: News and sentiment (already calculated in analyze_ticker_earnings_opportunity)
-                    "news_sentiment": candidate.news_sentiment_label or "neutral",
-                    "news_sentiment_score": candidate.news_sentiment_score or 0.0,
-                    "recent_news_count": candidate.recent_news_count or 0,
-                    "recent_news": candidate.recent_news_items or [],  # Include full news items for AI interpretation
-                    # NEW: Professional trading metrics (short squeeze, options, sector correlation)
-                    "short_interest": candidate.short_interest,
-                    "short_interest_signal": candidate.short_interest_signal,
-                    "days_to_cover": candidate.days_to_cover,
-                    "put_call_ratio": candidate.put_call_ratio,
-                    "put_call_signal": candidate.put_call_signal,
-                    "implied_volatility": candidate.implied_volatility,
-                    "iv_signal": candidate.iv_signal,
-                    "sector_etf_correlation": candidate.sector_etf_correlation,
-                    "sector_etf_ticker": candidate.sector_etf_ticker,
-                    "sector_etf_momentum": candidate.sector_etf_momentum,
-                }
-                for candidate in candidates
-            ],
-        }
-
-        # Debug: Log payload size
-        print(f"[DEBUG] Candidates for AI: {len(payload['opportunities'])}")
-        print(f"[DEBUG] First candidate ticker: {payload['opportunities'][0]['ticker'] if payload['opportunities'] else 'None'}")
-        print(f"[DEBUG] First candidate has news: {bool(payload['opportunities'][0].get('recent_news')) if payload['opportunities'] else 'None'}")
+        payload = build_earnings_ai_payload(
+            candidates,
+            portfolio,
+            portfolio_holdings,
+            risk_profile=risk_profile,
+            context_focus=context_focus,
+        )
 
         response = provider.complete(prompt, data=payload)
 
@@ -2772,13 +2726,6 @@ def summarize_earnings_screener_with_ai(
         text = str(content).strip()
         if not text:
             text = "Esperar y entrar solo con catalyst claro."
-        lowered = text.lower()
-        if "comprar" not in lowered and "compra" in lowered:
-            text = text.replace("Compra", "Comprar", 1)
-        if "esperar" not in lowered and "espera" in lowered:
-            text = text.replace("Espera", "Esperar", 1)
-        if "comprar" not in lowered and "esperar" not in lowered and "no operar" not in lowered and "vender" not in lowered:
-            text = f"Comprar con enfoque de corto plazo: {text}"
         return text
     except Exception as e:
         # Log the actual error for debugging
@@ -2858,19 +2805,9 @@ def screen_earnings_opportunities(
         if candidate is None:
             continue
 
-        strong_current_setup = (
-            candidate.rsi_14 is not None
-            and 30.0 <= candidate.rsi_14 <= 70.0
-            and candidate.ema_signal == "bullish"
-            and candidate.rvol_signal in {"high", "very_high"}
-            and candidate.order_flow_signal in {"buy", "strong_buy"}
-            and candidate.momentum is not None
-            and candidate.momentum > 0
-        )
         # Primera pasada deliberadamente amplia: conserva setups revisables y
         # deja la decisión final de trading a la combinación ranking + IA.
         if min_market_cap and (candidate.market_cap is None or candidate.market_cap < min_market_cap):
-            print(f"[DEBUG] {ticker}: Skipped - market_cap too small")
             continue
 
         has_any_current_signal = any(
@@ -2884,34 +2821,24 @@ def screen_earnings_opportunities(
             )
         )
         if not has_any_current_signal:
-            print(f"[DEBUG] {ticker}: Skipped - no current trading signal")
             continue
         positive_news = candidate.news_sentiment_label in {"positive", "very_positive"}
         if candidate.ema_signal == "bearish" and candidate.momentum is not None and candidate.momentum <= 0 and not positive_news:
-            print(f"[DEBUG] {ticker}: Skipped - bearish trend")
             continue
         if candidate.rsi_14 is not None and candidate.rsi_14 >= 80:
-            print(f"[DEBUG] {ticker}: Skipped - overbought")
             continue
         if candidate.order_flow_signal == "strong_sell":
-            print(f"[DEBUG] {ticker}: Skipped - negative order flow")
             continue
         if candidate.order_flow_signal == "sell" and (candidate.momentum is None or candidate.momentum <= 0) and not positive_news:
-            print(f"[DEBUG] {ticker}: Skipped - momentum weak and sentiment weak")
             continue
         if candidate.momentum is not None and candidate.momentum <= 0 and not positive_news:
-            print(f"[DEBUG] {ticker}: Skipped - momentum weak and sentiment weak")
             continue
         if candidate.news_sentiment_label == "very_negative" and (candidate.momentum is None or candidate.momentum <= 0):
-            print(f"[DEBUG] {ticker}: Skipped - very negative sentiment")
             continue
 
-        print(f"[DEBUG] {ticker}: Added - current momentum score={candidate.score:.1f}")
         candidates.append(candidate)
 
-    print(f"[DEBUG] Total candidates after filter: {len(candidates)}")
     if not candidates:
-        print(f"[DEBUG] No candidates, using fallback")
         candidates = _fallback_earnings_candidates()
         if min_market_cap:
             candidates = [
@@ -2919,7 +2846,6 @@ def screen_earnings_opportunities(
                 for candidate in candidates
                 if candidate.market_cap is not None and candidate.market_cap >= min_market_cap
             ]
-        print(f"[DEBUG] Fallback candidates: {len(candidates)}")
 
     def _priority_key(item: EarningsOpportunityCandidate) -> tuple[float | int | str, ...]:
         """Prioriza por indicadores técnicos y métricas profesionales para trading corto plazo.
@@ -3065,18 +2991,13 @@ def screen_earnings_opportunities(
     candidates.sort(key=_priority_key)
     results = candidates[:limit]
 
-    print(f"[DEBUG] screen_earnings_opportunities: output_dir={output_dir}, results={len(results)}")
     if output_dir is not None:
         # Load config to pass to save_earnings_screener_report
         try:
             cfg = load_config()
-            print(f"[DEBUG] Config loaded: {bool(cfg)}")
-        except Exception as e:
-            print(f"[DEBUG] Config load failed: {e}")
+        except Exception:
             cfg = None
-        print(f"[DEBUG] About to call save_earnings_screener_report...")
         report_path = save_earnings_screener_report(results, output_dir, config=cfg)
-        print(f"[DEBUG] save_earnings_screener_report returned: {report_path}")
         if report_path is not None:
             return results
 
@@ -3189,7 +3110,7 @@ def _candidate_has_operable_setup(candidate: EarningsOpportunityCandidate) -> bo
         and candidate.bollinger_position == "between"
         and candidate.momentum is not None
         and candidate.momentum > 0
-        and candidate.analysis_confidence != "BAJA"
+        and (candidate.analysis_confidence is None or candidate.analysis_confidence >= 0.4)
     )
 
 
@@ -3360,27 +3281,30 @@ def render_earnings_screener_detail(candidate: EarningsOpportunityCandidate) -> 
     lines.append(f"Company: {candidate.company_name}")
     lines.append(f"Sector: {candidate.sector or 'n/a'}")
     lines.append(f"Market cap: {candidate.market_cap if candidate.market_cap is not None else 'n/a'}")
-    lines.append(f"Beat probability proxy: {candidate.beat_probability:.0%}" if candidate.beat_probability is not None else "Beat probability proxy: n/a")
     lines.append(f"Score: {candidate.score:.1f}")
     lines.append(f"Classification: {candidate.classification}")
-    eps_beat = "n/a" if candidate.eps_beat_rate is None else f"{candidate.eps_beat_rate:.0%}"
-    revenue_beat = "n/a" if candidate.revenue_beat_rate is None else f"{candidate.revenue_beat_rate:.0%}"
-    avg_next = "n/a" if candidate.avg_next_day_return is None else f"{candidate.avg_next_day_return:+.1%}"
-    positive_rate = "n/a" if candidate.positive_next_day_rate is None else f"{candidate.positive_next_day_rate:.0%}"
-    revenue_growth = "n/a" if candidate.revenue_growth is None else f"{candidate.revenue_growth:+.1%}"
-    eps_growth = "n/a" if candidate.eps_growth is None else f"{candidate.eps_growth:+.1%}"
+    rsi = "n/a" if candidate.rsi_14 is None else f"{candidate.rsi_14:.1f}"
+    trend = candidate.ema_signal or "n/a"
+    rvol = "n/a" if candidate.rvol is None else f"{candidate.rvol:.2f}"
+    flow = candidate.order_flow_signal or "n/a"
+    bollinger = candidate.bollinger_position or "n/a"
+    news = candidate.news_sentiment_label or "n/a"
     momentum = "n/a" if candidate.momentum is None else f"{candidate.momentum:+.1%}"
     volatility = "n/a" if candidate.volatility is None else f"{candidate.volatility:.1%}"
+    entry_price = "n/a" if candidate.suggested_entry_price is None else f"{candidate.suggested_entry_price:.2f}"
     exit_price = "n/a" if candidate.suggested_exit_price is None else f"{candidate.suggested_exit_price:.2f}"
-    lines.append(f"EPS beat rate: {eps_beat}")
-    lines.append(f"Revenue beat rate: {revenue_beat}")
-    lines.append(f"Average next-day return: {avg_next}")
-    lines.append(f"Positive next-day rate: {positive_rate}")
-    lines.append(f"Revenue growth: {revenue_growth}")
-    lines.append(f"EPS growth: {eps_growth}")
+    stop_price = "n/a" if candidate.suggested_stop_loss is None else f"{candidate.suggested_stop_loss:.2f}"
+    lines.append(f"RSI(14): {rsi}")
+    lines.append(f"Trend (EMA9/EMA21): {trend}")
+    lines.append(f"Relative Volume: {rvol}")
+    lines.append(f"Order Flow: {flow}")
+    lines.append(f"Bollinger position: {bollinger}")
+    lines.append(f"News sentiment: {news}")
     lines.append(f"Momentum: {momentum}")
     lines.append(f"Volatility: {volatility}")
+    lines.append(f"Suggested entry price: {entry_price}")
     lines.append(f"Suggested exit price: {exit_price}")
+    lines.append(f"Suggested stop loss: {stop_price}")
     return "\n".join(lines)
 
 
@@ -3389,26 +3313,21 @@ def save_earnings_screener_report(
     output_dir: str | Path,
     config: dict[str, Any] | None = None,
 ) -> Path | None:
-    print(f"[DEBUG] save_earnings_screener_report called with {len(candidates)} candidates")
-    print(f"[DEBUG] Config passed: {bool(config)}")
     directory = Path(output_dir)
     directory.mkdir(parents=True, exist_ok=True)
     report_path = directory / "earnings_screener_report.md"
 
     # ALWAYS call AI for analysis, even if no candidates passed the filter
     # The AI can provide insights about why there are no opportunities
-    print(f"[DEBUG] About to call summarize_earnings_screener_with_ai...")
     ai_summary = summarize_earnings_screener_with_ai(
         candidates,
         risk_profile="aggressive",
         context_focus="corto plazo",
         config=config,  # Pass config explicitly
     )
-    print(f"[DEBUG] AI summary received: {len(ai_summary)} chars")
 
     report_path.write_text(
         render_earnings_screener_report(candidates, ai_summary=ai_summary),
         encoding="utf-8",
     )
-    print(f"[DEBUG] Report written to {report_path}")
     return report_path

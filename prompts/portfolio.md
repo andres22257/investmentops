@@ -123,9 +123,9 @@ Para cada empresa, verifica las siguientes métricas de sobrevaloración disponi
   - Si `roic_vs_wacc < 0`: ROIC < WACC, la empresa está destruyendo valor
   - Si `roic_vs_wacc < -0.02`: ROIC significativamente menor que WACC (muy negativo)
 
-- **rsi_weekly / rsi_monthly:** RSI semanal y mensual
-  - Si `rsi_weekly > 80` o `rsi_monthly > 80`: Sobrecompra extrema, posible corrección
-  - Si `rsi_weekly > 70` o `rsi_monthly > 70`: Sobrecompra, cautela adicional
+- **rsi_14 / rsi_20:** RSI diario calculado con 14 y 20 periodos
+  - Si `rsi_14 > 80` o `rsi_20 > 80`: Sobrecompra extrema, posible corrección
+  - Si `rsi_14 > 70` o `rsi_20 > 70`: Sobrecompra, cautela adicional
 
 - **ema_breakdown:** Ruptura de EMA de 21 o 50 días
   - Si `ema_breakdown == True`: Ruptura técnica, posible distribución institucional
@@ -441,19 +441,24 @@ Junto con este prompt se te entregarán:
 
 ## Formato de salida esperado
 
-Responde en español con una estructura clara, pero mantén el texto breve, simple y concreto.
+**CRÍTICO: RESPUESTA EXTREMADAMENTE CONCISA**
 
-1. **Decisión principal** (una frase clara: "Comprar", "Esperar", etc.)
-2. **Por qué** en 2-4 frases cortas, sin divagar ni repetir información.
-3. **Plan de acción específico** si corresponde (qué comprar primero, porcentajes, etc.)
-4. **Nivel de confianza** (0-10) basado en la calidad de los datos
-5. **Qué tendría que pasar para cambiar tu recomendación**
+Responde SOLO con:
+1. **Decisión principal** (una frase: "COMPRAR", "ESPERAR", "VENDER")
+2. **Qué comprar/vender** (ticker + cantidad)
+3. **Precio exacto de entrada/salida**
+4. **Una razón MUY breve (1 frase)**
 
-Reglas de estilo obligatorias:
-- Escribe de forma directa, sin florituras ni análisis innecesarios.
-- No te extiendas más de lo necesario; prioriza claridad y acción.
-- Usa bullets cortos y concretos cuando sea útil.
-- Si no hay una decisión clara, dilo de forma crisp y sin rodeos.
-- El usuario quiere una recomendación ejecutable, no un ensayo largo.
+**ESTRICTAMENTE PROHIBIDO:**
+- No mostrar razonamiento paso a paso
+- No explicar deliberaciones internas
+- No dar análisis largos
+- No repetir información
+- No divagar
 
-Tu objetivo es que el usuario pueda tomar una decisión de inversión inmediata después de leer tu análisis, con información útil y sin ruido.
+**Formato obligatorio:**
+- Si COMPRAR: "Ticker: COMPRAR a $XX.XX | VENDER a $YY.YY | Razón: [1 frase]"
+- Si ESPERAR: "ESPERAR: [1 frase por qué]"
+- Si VENDER: "Ticker: VENDER a $XX.XX | Razón: [1 frase]"
+
+**Máximo 3-5 líneas de respuesta total.**

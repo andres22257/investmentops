@@ -113,8 +113,8 @@ def test_ai_signal_payload_preserves_peak_and_valuation_metrics():
                 "erp_inverse": -0.01,
                 "price_margin_divergence": 0.35,
                 "roic_vs_wacc": -0.02,
-                "rsi_weekly": 82.0,
-                "rsi_monthly": 78.0,
+                "rsi_14": 82.0,
+                "rsi_20": 78.0,
                 "current_percentile": 93.0,
                 "position_classification": "EXPENSIVE",
                 "momentum_7d": 0.18,
@@ -130,7 +130,7 @@ def test_ai_signal_payload_preserves_peak_and_valuation_metrics():
     assert candidate["per_z_score"] == 2.2
     assert candidate["erp_inverse"] == -0.01
     assert candidate["price_margin_divergence"] == 0.35
-    assert candidate["rsi_weekly"] == 82.0
+    assert candidate["rsi_14"] == 82.0
     assert candidate["current_percentile"] == 93.0
     assert candidate["position_classification"] == "EXPENSIVE"
 
@@ -200,8 +200,8 @@ def test_portfolio_payload_includes_all_valuation_metrics():
                 "ev_ebitda_vs_sector",
                 "price_margin_divergence",
                 "roic_vs_wacc",
-                "rsi_weekly",
-                "rsi_monthly",
+                "rsi_14",
+                "rsi_20",
                 "ema_breakdown",
             ]
 
@@ -276,8 +276,8 @@ def test_portfolio_payload_metrics_in_available_list():
                 "ev_ebitda_vs_sector",
                 "price_margin_divergence",
                 "roic_vs_wacc",
-                "rsi_weekly",
-                "rsi_monthly",
+                "rsi_14",
+                "rsi_20",
                 "ema_breakdown",
             ]
 

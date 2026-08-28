@@ -319,7 +319,6 @@ def _market_news_from_feed(
                     relevance = 0.0
                 if relevance >= 0.1:
                     symbols.append(str(sentiment.get("ticker") or ""))
-            symbols.extend(_extract_tickers_from_text(f"{title} {summary}"))
         explicit_symbols = _explicit_tickers_from_text(f"{title} {summary}")
         if explicit_symbols:
             symbols = explicit_symbols
@@ -520,7 +519,7 @@ def compress_news_events(
             summary_text = summary_text[:max_chars_per_event].rstrip() + "..."
 
         impact = "neutral"
-        if re.search(r"(downturn|downgrade|loss|warn|risk|delay|cut|miss|lawsuit|recall|concern)", (primary.title + " " + summary_text).lower()):
+        if re.search(r"\b(?:downturn|downgrade|loss|warn|risk|delay|cut|miss|lawsuit|recall|concern)\b", (primary.title + " " + summary_text).lower()):
             impact = "negative"
         elif _positive_news_score(primary.title, summary_text) >= 1:
             impact = "positive"
