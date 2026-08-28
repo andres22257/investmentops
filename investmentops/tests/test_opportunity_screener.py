@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from investmentops.opportunity_screener import (
+    _convert_history_to_usd,
     _debt_score,
     _valuation_score,
     calculate_data_confidence,
@@ -93,3 +94,62 @@ def test_valuation_category_differentiates_moderate_pe() -> None:
         {"momentum_20d": 0.05, "trend_bullish": True, "forward_pe": 60.0}
     )
     assert cheap > expensive
+
+
+def test_convert_history_to_usd_multiplies_ohlc(monkeypatch) -> None:
+    import pandas as pd
+
+    monkeypatch.setattr(
+        "investmentops.data_layer.normalization._fetch_fx_rate",
+        lambda src, tgt="USD": 1.1,
+    )
+    history = pd.DataFrame(
+        {"Open": [10.0], "High": [12.0], "Low": [9.0], "Close": [11.0], "Volume": [100]}
+    )
+    out = _convert_history_to_usd(history, "EUR")
+    assert out["Close"].iloc[0] == 11.0 * 1.1
+    assert out["High"].iloc[0] == 12.0 * 1.1
+    assert out["Volume"].iloc[0] == 100  # volumen en acciones, no se convierte
+
+
+def test_convert_history_keeps_usd_unchanged() -> None:
+    import pandas as pd
+
+    history = pd.DataFrame({"Close": [11.0], "Volume": [100]})
+    out = _convert_history_to_usd(history, "USD")
+    assert out["Close"].iloc[0] == 11.0
+
+
+def test_screen_deduplicates_cross_listings(monkeypatch) -> None:
+    from investmentops.opportunity_screener import (
+        OpportunityCandidate,
+        screen_opportunity_candidates,
+    )
+
+    def fake_analyze(ticker, config=None):
+        company = "ZTO Express (Cayman) Inc." if ticker.startswith("ZTO") else "Kinross Gold Corporation"
+        score = {"ZTO": 85.0, "KGC": 82.0, "ZTOB.F": 80.0}[ticker]
+        return OpportunityCandidate(
+            ticker=ticker,
+            company_name=company,
+            current_price=10.0,
+            score=score,
+            classification="STRONG_OPPORTUNITY",
+            horizon_days=120,
+            entry_target=10.0,
+            exit_target=10.5,
+            extended_target=11.0,
+            risk_exit=9.5,
+            thesis_exit="x",
+            expected_return=0.05,
+            expected_risk=0.2,
+            data_confidence=1.0,
+            missing_metrics=(),
+            metrics={"average_dollar_volume": 10_000_000.0},
+        )
+
+    monkeypatch.setattr(
+        "investmentops.opportunity_screener.analyze_opportunity_ticker", fake_analyze
+    )
+    result = screen_opportunity_candidates(["ZTO", "KGC", "ZTOB.F"], limit=10)
+    assert [candidate.ticker for candidate in result] == ["ZTO", "KGC"]

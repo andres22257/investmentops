@@ -236,6 +236,15 @@ def _extract_currency_info(raw: RawProviderData) -> tuple[str | None, str | None
     return quote_currency, statement_currency
 
 
+# Subunidades de moneda que yfinance reporta sin par forex propio: el importe
+# viene en subunidades (1/100) y Yahoo solo cotiza la moneda base. Se mapea el
+# código a su moneda base y se escala la tasa (ej. ILA = agorot israelí, 100
+# agorot = 1 ILS, y el par real es ILSUSD=X).
+_CURRENCY_UNIT_SCALE: dict[str, tuple[str, float]] = {
+    "ILA": ("ILS", 0.01),
+}
+
+
 def _fetch_fx_rate(source_currency: str, target_currency: str = "USD") -> float | None:
     if yf is None:
         return None
@@ -246,17 +255,18 @@ def _fetch_fx_rate(source_currency: str, target_currency: str = "USD") -> float 
     if src == tgt:
         return 1.0
 
-    fx_ticker = f"{src}{tgt}=X"
+    fx_code, unit_scale = _CURRENCY_UNIT_SCALE.get(src, (src, 1.0))
+    fx_ticker = f"{fx_code}{tgt}=X"
     try:
         ticker = yf.Ticker(fx_ticker)
-        data = ticker.history(period="1d")
+        data = ticker.history(period="5d")
     except Exception:
         return None
     if data is None or data.empty:
         return None
     close = data["Close"].iloc[-1]
     try:
-        return float(close)
+        return float(close) * unit_scale
     except (TypeError, ValueError):
         return None
 

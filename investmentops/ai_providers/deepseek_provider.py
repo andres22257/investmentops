@@ -83,7 +83,19 @@ class DeepSeekAIProvider:
             "model": self._model,
             "temperature": 0.0,
             "top_p": 1,
-            "messages": [{"role": "user", "content": message_content}],
+            "messages": [
+                {
+                    "role": "system",
+                    "content": (
+                        "Eres un analista financiero que responde ÚNICAMENTE con el "
+                        "resultado final solicitado, en el formato exacto pedido. No "
+                        "incluyas razonamiento paso a paso, deliberaciones internas "
+                        "ni repitas las instrucciones. Empieza directamente con la "
+                        "decisión o el resumen final."
+                    ),
+                },
+                {"role": "user", "content": message_content},
+            ],
         }
 
         try:

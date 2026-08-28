@@ -99,6 +99,70 @@ def _debt_score(value: float | None) -> float | None:
     return _clamp(1.0 / (1.0 + float(value) / 1.5))
 
 
+def _convert_history_to_usd(history: pd.DataFrame, currency: str | None) -> pd.DataFrame:
+    """Convierte OHLC de la moneda local a USD para no mezclar unidades.
+
+    yfinance entrega `Close/High/Low/Open` en la moneda del listado (ej. EUR
+    para tickers `.F`, CHF/ILS para cross-listings). Sin conversión, un precio
+    en moneda extranjera se reporta como USD y distorsiona ranking y niveles.
+    """
+    if history is None or history.empty:
+        return history
+    if not currency or str(currency).strip().upper() == "USD":
+        return history
+    try:
+        from investmentops.data_layer.normalization import _fetch_fx_rate
+
+        rate = _fetch_fx_rate(str(currency), "USD")
+    except Exception:
+        rate = None
+    if not rate or rate <= 0:
+        return history
+    converted = history.copy()
+    for column in ("Open", "High", "Low", "Close"):
+        if column in converted.columns:
+            converted[column] = pd.to_numeric(converted[column], errors="coerce") * float(rate)
+    return converted
+
+
+def _normalize_company_name(value: str | None) -> str | None:
+    """Normaliza un nombre de empresa para agrupar cross-listings duplicados."""
+    if not value:
+        return None
+    text = str(value).lower()
+    text = re.sub(r"[^a-z0-9]+", " ", text)
+    text = " ".join(text.split())
+    # yfinance a veces añade una letra residual de clase ("... Inc.     R")
+    # o "Right"; se eliminan de forma iterativa para que cross-listings del
+    # mismo emisor (ZSV.F/SSRM, ZP1.F/ARMN, ZZG.F/III) normalicen igual.
+    suffixes = (
+        " sponsored adr",
+        " adr",
+        " right",
+        " inc",
+        " corp",
+        " corporation",
+        " ltd",
+        " limited",
+        " plc",
+        " sa",
+        " s a",
+        " ag",
+        " r",
+        " b",
+        " a",
+    )
+    changed = True
+    while changed:
+        changed = False
+        for suffix in suffixes:
+            if text.endswith(suffix):
+                text = text[: -len(suffix)].rstrip()
+                changed = True
+                break
+    return text or None
+
+
 def calculate_recovery_metrics(closes: Iterable[float]) -> dict[str, float | None]:
     """Calcula drawdown y calidad de recuperación desde una serie de cierres."""
     prices = np.asarray([float(value) for value in closes if _number(value) and float(value) > 0])
@@ -163,17 +227,48 @@ def calculate_technical_snapshot(history: pd.DataFrame) -> dict[str, Any]:
 
 
 def calculate_data_confidence(metrics: dict[str, Any]) -> tuple[float, tuple[str, ...]]:
-    """Penaliza evidencia ausente sin convertirla en filtro por capitalizacion."""
-    required = {
-        "price_history": metrics.get("observations", 0) >= 60,
-        "trend": metrics.get("sma20") is not None,
-        "risk": metrics.get("volatility") is not None and metrics.get("atr14") is not None,
-        "growth": metrics.get("revenue_growth") is not None or metrics.get("earnings_growth") is not None,
-        "valuation": any(metrics.get(key) is not None for key in ("forward_pe", "price_to_sales", "price_to_book")),
-        "catalyst": metrics.get("catalyst_count", 0) > 0,
+    """Califica cada dimensión de evidencia con crédito parcial (0..1).
+
+    La confianza binaria anterior daba 1.00 a casi todo el universo líquido y
+    no discriminaba. Aquí cada bloque aporta según la cantidad/calidad de datos
+    realmente presente, y se limita a 0.95 para no afirmar certeza total.
+    """
+    observations = int(metrics.get("observations") or 0)
+    price_history = 1.0 if observations >= 250 else 0.7 if observations >= 120 else 0.4 if observations >= 60 else 0.0
+
+    sma20 = metrics.get("sma20") is not None
+    sma50 = metrics.get("sma50") is not None
+    trend = 1.0 if sma20 and sma50 else 0.5 if sma20 else 0.0
+
+    has_vol = metrics.get("volatility") is not None
+    has_atr = metrics.get("atr14") is not None
+    risk = 1.0 if has_vol and has_atr else 0.5 if (has_vol or has_atr) else 0.0
+
+    growth_count = sum(1 for key in ("revenue_growth", "earnings_growth") if metrics.get(key) is not None)
+    growth = {2: 1.0, 1: 0.5, 0: 0.0}[growth_count]
+
+    valuation_count = sum(1 for key in ("forward_pe", "price_to_sales", "price_to_book") if metrics.get(key) is not None)
+    valuation = {3: 1.0, 2: 0.75, 1: 0.4, 0: 0.0}[valuation_count]
+
+    # Un catalizador real (evento de calendario/earnings) vale más que solo
+    # noticias genéricas, que a su vez valen más que no tener nada.
+    catalyst = (
+        1.0 if metrics.get("has_calendar_event")
+        else 0.5 if (metrics.get("has_news") or metrics.get("catalyst_count", 0) > 0)
+        else 0.0
+    )
+
+    components = {
+        "price_history": price_history,
+        "trend": trend,
+        "risk": risk,
+        "growth": growth,
+        "valuation": valuation,
+        "catalyst": catalyst,
     }
-    missing = tuple(name for name, available in required.items() if not available)
-    return sum(required.values()) / len(required), missing
+    missing = tuple(name for name, value in components.items() if value == 0.0)
+    confidence = sum(components.values()) / len(components)
+    return min(confidence, 0.95), missing
 
 
 def calculate_opportunity_score(metrics: dict[str, Any]) -> tuple[float, dict[str, float]]:
@@ -197,7 +292,7 @@ def calculate_opportunity_score(metrics: dict[str, Any]) -> tuple[float, dict[st
             _valuation_score(_number(metrics.get("forward_pe")), anchor=15.0),
             _valuation_score(_number(metrics.get("price_to_sales")), anchor=2.0),
         ) if value is not None),
-        "catalyst": tuple(value for value in (_relative_score(_number(metrics.get("catalyst_score")), -1.0, 1.0),) if value is not None),
+        "catalyst": tuple(value for value in (_relative_score(_number(metrics.get("catalyst_score")), 0.0, 1.0),) if value is not None),
         "financial_health": tuple(value for value in (
             _relative_score(_number(metrics.get("net_margin")), -0.30, 0.30),
             _debt_score(_number(metrics.get("debt_to_equity"))),
@@ -267,6 +362,8 @@ def analyze_opportunity_ticker(ticker: str, *, config: dict[str, Any] | None = N
         info = asset.info or {}
     except Exception:
         return None
+    currency = (info or {}).get("currency") or (info or {}).get("financialCurrency")
+    history = _convert_history_to_usd(history, currency)
     metrics = calculate_technical_snapshot(history)
     if not metrics.get("current_price"):
         return None
@@ -304,19 +401,23 @@ def analyze_opportunity_ticker(ticker: str, *, config: dict[str, Any] | None = N
     )
     metrics["catalyst_count"] = 0
     metrics["catalyst_score"] = 0.0
+    metrics["has_calendar_event"] = False
+    metrics["has_news"] = False
     metrics["recent_news_items"] = []
     try:
         # `asset.calendar` suele ser un dict vacío `{}` cuando no hay evento;
         # solo contar un catalizador cuando realmente haya información.
         if asset.calendar:
             metrics["catalyst_count"] += 1
-            metrics["catalyst_score"] += 0.25
+            metrics["has_calendar_event"] = True
+            metrics["catalyst_score"] = max(metrics["catalyst_score"], 0.6)
     except Exception:
         pass
     try:
         if isinstance(asset.news, list) and asset.news:
             metrics["catalyst_count"] += min(len(asset.news), 3)
-            metrics["catalyst_score"] += 0.15
+            metrics["has_news"] = True
+            metrics["catalyst_score"] = max(metrics["catalyst_score"], 0.3)
             metrics["recent_news_items"] = [
                 {
                     "title": str(item.get("title") or item.get("content", {}).get("title") or ""),
@@ -378,7 +479,20 @@ def screen_opportunity_candidates(
             if minimum_dollar_volume and (candidate.metrics.get("average_dollar_volume") or 0) < minimum_dollar_volume:
                 continue
             candidates.append(candidate)
-    return sorted(candidates, key=lambda item: (-item.score, item.ticker))[:limit]
+
+    candidates.sort(key=lambda item: (-item.score, item.ticker))
+    # Eliminar cross-listings del mismo negocio (ej. ZYD.F / ZYDUSLIFE, ZUR.TA /
+    # ZURN): se conserva la aparición de mayor score.
+    deduplicated: list[OpportunityCandidate] = []
+    seen_companies: set[str] = set()
+    for candidate in candidates:
+        normalized_name = _normalize_company_name(candidate.company_name)
+        if normalized_name is not None:
+            if normalized_name in seen_companies:
+                continue
+            seen_companies.add(normalized_name)
+        deduplicated.append(candidate)
+    return deduplicated[:limit]
 
 
 def resolve_opportunity_universe(*, config: dict[str, Any] | None = None) -> list[str]:
@@ -703,7 +817,7 @@ def render_opportunity_report(
     if not rows:
         base = "# Opportunity Screener\n\n## Decision\n\n**NO TRADE**\n\nNo hay oportunidades operables con una relacion retorno-riesgo suficiente."
         return f"{base}\n\n{ai_summary}" if ai_summary else base
-    lines = ["# Opportunity Screener", "", "## Oportunidades evaluadas", "", "| Ticker | Score | Clase | Precio | Entrada | Salida | Riesgo | Confianza | Entrada |", "|---|---:|---|---:|---:|---:|---:|---:|---|"]
+    lines = ["# Opportunity Screener", "", "## Oportunidades evaluadas", "", "| Ticker | Score | Clase | Precio | Entrada | Salida | Riesgo | Confianza | Acción |", "|---|---:|---|---:|---:|---:|---:|---:|---|"]
     for candidate in rows:
         entry_status = (
             "COMPRAR/ORDEN LIMITE"

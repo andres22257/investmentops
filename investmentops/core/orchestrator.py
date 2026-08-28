@@ -4649,6 +4649,9 @@ def _portfolio_preanalysis_from_yfinance(
     target_mean_price = _safe_portfolio_metric(info.get("targetMeanPrice"))
     market_cap = _safe_portfolio_metric(info.get("marketCap"))
     market_cap_source = "reported" if market_cap is not None else None
+    company_name = info.get("shortName") or info.get("longName") or None
+    statement_currency = info.get("financialCurrency") or info.get("currency") or None
+    quote_currency = info.get("currency") or None
     
     # Fallback: estimate market_cap from shares_outstanding * current_price if not available
     if market_cap is None:
@@ -4697,6 +4700,36 @@ def _portfolio_preanalysis_from_yfinance(
         free_cashflow = _portfolio_financial_frame_value(cashflow, "Free Cash Flow")
     if operating_cashflow is None:
         operating_cashflow = _portfolio_financial_frame_value(cashflow, "Operating Cash Flow", "Total Cash From Operating Activities")
+
+    # yfinance entrega `marketCap`/`currentPrice` en USD pero los estados
+    # financieros en la moneda de reporte (p. ej. BRL para ADRs como INTR).
+    # Convertir las cifras de los estados a USD evita mezclar unidades y que
+    # una empresa en moneda local parezca absurdamente barata (P/E falso).
+    if statement_currency and str(statement_currency).strip().upper() != "USD":
+        try:
+            from investmentops.data_layer.normalization import _convert_amount_to_usd
+
+            revenue = _convert_amount_to_usd(revenue, statement_currency)
+            net_income = _convert_amount_to_usd(net_income, statement_currency)
+            debt = _convert_amount_to_usd(debt, statement_currency)
+            free_cashflow = _convert_amount_to_usd(free_cashflow, statement_currency)
+            operating_cashflow = _convert_amount_to_usd(operating_cashflow, statement_currency)
+        except Exception:
+            pass
+
+    # yfinance entrega `currentPrice`/`marketCap` en la moneda de cotización
+    # del ticker: USD para ADRs, pero EUR/HUF/etc. para listados locales
+    # (ZTOB.F, ZWACK.BD, ZP1.F, ...). Convertirlos a USD evita mostrar precios
+    # y capitalizaciones en moneda local como si fueran dólares.
+    if quote_currency and str(quote_currency).strip().upper() != "USD":
+        try:
+            from investmentops.data_layer.normalization import _convert_amount_to_usd
+
+            current_price = _convert_amount_to_usd(current_price, quote_currency)
+            target_mean_price = _convert_amount_to_usd(target_mean_price, quote_currency)
+            market_cap = _convert_amount_to_usd(market_cap, quote_currency)
+        except Exception:
+            pass
 
     # Complete missing fields individually. A successful yfinance response
     # can still omit market cap, statements, or ratios; do not skip the
@@ -4928,6 +4961,7 @@ def _portfolio_preanalysis_from_yfinance(
     metrics = {
         "current_price": current_price,
         "target_mean_price": target_mean_price,
+        "company_name": company_name,
         "market_cap": market_cap,
         "market_cap_source": market_cap_source,
         "revenue": revenue,
@@ -4978,41 +5012,89 @@ def _deduplicate_economic_equivalents(
     rows: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
     """Remove economically equivalent tickers from the ranking.
-    
-    Keeps only the ticker with higher liquidity/volume for each economic equivalent.
-    Known pairs: GOOG/GOOGL, BRK-A/BRK-B.
-    Guarantees absolute uniqueness: no ticker can appear more than once.
+
+    Dos señales:
+    1. Clases de acción conocidas (GOOG/GOOGL, BRK-A/BRK-B, PBR-A/PBR, ...):
+       se conserva la clase más líquida.
+    2. Nombre normalizado de empresa (shortName/longName de yfinance): los
+       cross-listings del mismo negocio (ZTO/ZTOB.F/ZTOEF, ZURN/ZURVY, ...)
+       se cuentan una sola vez.
+
+    `rows` llega ordenado por preanalysis_score, por lo que se conserva la
+    primera aparición (la de mayor score) de cada equivalente económico.
     """
-    # Map of known economic equivalents (keep the second one)
-    equivalents = {
-        "GOOG": "GOOGL",  # Keep GOOGL over GOOG
-        "BRK-A": "BRK-B",  # Keep BRK-B over BRK-A
+    # Claves = tickers NO preferidos (se descartan); se conserva su par más líquido.
+    share_class_skip = {
+        "GOOG": "GOOGL",
+        "BRK-A": "BRK-B",
+        "PBR-A": "PBR",
+        "BF-A": "BF-B",
+        "HEI-A": "HEI",
     }
-    
-    # Build a set of all tickers to skip (non-preferred equivalents)
-    skip_tickers = set(equivalents.keys())
-    
-    # Remove known equivalents with guaranteed uniqueness
-    seen_tickers = set()
-    deduplicated = []
+    skip_tickers = set(share_class_skip)
+
+    def _normalize_company_name(value: Any) -> str | None:
+        if not value:
+            return None
+        text = str(value).lower()
+        text = re.sub(r"[^a-z0-9]+", " ", text)
+        text = " ".join(text.split())
+        # Sufijos corporativos y de clase accionaria que no identifican negocio.
+        # yfinance a veces añade una letra residual de clase ("... Inc.     R")
+        # o "Right"; se eliminan de forma iterativa para que cross-listings del
+        # mismo emisor (ZTOB.F/ZTOEF, PBR-A/PBR, BF-A/BF-B) normalicen igual.
+        suffixes = (
+            " sponsored adr",
+            " adr",
+            " right",
+            " inc",
+            " corp",
+            " corporation",
+            " ltd",
+            " limited",
+            " plc",
+            " sa",
+            " s a",
+            " ag",
+            " r",
+            " b",
+            " a",
+        )
+        changed = True
+        while changed:
+            changed = False
+            for suffix in suffixes:
+                if text.endswith(suffix):
+                    text = text[: -len(suffix)].rstrip()
+                    changed = True
+                    break
+        return text or None
+
+    seen_tickers: set[str] = set()
+    seen_companies: set[str] = set()
+    deduplicated: list[dict[str, Any]] = []
     for row in rows:
         ticker = row["ticker"]
-        
-        # Skip non-preferred equivalents (GOOG, BRK-A)
+
         if ticker in skip_tickers:
             continue
-        
-        # Skip if ticker already seen (prevents duplicates of preferred equivalents)
         if ticker in seen_tickers:
             continue
-        
+
+        metrics = row.get("metrics") or {}
+        normalized_name = _normalize_company_name(metrics.get("company_name"))
+        if normalized_name is not None:
+            if normalized_name in seen_companies:
+                continue
+            seen_companies.add(normalized_name)
+
         seen_tickers.add(ticker)
         deduplicated.append(row)
-    
+
     # Verify uniqueness invariant
     assert len(deduplicated) == len({row["ticker"] for row in deduplicated}), \
         "Deduplication failed: duplicate tickers in result"
-    
+
     return deduplicated
 
 
@@ -5292,6 +5374,10 @@ def _build_portfolio_summary_data(
         momentum_30d = metrics.get("momentum_30d")
         momentum_90d = metrics.get("momentum_90d")
         volume_spike = metrics.get("volume_spike")
+        momentum_reversal = metrics.get("momentum_reversal")
+        if momentum_reversal is None and momentum_7d is not None and momentum_30d is not None:
+            # Señal determinista: el impulso semanal ya se revirtió aunque el mensual siga positivo.
+            momentum_reversal = momentum_7d < 0 < momentum_30d
 
         if target_price is not None:
             has_target_prices = True
@@ -5313,6 +5399,7 @@ def _build_portfolio_summary_data(
             ("momentum_7d", momentum_7d),
             ("momentum_30d", momentum_30d),
             ("momentum_90d", momentum_90d),
+            ("momentum_reversal", momentum_reversal),
             ("volume_spike", volume_spike),
             ("margin_consistency", metrics.get("margin_consistency")),
             ("roe_consistency", metrics.get("roe_consistency")),
@@ -5392,6 +5479,7 @@ def _build_portfolio_summary_data(
                 "momentum_7d": momentum_7d,
                 "momentum_30d": momentum_30d,
                 "momentum_90d": momentum_90d,
+                "momentum_reversal": momentum_reversal,
                 "volume_spike": volume_spike,
                 "margin_consistency": metrics.get("margin_consistency"),
                 "roe_consistency": metrics.get("roe_consistency"),
@@ -5771,6 +5859,7 @@ def _build_portfolio_summary_data(
                 "momentum_7d": momentum_7d,
                 "momentum_30d": momentum_30d,
                 "momentum_90d": momentum_90d,
+                "momentum_reversal": momentum_reversal,
                 "volume_spike": volume_spike,
                 "dividend_yield": dividend_yield,
                 "preanalysis_reason": metrics.get("preanalysis_reason"),
@@ -5932,6 +6021,7 @@ def _build_ai_signal_payload(data: dict[str, Any]) -> dict[str, Any]:
             "momentum_7d": item.get("momentum_7d"),
             "momentum_30d": item.get("momentum_30d"),
             "momentum_90d": item.get("momentum_90d"),
+            "momentum_reversal": item.get("momentum_reversal"),
             "volume_spike": item.get("volume_spike"),
             "market_cap": item.get("market_cap"),
             "revenue": item.get("revenue"),
@@ -6026,6 +6116,7 @@ def _build_ai_signal_payload(data: dict[str, Any]) -> dict[str, Any]:
             "momentum_7d": item.get("momentum_7d"),
             "momentum_30d": item.get("momentum_30d"),
             "momentum_90d": item.get("momentum_90d"),
+            "momentum_reversal": item.get("momentum_reversal"),
             "volume_spike": item.get("volume_spike"),
             "market_cap": item.get("market_cap"),
             "forward_pe": item.get("forward_pe"),
@@ -6156,7 +6247,11 @@ def _summarize_portfolio_with_ai(
             "El objetivo es que el trader tenga precios específicos para tomar acciones concretas. "
             "HORIZONTE OBLIGATORIO: evalúa las compras para 12-24 meses como máximo. "
             "Trata target_mean_price como referencia aproximada de 12 meses, no como promesa ni como objetivo de largo plazo. "
-            "Si la evidencia solo sirve para más de 2 años, responde WAIT y dilo explícitamente."
+            "Si la evidencia solo sirve para más de 2 años, responde WAIT y dilo explícitamente. "
+            "MOMENTUM PARA VENDER O REDUCIR POSICIONES EXISTENTES: para decidir VENDER usa principalmente momentum_7d (semanal), "
+            "no momentum_30d/90d. Un momentum_30d positivo puede deberse solo a un pico de inicios de mes mientras la semana "
+            "ya está cayendo; en ese caso momentum_reversal estará marcado y debes VENDER/REDUCIR aunque el 30d siga verde. "
+            "El 30d/90d sirve para la tendencia de 12-24 meses (compras), no para el timing de salida."
         )
         prompt = f"{prompt}{custom_instruction}"
         selection = resolve_agent_provider("portfolio", cfg)
@@ -6203,6 +6298,16 @@ def _summarize_portfolio_with_ai(
                 _f.write(_json.dumps(ai_payload, default=str, ensure_ascii=False, indent=2))
         response = provider.complete(prompt, data=ai_payload)
         raw_response = str(response.content)
+        compacted = _compact_portfolio_ai_summary(raw_response)
+        known_tickers = [entry.ticker for entry in ai_selected]
+
+        # 1) Acciones explícitas "TICKER: COMPRAR/VENDER..." — señal fuerte.
+        if _parse_ai_portfolio_actions(raw_response, known_tickers):
+            return compacted
+
+        # 2) Descartar deliberación/eco de instrucciones ANTES de interpretar
+        # una palabra suelta como decisión (evita falsos positivos del tipo
+        # "1) BUY, 2) HOLD, 3) WAIT" dentro de un párrafo de razonamiento).
         lowered_response = raw_response.lower()
         if any(
             marker in lowered_response
@@ -6213,18 +6318,26 @@ def _summarize_portfolio_with_ai(
                 "we have cash",
                 "let's analyze",
                 "i will analyze",
+                "según las instrucciones",
+                "vamos a analizar",
+                "necesitamos analizar",
+                "tenemos que",
             )
         ):
             return None
-        compacted = _compact_portfolio_ai_summary(raw_response)
-        if _parse_ai_portfolio_actions(compacted, [entry.ticker for entry in ai_selected]):
-            return compacted
-        if re.search(
-            r"(?:decisi[oó]n(?:\s+global|\s+principal)?|decision)\s*[:\-]\s*"
-            r"(?:\*\*)?\s*(WAIT|HOLD|SELL|ESPERAR|MANTENER|VENDER)\b",
-            compacted,
-            re.IGNORECASE,
-        ):
+
+        # 3) Decisión global explícita: "Decisión global: BUY" o lista numerada
+        # "1) BUY" (formato que devuelven algunos modelos). Con MULTILINE para
+        # anclar los números al inicio de línea.
+        decision_pattern = re.compile(
+            r"(?:"
+            r"(?:decisi[oó]n(?:\s+global|\s+principal)?|decision|recommendation|recomendaci[oó]n)\s*[:\-]\s*"
+            r"|^\s*\d+\s*[\)\.\-]\s*"
+            r")"
+            r"(?:\*\*)?\s*(BUY|COMPRAR|WAIT|HOLD|SELL|ESPERAR|MANTENER|VENDER)\b",
+            re.IGNORECASE | re.MULTILINE,
+        )
+        if decision_pattern.search(raw_response):
             return compacted
         return None
     except Exception as exc:
@@ -6506,8 +6619,11 @@ def _summarize_review_with_ai(
             "Un drawdown alto o volatilidad elevada puede justificar niveles de salida más conservadores. "
             "Un volume_spike alto puede indicar cambios importantes en el sentimiento del mercado. "
             "Las peak_risk_flags no obligan a vender: sobrecompra, percentil alto o aceleración pueden coexistir con una tendencia alcista válida. "
-            "Si momentum_30d/90d es positivo, el precio mantiene sus medias y los fundamentales/noticias siguen apoyando, prioriza MANTENER y usa un stop dinámico o HOLD ABOVE para proteger ganancias. "
-            "Solo recomienda VENDER PARCIALMENTE o REDUCIR cuando además exista pérdida de momentum, ruptura de EMA, deterioro fundamental, noticia negativa material o una extensión extrema con reversión confirmada. "
+            "PRIORIDAD DE MOMENTUM PARA VENDER/HOLD: el momentum semanal (momentum_7d) es la señal principal de timing; momentum_30d/90d son solo contexto de tendencia. "
+            "Si momentum_7d < 0 (o existe el flag weekly_momentum_reversal) mientras momentum_30d/90d siguen positivos, el impulso reciente ya se agotó: "
+            "el 30d positivo puede ser solo un pico de inicios de mes que la semana actual ya está devolviendo. En ese caso RECOMIENDA VENDER PARCIALMENTE o REDUCIR "
+            "y baja el HOLD ABOVE, aunque el 30d siga verde. "
+            "Solo recomienda VENDER PARCIALMENTE o REDUCIR cuando además exista pérdida de momentum semanal, ruptura de EMA, deterioro fundamental, noticia negativa material o una extensión extrema con reversión confirmada. "
             "Una empresa puede estar sobrecomprada y seguir subiendo; distingue riesgo de corrección de evidencia suficiente para liquidar. "
             "Cuando la ola siga viva, estima también un TARGET DE CONTINUACIÓN para tomar ganancias: combina resistencia reciente, banda superior de Bollinger, rango/volatilidad, momentum, volumen, sentimiento/noticias y target de analistas. "
             "No uses automáticamente P25, percentil alto o una caída fija como precio de venta; indica un rango razonable, la confianza de la estimación y la señal que confirmaría que la ola terminó. "
@@ -6656,6 +6772,14 @@ def _summarize_review_with_ai(
             except Exception:
                 sec_context = {}
             peak_risk_flags: list[str] = []
+            momentum_7d = position_tech.get("momentum_7d")
+            momentum_30d = position_tech.get("momentum_30d")
+            momentum_reversal = bool(
+                isinstance(momentum_7d, (int, float))
+                and isinstance(momentum_30d, (int, float))
+                and momentum_30d > 0
+                and momentum_7d < 0
+            )
             if isinstance(position_tech.get("current_percentile"), (int, float)) and position_tech["current_percentile"] >= 90:
                 peak_risk_flags.append("historical_price_percentile_high")
             if isinstance(position_tech.get("rsi_14"), (int, float)) and position_tech["rsi_14"] >= 70:
@@ -6668,6 +6792,8 @@ def _summarize_review_with_ai(
                 peak_risk_flags.append("volume_acceleration")
             if isinstance(position_tech.get("momentum_7d"), (int, float)) and position_tech["momentum_7d"] >= 0.10:
                 peak_risk_flags.append("one_week_acceleration")
+            if momentum_reversal:
+                peak_risk_flags.append("weekly_momentum_reversal")
             
             position_tech_filtered = {
                 "current_percentile": position_tech.get("current_percentile"),
@@ -6688,6 +6814,7 @@ def _summarize_review_with_ai(
                 "momentum_7d": position_tech.get("momentum_7d"),
                 "momentum_30d": position_tech.get("momentum_30d"),
                 "momentum_90d": position_tech.get("momentum_90d"),
+                "momentum_reversal": momentum_reversal,
                 "peak_risk_flags": peak_risk_flags,
             }
             
@@ -7974,10 +8101,11 @@ def review_portfolio(
                             break
             
             # Historical behavior (drawdown)
-            if ps.drawdown is not None:
-                if ps.drawdown > 0.30:
+            drawdown = getattr(ps, "drawdown", None)
+            if drawdown is not None:
+                if drawdown > 0.30:
                     tactical_analysis["historical_behavior"] = "Drawdown histórico alto (>30%) - alta volatilidad"
-                elif ps.drawdown > 0.15:
+                elif drawdown > 0.15:
                     tactical_analysis["historical_behavior"] = "Drawdown histórico moderado (15-30%)"
                 else:
                     tactical_analysis["historical_behavior"] = "Drawdown histórico bajo (<15%) - comportamiento estable"
@@ -9231,8 +9359,20 @@ def recommend_portfolio(
         weak_ranking = score <= 0.30 if is_category_score else score <= -0.10
         good_ranking = score >= 0.55 if is_category_score else score >= 0.05
 
+        # Reversión reciente de momentum: la semana (7d) ya cae aunque el mes
+        # (30d) siga positivo. Es señal de agotamiento para vender, incluso
+        # cuando el ranking mensual no luzca débil.
+        recent_momentum_reversal = False
+        if metrics is not None:
+            m7 = metrics.get("momentum_7d")
+            m30 = metrics.get("momentum_30d")
+            recent_momentum_reversal = bool(metrics.get("momentum_reversal")) or (
+                isinstance(m7, (int, float)) and isinstance(m30, (int, float)) and m7 < 0 < m30
+            )
+
         strong_sell = is_held and (
             weak_ranking
+            or recent_momentum_reversal
             or (
                 current_price is not None
                 and target_price is not None
@@ -9253,6 +9393,28 @@ def recommend_portfolio(
                 valuation_score_metric = float(val_raw)
             except Exception:
                 valuation_score_metric = None
+
+        # La decisión debe ver las mismas estadísticas de precio que después
+        # muestra el reporte. Si el flujo opt-in (compute_price_statistics) no
+        # las dejó en metrics, calcularlas una vez y reutilizarlas tanto para
+        # decidir como para el PortfolioAction (evita recomendar BUY sobre una
+        # acción que el reporte marcaría EXPENSIVE/VERY_EXPENSIVE).
+        price_statistics = None
+        if metrics.get("current_percentile") is None or metrics.get("position_classification") is None:
+            try:
+                from investmentops.analysis_engines.price_statistics import calculate_price_statistics
+                price_statistics = calculate_price_statistics(
+                    ticker, years=PORTFOLIO_PRICE_HISTORY_YEARS
+                )
+                if price_statistics is not None:
+                    metrics["current_percentile"] = price_statistics.current_percentile
+                    metrics["position_classification"] = price_statistics.position_classification
+                    metrics["recommended_buy_price"] = price_statistics.recommended_buy_price
+                    metrics["recommended_sell_price"] = price_statistics.recommended_sell_price
+                    metrics["volatility"] = price_statistics.volatility
+                    metrics["drawdown"] = price_statistics.drawdown
+            except Exception:
+                price_statistics = None
 
         current_percentile = metrics.get("current_percentile")
         position_classification = metrics.get("position_classification")
@@ -9297,7 +9459,10 @@ def recommend_portfolio(
 
         if strong_sell:
             action = "sell"
-            reason = "Está en tu portafolio y el sesgo actual es claramente débil o el precio ya supera demasiado el objetivo."
+            if recent_momentum_reversal and not weak_ranking:
+                reason = "Está en tu portafolio y el momentum semanal ya se revirtió (7d cae con 30d aún positivo): el impulso reciente se agotó."
+            else:
+                reason = "Está en tu portafolio y el sesgo actual es claramente débil o el precio ya supera demasiado el objetivo."
             if suggested_shares is None and held_shares > 0:
                 suggested_shares = max(1, int(max(1.0, held_shares * 0.5)))
         elif strong_buy:
@@ -9341,15 +9506,17 @@ def recommend_portfolio(
         elif action not in {"buy", "sell"}:
             suggested_shares = None
 
-        # Calculate price statistics for all suggested actions
-        price_statistics = None
-        try:
-            from investmentops.analysis_engines.price_statistics import calculate_price_statistics
-            price_statistics = calculate_price_statistics(
-                ticker, years=PORTFOLIO_PRICE_HISTORY_YEARS
-            )
-        except Exception:
-            pass
+        # Reutilizar las estadísticas de precio ya calculadas para la decisión;
+        # solo se recalculan si no se obtuvieron antes (p. ej. cuando
+        # compute_price_statistics ya las dejó en metrics sin objeto propio).
+        if price_statistics is None:
+            try:
+                from investmentops.analysis_engines.price_statistics import calculate_price_statistics
+                price_statistics = calculate_price_statistics(
+                    ticker, years=PORTFOLIO_PRICE_HISTORY_YEARS
+                )
+            except Exception:
+                pass
 
         actions.append(
             PortfolioAction(

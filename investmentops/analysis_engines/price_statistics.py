@@ -121,6 +121,29 @@ def calculate_price_statistics(ticker: str, *, years: int = 5) -> PriceStatistic
     if hist is None or hist.empty:
         return _create_empty_result()
 
+    # Convertir OHLC de la moneda local a USD cuando el listado no cotiza en
+    # dólares (EUR para .F, HUF para .BD, etc.). Sin esto, un precio extranjero
+    # se reporta como USD y distorsiona percentiles y niveles de compra/venta.
+    quote_currency = None
+    try:
+        info = asset.info
+        if isinstance(info, dict):
+            quote_currency = info.get("currency") or None
+    except Exception:
+        quote_currency = None
+    if quote_currency and str(quote_currency).strip().upper() != "USD":
+        try:
+            from investmentops.data_layer.normalization import _fetch_fx_rate
+
+            rate = _fetch_fx_rate(str(quote_currency), "USD")
+            if rate and rate > 0:
+                hist = hist.copy()
+                for column in ("Open", "High", "Low", "Close"):
+                    if column in hist.columns:
+                        hist[column] = pd.to_numeric(hist[column], errors="coerce") * float(rate)
+        except Exception:
+            pass
+
     # Limpiar datos: eliminar NaN y precios no válidos; cierres repetidos en
     # fechas distintas siguen siendo observaciones financieras válidas.
     clean_hist = hist.copy()
@@ -151,6 +174,16 @@ def calculate_price_statistics(ticker: str, *, years: int = 5) -> PriceStatistic
                 current_price = float(current_price)
     except Exception:
         pass
+
+    if current_price is not None and quote_currency and str(quote_currency).strip().upper() != "USD":
+        try:
+            from investmentops.data_layer.normalization import _fetch_fx_rate
+
+            rate = _fetch_fx_rate(str(quote_currency), "USD")
+            if rate and rate > 0:
+                current_price = current_price * float(rate)
+        except Exception:
+            pass
 
     if current_price is None or current_price <= 0:
         current_price = prices[-1]  # Usar el último precio disponible
