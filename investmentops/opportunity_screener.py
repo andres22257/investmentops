@@ -321,9 +321,9 @@ def calculate_trade_levels(metrics: dict[str, Any], *, target_pct: float = 0.05,
 def classify_opportunity(score: float, *, expected_return: float | None, data_confidence: float) -> str:
     if expected_return is None or expected_return < 0.05 or data_confidence < 0.30:
         return "NO_TRADE"
-    if score >= 75:
+    if score >= 80:
         return "STRONG_OPPORTUNITY"
-    if score >= 55:
+    if score >= 60:
         return "OPPORTUNITY"
     return "WATCH"
 
@@ -616,7 +616,8 @@ def summarize_opportunities_with_ai(
         '{"decision":"BUY|NO TRADE","actions":[{"ticker":"ABC","entry_price":100.0,'
         '"exit_price":105.0,"risk_exit":95.0,"amount":100.0,"reason":"motivo breve"}]}\n'
         "Incluye sólo compras concretas. Si ninguna merece la pena, usa decision NO TRADE y actions []. "
-        "Usa sólo tickers del payload, respeta deployable_cash y max_position_amount, y no inventes precios."
+        "Usa sólo tickers del payload, respeta deployable_cash y max_position_amount, y no inventes precios. "
+        "Escribe el campo reason en español."
     )
     try:
         selection = resolve_agent_provider("portfolio", cfg)
@@ -817,7 +818,7 @@ def render_opportunity_report(
     if not rows:
         base = "# Opportunity Screener\n\n## Decision\n\n**NO TRADE**\n\nNo hay oportunidades operables con una relacion retorno-riesgo suficiente."
         return f"{base}\n\n{ai_summary}" if ai_summary else base
-    lines = ["# Opportunity Screener", "", "## Oportunidades evaluadas", "", "| Ticker | Score | Clase | Precio | Entrada | Salida | Riesgo | Confianza | Acción |", "|---|---:|---|---:|---:|---:|---:|---:|---|"]
+    lines = ["# Opportunity Screener", "", "## Oportunidades evaluadas", "", "| Ticker | Score | Clase | Precio | Entrada | Salida | Stop | Confianza | Acción |", "|---|---:|---|---:|---:|---:|---:|---:|---|"]
     for candidate in rows:
         entry_status = (
             "COMPRAR/ORDEN LIMITE"

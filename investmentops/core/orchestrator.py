@@ -4340,6 +4340,13 @@ def _build_portfolio_shortlist_evidence(
                 "quality_score": quality_score,
                 "profitability_score": profitability_score,
                 "consistency_score": consistency_score,
+                "margin_consistency": metrics.get("margin_consistency"),
+                "roe_consistency": metrics.get("roe_consistency"),
+                "cashflow_consistency": metrics.get("cashflow_consistency"),
+                # Sector y screeners (contexto para la IA y disponibilidad de datos)
+                "sector": metrics.get("sector"),
+                "screener_score": metrics.get("screener_score"),
+                "screeners": metrics.get("screener_names") or metrics.get("screeners") or [],
                 # Nuevas métricas de crecimiento
                 "revenue_growth": revenue_growth,
                 "earnings_growth": earnings_growth,
@@ -4984,6 +4991,11 @@ def _portfolio_preanalysis_from_yfinance(
         "dividend_yield": dividend_yield,
         "institutional_percent": institutional_percent,
         "beta": beta,
+        "sector": info.get("sector"),
+        "margin_consistency": margin_consistency,
+        "roe_consistency": roe_consistency,
+        "cashflow_consistency": cashflow_consistency,
+        "revenue_consistency": revenue_consistency,
         "momentum_7d": momentum_7d,
         "momentum_30d": momentum_30d,
         "momentum_90d": momentum_90d,
@@ -7355,89 +7367,45 @@ def save_portfolio_report(
                     lines.append(f"- **{action.ticker}**: {action.reason}")
             lines.append("")
         
-        # Nivel de confianza (0-10): combinar disponibilidad de datos y evidencia
+        # Nivel de confianza (0-10): escala limpia y documentada, suma exacta 10.
         confidence_score = 0
-        # Base: ranking y shortlist
+        # Base: ranking (1) + shortlist (2) + acciones (2)
         if recommendation.ranked_candidates:
-            confidence_score += 2
+            confidence_score += 1
         if recommendation.shortlist_evidence:
             confidence_score += 2
-        # Evidence of actionable suggestions
         if recommendation.actions:
             confidence_score += 2
-        # Breadth of ranked candidates
+        # Profundidad: >= 3 candidatos rankeados
         if len(recommendation.ranked_candidates) >= 3:
             confidence_score += 1
-
-        # Price statistics available for suggested actions -> add confidence
+        # Precisión: estadísticas de precio en las acciones sugeridas
         price_stats_count = sum(1 for a in recommendation.actions if getattr(a, 'price_statistics', None) is not None)
         if price_stats_count >= max(1, len(recommendation.actions) // 3 if recommendation.actions else 1):
             confidence_score += 1
-
-        # Consistency metrics presence in shortlist increases confidence
-        consistency_count = 0
-        for ev in recommendation.shortlist_evidence or ():
-            if ev.get('margin_consistency') is not None or ev.get('roe_consistency') is not None or ev.get('cashflow_consistency') is not None:
-                consistency_count += 1
+        # Consistencia: métricas históricas específicas presentes en la shortlist
+        consistency_count = sum(
+            1 for ev in recommendation.shortlist_evidence or ()
+            if ev.get('margin_consistency') is not None
+            or ev.get('roe_consistency') is not None
+            or ev.get('cashflow_consistency') is not None
+        )
         if recommendation.shortlist_evidence and consistency_count >= max(1, len(recommendation.shortlist_evidence) // 4):
             confidence_score += 1
-
-        # Presence of screeners improves confidence slightly
+        # Calidad: screeners identificados
         screener_presence = any((ev.get('screener_score') or 0) > 0 for ev in recommendation.shortlist_evidence or ())
         if screener_presence:
             confidence_score += 1
-
-        # NEW: Check volatility metrics availability for confidence (check shortlist_evidence instead of data.universe)
-        volatility_available = False
-        if recommendation.shortlist_evidence:
-            for ev in recommendation.shortlist_evidence:
-                if ev.get("volatility") is not None:
-                    volatility_available = True
-                    break
+        # Riesgo: volatilidad disponible en las estadísticas de precio
+        volatility_available = any(
+            getattr(a, "price_statistics", None) is not None
+            and getattr(a.price_statistics, "volatility", None) is not None
+            for a in recommendation.actions
+        )
         if volatility_available:
             confidence_score += 1
-
-        # NEW: Check sector information availability for confidence (check shortlist_evidence instead of data.universe)
-        sector_available = False
-        if recommendation.shortlist_evidence:
-            for ev in recommendation.shortlist_evidence:
-                if ev.get("sector") is not None:
-                    sector_available = True
-                    break
-        if sector_available:
-            confidence_score += 1
-
-        # NEW: Check SEC data availability for confidence (regulatory context complements financial data)
-        sec_data_available = False
-        if recommendation.shortlist_evidence:
-            for ev in recommendation.shortlist_evidence:
-                if ev.get("sec_data") is not None:
-                    sec_data_available = True
-                    break
-        if sec_data_available:
-            confidence_score += 1
-
-        # NEW: Check analyst ratings availability for confidence (FMP analyst ratings are high-quality data)
-        analyst_ratings_available = False
-        if recommendation.shortlist_evidence:
-            for ev in recommendation.shortlist_evidence:
-                if ev.get("target_mean_price") is not None or ev.get("analyst_count") is not None:
-                    analyst_ratings_available = True
-                    break
-        if analyst_ratings_available:
-            confidence_score += 1
-
-        # NEW: Check volume spike availability for confidence (volume data adds conviction)
-        volume_spike_available = False
-        if recommendation.shortlist_evidence:
-            for ev in recommendation.shortlist_evidence:
-                if ev.get("volume_spike") is not None:
-                    volume_spike_available = True
-                    break
-        if volume_spike_available:
-            confidence_score += 1
-
-        # Cap at 10
+        # Sector disponible en la shortlist (informativo, para la sección de datos)
+        sector_available = any(ev.get("sector") is not None for ev in recommendation.shortlist_evidence or ())
         confidence_score = min(10, confidence_score)
 
         lines.append(f"**Nivel de confianza del sistema: {confidence_score}/10**")
@@ -7473,17 +7441,17 @@ def save_portfolio_report(
             lines.append(f"- {status} {metric_name}")
         lines.append("")
         
-        # NEW: Agregar explicación del nivel de confianza (concisa, sin ruido)
+        # Explicación del nivel de confianza: debe coincidir exactamente con
+        # la suma usada arriba (10 puntos en total).
         lines.append("## Explicación del nivel de confianza")
         lines.append("")
         lines.append(f"El nivel de confianza ({confidence_score}/10) se basa en:")
-        lines.append("- Base: Ranking + shortlist + acciones (4 puntos)")
+        lines.append("- Base: ranking (1) + shortlist (2) + acciones sugeridas (2) = 5 puntos")
         lines.append("- Profundidad: >= 3 candidatos rankeados (1 punto)")
         lines.append("- Precisión: Estadísticas de precios (1 punto)")
-        lines.append("- Consistencia: Métricas históricas (1 punto)")
+        lines.append("- Consistencia: Métricas históricas específicas (1 punto)")
         lines.append("- Calidad: Screeners identificados (1 punto)")
         lines.append("- Riesgo: Volatilidad disponible (1 punto)")
-        lines.append("- Contexto: Información de sector (1 punto)")
         lines.append("")
         lines.append("10/10 = máximo de datos disponibles para decisiones informadas.")
         lines.append("")
