@@ -15,6 +15,7 @@ from investmentops.ai_providers.selection import resolve_agent_provider
 from investmentops.analysis_engines.prompts import load_prompt
 from investmentops.config import load_config
 from investmentops.core.orchestrator import fetch_and_normalize_news
+from investmentops.screening import passes_min_price
 from investmentops.data_layer.news import News
 from investmentops.earnings_screener import _calculate_bollinger_bands, _calculate_ema, _calculate_rsi, _calculate_rvol
 
@@ -918,6 +919,16 @@ def screen_news_trading(
     trade_context = {
         candidate: _collect_extended_trade_context(candidate) for candidate in sorted(event_tickers)
     }
+    # Filtro de precio mínimo: descarta penny stocks del contexto de trading.
+    event_tickers = sorted(
+        candidate
+        for candidate in sorted(event_tickers)
+        if passes_min_price(
+            (trade_context.get(candidate) or {}).get("technical", {}).get("current_price"),
+            cfg,
+        )
+    )
+    trade_context = {candidate: trade_context[candidate] for candidate in event_tickers}
     technical_snapshots = {
         candidate: trade_context[candidate].get("technical", {})
         for candidate in sorted(event_tickers)

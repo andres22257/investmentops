@@ -149,6 +149,7 @@ investigaciones no se confunda con una sola.
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -167,6 +168,7 @@ from investmentops.core.orchestrator import (
 )
 from investmentops.core.research_result import ResearchResult
 from investmentops.data_layer import load_portfolio_profile
+from investmentops.screening import resolve_min_price
 from investmentops.data_layer.history import (
     ResearchDetail,
     ResearchHistoryEntry,
@@ -1028,7 +1030,9 @@ def dispatch(
         )
         results = screener(
             tickers, days=getattr(args, "days", 30), limit=getattr(args, "limit", 20),
-            min_market_cap=getattr(args, "min_market_cap", 0.0), output_dir=None,
+            min_market_cap=getattr(args, "min_market_cap", 0.0),
+            min_price=resolve_min_price(config),
+            output_dir=None,
         )
         return results
 
@@ -1046,7 +1050,17 @@ def dispatch(
         if universe_source == "watchlist":
             tickers = list_watchlist(config=config)
         elif universe_source == "market":
-            tickers = resolve_opportunity_universe(config=config)
+            try:
+                tickers = resolve_opportunity_universe(config=config)
+            except Exception as exc:
+                # Error transitorio al construir el universo (p. ej. curl_cffi
+                # HTTP/2): no tumbar el comando; informar y salir limpiamente.
+                print(
+                    f"Advertencia: no se pudo construir el universo de mercado "
+                    f"({type(exc).__name__}). Reintenta en unos segundos.",
+                    file=sys.stderr,
+                )
+                tickers = []
         else:
             path = getattr(args, "file", None)
             if not path:

@@ -153,3 +153,40 @@ def test_screen_deduplicates_cross_listings(monkeypatch) -> None:
     )
     result = screen_opportunity_candidates(["ZTO", "KGC", "ZTOB.F"], limit=10)
     assert [candidate.ticker for candidate in result] == ["ZTO", "KGC"]
+
+
+def test_screen_skips_ticker_that_raises_instead_of_crashing(monkeypatch) -> None:
+    from investmentops.opportunity_screener import (
+        OpportunityCandidate,
+        screen_opportunity_candidates,
+    )
+
+    def fake_analyze(ticker, config=None):
+        if ticker == "BROKEN":
+            raise RuntimeError("Failed to perform, curl: (16)")
+        return OpportunityCandidate(
+            ticker=ticker,
+            company_name=ticker,
+            current_price=20.0,
+            score=90.0,
+            classification="STRONG_OPPORTUNITY",
+            horizon_days=120,
+            entry_target=20.0,
+            exit_target=21.0,
+            extended_target=22.0,
+            risk_exit=19.0,
+            thesis_exit="x",
+            expected_return=0.05,
+            expected_risk=0.2,
+            data_confidence=1.0,
+            missing_metrics=(),
+            metrics={},
+        )
+
+    monkeypatch.setattr(
+        "investmentops.opportunity_screener.analyze_opportunity_ticker", fake_analyze
+    )
+    result = screen_opportunity_candidates(
+        ["BROKEN", "GOOD"], limit=10, config={"screening": {"min_price": 5.0}}
+    )
+    assert [candidate.ticker for candidate in result] == ["GOOD"]

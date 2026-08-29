@@ -19,6 +19,7 @@ from investmentops.ai_providers.selection import resolve_agent_provider
 from investmentops.analysis_engines.prompts import load_prompt
 from investmentops.config import load_config
 from investmentops.data_layer.portfolio import load_portfolio_profile
+from investmentops.screening import passes_min_price
 from investmentops.data_providers.statistics_fallback import (
     fetch_company_statistics,
     get_statistics_source,
@@ -474,9 +475,18 @@ def screen_opportunity_candidates(
     limit = min(max(1, int(limit)), int(cfg.get("max_candidates_in_report", 30) or 30), 30)
     candidates = []
     for ticker in dict.fromkeys(str(value).strip().upper() for value in tickers if str(value).strip()):
-        candidate = analyze_opportunity_ticker(ticker, config=config)
+        try:
+            candidate = analyze_opportunity_ticker(ticker, config=config)
+        except Exception:
+            # Un error transitorio de red (p. ej. curl_cffi HTTP/2) en un solo
+            # ticker no debe tumbar el screener completo.
+            continue
         if candidate is not None and candidate.classification != "NO_TRADE":
             if minimum_dollar_volume and (candidate.metrics.get("average_dollar_volume") or 0) < minimum_dollar_volume:
+                continue
+            # Filtro de precio mínimo: descarta penny stocks para no rankear
+            # empresas micro con datos poco fiables.
+            if not passes_min_price(candidate.current_price, config):
                 continue
             candidates.append(candidate)
 

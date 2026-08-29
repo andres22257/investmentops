@@ -615,6 +615,7 @@ from investmentops.reports import (
     save_html_report,
     save_markdown_report,
 )
+from investmentops.screening import passes_min_price
 #: Formatos de reporte soportados por `generate_reports`/
 #: `investigate_and_generate_reports`, en el orden en que deben aparecer
 #: en la lista de rutas devuelta cuando se solicita más de uno. Añadir un
@@ -4703,8 +4704,14 @@ def _portfolio_preanalysis_from_yfinance(
         "Long Term Debt",
         "Short Long Term Debt",
     )
-    if free_cashflow is None:
-        free_cashflow = _portfolio_financial_frame_value(cashflow, "Free Cash Flow")
+    # Preferir el "Free Cash Flow" anual del estado de flujos sobre el TTM de
+    # `info["freeCashflow"]`: yfinance a veces distorsiona este último (p. ej.
+    # TUYA reporta $436K en info frente a $73.9M anual en el estado de flujos).
+    # Además así queda consistente con revenue/net_income/debt, que también
+    # vienen de los estados anuales.
+    statement_fcf = _portfolio_financial_frame_value(cashflow, "Free Cash Flow")
+    if statement_fcf is not None:
+        free_cashflow = statement_fcf
     if operating_cashflow is None:
         operating_cashflow = _portfolio_financial_frame_value(cashflow, "Operating Cash Flow", "Total Cash From Operating Activities")
 
@@ -5114,8 +5121,11 @@ def _build_portfolio_preanalysis_rows(
     tickers: Sequence[str],
     *,
     preanalysis_context: dict[str, dict[str, Any]] | None = None,
+    config: dict[str, Any] | None = None,
+    holdings_tickers: set[str] | None = None,
 ) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
+    held_tickers = holdings_tickers or set()
     for ticker in tickers:
         context = (preanalysis_context or {}).get(ticker, {}) or {}
         screener_names = list(context.get("screeners") or [])
@@ -5124,7 +5134,15 @@ def _build_portfolio_preanalysis_rows(
             ticker,
             screener_score=screener_score,
             screener_names=screener_names,
+            config=config,
         )
+        # Filtro de precio mínimo: descarta penny stocks que no se poseen en
+        # cartera. Las posiciones ya existentes se conservan para poder
+        # evaluar mantener/vender, no se les aplica el filtro de compra.
+        if ticker not in held_tickers and not passes_min_price(
+            metrics.get("current_price"), config
+        ):
+            continue
         # IMPORTANT: Ensure screeners are included in metrics for later use
         metrics["screeners"] = screener_names
         metrics["screener_score"] = screener_score
@@ -8789,6 +8807,8 @@ def recommend_portfolio(
         preanalysis_rows = _build_portfolio_preanalysis_rows(
             tickers,
             preanalysis_context=preanalysis_context,
+            config=config,
+            holdings_tickers=set(holdings_list),
         )
         preanalysis_rows_for_report = preanalysis_rows
         # Log universe statistics for debugging
@@ -8829,6 +8849,10 @@ def recommend_portfolio(
         if entry.score is not None
         and isinstance(entry.score, (int, float))
         and isfinite(entry.score)
+        and (
+            entry.ticker in set(holdings_list)
+            or passes_min_price((entry.metrics or {}).get("current_price"), config)
+        )
     ]
     
     # Calcular price_statistics para cada entry (opt-in via config para evitar llamadas externas en tests)

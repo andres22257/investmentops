@@ -2787,6 +2787,7 @@ def screen_earnings_opportunities(
     days: int = 30,
     limit: int = 30,
     min_market_cap: float = 0.0,
+    min_price: float = 0.0,
     output_dir: str | Path | None = None,
 ) -> list[EarningsOpportunityCandidate]:
     unique = list(dict.fromkeys(str(ticker).strip().upper() for ticker in tickers if str(ticker).strip()))
@@ -2808,6 +2809,10 @@ def screen_earnings_opportunities(
         # Primera pasada deliberadamente amplia: conserva setups revisables y
         # deja la decisión final de trading a la combinación ranking + IA.
         if min_market_cap and (candidate.market_cap is None or candidate.market_cap < min_market_cap):
+            continue
+        # Filtro de precio mínimo: descarta penny stocks (precio por acción
+        # demasiado bajo) para no rankear empresas micro con datos poco fiables.
+        if min_price and candidate.current_price is not None and candidate.current_price < min_price:
             continue
 
         has_any_current_signal = any(
@@ -2845,6 +2850,12 @@ def screen_earnings_opportunities(
                 candidate
                 for candidate in candidates
                 if candidate.market_cap is not None and candidate.market_cap >= min_market_cap
+            ]
+        if min_price:
+            candidates = [
+                candidate
+                for candidate in candidates
+                if candidate.current_price is not None and candidate.current_price >= min_price
             ]
 
     def _priority_key(item: EarningsOpportunityCandidate) -> tuple[float | int | str, ...]:
@@ -3010,6 +3021,7 @@ def screen_momentum_opportunities(
     days: int = 30,
     limit: int = 20,
     min_market_cap: float = 0.0,
+    min_price: float = 0.0,
     output_dir: str | Path | None = None,
 ) -> list[EarningsOpportunityCandidate]:
     """Rank technical and news momentum without requiring an earnings date."""
@@ -3021,6 +3033,8 @@ def screen_momentum_opportunities(
         except Exception:
             continue
         if candidate is None or (min_market_cap and (candidate.market_cap or 0) < min_market_cap):
+            continue
+        if min_price and candidate.current_price is not None and candidate.current_price < min_price:
             continue
         if candidate.momentum is None and candidate.rsi_14 is None and candidate.rvol is None:
             continue

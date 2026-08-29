@@ -15,6 +15,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence
 import statistics
 
 from investmentops.core.orchestrator import load_config
+from investmentops.screening import passes_min_price
 
 try:
     import yfinance as yf
@@ -417,6 +418,9 @@ def discover(
         try:
             entry = score_ticker(t, config=cfg)
             if entry.score is None or not isfinite(float(entry.score)):
+                continue
+            # Filtro de precio mínimo: descarta penny stocks antes de rankear.
+            if not passes_min_price((entry.metrics or {}).get("current_price"), cfg):
                 continue
             entries.append(entry)
         except Exception:

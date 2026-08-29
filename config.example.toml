@@ -140,3 +140,12 @@ minimum_expected_return = 0.05
 minimum_reward_to_risk = 0.75
 minimum_buy_confidence = 0.50
 minimum_favorable_categories = 2
+
+[screening]
+# Filtro de precio mínimo (USD) compartido por los comandos que recomiendan
+# nuevas empresas (portfolio, opportunity-screener, earnings-screener,
+# momentum-screener, discover y news-trading). Descarta acciones por debajo
+# del umbral (penny stocks: < $5 según la SEC), que suelen traer datos
+# incompletos, poca liquidez y mayor riesgo de manipulación.
+# Usa 0 (cero) para desactivar el filtro.
+min_price = 5.0
