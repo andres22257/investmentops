@@ -8,8 +8,8 @@ Crecimiento perpetuo implícito en el precio (reverse DCF) frente al crecimiento
 | ZNZNF | Zinzino AB (publ) | +3.5% | +32.7% | -29.2% | +6.1% | +9.8% | Neutral | DESCUENTO_EXPECTATIVAS |
 | ZURNZ.XC | Zurich Insurance Group AG | +0.1% | +25.6% | -25.5% | +5.8% | +5.9% | Neutral | DESCUENTO_EXPECTATIVAS |
 | LLY | Eli Lilly and Company | +6.5% | +31.7% | -25.2% | +0.4% | +6.9% | Neutral | DESCUENTO_EXPECTATIVAS |
-| ZP1.F | Aris Mining Corporation | +10.0% | +32.4% | -22.4% | +2.9% | +13.2% | Sobrecompra | DESCUENTO_EXPECTATIVAS |
-| ZR5.F | NOBA Bank Group AB (publ) | +0.8% | +17.5% | -16.7% | +6.9% | +7.7% | Neutral | DESCUENTO_EXPECTATIVAS |
+| ZP1.F | Aris Mining Corporation | +9.8% | +32.4% | -22.5% | +3.0% | +13.1% | Neutral | DESCUENTO_EXPECTATIVAS |
+| ZR5.F | NOBA Bank Group AB (publ) | +0.7% | +17.5% | -16.8% | +7.0% | +7.7% | Sobrecompra | DESCUENTO_EXPECTATIVAS |
 | ZSHOF | Zensho Holdings Co., Ltd. | +4.5% | +17.5% | -13.0% | +1.2% | +5.7% | Sobrecompra | DESCUENTO_EXPECTATIVAS |
 | META | Meta Platforms, Inc. | +7.1% | +19.9% | -12.7% | +3.0% | +10.4% | Neutral | DESCUENTO_EXPECTATIVAS |
 | ZTO | ZTO Express (Cayman) Inc. | +0.5% | +11.5% | -11.0% | +5.3% | +5.9% | Sobreventa | DESCUENTO_EXPECTATIVAS |
@@ -44,8 +44,8 @@ Expectativas del mercado: ZNZNF (Zinzino AB (publ))
 Clasificación: DESCUENTO_EXPECTATIVAS — El precio descuenta MENOS crecimiento del que la empresa entrega
 Precio: $14.48
 Market cap: $570,502,464
-Enterprise value: $495,797,832
-FCF normalizado: $30,102,404 (3 año(s) usados)
+Enterprise value: $495,706,256
+FCF normalizado: $30,139,305 (3 año(s) usados)
 WACC: +9.8% (beta 1.07)
 FCF yield: +6.1%
 Crecimiento implícito en el precio: +3.5%
@@ -55,16 +55,16 @@ Contexto de entrada: RSI(14) 58.8, percentil 52s 81.3%, señal Neutral
 
 Expectativas del mercado: ZURNZ.XC (Zurich Insurance Group AG)
 Clasificación: DESCUENTO_EXPECTATIVAS — El precio descuenta MENOS crecimiento del que la empresa entrega
-Precio: $734.51
-Market cap: $109,879,775,149
-Enterprise value: $118,474,775,149
+Precio: $734.12
+Market cap: $109,821,437,062
+Enterprise value: $118,416,437,062
 FCF normalizado: $6,927,000,000 (3 año(s) usados)
 WACC: +5.9% (beta 0.32)
 FCF yield: +5.8%
 Crecimiento implícito en el precio: +0.1%
 Crecimiento realizado (CAGR, 4 años): ingresos +25.6%, beneficio +19.7%, FCF +6.4%
 Gap de expectativas: ingresos -25.5%, beneficio -19.6%, FCF -6.3%
-Contexto de entrada: RSI(14) 48.9, percentil 52s 73.4%, señal Neutral
+Contexto de entrada: RSI(14) 50.8, percentil 52s 75.4%, señal Neutral
 
 Expectativas del mercado: LLY (Eli Lilly and Company)
 Clasificación: DESCUENTO_EXPECTATIVAS — El precio descuenta MENOS crecimiento del que la empresa entrega
@@ -81,36 +81,36 @@ Contexto de entrada: RSI(14) 40.4, percentil 52s 81.5%, señal Neutral
 
 Expectativas del mercado: ZP1.F (Aris Mining Corporation)
 Clasificación: DESCUENTO_EXPECTATIVAS — El precio descuenta MENOS crecimiento del que la empresa entrega
-Precio: $20.97
-Market cap: $4,327,960,096
-Enterprise value: $4,461,596,096
+Precio: $20.18
+Market cap: $4,166,447,073
+Enterprise value: $4,300,083,073
 FCF normalizado: $129,068,000 (1 año(s) usados)
-WACC: +13.2% (beta 1.94)
-FCF yield: +2.9%
-Crecimiento implícito en el precio: +10.0%
+WACC: +13.1% (beta 1.94)
+FCF yield: +3.0%
+Crecimiento implícito en el precio: +9.8%
 Crecimiento realizado (CAGR, 4 años): ingresos +32.4%, beneficio n/d, FCF n/d
-Gap de expectativas: ingresos -22.4%, beneficio n/d, FCF n/d
-Contexto de entrada: RSI(14) 76.9, percentil 52s 95.0%, señal Sobrecompra
+Gap de expectativas: ingresos -22.5%, beneficio n/d, FCF n/d
+Contexto de entrada: RSI(14) 67.0, percentil 52s 87.6%, señal Neutral
 
 Expectativas del mercado: ZR5.F (NOBA Bank Group AB (publ))
 Clasificación: DESCUENTO_EXPECTATIVAS — El precio descuenta MENOS crecimiento del que la empresa entrega
-Precio: $9.11
-Market cap: $4,555,993,279
-Enterprise value: $7,094,443,894
-FCF normalizado: $487,046,473 (2 año(s) usados)
+Precio: $8.92
+Market cap: $4,460,039,372
+Enterprise value: $7,001,747,237
+FCF normalizado: $487,671,434 (2 año(s) usados)
 WACC: +7.7% (beta 1.00)
-FCF yield: +6.9%
-Crecimiento implícito en el precio: +0.8%
+FCF yield: +7.0%
+Crecimiento implícito en el precio: +0.7%
 Crecimiento realizado (CAGR, 4 años): ingresos +17.5%, beneficio +54.8%, FCF n/d
-Gap de expectativas: ingresos -16.7%, beneficio -54.0%, FCF n/d
-Contexto de entrada: RSI(14) 49.1, percentil 52s 89.4%, señal Neutral
+Gap de expectativas: ingresos -16.8%, beneficio -54.1%, FCF n/d
+Contexto de entrada: RSI(14) 53.3, percentil 52s 90.3%, señal Sobrecompra
 
 Expectativas del mercado: ZSHOF (Zensho Holdings Co., Ltd.)
 Clasificación: DESCUENTO_EXPECTATIVAS — El precio descuenta MENOS crecimiento del que la empresa entrega
 Precio: $57.66
 Market cap: $9,021,611,008
-Enterprise value: $10,696,883,671
-FCF normalizado: $129,865,904 (3 año(s) usados)
+Enterprise value: $10,696,380,752
+FCF normalizado: $129,826,918 (3 año(s) usados)
 WACC: +5.7% (beta -0.10)
 FCF yield: +1.2%
 Crecimiento implícito en el precio: +4.5%
@@ -135,8 +135,8 @@ Expectativas del mercado: ZTO (ZTO Express (Cayman) Inc.)
 Clasificación: DESCUENTO_EXPECTATIVAS — El precio descuenta MENOS crecimiento del que la empresa entrega
 Precio: $21.50
 Market cap: $16,318,808,064
-Enterprise value: $16,536,972,626
-FCF normalizado: $877,104,001 (3 año(s) usados)
+Enterprise value: $16,537,366,156
+FCF normalizado: $878,686,138 (3 año(s) usados)
 WACC: +5.9% (beta -0.22)
 FCF yield: +5.3%
 Crecimiento implícito en el precio: +0.5%
@@ -211,16 +211,16 @@ Contexto de entrada: RSI(14) 36.3, percentil 52s 64.3%, señal Neutral
 
 Expectativas del mercado: ZSV.F (SSR Mining Inc.)
 Clasificación: DESCUENTO_EXPECTATIVAS — El precio descuenta MENOS crecimiento del que la empresa entrega
-Precio: $37.18
-Market cap: $7,581,000,438
-Enterprise value: $7,423,987,438
+Precio: $37.30
+Market cap: $7,606,685,603
+Enterprise value: $7,449,672,603
 FCF normalizado: $198,303,000 (3 año(s) usados)
 WACC: +8.7% (beta 0.88)
 FCF yield: +2.7%
 Crecimiento implícito en el precio: +5.9%
 Crecimiento realizado (CAGR, 4 años): ingresos +12.4%, beneficio +26.8%, FCF +117.8%
 Gap de expectativas: ingresos -6.5%, beneficio -20.9%, FCF -112.0%
-Contexto de entrada: RSI(14) 80.3, percentil 52s 99.5%, señal Sobrecompra
+Contexto de entrada: RSI(14) 72.8, percentil 52s 92.9%, señal Sobrecompra
 
 Expectativas del mercado: WFC (Wells Fargo & Company)
 Clasificación: DESCUENTO_EXPECTATIVAS — El precio descuenta MENOS crecimiento del que la empresa entrega
@@ -288,7 +288,8 @@ Gap de expectativas: ingresos -5.4%, beneficio -4.7%, FCF -14.9%
 Contexto de entrada: RSI(14) 31.5, percentil 52s 81.9%, señal Neutral
 
 ## Decisión
-
-**Comprar:** NVDA, ZNZNF, ZURNZ.XC, LLY, META
-**Cautela / no comprar:** ZP1.F, ZR5.F, ZSHOF, JPM, ZSV.F
-**Lectura global:** el conjunto está mayormente barato vs expectativas.
+**Comprar:**
+- NVDA — descuenta -180% de crecimiento de FCF vs su historial y la entrada es Neutral.
+- ZNZNF — descuenta -206% de crecimiento de FCF vs su historial y la entrada es Neutral.
+**No comprar / esperar:** Ninguna
+**Lectura global:** Solo pocas acciones presentan gaps suficientemente grandes y entrada favorable para comprar.

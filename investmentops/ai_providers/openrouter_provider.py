@@ -125,6 +125,20 @@ class OpenRouterAIProvider:
                 "OpenRouter devolvió una respuesta que no se pudo interpretar como JSON."
             ) from exc
 
+        # OpenRouter puede responder con HTTP 200 pero con un cuerpo de error
+        # cuando el proveedor aguas arriba falla (p. ej. un modelo gratuito
+        # saturado). En ese caso no hay `choices`; reportamos el mensaje real
+        # en lugar de un error genérico "sin contenido interpretable".
+        if isinstance(response_json, dict):
+            error_payload = response_json.get("error")
+            if error_payload:
+                message = error_payload.get("message") if isinstance(error_payload, dict) else str(error_payload)
+                code = error_payload.get("code") if isinstance(error_payload, dict) else None
+                suffix = f" (code={code!r})" if code is not None else ""
+                raise AIProviderError(
+                    f"OpenRouter respondió con un error: {message}{suffix}"
+                )
+
         choices = response_json.get("choices")
         if not choices:
             raise AIProviderError(

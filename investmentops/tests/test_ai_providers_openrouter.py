@@ -1,5 +1,8 @@
 from unittest.mock import Mock, patch
 
+import pytest
+
+from investmentops.ai_providers import AIProviderError
 from investmentops.ai_providers.openrouter_provider import OpenRouterAIProvider
 
 
@@ -45,3 +48,17 @@ def test_openrouter_uses_reasoning_when_content_is_empty():
         result = provider.complete("Prompt")
 
     assert result.content == "Respuesta del modelo."
+
+
+def test_openrouter_surfaces_upstream_error_body():
+    provider = OpenRouterAIProvider(config=_CONFIG)
+    response_payload = {
+        "error": {
+            "message": "Upstream error from Nvidia: Service temporarily overloaded",
+            "code": 502,
+        }
+    }
+
+    with patch("investmentops.ai_providers.openrouter_provider.requests.post", return_value=_response(response_payload)):
+        with pytest.raises(AIProviderError, match="Upstream error from Nvidia"):
+            provider.complete("Prompt")
