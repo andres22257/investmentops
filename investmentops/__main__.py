@@ -82,6 +82,16 @@ from investmentops.cli import (
 from investmentops.config import ConfigError
 
 
+def _safe_expectations_summary(candidates) -> str | None:
+    """Genera el resumen de IA de expectativas sin tumbar el comando si falla."""
+    try:
+        from investmentops.expectations import summarize_expectations_with_ai
+
+        return summarize_expectations_with_ai(candidates)
+    except Exception:
+        return None
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Ejecuta el flujo completo de la CLI y devuelve el código de salida.
 
@@ -224,6 +234,36 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(render_opportunity_report([dispatch_result], ai_summary=ai_summary))
         else:
             print("No se encontraron datos suficientes para este screener.")
+        return 0
+
+    if args.command == "expectations":
+        from investmentops.expectations import (
+            ExpectationsCandidate,
+            format_expectations_candidate,
+            render_expectations_report,
+            summarize_expectations_with_ai,
+        )
+        from investmentops.config import load_config
+
+        if isinstance(dispatch_result, ExpectationsCandidate):
+            ai_summary = _safe_expectations_summary([dispatch_result])
+            print(format_expectations_candidate(dispatch_result))
+            if ai_summary:
+                print()
+                print(ai_summary)
+            return 0
+        if isinstance(dispatch_result, list):
+            ai_summary = _safe_expectations_summary(dispatch_result)
+            report = render_expectations_report(dispatch_result, ai_summary=ai_summary)
+            print(report)
+            report_dir = getattr(args, "output_dir", "reports") or "reports"
+            report_path = Path(report_dir) / "expectations_report.md"
+            report_path.parent.mkdir(parents=True, exist_ok=True)
+            report_path.write_text(report, encoding="utf-8")
+            print()
+            print(f"Reporte guardado en: {report_path}")
+            return 0
+        print("No se encontraron datos suficientes para estimar expectativas.")
         return 0
 
     if args.command == "discover":

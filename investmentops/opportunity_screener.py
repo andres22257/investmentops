@@ -100,6 +100,19 @@ def _debt_score(value: float | None) -> float | None:
     return _clamp(1.0 / (1.0 + float(value) / 1.5))
 
 
+def _reward_to_risk_score(value: float | None) -> float | None:
+    """Mapea reward/risk a [0,1]: 0.5→0, 1.0→0.5, 1.5+→1.0.
+
+    Para una operación "hormiga" (objetivo ~5% con stop controlado), un
+    reward/risk bajo (<1) indica que el stop es proporcionalmente ancho (alta
+    volatilidad) y que el objetivo pequeño no compensa el riesgo. Esta
+    categoría es la que más diferencia los setups de calidad de los ruidosos.
+    """
+    if value is None:
+        return None
+    return _clamp((float(value) - 0.5) / 1.0)
+
+
 def _convert_history_to_usd(history: pd.DataFrame, currency: str | None) -> pd.DataFrame:
     """Convierte OHLC de la moneda local a USD para no mezclar unidades.
 
@@ -288,6 +301,9 @@ def calculate_opportunity_score(metrics: dict[str, Any]) -> tuple[float, dict[st
             _relative_score(_number(metrics.get("volume_ratio")), 0.5, 2.5),
             _volatility_fit_score(_number(metrics.get("atr14_pct"))),
         ) if value is not None),
+        "trade_quality": tuple(value for value in (
+            _reward_to_risk_score(_number(metrics.get("reward_to_risk"))),
+        ) if value is not None),
         "growth": tuple(value for value in (_relative_score(_number(metrics.get("revenue_growth"))), _relative_score(_number(metrics.get("earnings_growth")))) if value is not None),
         "valuation": tuple(value for value in (
             _valuation_score(_number(metrics.get("forward_pe")), anchor=15.0),
@@ -299,7 +315,7 @@ def calculate_opportunity_score(metrics: dict[str, Any]) -> tuple[float, dict[st
             _debt_score(_number(metrics.get("debt_to_equity"))),
         ) if value is not None),
     }
-    weights = {"momentum_trend": 0.25, "recovery": 0.15, "volatility_fit": 0.15, "growth": 0.12, "valuation": 0.10, "catalyst": 0.10, "financial_health": 0.08}
+    weights = {"momentum_trend": 0.18, "recovery": 0.10, "volatility_fit": 0.18, "trade_quality": 0.12, "growth": 0.10, "valuation": 0.12, "catalyst": 0.10, "financial_health": 0.10}
     category_scores = {name: sum(values) / len(values) for name, values in categories.items() if values}
     available_weight = sum(weights[name] for name in category_scores)
     base = sum(category_scores[name] * weights[name] for name in category_scores) / available_weight if available_weight else 0.0
@@ -434,8 +450,6 @@ def analyze_opportunity_ticker(ticker: str, *, config: dict[str, Any] | None = N
     price = metrics["current_price"]
     if metrics.get("atr14") and price:
         metrics["atr14_pct"] = metrics["atr14"] / price
-    score, category_scores = calculate_opportunity_score(metrics)
-    confidence, missing = calculate_data_confidence(metrics)
     levels = calculate_trade_levels(
         metrics,
         target_pct=float(cfg.get("target_pct", 0.05) or 0.05),
@@ -448,6 +462,8 @@ def analyze_opportunity_ticker(ticker: str, *, config: dict[str, Any] | None = N
         risk_exit=levels["risk_exit"],
     )
     metrics.update(trade_quality)
+    score, category_scores = calculate_opportunity_score(metrics)
+    confidence, missing = calculate_data_confidence(metrics)
     metrics["favorable_category_count"] = _favorable_category_count(category_scores)
     metrics["buy_eligible"] = bool(
         expected_return is not None
@@ -472,6 +488,7 @@ def screen_opportunity_candidates(
     cfg = (config or {}).get("opportunity_screener", {})
     target_pct = float(cfg.get("target_pct", target_pct) or target_pct)
     minimum_dollar_volume = float(cfg.get("minimum_average_dollar_volume", 0) or 0)
+    max_annualized_volatility = float(cfg.get("max_annualized_volatility", 0.65) or 0.65)
     limit = min(max(1, int(limit)), int(cfg.get("max_candidates_in_report", 30) or 30), 30)
     candidates = []
     for ticker in dict.fromkeys(str(value).strip().upper() for value in tickers if str(value).strip()):
@@ -483,6 +500,9 @@ def screen_opportunity_candidates(
             continue
         if candidate is not None and candidate.classification != "NO_TRADE":
             if minimum_dollar_volume and (candidate.metrics.get("average_dollar_volume") or 0) < minimum_dollar_volume:
+                continue
+            volatility = candidate.metrics.get("volatility")
+            if max_annualized_volatility and volatility is not None and volatility > max_annualized_volatility:
                 continue
             # Filtro de precio mínimo: descarta penny stocks para no rankear
             # empresas micro con datos poco fiables.

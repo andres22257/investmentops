@@ -134,12 +134,26 @@ output_dir = "reports/"
 target_pct = 0.05
 extended_target_pct = 0.10
 minimum_average_dollar_volume = 100000
+max_annualized_volatility = 0.65   # descarta setups con volatilidad anual > 65% (0 desactiva)
 universe_limit_per_screener = 100
 max_candidates_in_report = 20
 minimum_expected_return = 0.05
 minimum_reward_to_risk = 0.75
 minimum_buy_confidence = 0.50
 minimum_favorable_categories = 2
+
+[expectations]
+# Análisis de expectativas incorporadas en el precio (reverse DCF implícito).
+# Ver investmentops/expectations.py. Todas las tasas van en tanto por uno.
+risk_free_rate = 0.045        # tasa libre de riesgo (10Y US aprox.)
+equity_risk_premium = 0.05    # prima de riesgo de la renta variable
+cost_of_debt_spread = 0.015   # spread sobre la libre de riesgo para la deuda
+tax_rate = 0.21               # tasa impositiva para el escudo fiscal
+gap_threshold = 0.05          # umbral (5 pp) para considerar desalineamiento
+min_history_years = 3         # años mínimos para calcular CAGR realizado
+universe_limit_per_screener = 50   # tickers por screener al construir el universo de mercado
+universe_analysis_limit = 100      # máximo de tickers a analizar por corrida (controla runtime)
+ai_payload_limit = 30              # máximo de empresas que se envían a la IA en el resumen
 
 [screening]
 # Filtro de precio mínimo (USD) compartido por los comandos que recomiendan

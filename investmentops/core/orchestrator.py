@@ -6235,11 +6235,66 @@ def _build_ai_signal_payload(data: dict[str, Any]) -> dict[str, Any]:
             "ignore_debug_notes": True,
             "prefer_ranked_candidates": True,
         },
+        "market_regime": data.get("market_regime") or {},
         "universe_size": data.get("universe_size"),
         "ranked_candidates": clean_candidates,
         "universe": clean_universe,
         "candidate_actions": clean_actions,
     }
+
+
+def _classify_market_regime(price: float | None, sma200: float | None) -> str:
+    """Clasifica el régimen de mercado según el S&P 500 vs su SMA200.
+
+    ``"RISK_ON"`` si el índice está por encima de su media móvil de 200 días,
+    ``"RISK_OFF"`` si está por debajo, y ``"UNKNOWN"`` si no hay datos.
+    """
+    if price is None or sma200 is None or sma200 <= 0:
+        return "UNKNOWN"
+    return "RISK_ON" if price > sma200 else "RISK_OFF"
+
+
+_MARKET_REGIME_CACHE: dict[str, Any] | None = None
+
+
+def _fetch_market_regime() -> dict[str, Any]:
+    """Régimen de mercado: S&P 500 vs su media móvil de 200 días.
+
+    Base estadística (AQR / O'Neil): cuando el S&P 500 cotiza por debajo de su
+    SMA200, la mayoría de las acciones cae con el índice y las estrategias de
+    momentum/compra fallan con más frecuencia. En ese régimen conviene
+    priorizar efectivo. Se cachea a nivel de módulo para no refetchearlo por
+    cada resumen.
+    """
+    global _MARKET_REGIME_CACHE
+    if _MARKET_REGIME_CACHE is not None:
+        return _MARKET_REGIME_CACHE
+    result: dict[str, Any] = {
+        "regime": "UNKNOWN",
+        "spx_above_sma200": None,
+        "spx_price": None,
+        "sma200": None,
+    }
+    try:
+        import yfinance as yf
+        import pandas as pd
+
+        benchmark = yf.Ticker("^GSPC")
+        history = benchmark.history(period="1y", interval="1d")
+        closes = pd.to_numeric(history["Close"], errors="coerce").dropna()
+        if len(closes) >= 200:
+            price = float(closes.iloc[-1])
+            sma200 = float(closes.tail(200).mean())
+            result = {
+                "regime": _classify_market_regime(price, sma200),
+                "spx_above_sma200": price > sma200,
+                "spx_price": round(price, 2),
+                "sma200": round(sma200, 2),
+            }
+    except Exception:
+        pass
+    _MARKET_REGIME_CACHE = result
+    return result
 
 
 def _summarize_portfolio_with_ai(
@@ -6281,7 +6336,9 @@ def _summarize_portfolio_with_ai(
             "MOMENTUM PARA VENDER O REDUCIR POSICIONES EXISTENTES: para decidir VENDER usa principalmente momentum_7d (semanal), "
             "no momentum_30d/90d. Un momentum_30d positivo puede deberse solo a un pico de inicios de mes mientras la semana "
             "ya está cayendo; en ese caso momentum_reversal estará marcado y debes VENDER/REDUCIR aunque el 30d siga verde. "
-            "El 30d/90d sirve para la tendencia de 12-24 meses (compras), no para el timing de salida."
+            "El 30d/90d sirve para la tendencia de 12-24 meses (compras), no para el timing de salida. "
+            "RÉGIMEN DE MERCADO: revisa market_regime. Si regime == 'RISK_OFF' (S&P 500 bajo su media móvil de 200 días), "
+            "reduce la agresividad y prioriza conservar efectivo aunque haya candidatos con buen score."
         )
         prompt = f"{prompt}{custom_instruction}"
         selection = resolve_agent_provider("portfolio", cfg)
@@ -6314,6 +6371,8 @@ def _summarize_portfolio_with_ai(
             "target_price_horizon": "Los targets de analistas son referencias aproximadas de 12 meses; no son objetivos de más de 2 años.",
             "format_expected": "Ticker: COMPRAR a $XX.XX (entrada) | VENDER a $YY.YY (salida) | Razón: [explicación]",
         }
+        # Régimen de mercado (S&P 500 vs SMA200) como contexto de riesgo.
+        data["market_regime"] = _fetch_market_regime()
 
         if (cfg.get("output") or {}).get("save_ai_payloads", False):
             import json as _json

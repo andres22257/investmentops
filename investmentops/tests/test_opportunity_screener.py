@@ -5,6 +5,7 @@ import pytest
 from investmentops.opportunity_screener import (
     _convert_history_to_usd,
     _debt_score,
+    _reward_to_risk_score,
     _valuation_score,
     calculate_data_confidence,
     calculate_opportunity_score,
@@ -84,6 +85,22 @@ def test_debt_score_rewards_no_debt_and_penalizes_negative_equity() -> None:
     assert _debt_score(1.5) == pytest.approx(0.5)
     assert _debt_score(-1.0) == pytest.approx(0.1)
 
+def test_reward_to_risk_score_maps_quality():
+    assert _reward_to_risk_score(None) is None
+    assert _reward_to_risk_score(0.5) == pytest.approx(0.0)
+    assert _reward_to_risk_score(1.0) == pytest.approx(0.5)
+    assert _reward_to_risk_score(1.5) == pytest.approx(1.0)
+    assert _reward_to_risk_score(2.5) == pytest.approx(1.0)  # clamp
+
+
+def test_trade_quality_in_score_rewards_higher_reward_to_risk():
+    low_rr, _ = calculate_opportunity_score(
+        {"momentum_20d": 0.05, "trend_bullish": True, "reward_to_risk": 0.5}
+    )
+    high_rr, _ = calculate_opportunity_score(
+        {"momentum_20d": 0.05, "trend_bullish": True, "reward_to_risk": 1.5}
+    )
+    assert high_rr > low_rr
 
 def test_valuation_category_differentiates_moderate_pe() -> None:
     """forward_pe 15 vs 60 deben producir valoración distinta (antes ambos eran 0)."""
@@ -190,3 +207,38 @@ def test_screen_skips_ticker_that_raises_instead_of_crashing(monkeypatch) -> Non
         ["BROKEN", "GOOD"], limit=10, config={"screening": {"min_price": 5.0}}
     )
     assert [candidate.ticker for candidate in result] == ["GOOD"]
+
+
+def test_screen_skips_extreme_volatility(monkeypatch) -> None:
+    from investmentops.opportunity_screener import (
+        OpportunityCandidate,
+        screen_opportunity_candidates,
+    )
+
+    def fake_analyze(ticker, config=None):
+        return OpportunityCandidate(
+            ticker=ticker,
+            company_name=ticker,
+            current_price=20.0,
+            score=90.0,
+            classification="STRONG_OPPORTUNITY",
+            horizon_days=120,
+            entry_target=20.0,
+            exit_target=21.0,
+            extended_target=22.0,
+            risk_exit=19.0,
+            thesis_exit="x",
+            expected_return=0.05,
+            expected_risk=0.2,
+            data_confidence=1.0,
+            missing_metrics=(),
+            metrics={"volatility": 0.9} if ticker == "WILD" else {"volatility": 0.3},
+        )
+
+    monkeypatch.setattr(
+        "investmentops.opportunity_screener.analyze_opportunity_ticker", fake_analyze
+    )
+    result = screen_opportunity_candidates(
+        ["WILD", "CALM"], limit=10, config={"screening": {"min_price": 5.0}}
+    )
+    assert [candidate.ticker for candidate in result] == ["CALM"]

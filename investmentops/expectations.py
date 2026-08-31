@@ -1,0 +1,1143 @@
+"""Análisis de expectativas incorporadas en el precio (reverse DCF).
+
+Responde a una pregunta que los demás comandos de InvestmentOps no abordan
+directamente: **qué está descontando el mercado en el precio actual de una
+empresa**, en lugar de limitarse a juzgar si la empresa es buena o barata
+según sus fundamentales de hoy.
+
+La idea central es la de *expectations investing* / *reverse DCF*
+(popularizada por A. Damodaran): dado el precio (capitalización), el flujo de
+caja libre actual y un coste de capital razonable, resolver **qué tasa de
+crecimiento perpetuo `g` hace que el valor descontado de los flujos futuros
+iguale exactamente el valor de empresa (EV) actual**. Esa `g` es la
+expectativa de crecimiento que el mercado ya está pagando.
+
+Luego se compara esa `g` implícita con el **crecimiento histórico realmente
+conseguido** (CAGR de ingresos, beneficio neto y FCF de los últimos años):
+
+- Si el precio implica mucho más crecimiento del que la empresa ha venido
+  entregando, la acción está cara *en términos de expectativas* (riesgo de
+  corrección: el ejemplo clásico de Tesla subiendo por una declaración y
+  corrigiendo a los días).
+- Si el precio implica menos crecimiento del que la empresa entrega, el
+  mercado está siendo más pesimista que la realidad histórica (posible
+  oportunidad).
+
+## Modelo de cálculo (determinístico, sin IA)
+
+1. **WACC** (aproximación por CAPM + coste de deuda):
+
+   ``rE = risk_free_rate + beta * equity_risk_premium``
+   ``rD = risk_free_rate + cost_of_debt_spread``
+   ``WACC = (E/V) * rE + (D/V) * rD * (1 - tax_rate)``
+
+   donde ``E = market_cap``, ``D = deuda total``, ``V = E + D``. `beta` se
+   recorta a ``[0.3, 2.5]`` y se sustituye por ``1.0`` si falta.
+
+2. **Crecimiento implícito** (forma cerrada exacta del modelo de Gordon con
+   ``FCFF_0 * (1+g) / (WACC - g) = EV``):
+
+   ``g = (EV * WACC - FCFF_0) / (EV + FCFF_0)``
+
+   con ``EV = market_cap + deuda - caja`` y ``FCFF_0`` = mediana de los
+   últimos (hasta) 3 años con FCF positivo. Si no hay FCF positivo, no hay
+   ancla y `implied_growth` es ``None`` (la empresa se valora sin caja que lo
+   respalde: señal en sí misma).
+
+3. **Crecimiento realizado** (CAGR): ``(último / primero) ** (1 / (n-1)) - 1``
+   sobre la serie anual más antigua → más reciente, exigiendo extremos
+   positivos.
+
+4. **Gap de expectativas** = `implied_growth - realized_growth`, y
+   clasificación con umbral configurable (por defecto 5 puntos porcentuales):
+
+   - ``DESCUENTO_EXPECTATIVAS``: gap <= -umbral (el precio descuenta menos
+     crecimiento del que la empresa entrega).
+   - ``ALINEADO``: -umbral < gap < umbral.
+   - ``PRIMA_EXPECTATIVAS``: gap >= umbral (el precio paga más crecimiento
+     del que la empresa ha demostrado).
+   - ``SIN_ANCLA``: sin FCF positivo para anclar el cálculo.
+
+## Reutilización
+
+- Conversión de importes a USD: `investmentops.data_layer.normalization
+  ._convert_amount_to_usd` / `_fetch_fx_rate` (mismo criterio de moneda ya
+  corregido en `portfolio` y `opportunity-screener`).
+- Filtro de penny stocks: `investmentops.screening.passes_min_price`.
+- Configuración: sección ``[expectations]`` de `config.local.toml` (ver
+  `config.example.toml`), leída vía `investmentops.config.load_config`.
+
+Este módulo no modifica ni depende de `core/orchestrator.py`.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from math import isfinite
+from statistics import median
+from typing import Any, Iterable, Sequence
+
+import pandas as pd
+import yfinance as yf
+
+from investmentops.ai_providers.factory import build_ai_provider
+from investmentops.ai_providers.selection import resolve_agent_provider
+from investmentops.analysis_engines.prompts import load_prompt
+from investmentops.config import load_config
+from investmentops.data_layer.normalization import _convert_amount_to_usd
+from investmentops.data_layer.portfolio import load_portfolio_profile
+from investmentops.screening import passes_min_price
+
+#: Identificadores de clasificación (ver docstring del módulo).
+CLASSIFICATION_DISCOUNTED = "DESCUENTO_EXPECTATIVAS"
+CLASSIFICATION_ALIGNED = "ALINEADO"
+CLASSIFICATION_PREMIUM = "PRIMA_EXPECTATIVAS"
+CLASSIFICATION_NO_ANCHOR = "SIN_ANCLA"
+
+#: Máximo de empresas que se envían a la IA en cada llamada (evita que el
+#: modelo alucine por recibir listas muy largas). Configurable en
+#: ``[expectations].ai_payload_limit``.
+AI_PAYLOAD_LIMIT = 30
+
+#: Orden de presentación: primero lo barato vs expectativas, luego lo
+#: alineado, lo que no tiene ancla de FCF, y por último lo más caro.
+_CLASS_RANK: dict[str, int] = {
+    CLASSIFICATION_DISCOUNTED: 0,
+    CLASSIFICATION_ALIGNED: 1,
+    CLASSIFICATION_NO_ANCHOR: 2,
+    CLASSIFICATION_PREMIUM: 3,
+}
+
+#: Etiqueta legible (español) por clasificación, para el reporte.
+_CLASS_LABEL: dict[str, str] = {
+    CLASSIFICATION_DISCOUNTED: "El precio descuenta MENOS crecimiento del que la empresa entrega",
+    CLASSIFICATION_ALIGNED: "El precio está alineado con el crecimiento histórico",
+    CLASSIFICATION_PREMIUM: "El precio paga MÁS crecimiento del que la empresa ha demostrado",
+    CLASSIFICATION_NO_ANCHOR: "Sin flujo de caja libre positivo que ancle el cálculo",
+}
+
+
+@dataclass(frozen=True)
+class ExpectationsCandidate:
+    """Resultado del análisis de expectativas de una empresa."""
+
+    ticker: str
+    company_name: str
+    sector: str | None
+    current_price: float | None
+    market_cap: float | None
+    enterprise_value: float | None
+    free_cash_flow: float | None
+    fcf_years_used: int
+    beta: float | None
+    wacc: float | None
+    fcf_yield: float | None
+    implied_growth: float | None
+    realized_revenue_cagr: float | None
+    realized_net_income_cagr: float | None
+    realized_fcf_cagr: float | None
+    history_years: int
+    gap_revenue: float | None
+    gap_net_income: float | None
+    gap_fcf: float | None
+    classification: str
+    warnings: tuple[str, ...] = ()
+    rsi_14: float | None = None
+    price_percentile_52w: float | None = None
+    entry_signal: str | None = None
+
+
+# --------------------------------------------------------------------------
+# Helpers numéricos (puros, sin red)
+# --------------------------------------------------------------------------
+
+
+def _safe_float(value: Any) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        result = float(value)
+    except (TypeError, ValueError):
+        return None
+    return result if isfinite(result) else None
+
+
+def _clamp(value: float, low: float, high: float) -> float:
+    return max(low, min(high, float(value)))
+
+
+def calculate_entry_context(
+    closes: Sequence[float | None],
+) -> dict[str, Any]:
+    """Contexto de entrada: RSI(14), percentil 52 semanas y señal técnica.
+
+    Reutiliza el mismo concepto de RSI del ``earnings_screener`` y de
+    percentiles de ``price_statistics``, empaquetado para ``expectations``:
+    distingue una empresa barata vs expectativas que además está en buen
+    punto de entrada, de una que ya está sobrecomprada (riesgo de corrección).
+
+    Returns
+    -------
+    dict[str, Any]
+        ``rsi_14``, ``price_percentile_52w`` (0-100) y ``entry_signal``
+        (``"OVERBOUGHT"`` / ``"OVERSOLD"`` / ``"NEUTRAL"``), con ``None`` si
+        no hay historial suficiente.
+    """
+    prices = pd.Series(
+        [float(v) for v in closes if v is not None and isfinite(float(v))]
+    )
+    prices = prices[prices > 0]
+    if len(prices) < 15:
+        return {"rsi_14": None, "price_percentile_52w": None, "entry_signal": None}
+
+    delta = prices.diff()
+    gains = float(delta.clip(lower=0).tail(14).mean())
+    losses = float((-delta.clip(upper=0)).tail(14).mean())
+    rsi = 100.0 if losses == 0 else 100.0 - (100.0 / (1.0 + gains / losses))
+
+    current = float(prices.iloc[-1])
+    low = float(prices.min())
+    high = float(prices.max())
+    percentile = ((current - low) / (high - low) * 100.0) if high > low else 50.0
+
+    if rsi >= 70.0 or percentile >= 90.0:
+        signal = "OVERBOUGHT"
+    elif rsi <= 30.0 or percentile <= 10.0:
+        signal = "OVERSOLD"
+    else:
+        signal = "NEUTRAL"
+
+    return {
+        "rsi_14": round(rsi, 1),
+        "price_percentile_52w": round(percentile, 1),
+        "entry_signal": signal,
+    }
+
+
+#: Sufijos de listados secundarios/depositarios (ej. CDRs del NEO Exchange de
+#: Canadá) que reportan una capitalización distorsionada frente a la empresa
+#: subyacente. Se excluyen del screener para no generar señales falsas.
+_SECONDARY_LISTING_SUFFIXES = (".NE",)
+
+
+def _is_secondary_listing(ticker: str) -> bool:
+    """``True`` si el ticker es un listado secundario/depositario."""
+    symbol = str(ticker).strip().upper()
+    return any(symbol.endswith(suffix) for suffix in _SECONDARY_LISTING_SUFFIXES)
+
+
+def _normalize_company_name(value: str | None) -> str | None:
+    """Normaliza un nombre de empresa para agrupar cross-listings duplicados.
+
+    Mismo criterio que ``opportunity_screener``: minúsculas, solo alfanumérico,
+    y stripping iterativo de sufijos de forma societaria y letras residuales de
+    clase de yfinance (``... Inc.     R``).
+    """
+    if not value:
+        return None
+    text = str(value).lower()
+    text = re.sub(r"[^a-z0-9]+", " ", text)
+    text = " ".join(text.split())
+    suffixes = (
+        " sponsored adr", " adr", " right", " inc", " corp", " corporation",
+        " ltd", " limited", " plc", " sa", " s a", " ag", " r", " b", " a",
+    )
+    changed = True
+    while changed:
+        changed = False
+        for suffix in suffixes:
+            if text.endswith(suffix):
+                text = text[: -len(suffix)].rstrip()
+                changed = True
+                break
+    return text or None
+
+
+def _deduplicate_company_listings(
+    candidates: Sequence[ExpectationsCandidate],
+) -> list[ExpectationsCandidate]:
+    """Conserva un único listado por empresa (el de mayor capitalización).
+
+    Evita que cross-listings del mismo negocio (p. ej. Zurich en ZURVY/
+    ZURN.SW/ZURNZ.XC o ZTO en ZTO/ZTOB.F/ZTOEF) llenen el top con duplicados.
+    """
+    best_by_company: dict[str, ExpectationsCandidate] = {}
+    for candidate in candidates:
+        normalized = _normalize_company_name(candidate.company_name)
+        key = normalized or candidate.ticker
+        current = best_by_company.get(key)
+        if current is None or (candidate.market_cap or 0.0) > (current.market_cap or 0.0):
+            best_by_company[key] = candidate
+    return list(best_by_company.values())
+
+
+# --------------------------------------------------------------------------
+# Cálculos determinísticos (puros, testeables sin red)
+# --------------------------------------------------------------------------
+
+
+def compute_wacc(
+    *,
+    market_cap: float | None,
+    total_debt: float | None,
+    beta: float | None,
+    risk_free_rate: float = 0.045,
+    equity_risk_premium: float = 0.05,
+    cost_of_debt_spread: float = 0.015,
+    tax_rate: float = 0.21,
+) -> float | None:
+    """Calcula el WACC aproximado por CAPM + coste de deuda.
+
+    Parameters
+    ----------
+    market_cap:
+        Capitalización bursátil (equity value). Debe ser > 0.
+    total_debt:
+        Deuda total (>= 0). Si es ``None`` o negativa se trata como 0.
+    beta:
+        Beta de la acción. ``None`` se sustituye por ``1.0``; se recorta a
+        ``[0.3, 2.5]`` para evitar costes de capital absurdos.
+    risk_free_rate:
+        Tasa libre de riesgo (por defecto 4.5%).
+    equity_risk_premium:
+        Prima de riesgo de la renta variable (por defecto 5.0%).
+    cost_of_debt_spread:
+        Spread sobre la libre de riesgo para el coste de la deuda
+        (por defecto 1.5%).
+    tax_rate:
+        Tasa impositiva para el escudo fiscal de la deuda (por defecto 21%).
+
+    Returns
+    -------
+    float | None
+        El WACC como tanto por uno, o ``None`` si no hay capitalización
+        válida o el resultado no es un número finito positivo.
+    """
+    equity = _safe_float(market_cap)
+    if equity is None or equity <= 0:
+        return None
+    debt = _safe_float(total_debt)
+    if debt is None or debt < 0:
+        debt = 0.0
+
+    total_value = equity + debt
+    if total_value <= 0:
+        return None
+
+    beta_value = _safe_float(beta)
+    if beta_value is None:
+        beta_value = 1.0
+    beta_value = _clamp(beta_value, 0.3, 2.5)
+
+    cost_of_equity = risk_free_rate + beta_value * equity_risk_premium
+    cost_of_debt = risk_free_rate + cost_of_debt_spread
+    after_tax_cost_of_debt = cost_of_debt * (1.0 - tax_rate)
+
+    wacc = (equity / total_value) * cost_of_equity + (
+        debt / total_value
+    ) * after_tax_cost_of_debt
+
+    if not isfinite(wacc) or wacc <= 0:
+        return None
+    return wacc
+
+
+def compute_implied_growth(
+    *,
+    enterprise_value: float | None,
+    free_cash_flow: float | None,
+    wacc: float | None,
+) -> float | None:
+    """Resuelve el crecimiento perpetuo implícito (reverse DCF de Gordon).
+
+    Usa la forma cerrada exacta de ``EV = FCFF_0 * (1 + g) / (WACC - g)``:
+
+    ``g = (EV * WACC - FCFF_0) / (EV + FCFF_0)``
+
+    Parameters
+    ----------
+    enterprise_value:
+        Valor de empresa (EV) actual, > 0.
+    free_cash_flow:
+        Flujo de caja libre normalizado de referencia (FCFF_0), > 0.
+    wacc:
+        Coste de capital medio ponderado, > 0.
+
+    Returns
+    -------
+    float | None
+        Crecimiento implícito como tanto por uno, o ``None`` si falta
+        cualquier entrada, si ``FCFF_0 <= 0`` (sin ancla), o si el
+        resultado no es finito.
+    """
+    ev = _safe_float(enterprise_value)
+    fcf = _safe_float(free_cash_flow)
+    w = _safe_float(wacc)
+    if ev is None or fcf is None or w is None:
+        return None
+    if ev <= 0 or fcf <= 0 or w <= 0:
+        return None
+
+    denominator = ev + fcf
+    if denominator == 0:
+        return None
+    growth = (ev * w - fcf) / denominator
+    return growth if isfinite(growth) else None
+
+
+def compute_cagr(values: Sequence[float | None], *, min_years: int = 3) -> float | None:
+    """Calcula el CAGR (tasa de crecimiento anual compuesta) de una serie.
+
+    La serie se interpreta de la más antigua a la más reciente. Se descartan
+    los ``None`` (años sin dato) y se exige un mínimo de ``min_years`` puntos
+    y extremos (primero y último) positivos: un crecimiento compuesto sobre
+    beneficios o FCF negativos no es interpretable.
+
+    Parameters
+    ----------
+    values:
+        Serie temporal ordenada de la más antigua a la más reciente.
+    min_years:
+        Número mínimo de observaciones exigido (por defecto 3).
+
+    Returns
+    -------
+    float | None
+        CAGR como tanto por uno, o ``None`` si no hay datos suficientes o
+        los extremos no son positivos.
+    """
+    cleaned = [float(v) for v in values if v is not None and isfinite(float(v))]
+    if len(cleaned) < max(2, min_years):
+        return None
+    first = cleaned[0]
+    last = cleaned[-1]
+    if first <= 0 or last <= 0:
+        return None
+    ratio = last / first
+    growth = ratio ** (1.0 / (len(cleaned) - 1)) - 1.0
+    return growth if isfinite(growth) else None
+
+
+def compute_expectations_gap(
+    implied_growth: float | None,
+    realized_growth: float | None,
+) -> float | None:
+    """Diferencia entre el crecimiento implícito en el precio y el realizado."""
+    if implied_growth is None or realized_growth is None:
+        return None
+    return implied_growth - realized_growth
+
+
+def classify_expectations(
+    implied_growth: float | None,
+    gap: float | None,
+    *,
+    threshold: float = 0.05,
+) -> str:
+    """Clasifica el desalineamiento entre expectativas implícitas y realidad.
+
+    Parameters
+    ----------
+    implied_growth:
+        Crecimiento implícito (tanto por uno). ``None`` → ``SIN_ANCLA``.
+    gap:
+        Gap de expectativas (implícito - realizado). ``None`` → ``ALINEADO``
+        (no hay histórico con qué comparar, pero sí ancla de FCF).
+    threshold:
+        Umbral en tanto por uno (por defecto 0.05 = 5 pp) para considerar
+        desalineamiento significativo.
+
+    Returns
+    -------
+    str
+        Una de las constantes ``CLASSIFICATION_*``.
+    """
+    if implied_growth is None:
+        return CLASSIFICATION_NO_ANCHOR
+    if gap is None:
+        return CLASSIFICATION_ALIGNED
+    if gap <= -threshold:
+        return CLASSIFICATION_DISCOUNTED
+    if gap >= threshold:
+        return CLASSIFICATION_PREMIUM
+    return CLASSIFICATION_ALIGNED
+
+
+def _normalize_fcf(values: Sequence[float | None]) -> tuple[float | None, int]:
+    """Normaliza el FCF de referencia como mediana de los últimos 3 años positivos."""
+    positives = [
+        float(v)
+        for v in values
+        if v is not None and isfinite(float(v)) and float(v) > 0
+    ]
+    if not positives:
+        return None, 0
+    sample = positives[-3:]
+    return float(median(sample)), len(sample)
+
+
+def _extract_annual_series(
+    statements: pd.DataFrame | None,
+    row_candidates: tuple[str, ...],
+) -> list[float]:
+    """Extrae una fila de un DataFrame anual de yfinance, de la más antigua a la más reciente.
+
+    ``statements`` tiene las etiquetas de fila en el índice y las fechas de
+    cierre (de la más reciente a la más antigua) como columnas. Se busca la
+    primera fila cuya etiqueta coincida (sin distinguir mayúsculas) con
+    alguna de ``row_candidates`` y se devuelven sus valores en orden
+    cronológico, omitiendo ``NaN``/``None``.
+
+    Parameters
+    ----------
+    statements:
+        DataFrame anual (p. ej. ``Ticker.financials`` o ``Ticker.cashflow``).
+    row_candidates:
+        Etiquetas de fila aceptadas, en orden de preferencia.
+
+    Returns
+    -------
+    list[float]
+        Valores numéricos de la fila, del año más antiguo al más reciente.
+    """
+    if statements is None:
+        return []
+    if hasattr(statements, "empty") and statements.empty:
+        return []
+
+    index_labels = [str(label).strip().lower() for label in statements.index]
+    chosen = None
+    for candidate in row_candidates:
+        target = candidate.strip().lower()
+        for idx, label in enumerate(index_labels):
+            if label == target:
+                chosen = statements.iloc[idx]
+                break
+        if chosen is not None:
+            break
+    if chosen is None:
+        return []
+
+    values: list[float] = []
+    for column in reversed(statements.columns):
+        value = _safe_float(chosen[column])
+        if value is not None:
+            values.append(value)
+    return values
+
+
+# --------------------------------------------------------------------------
+# Recopilación de datos y análisis por ticker (usa yfinance)
+# --------------------------------------------------------------------------
+
+
+def _extract_fcf_series(cashflow: pd.DataFrame | None) -> list[float]:
+    """Devuelve la serie anual de FCF, con fallback a OCF - capex."""
+    fcf = _extract_annual_series(cashflow, ("Free Cash Flow",))
+    if fcf:
+        return fcf
+
+    operating_cash_flow = _extract_annual_series(
+        cashflow, ("Operating Cash Flow",)
+    )
+    capex = _extract_annual_series(cashflow, ("Capital Expenditure",))
+    if operating_cash_flow and len(operating_cash_flow) == len(capex):
+        return [
+            ocf - cap
+            for ocf, cap in zip(operating_cash_flow, capex)
+        ]
+    return []
+
+
+def analyze_expectations_ticker(
+    ticker: str,
+    *,
+    config: dict[str, Any] | None = None,
+) -> ExpectationsCandidate | None:
+    """Analiza qué crecimiento está descontando el mercado en un ticker.
+
+    Parameters
+    ----------
+    ticker:
+        Símbolo de la empresa (se normaliza a mayúsculas).
+    config:
+        Configuración ya cargada. Si no se indica, se usa ``load_config()``.
+
+    Returns
+    -------
+    ExpectationsCandidate | None
+        El análisis, o ``None`` si no se pudo obtener un precio/market cap
+        válido o falla la recopilación de datos.
+    """
+    symbol = str(ticker).strip().upper()
+    if not symbol:
+        return None
+
+    cfg = config if config is not None else load_config()
+    expectations_cfg = cfg.get("expectations", {}) or {}
+    risk_free_rate = _safe_float(expectations_cfg.get("risk_free_rate", 0.045))
+    equity_risk_premium = _safe_float(
+        expectations_cfg.get("equity_risk_premium", 0.05)
+    )
+    cost_of_debt_spread = _safe_float(
+        expectations_cfg.get("cost_of_debt_spread", 0.015)
+    )
+    tax_rate = _safe_float(expectations_cfg.get("tax_rate", 0.21))
+    gap_threshold = _safe_float(expectations_cfg.get("gap_threshold", 0.05))
+    min_history_years = int(expectations_cfg.get("min_history_years", 3) or 3)
+
+    if risk_free_rate is None:
+        risk_free_rate = 0.045
+    if equity_risk_premium is None:
+        equity_risk_premium = 0.05
+    if cost_of_debt_spread is None:
+        cost_of_debt_spread = 0.015
+    if tax_rate is None:
+        tax_rate = 0.21
+    if gap_threshold is None:
+        gap_threshold = 0.05
+
+    try:
+        asset = yf.Ticker(symbol)
+        info = asset.info or {}
+        financials = asset.financials
+        balance = asset.balance_sheet
+        cashflow = asset.cashflow
+    except Exception:
+        return None
+
+    if not info:
+        return None
+
+    history = None
+    try:
+        history = asset.history(period="1y", interval="1d")
+    except Exception:
+        history = None
+
+    market_cap = _safe_float(info.get("marketCap"))
+    if market_cap is None or market_cap <= 0:
+        return None
+
+    beta = _safe_float(info.get("beta"))
+    listing_currency = info.get("currency")
+    financial_currency = info.get("financialCurrency") or listing_currency
+    company_name = str(
+        info.get("longName") or info.get("shortName") or symbol
+    )
+    sector = info.get("sector")
+
+    # Importes en USD (yfinance da estados en la moneda de reporte; la
+    # capitalización, según el caso, en la moneda del listado).
+    market_cap_usd = _convert_amount_to_usd(market_cap, listing_currency)
+
+    revenue_series = _extract_annual_series(financials, ("Total Revenue",))
+    net_income_series = _extract_annual_series(
+        financials,
+        ("Net Income", "Net Income Common Stockholders"),
+    )
+    debt_series = _extract_annual_series(balance, ("Total Debt",))
+    cash_series = _extract_annual_series(
+        balance,
+        ("Cash And Cash Equivalents", "Cash Cash Equivalents And Short Term Investments"),
+    )
+    fcf_series = _extract_fcf_series(cashflow)
+
+    def _to_usd(value: float | None) -> float | None:
+        return _convert_amount_to_usd(value, financial_currency)
+
+    revenue_usd = [_to_usd(v) for v in revenue_series]
+    net_income_usd = [_to_usd(v) for v in net_income_series]
+    debt_usd = [_to_usd(v) for v in debt_series]
+    cash_usd = [_to_usd(v) for v in cash_series]
+    fcf_usd = [_to_usd(v) for v in fcf_series]
+
+    total_debt = debt_usd[-1] if debt_usd else _to_usd(_safe_float(info.get("totalDebt")))
+    total_cash = cash_usd[-1] if cash_usd else _to_usd(_safe_float(info.get("totalCash")))
+
+    warnings: list[str] = []
+
+    wacc = compute_wacc(
+        market_cap=market_cap_usd,
+        total_debt=total_debt,
+        beta=beta,
+        risk_free_rate=risk_free_rate,
+        equity_risk_premium=equity_risk_premium,
+        cost_of_debt_spread=cost_of_debt_spread,
+        tax_rate=tax_rate,
+    )
+
+    fcf_norm, fcf_years = _normalize_fcf(fcf_usd)
+    if fcf_norm is None:
+        warnings.append(
+            "Sin flujo de caja libre positivo en los últimos años: el "
+            "crecimiento implícito no tiene ancla de FCF (empresa valorada "
+            "por expectativas sin caja que lo respalde)."
+        )
+
+    enterprise_value = None
+    if market_cap_usd is not None and market_cap_usd > 0:
+        ev = market_cap_usd + (total_debt or 0.0) - (total_cash or 0.0)
+        if ev > 0:
+            enterprise_value = ev
+    if enterprise_value is None:
+        warnings.append(
+            "Valor de empresa no positivo (market_cap + deuda - caja <= 0): "
+            "no se puede calcular el crecimiento implícito."
+        )
+
+    implied_growth = compute_implied_growth(
+        enterprise_value=enterprise_value,
+        free_cash_flow=fcf_norm,
+        wacc=wacc,
+    )
+
+    fcf_yield = (
+        fcf_norm / enterprise_value
+        if fcf_norm is not None and enterprise_value is not None and enterprise_value > 0
+        else None
+    )
+
+    revenue_cagr = compute_cagr(revenue_usd, min_years=min_history_years)
+    net_income_cagr = compute_cagr(net_income_usd, min_years=min_history_years)
+    fcf_cagr = compute_cagr(fcf_usd, min_years=min_history_years)
+
+    history_years = len(revenue_usd)
+    if history_years < min_history_years:
+        warnings.append(
+            f"Histórico de ingresos corto ({history_years} año(s) < "
+            f"{min_history_years}): el crecimiento realizado no es comparable."
+        )
+
+    gap_revenue = compute_expectations_gap(implied_growth, revenue_cagr)
+    gap_net_income = compute_expectations_gap(implied_growth, net_income_cagr)
+    gap_fcf = compute_expectations_gap(implied_growth, fcf_cagr)
+
+    primary_gap = gap_revenue if gap_revenue is not None else gap_net_income
+    classification = classify_expectations(
+        implied_growth,
+        primary_gap,
+        threshold=gap_threshold,
+    )
+
+    current_price = _convert_amount_to_usd(
+        _safe_float(info.get("currentPrice")), listing_currency
+    )
+
+    entry_context: dict[str, Any] = {}
+    if isinstance(history, pd.DataFrame) and not history.empty:
+        try:
+            closes = pd.to_numeric(history["Close"], errors="coerce").dropna().tolist()
+            entry_context = calculate_entry_context(closes)
+        except Exception:
+            entry_context = {}
+
+    return ExpectationsCandidate(
+        ticker=symbol,
+        company_name=company_name,
+        sector=sector,
+        current_price=current_price,
+        market_cap=market_cap_usd,
+        enterprise_value=enterprise_value,
+        free_cash_flow=fcf_norm,
+        fcf_years_used=fcf_years,
+        beta=beta,
+        wacc=wacc,
+        fcf_yield=fcf_yield,
+        implied_growth=implied_growth,
+        realized_revenue_cagr=revenue_cagr,
+        realized_net_income_cagr=net_income_cagr,
+        realized_fcf_cagr=fcf_cagr,
+        history_years=history_years,
+        gap_revenue=gap_revenue,
+        gap_net_income=gap_net_income,
+        gap_fcf=gap_fcf,
+        classification=classification,
+        warnings=tuple(warnings),
+        rsi_14=entry_context.get("rsi_14"),
+        price_percentile_52w=entry_context.get("price_percentile_52w"),
+        entry_signal=entry_context.get("entry_signal"),
+    )
+
+
+# --------------------------------------------------------------------------
+# Screener y reporte
+# --------------------------------------------------------------------------
+
+
+def _rank_key(candidate: ExpectationsCandidate) -> tuple[float, float, float]:
+    rank = _CLASS_RANK.get(candidate.classification, 9)
+    gap = candidate.gap_revenue
+    if gap is None:
+        gap = candidate.gap_net_income
+    if gap is None:
+        gap = 0.0
+    # En PRIMA (caro), interesa primero el gap más alto; en el resto, el más bajo.
+    sort_gap = -gap if candidate.classification == CLASSIFICATION_PREMIUM else gap
+    return (rank, sort_gap, -(candidate.market_cap or 0.0))
+
+
+def resolve_expectations_universe(
+    *,
+    config: dict[str, Any] | None = None,
+) -> list[str]:
+    """Obtiene un universo de mercado combinando FMP + yfinance + YahooQuery.
+
+    Mismo criterio que los demás comandos de screening: un universo aditivo
+    construido a partir de los screeners de los tres proveedores, con
+    duplicados eliminados.
+    """
+    from investmentops.data_providers.yfinance_screener import get_combined_universe
+
+    screener_cfg = (config or {}).get("expectations", {}) or {}
+    return get_combined_universe(
+        config=config,
+        limit_per_screener=int(screener_cfg.get("universe_limit_per_screener", 50) or 50),
+        profile="portfolio",
+    )
+
+
+def screen_expectations(
+    tickers: Iterable[str],
+    *,
+    limit: int = 20,
+    config: dict[str, Any] | None = None,
+) -> list[ExpectationsCandidate]:
+    """Analiza un conjunto de tickers y los ordena por desalineamiento de expectativas.
+
+    Parameters
+    ----------
+    tickers:
+        Tickers a analizar (se deduplican conservando mayúsculas).
+    limit:
+        Número máximo de resultados a devolver.
+    config:
+        Configuración ya cargada.
+
+    Returns
+    -------
+    list[ExpectationsCandidate]
+        Candidatos ordenados (más barato vs expectativas primero) y
+        truncados a ``limit``.
+    """
+    cfg = (config or {}).get("expectations", {}) or {}
+    analysis_limit = int(cfg.get("universe_analysis_limit", 100) or 100)
+    deduped = list(
+        dict.fromkeys(str(value).strip().upper() for value in tickers if str(value).strip())
+    )
+    tickers_to_analyze = deduped[: max(1, analysis_limit)] if analysis_limit > 0 else deduped
+
+    candidates: list[ExpectationsCandidate] = []
+    for ticker in tickers_to_analyze:
+        if _is_secondary_listing(ticker):
+            continue
+        try:
+            candidate = analyze_expectations_ticker(ticker, config=config)
+        except Exception:
+            # Un error transitorio de red en un ticker no tumba el screener.
+            continue
+        if candidate is None:
+            continue
+        if not passes_min_price(candidate.current_price, config):
+            continue
+        candidates.append(candidate)
+
+    candidates.sort(key=_rank_key)
+    candidates = _deduplicate_company_listings(candidates)
+    candidates.sort(key=_rank_key)
+    return candidates[: max(1, int(limit))]
+
+
+def _pct(value: float | None) -> str:
+    if value is None:
+        return "n/d"
+    return f"{value * 100:+.1f}%"
+
+
+_ENTRY_LABEL: dict[str, str] = {
+    "OVERBOUGHT": "Sobrecompra",
+    "OVERSOLD": "Sobreventa",
+    "NEUTRAL": "Neutral",
+}
+
+
+def _entry_label(signal: str | None) -> str:
+    if signal is None:
+        return "n/d"
+    return _ENTRY_LABEL.get(signal, signal)
+
+
+def _num(value: float | None) -> str:
+    if value is None:
+        return "n/d"
+    return f"{value:.1f}"
+
+
+def format_expectations_candidate(candidate: ExpectationsCandidate) -> str:
+    """Formatea un único candidato como texto plano para consola."""
+    lines = [
+        f"Expectativas del mercado: {candidate.ticker} ({candidate.company_name})",
+        f"Clasificación: {candidate.classification} — {_CLASS_LABEL.get(candidate.classification, '')}",
+    ]
+    if candidate.current_price is not None:
+        lines.append(f"Precio: ${candidate.current_price:.2f}")
+    if candidate.market_cap is not None:
+        lines.append(f"Market cap: ${candidate.market_cap:,.0f}")
+    if candidate.enterprise_value is not None:
+        lines.append(f"Enterprise value: ${candidate.enterprise_value:,.0f}")
+    lines.append(f"FCF normalizado: {_usd(candidate.free_cash_flow)} "
+                 f"({candidate.fcf_years_used} año(s) usados)")
+    lines.append(f"WACC: {_pct(candidate.wacc)} (beta {candidate.beta or 1.0:.2f})")
+    lines.append(f"FCF yield: {_pct(candidate.fcf_yield)}")
+    lines.append(f"Crecimiento implícito en el precio: {_pct(candidate.implied_growth)}")
+    lines.append(
+        f"Crecimiento realizado (CAGR, {candidate.history_years} años): "
+        f"ingresos {_pct(candidate.realized_revenue_cagr)}, "
+        f"beneficio {_pct(candidate.realized_net_income_cagr)}, "
+        f"FCF {_pct(candidate.realized_fcf_cagr)}"
+    )
+    lines.append(
+        f"Gap de expectativas: ingresos {_pct(candidate.gap_revenue)}, "
+        f"beneficio {_pct(candidate.gap_net_income)}, FCF {_pct(candidate.gap_fcf)}"
+    )
+    lines.append(
+        f"Contexto de entrada: RSI(14) {_num(candidate.rsi_14)}, "
+        f"percentil 52s {_num(candidate.price_percentile_52w)}%, "
+        f"señal {_entry_label(candidate.entry_signal)}"
+    )
+    if candidate.warnings:
+        lines.append("Advertencias:")
+        for warning in candidate.warnings:
+            lines.append(f"  - {warning}")
+    return "\n".join(lines)
+
+
+def _usd(value: float | None) -> str:
+    if value is None:
+        return "n/d"
+    return f"${value:,.0f}"
+
+
+def build_expectations_ai_payload(
+    candidates: Iterable[ExpectationsCandidate],
+    *,
+    max_candidates: int = AI_PAYLOAD_LIMIT,
+    portfolio: Any = None,
+) -> dict[str, Any]:
+    """Construye el contrato compacto que recibe el agente de expectativas.
+
+    Se limita a ``max_candidates`` empresas para no saturar a la IA. Incluye el
+    contexto de la cartera para que la IA sepa el efectivo disponible, pero sin
+    recomendar compras solo por tener efectivo.
+    """
+    rows = list(candidates)[: max(1, int(max_candidates))]
+    portfolio_context = {
+        "cash_available": getattr(portfolio, "cash", None),
+        "cash_buffer": getattr(portfolio, "cash_buffer", 0.0),
+        "deployable_cash": (
+            max(
+                0.0,
+                float(getattr(portfolio, "cash", 0.0) or 0.0)
+                - float(getattr(portfolio, "cash_buffer", 0.0) or 0.0),
+            )
+            if portfolio is not None
+            else None
+        ),
+        "held_tickers": [
+            position.ticker for position in getattr(portfolio, "positions", ())
+        ],
+    }
+    return {
+        "screening_type": "expectations",
+        "objective": (
+            "Identificar qué expectativas de crecimiento ya descuenta el precio "
+            "y si están alineadas con el crecimiento histórico realmente conseguido."
+        ),
+        "portfolio_context": portfolio_context,
+        "decision_rules": {
+            "do_not_force_buy": True,
+            "no_buy_just_because_cash_available": True,
+            "buy_requires": (
+                "classification DESCUENTO_EXPECTATIVAS, FCF positivo (no "
+                "SIN_ANCLA) y entry_signal distinto de OVERBOUGHT"
+            ),
+            "allowed_actions": ["COMPRAR", "NO COMPRAR"],
+        },
+        "classifications": {
+            CLASSIFICATION_DISCOUNTED: "el precio descuenta MENOS crecimiento del que la empresa entrega (posible oportunidad)",
+            CLASSIFICATION_ALIGNED: "el precio está alineado con el crecimiento histórico",
+            CLASSIFICATION_PREMIUM: "el precio paga MÁS crecimiento del que la empresa ha demostrado (riesgo de corrección)",
+            CLASSIFICATION_NO_ANCHOR: "sin FCF positivo que ancle el cálculo",
+        },
+        "candidates": [
+            {
+                "ticker": candidate.ticker,
+                "company": candidate.company_name,
+                "sector": candidate.sector,
+                "classification": candidate.classification,
+                "implied_growth": candidate.implied_growth,
+                "realized_revenue_cagr": candidate.realized_revenue_cagr,
+                "realized_net_income_cagr": candidate.realized_net_income_cagr,
+                "realized_fcf_cagr": candidate.realized_fcf_cagr,
+                "gap_revenue": candidate.gap_revenue,
+                "gap_net_income": candidate.gap_net_income,
+                "gap_fcf": candidate.gap_fcf,
+                "wacc": candidate.wacc,
+                "fcf_yield": candidate.fcf_yield,
+                "market_cap": candidate.market_cap,
+                "history_years": candidate.history_years,
+                "fcf_years_used": candidate.fcf_years_used,
+                "warnings": list(candidate.warnings),
+                "rsi_14": candidate.rsi_14,
+                "price_percentile_52w": candidate.price_percentile_52w,
+                "entry_signal": candidate.entry_signal,
+            }
+            for candidate in rows
+        ],
+        "candidate_count": len(rows),
+    }
+
+
+def _fallback_expectations_summary(
+    candidates: Sequence[ExpectationsCandidate],
+) -> str:
+    """Conclusión determinista cuando la IA no está disponible."""
+    discounted = [c for c in candidates if c.classification == CLASSIFICATION_DISCOUNTED]
+    premium = [c for c in candidates if c.classification == CLASSIFICATION_PREMIUM]
+    no_anchor = [c for c in candidates if c.classification == CLASSIFICATION_NO_ANCHOR]
+
+    buy = [
+        c
+        for c in discounted
+        if c.entry_signal != "OVERBOUGHT" and (c.fcf_years_used or 0) >= 3
+    ]
+    caution = [
+        *premium,
+        *no_anchor,
+        *[
+            c
+            for c in discounted
+            if c.entry_signal == "OVERBOUGHT" or (c.fcf_years_used or 0) < 3
+        ],
+    ]
+    buy_list = ", ".join(c.ticker for c in buy[:5]) or "Ninguna"
+    caution_list = ", ".join(c.ticker for c in caution[:5]) or "Ninguna"
+
+    if buy and not premium:
+        reading = "mayormente barato vs expectativas"
+    elif premium and not buy:
+        reading = "mayormente caro vs expectativas"
+    else:
+        reading = "mixto o alineado con su historial"
+
+    return "\n".join([
+        "## Decisión",
+        "",
+        f"**Comprar:** {buy_list}",
+        f"**Cautela / no comprar:** {caution_list}",
+        f"**Lectura global:** el conjunto está {reading}.",
+    ])
+
+
+def summarize_expectations_with_ai(
+    candidates: Iterable[ExpectationsCandidate],
+    *,
+    config: dict[str, Any] | None = None,
+) -> str:
+    """Pide a la IA un resumen de decisiones y lo devuelve en Markdown.
+
+    Usa el agente ``portfolio`` (como el resto de screeners); si la IA falla,
+    devuelve un resumen determinista en lugar de fallar el comando. El número
+    de empresas que se envían a la IA se limita a
+    ``[expectations].ai_payload_limit`` (por defecto 30).
+    """
+    rows = list(candidates)
+    cfg = config if config is not None else load_config()
+    expectations_cfg = cfg.get("expectations", {}) or {}
+    max_candidates = int(
+        expectations_cfg.get("ai_payload_limit", AI_PAYLOAD_LIMIT) or AI_PAYLOAD_LIMIT
+    )
+    capped_rows = rows[:max_candidates] if max_candidates > 0 else rows
+    try:
+        portfolio = load_portfolio_profile(None, config=cfg)
+    except Exception:
+        portfolio = None
+    payload = build_expectations_ai_payload(
+        capped_rows, max_candidates=max_candidates, portfolio=portfolio
+    )
+    if not payload["candidates"]:
+        return "## Decisión\n\nNo hay candidatos con datos suficientes para resumir."
+
+    try:
+        prompt = load_prompt("expectations")
+    except Exception:
+        return _fallback_expectations_summary(capped_rows)
+
+    try:
+        selection = resolve_agent_provider("portfolio", cfg)
+    except Exception:
+        provider_name = (cfg.get("ai_providers") or {}).get("default", {}).get("provider")
+        if not provider_name:
+            return _fallback_expectations_summary(capped_rows)
+        selection = type("_Selection", (), {"provider": provider_name})()
+
+    try:
+        try:
+            provider = build_ai_provider(selection.provider, config=cfg, timeout=600.0)
+        except TypeError:
+            provider = build_ai_provider(selection.provider, config=cfg)
+        response = provider.complete(prompt, data=payload)
+        text = str(getattr(response, "content", response)).strip()
+        if not text:
+            return _fallback_expectations_summary(capped_rows)
+        return text
+    except Exception:
+        return _fallback_expectations_summary(capped_rows)
+
+
+def render_expectations_report(
+    candidates: Iterable[ExpectationsCandidate],
+    *,
+    ai_summary: str | None = None,
+) -> str:
+    """Renderiza el reporte Markdown del análisis de expectativas."""
+    rows = list(candidates)
+    if not rows:
+        base = (
+            "# Expectativas del mercado\n\n"
+            "No se encontraron empresas con datos suficientes para estimar "
+            "las expectativas incorporadas en el precio."
+        )
+        return f"{base}\n\n{ai_summary}" if ai_summary else base
+
+    lines = [
+        "# Expectativas del mercado",
+        "",
+        "Crecimiento perpetuo implícito en el precio (reverse DCF) frente al "
+        "crecimiento histórico realmente conseguido. Un gap positivo indica "
+        "que el mercado paga más crecimiento del que la empresa ha "
+        "demostrado; un gap negativo, que descuenta menos del que entrega.",
+        "",
+        "| Ticker | Empresa | Implícito | Rev CAGR | Gap (rev) | FCF yield | WACC | Entrada | Clasificación |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---|",
+    ]
+    for candidate in rows:
+        lines.append(
+            f"| {candidate.ticker} | {candidate.company_name} | "
+            f"{_pct(candidate.implied_growth)} | "
+            f"{_pct(candidate.realized_revenue_cagr)} | "
+            f"{_pct(candidate.gap_revenue)} | "
+            f"{_pct(candidate.fcf_yield)} | "
+            f"{_pct(candidate.wacc)} | "
+            f"{_entry_label(candidate.entry_signal)} | "
+            f"{candidate.classification} |"
+        )
+
+    lines.extend(["", "## Detalle"])
+    for candidate in rows:
+        lines.append("")
+        lines.append(format_expectations_candidate(candidate))
+    if ai_summary:
+        lines.extend(["", ai_summary])
+    return "\n".join(lines)

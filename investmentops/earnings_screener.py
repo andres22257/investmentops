@@ -127,6 +127,9 @@ class EarningsOpportunityCandidate:
     news_sentiment_label: str | None = None  # "very_positive", "positive", "neutral", "negative", "very_negative"
     recent_news_count: int | None = None  # Number of recent news items
     recent_news_items: list[dict[str, Any]] | None = None  # Actual news items for AI analysis
+    # NEW: Fuerza relativa vs S&P 500 (RS, estrategia 1-4 semanas)
+    rs_vs_sp500: float | None = None  # Retorno de la acción - retorno del S&P 500 en la ventana
+    rs_signal: str | None = None  # "strong", "positive", "neutral", "negative"
 
 
 def _to_float(value: Any) -> float | None:
@@ -143,6 +146,76 @@ def _to_float(value: Any) -> float | None:
         except ValueError:
             return None
     return None
+
+
+#: Caché de cierres del S&P 500 (^GSPC) para no refetchearlo por cada ticker.
+_SP500_CLOSES: list[float] | None = None
+
+
+def _get_sp500_closes() -> list[float]:
+    """Devuelve los cierres diarios del S&P 500, cacheados a nivel de módulo."""
+    global _SP500_CLOSES
+    if _SP500_CLOSES is not None:
+        return _SP500_CLOSES
+    try:
+        benchmark = yf.Ticker("^GSPC")
+        data = benchmark.history(period="1y", interval="1d")
+        closes = pd.to_numeric(data["Close"], errors="coerce").dropna().tolist()
+        _SP500_CLOSES = [float(value) for value in closes]
+    except Exception:
+        _SP500_CLOSES = []
+    return _SP500_CLOSES
+
+
+def calculate_relative_strength(
+    stock_closes: Sequence[float | None],
+    benchmark_closes: Sequence[float | None],
+    *,
+    window: int = 20,
+) -> float | None:
+    """Fuerza relativa: retorno de la acción menos retorno del benchmark en la misma ventana.
+
+    Base estadística (Mark Minervini): en una corrección del mercado, las
+    acciones que se mantienen planas o suben (RS alta) son las que más
+    explotan al rebotar. Requiere al menos ``window + 1`` cierres en ambas
+    series.
+
+    Parameters
+    ----------
+    stock_closes:
+        Cierres diarios de la acción (del más antiguo al más reciente).
+    benchmark_closes:
+        Cierres diarios del benchmark (S&P 500) en el mismo orden.
+    window:
+        Ventana de días para medir el retorno (por defecto 20 ~ 4 semanas).
+
+    Returns
+    -------
+    float | None
+        ``retorno_acción - retorno_benchmark`` como tanto por uno, o ``None``
+        si no hay datos suficientes.
+    """
+    stock = pd.to_numeric(pd.Series(stock_closes), errors="coerce").dropna()
+    benchmark = pd.to_numeric(pd.Series(benchmark_closes), errors="coerce").dropna()
+    if len(stock) <= window or len(benchmark) <= window:
+        return None
+    stock_return = float(stock.iloc[-1]) / float(stock.iloc[-window - 1]) - 1.0
+    benchmark_return = float(benchmark.iloc[-1]) / float(benchmark.iloc[-window - 1]) - 1.0
+    relative_strength = stock_return - benchmark_return
+    return relative_strength if math.isfinite(relative_strength) else None
+
+
+def _interpret_rs_signal(relative_strength: float | None) -> str | None:
+    """Interpreta la fuerza relativa frente al S&P 500."""
+    if relative_strength is None:
+        return None
+    if relative_strength >= 0.05:
+        return "strong"
+    if relative_strength >= 0.0:
+        return "positive"
+    if relative_strength >= -0.05:
+        return "neutral"
+    return "negative"
 
 
 def _normalize_date(value: Any) -> date | None:
@@ -1599,6 +1672,22 @@ def analyze_ticker_earnings_opportunity(
         except Exception:
             pass  # Technical indicators failed, continue without them
 
+    # Fuerza relativa vs S&P 500 (RS): qué tan fuerte se comporta la acción
+    # frente al mercado en las últimas 4 semanas. Estrategia de 1 a 4 semanas
+    # (Minervini): en una corrección, las acciones con RS alta son las que
+    # explotan al rebotar.
+    rs_vs_sp500 = None
+    rs_signal = None
+    if isinstance(history, pd.DataFrame) and not history.empty:
+        try:
+            closes_series = pd.to_numeric(history["Close"], errors="coerce").dropna()
+            rs_vs_sp500 = calculate_relative_strength(
+                closes_series.tolist(), _get_sp500_closes(), window=20
+            )
+            rs_signal = _interpret_rs_signal(rs_vs_sp500)
+        except Exception:
+            pass
+
     post_ret = []
     avg_next_day_return = None
     positive_next_day = None
@@ -1964,6 +2053,8 @@ def analyze_ticker_earnings_opportunity(
         news_sentiment_label=news_sentiment_label,
         recent_news_count=len(news_items),
         recent_news_items=news_items,
+        rs_vs_sp500=rs_vs_sp500,
+        rs_signal=rs_signal,
     )
 
 
@@ -2593,6 +2684,8 @@ def build_earnings_ai_payload(
                 "sector_etf_correlation": candidate.sector_etf_correlation,
                 "sector_etf_ticker": candidate.sector_etf_ticker,
                 "sector_etf_momentum": candidate.sector_etf_momentum,
+                "relative_strength_vs_sp500": candidate.rs_vs_sp500,
+                "relative_strength_signal": candidate.rs_signal,
             }
             for candidate in candidates
         ],
@@ -3311,6 +3404,8 @@ def render_earnings_screener_detail(candidate: EarningsOpportunityCandidate) -> 
     lines.append(f"RSI(14): {rsi}")
     lines.append(f"Trend (EMA9/EMA21): {trend}")
     lines.append(f"Relative Volume: {rvol}")
+    rs = "n/a" if candidate.rs_vs_sp500 is None else f"{candidate.rs_vs_sp500:+.1%}"
+    lines.append(f"Relative Strength vs S&P 500: {rs} ({candidate.rs_signal or 'n/a'})")
     lines.append(f"Order Flow: {flow}")
     lines.append(f"Bollinger position: {bollinger}")
     lines.append(f"News sentiment: {news}")

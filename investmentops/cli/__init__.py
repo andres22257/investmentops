@@ -744,6 +744,29 @@ def build_parser() -> argparse.ArgumentParser:
         help="Directorio del reporte markdown.",
     )
 
+    expectations_parser = subparsers.add_parser(
+        "expectations",
+        help="Estima qué crecimiento/expectativas descuenta el mercado en el precio.",
+    )
+    expectations_parser.add_argument(
+        "--ticker", help="Ticker concreto a analizar en detalle."
+    )
+    expectations_parser.add_argument(
+        "--universe", choices=["market", "watchlist", "file"], default="market",
+        help="Fuente del universo de empresas a analizar.",
+    )
+    expectations_parser.add_argument(
+        "--file", help="Archivo con un ticker por línea si --universe=file."
+    )
+    expectations_parser.add_argument(
+        "--top", type=int, default=20,
+        help="Número máximo de resultados (por defecto 20).",
+    )
+    expectations_parser.add_argument(
+        "--output-dir", default="reports",
+        help="Directorio del reporte markdown.",
+    )
+
     discover_parser = subparsers.add_parser(
         "discover",
         help="Escanea una lista de tickers y devuelve los más interesantes.",
@@ -1072,6 +1095,43 @@ def dispatch(
         return screen_opportunity_candidates(
             tickers,
             limit=getattr(args, "limit", 20),
+            config=config,
+        )
+
+    if args.command == "expectations":
+        from investmentops.expectations import (
+            analyze_expectations_ticker,
+            resolve_expectations_universe,
+            screen_expectations,
+        )
+
+        ticker = getattr(args, "ticker", None)
+        if ticker:
+            return analyze_expectations_ticker(ticker, config=config)
+        universe_source = getattr(args, "universe", "market")
+        if universe_source == "watchlist":
+            tickers = list_watchlist(config=config)
+        elif universe_source == "market":
+            try:
+                tickers = resolve_expectations_universe(config=config)
+            except Exception as exc:
+                print(
+                    f"Advertencia: no se pudo construir el universo de mercado "
+                    f"({type(exc).__name__}). Reintenta en unos segundos.",
+                    file=sys.stderr,
+                )
+                tickers = []
+        else:
+            path = getattr(args, "file", None)
+            if not path:
+                raise ValueError("--file debe indicarse cuando --universe=file")
+            file_path = Path(path)
+            if not file_path.exists():
+                raise ValueError(f"Archivo no encontrado: {path}")
+            tickers = _read_ticker_file(file_path)
+        return screen_expectations(
+            tickers,
+            limit=getattr(args, "top", 20),
             config=config,
         )
 
