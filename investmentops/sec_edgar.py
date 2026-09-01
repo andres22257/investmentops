@@ -102,7 +102,9 @@ def recent_sec_filing_date(ticker: str) -> date | None:
     dates = recent.get("filing_date") or []
     if not dates:
         return None
-    for item in reversed(dates):
+    # `filings.recent` viene en orden cronológico inverso (índice 0 = filing
+    # más reciente); iterar en orden directo devuelve el más reciente.
+    for item in dates:
         if not item:
             continue
         try:

@@ -7307,8 +7307,8 @@ def save_portfolio_report(
                 f"- Precio objetivo: {action.target_price if action.target_price is not None else 'n/d'}"
             )
             lines.append(
-                f"- Umbral de compra (objetivo -5%): {action.buy_price if action.buy_price is not None else 'n/d'} | "
-                f"Umbral de venta (objetivo +5%): {action.sell_price if action.sell_price is not None else 'n/d'}"
+                f"- Límite inferior del objetivo (-5%): {action.buy_price if action.buy_price is not None else 'n/d'} | "
+                f"Límite superior del objetivo (+5%): {action.sell_price if action.sell_price is not None else 'n/d'}"
             )
             
             # Add statistical price analysis if available
@@ -7485,7 +7485,10 @@ def save_portfolio_report(
         sector_available = any(ev.get("sector") is not None for ev in recommendation.shortlist_evidence or ())
         confidence_score = min(10, confidence_score)
 
-        lines.append(f"**Nivel de confianza del sistema: {confidence_score}/10**")
+        lines.append(
+            f"**Completitud de datos del sistema: {confidence_score}/10** "
+            "(sin análisis de IA: refleja solo la cobertura de datos, no una opinión de IA)"
+        )
         lines.append("")
         
         # NEW: Agregar detalle de fuentes de datos para aumentar confianza

@@ -556,10 +556,21 @@ def _collect_technical_snapshot(ticker: str) -> dict[str, Any]:
         history = ticker_obj.history(period="3mo", interval="1d", auto_adjust=True)
         if history.empty:
             return {}
+        info = getattr(ticker_obj, "info", None) or {}
+        currency = info.get("currency") or info.get("financialCurrency")
 
         closes = pd.Series(history["Close"].dropna())
         volumes = pd.Series(history["Volume"].dropna())
         current_price = float(closes.iloc[-1]) if not closes.empty else None
+        # El precio de yfinance viene en la moneda del listado; convertirlo a
+        # USD evita reportar niveles en moneda local como si fueran dólares.
+        if current_price is not None and currency and str(currency).strip().upper() != "USD":
+            try:
+                from investmentops.data_layer.normalization import _convert_amount_to_usd
+
+                current_price = _convert_amount_to_usd(current_price, currency)
+            except Exception:
+                pass
         prev_close = float(closes.iloc[-2]) if len(closes) >= 2 else current_price
         momentum_1d = ((current_price / prev_close) - 1.0) if current_price and prev_close else None
 
@@ -646,7 +657,16 @@ def _collect_extended_trade_context(ticker: str) -> dict[str, Any]:
         context["company"] = info.get("shortName") or info.get("longName")
         context["sector"] = info.get("sector")
         context["industry"] = info.get("industry")
-        context["market_cap"] = info.get("marketCap")
+        market_cap = info.get("marketCap")
+        currency = info.get("currency") or info.get("financialCurrency")
+        if market_cap is not None and currency and str(currency).strip().upper() != "USD":
+            try:
+                from investmentops.data_layer.normalization import _convert_amount_to_usd
+
+                market_cap = _convert_amount_to_usd(market_cap, currency)
+            except Exception:
+                pass
+        context["market_cap"] = market_cap
         context["beta"] = info.get("beta")
         context["average_volume"] = info.get("averageVolume")
     except Exception:

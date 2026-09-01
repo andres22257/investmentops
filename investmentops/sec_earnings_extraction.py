@@ -200,7 +200,11 @@ def fetch_historical_earnings_from_sec(ticker: str, limit: int = 8) -> list[dict
             'filing_href': href,
         })
     
-    # Ordenar por filing_date (más antigua primero)
-    results.sort(key=lambda x: x['filing_date'] or '9999-12-31')
+    # Ordenar por filing_date (más antigua primero); None al final.
+    results.sort(
+        key=lambda x: str(x['filing_date'])
+        if x['filing_date'] is not None
+        else '9999-12-31'
+    )
     
     return results

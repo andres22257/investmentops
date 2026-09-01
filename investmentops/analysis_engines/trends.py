@@ -1193,7 +1193,11 @@ def _detect_series_gaps(series: FinancialStatementSeries) -> list[str]:
     ]
 
     positive_gaps = [gap for gap in gaps_days if gap > 0]
-    reference_gap = statistics.median(positive_gaps) if positive_gaps else None
+    # La cadencia base es la brecha positiva MÁS PEQUEÑA: los periodos faltantes
+    # solo agrandan la brecha, nunca la encogen. Usar la mediana incluye el
+    # propio hueco irregular en la referencia y lo hace invisible (p. ej. con
+    # brechas [365, 731] la mediana 548 deja pasar el salto de dos años).
+    reference_gap = min(positive_gaps) if positive_gaps else None
 
     warnings: list[str] = []
     for (current, previous), gap_days in zip(zip(statements, statements[1:]), gaps_days):
@@ -1203,12 +1207,17 @@ def _detect_series_gaps(series: FinancialStatementSeries) -> list[str]:
             or gap_days > _GAP_TOLERANCE_UPPER * reference_gap
         )
         if is_out_of_order or is_irregular:
+            cadence = (
+                f"el resto de la serie sugiere una periodicidad de "
+                f"~{reference_gap:.0f} días"
+                if reference_gap is not None
+                else "sin periodicidad de referencia"
+            )
             warnings.append(
                 "Se detectó un hueco irregular en la serie entre "
                 f"{previous.period_end.isoformat()} y "
                 f"{current.period_end.isoformat()} (brecha de {gap_days} "
-                f"días; el resto de la serie sugiere una periodicidad de "
-                f"~{reference_gap:.0f} días)."
+                f"días; {cadence})."
             )
 
     return warnings

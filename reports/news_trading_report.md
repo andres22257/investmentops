@@ -1,61 +1,58 @@
-# Global News Catalyst Radar - A, AA, AI, AKAN, ANGI, CABO, CAPR, CHGG, CLBK, DFSC, EHTH, EOSE, FLNC, FMC, FNKO, FRGT, GCLWW, GETY, GPRO, GRPN, HTZ, INDI, JACK, JBLU, JELD, KOS, KPTI, KSS, LAC, LEG
+# Global News Catalyst Radar - A, AA, AAMI, AAOI, AAPL, AGRO, AI, AKAN, BW, CANG, CAPR, CDXS, CLBK, DFSC, EOSE, FINV, FLNC, FRGT, GENI, GETY, GPRO, GRPN, HELE, HTZ, INDI, JACK, JBLU, KOS, KPTI, LAC
 
 ## Eventos noticiosos comprimidos
-1. **C3.ai (AI) Adds A New Director, Is The Stock Too Expensive?** [positive | conf 0.60]
-   - Fecha: 2026-08-31T11:10:57+00:00
-   - Tickers afectados: AI
-   - Score positivo: 1
-   - Relevancia: 5 (shareholder)
-   - Resumen: C3.ai (AI) shares are drawing fresh attention after the company appointed John C. Dwyer to its board on August 25, 2026. This board change adds another layer to what has already been an eventful year. For investors, the...
+1. **Agilent (A) Q3 2026 Earnings Call Transcript** [positive | conf 0.60]
+   - Fecha: 2026-08-31T13:49:39+00:00
+   - Tickers afectados: A
+   - Score positivo: 2
+   - Relevancia: 5 (earnings)
+   - Resumen: Pharma revenue surged 12% while advanced therapeutics grew nearly 30%, beating guidance.
 
-2. **Tessenderlo Group NV (XBRU:TESB) (H1 2026) Earnings Call Highlights: Strong Agro Performance ...** [positive | conf 0.60]
-   - Fecha: 2026-08-29T01:02:40+00:00
-   - Tickers afectados: FMC
-   - Score positivo: 1
+2. **FinVolution (FINV) Q2 2026 Earnings Call Transcript** [positive | conf 0.60]
+   - Fecha: 2026-08-31T13:21:53+00:00
+   - Tickers afectados: FINV
+   - Score positivo: 2
    - Relevancia: 5 (partnership)
-   - Resumen: Tessenderlo Group NV (XBRU:TESB) raises full-year guidance amid robust first-half results, strategic expansion in sulfate of potash, and a cornerstone investment in FMC Corporation.
+   - Resumen: Overseas revenue reached 27.3% of total amid international expansion offsetting China headwinds.
 
-3. **Why Is Hertz (HTZ) Stock Rocketing Higher Today** [positive | conf 0.60]
-   - Fecha: 2026-08-28T23:36:52+00:00
-   - Tickers afectados: HTZ
+3. **Rewind to 2011: Tim Cook's first Apple product launch as CEO** [positive | conf 0.60]
+   - Fecha: 2026-08-31T21:26:32+00:00
+   - Tickers afectados: AAPL
    - Score positivo: 1
-   - Relevancia: 5 (partnership)
-   - Resumen: Shares of global car rental company Hertz (NASDAQ:HTZ) jumped 5.4% in the afternoon session after the company announced an expanded technology partnership with Verra Mobility to modernize its fleet operations, alongside...
+   - Relevancia: 5 (product)
+   - Resumen: Tim Cook's first product launch as Apple's (AAPL) CEO on Oct. 4, 2011, featured the unveiling of the iPhone 4s and the debut of Siri.
 
-4. **Spotting Winners: Jack in the Box (NASDAQ:JACK) And Traditional Fast Food Stocks In Q2** [positive | conf 0.60]
-   - Fecha: 2026-08-28T18:08:52+00:00
-   - Tickers afectados: JACK
+4. **Apple Just Raised Mac and iPad Prices 20%, So Who Is Getting Rich Off the Shortage?** [positive | conf 0.60]
+   - Fecha: 2026-08-31T19:35:18+00:00
+   - Tickers afectados: AAPL
    - Score positivo: 1
    - Relevancia: 5 (earnings)
-   - Resumen: Earnings results often indicate what direction a company will take in the months ahead. With Q2 behind us, let’s have a look at Jack in the Box (NASDAQ:JACK) and its peers.
+   - Resumen: Mac and iPad prices just jumped 20% because of a memory shortage, and someone in the supply chain is pocketing enormous profits. Tracing the money reveals a winner most Apple investors are not watching.
 
-5. **BigBear.ai's New AI Deployments Gain Traction: Can Growth Broaden?** [positive | conf 0.60]
-   - Fecha: 2026-08-28T13:02:00+00:00
-   - Tickers afectados: AI
+5. **This Little-Known AI Company Is Quietly Building for the Data Center Boom** [positive | conf 0.60]
+   - Fecha: 2026-08-31T13:00:22+00:00
+   - Tickers afectados: AAOI
    - Score positivo: 1
    - Relevancia: 5 (contract)
-   - Resumen: BBAI's AI deployments and new contracts are gaining traction, but turning them into sustained revenue will be key to broadening growth.
+   - Resumen: A tiny photonics company just landed a massive purchase order from a hyperscaler supplier, and its balance sheet suddenly gives it years to prove whether that deal is the beginning of something enormous or just another f...
 
 ## Contexto técnico útil
 - Estado de fuentes: fmp=http_403, alpha_vantage=empty_or_unusable, yfinance=fallback_ok_60
-- **AI**: precio $10.53
-  - RSI(14): 51.8
-  - EMA9/EMA21: 10.15 / 9.95
-  - Tendencia: bullish
-  - Volumen relativo: 1.46
-- **FMC**: precio $11.33
-  - RSI(14): 65.3
-  - EMA9/EMA21: 10.93 / 10.84
-  - Tendencia: bullish
-  - Volumen relativo: 0.78
-- **JACK**: precio $16.19
-  - RSI(14): 39.0
-  - EMA9/EMA21: 16.70 / 16.76
+- **A**: precio $153.56
+  - RSI(14): 57.4
+  - EMA9/EMA21: 153.96 / 150.18
+  - Tendencia: neutral
+  - Volumen relativo: 1.36
+- **AAOI**: precio $107.69
+  - RSI(14): 38.2
+  - EMA9/EMA21: 115.23 / 119.63
   - Tendencia: bearish
-  - Volumen relativo: 0.47
+  - Volumen relativo: 0.36
+- **AAPL**: precio $316.85
+  - RSI(14): 65.1
+  - EMA9/EMA21: 313.92 / 313.18
+  - Tendencia: bullish
+  - Volumen relativo: 0.94
 
 ## Empresas a revisar
-- **Candidatos priorizados:**
-	1. **AI:** Nueva directora nombrada el 31‑ago‑2026 refuerza gobierno corporativo; tendencia alcista y volumen relativo alto; ejecutar `python -m investmentops investigate AI`
-	2. **FMC:** Tessenderlo eleva guidance y anuncia inversión estratégica en FMC; tendencia alcista con RSI cercano a sobrecompra; ejecutar `python -m investmentops investigate FMC`
-	3. **HTZ:** Hertz amplía alianza tecnológica con Verra Mobility para modernizar flota; sin datos técnicos disponibles en el snapshot; ejecutar `python -m investmentops investigate HTZ`
+No se pudo obtener la lista de empresas (AIProviderError).

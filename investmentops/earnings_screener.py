@@ -538,6 +538,44 @@ def _extract_current_price(info: dict[str, Any]) -> float | None:
     return None
 
 
+def _convert_history_to_usd(history: pd.DataFrame, currency: str | None) -> pd.DataFrame:
+    """Convierte OHLC a USD para tickers cotizados en otra moneda.
+
+    yfinance entrega Close/High/Low/Open en la moneda del listado (ej. INR
+    para ``.NS``, NOK para ``.OL``). Sin conversión, el precio se reporta
+    como USD y distorsiona precios objetivos, stops y filtros.
+    """
+    if history is None or history.empty:
+        return history
+    if not currency or str(currency).strip().upper() == "USD":
+        return history
+    try:
+        from investmentops.data_layer.normalization import _fetch_fx_rate
+
+        rate = _fetch_fx_rate(str(currency), "USD")
+    except Exception:
+        rate = None
+    if not rate or rate <= 0:
+        return history
+    converted = history.copy()
+    for column in ("Open", "High", "Low", "Close"):
+        if column in converted.columns:
+            converted[column] = pd.to_numeric(converted[column], errors="coerce") * float(rate)
+    return converted
+
+
+def _convert_price_to_usd(value: float | None, currency: str | None) -> float | None:
+    """Convierte un importe puntual (precio, market cap) a USD."""
+    if value is None:
+        return None
+    try:
+        from investmentops.data_layer.normalization import _convert_amount_to_usd
+
+        return _convert_amount_to_usd(value, currency)
+    except Exception:
+        return value
+
+
 def _estimate_suggested_exit_price(
     current_price: float | None,
     *,
@@ -1503,8 +1541,11 @@ def analyze_ticker_earnings_opportunity(
 
     company_name = str(info.get("shortName") or info.get("longName") or normalized)
     sector = info.get("sector") or ""
-    market_cap = _to_float(info.get("marketCap"))
-    current_price = _extract_current_price(info)
+    # yfinance entrega precios y market cap en la moneda del listado (ej. INR,
+    # NOK, IDR). Convertimos a USD para no mostrar "$" sobre valores locales.
+    currency = (info or {}).get("currency") or (info or {}).get("financialCurrency")
+    market_cap = _convert_price_to_usd(_to_float(info.get("marketCap")), currency)
+    current_price = _convert_price_to_usd(_extract_current_price(info), currency)
     if current_price is None:
         history = getattr(asset, "history", None)
         if callable(history):
@@ -1515,9 +1556,10 @@ def analyze_ticker_earnings_opportunity(
         if isinstance(history, pd.DataFrame) and not history.empty:
             closes = pd.to_numeric(history["Close"], errors="coerce").dropna()
             if not closes.empty:
-                current_price = float(closes.iloc[-1])
+                current_price = _convert_price_to_usd(float(closes.iloc[-1]), currency)
     
-    # Fallback: si yfinance no tiene datos básicos, intentar con FMP
+    # Fallback: si yfinance no tiene datos básicos, intentar con FMP.
+    # Los valores de FMP ya vienen en USD, así que no se vuelven a convertir.
     if not company_name or company_name == normalized or not sector or market_cap is None or current_price is None:
         try:
             from investmentops.core.orchestrator import _fetch_fmp_basic_data
@@ -1591,6 +1633,7 @@ def analyze_ticker_earnings_opportunity(
             history = history(period="1y", interval="1d")
         except Exception:
             history = None
+    history = _convert_history_to_usd(history, currency)
 
     # NEW: Calculate technical indicators for short-term trading
     rsi_14 = None

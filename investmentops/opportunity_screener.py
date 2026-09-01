@@ -409,6 +409,16 @@ def analyze_opportunity_ticker(ticker: str, *, config: dict[str, Any] | None = N
         source = get_statistics_source(statistics, statistic_keys[key]) if key in statistic_keys else None
         metrics[f"{key}_source"] = source or ("yfinance" if metrics[key] is not None else None)
     metrics["sector"] = info.get("sector")
+    # market_cap de yfinance viene en la moneda del listado; convertirlo a USD
+    # evita clasificar mal el bucket (small/mid/large) de tickers extranjeros.
+    if metrics.get("market_cap_source") == "yfinance" and metrics.get("market_cap") is not None:
+        if currency and str(currency).strip().upper() != "USD":
+            try:
+                from investmentops.data_layer.normalization import _convert_amount_to_usd
+
+                metrics["market_cap"] = _convert_amount_to_usd(metrics.get("market_cap"), currency)
+            except Exception:
+                pass
     market_cap = metrics.get("market_cap")
     metrics["market_cap_bucket"] = (
         "small" if market_cap is not None and market_cap < 2_000_000_000

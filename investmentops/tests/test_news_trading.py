@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from unittest.mock import patch
 
@@ -86,7 +86,12 @@ def test_compress_news_events_deduplicates_and_limits() -> None:
         ),
     ]
 
-    compressed = compress_news_events(news_items, max_items=2, max_chars_per_event=180)
+    compressed = compress_news_events(
+        news_items,
+        max_items=2,
+        max_chars_per_event=180,
+        now=datetime(2026, 8, 20, 12, 0, 0),
+    )
 
     assert len(compressed) <= 2
     assert all("impact" in item for item in compressed)
@@ -165,7 +170,7 @@ def test_screen_news_trading_discovers_universe_without_ticker() -> None:
         title="NVDA wins major AI contract",
         summary="Strong demand supports a record revenue outlook.",
         source="fmp",
-        published_at=datetime(2026, 8, 20, 9, 0),
+        published_at=datetime.now() - timedelta(days=2),
         url="https://example.com/nvda",
     )
     with patch(
@@ -173,6 +178,7 @@ def test_screen_news_trading_discovers_universe_without_ticker() -> None:
         return_value=([feed_item], {feed_item.url: "NVDA"}, {"fmp": "ok_1"}),
     ), \
          patch("investmentops.news_trading._collect_technical_snapshot", return_value={"trend": "bullish"}), \
+         patch("investmentops.news_trading._collect_extended_trade_context", return_value={"technical": {"trend": "bullish"}}), \
          patch("investmentops.news_trading.summarize_news_for_trading", return_value="## Decisión final\n- **Acción:** ESPERAR"):
         result = screen_news_trading(None, days=10, limit=2, universe_limit=1)
 
@@ -365,13 +371,14 @@ def test_news_relevance_is_not_keyword_only() -> None:
 def test_screen_news_trading_aggregates_multiple_tickers() -> None:
     with patch("investmentops.news_trading.fetch_and_normalize_news") as mock_fetch, \
          patch("investmentops.news_trading._collect_technical_snapshot", return_value={"trend": "bullish"}), \
+         patch("investmentops.news_trading._collect_extended_trade_context", return_value={"technical": {"trend": "bullish"}}), \
          patch("investmentops.news_trading.summarize_news_for_trading", return_value="## Análisis\nHecho.\n\n## Decisión final\n- **Acción:** COMPRAR\n- **Entrada:** $100\n- **Salida:** $110\n- **Stop:** $96\n- **Capital:** 15%\n- **Conclusión:** Comprar con soporte."):
         mock_fetch.side_effect = lambda ticker, config=None: [
             News(
                 title=f"{ticker} secures AI demand",
                 summary=f"{ticker} signs a key AI demand agreement.",
                 source="fmp",
-                published_at=datetime(2026, 8, 20, 9, 0, 0),
+                published_at=datetime.now() - timedelta(days=2),
                 url=f"https://example.com/{ticker}-1",
             )
         ]

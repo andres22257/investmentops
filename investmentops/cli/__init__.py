@@ -969,6 +969,16 @@ def dispatch(
         "watchlist"` y `args.watchlist_action` no es una acción
         soportada.
     """
+    # Fuerza HTTP/1.1 en yfinance/curl_cffi para evitar el error transitorio
+    # "curl: (16)" (CURLE_HTTP2_ERROR) que aparece en redes con HTTP/2
+    # inestable. Es defensivo e idempotente: nunca debe romper un comando.
+    try:
+        from investmentops.data_providers.yfinance_http import configure_yfinance_http1
+
+        configure_yfinance_http1()
+    except Exception:
+        pass
+
     if args.command == "investigate":
         requested_format = getattr(args, "format", None)
         if requested_format is None or output_dir is None:
