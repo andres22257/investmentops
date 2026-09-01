@@ -22,22 +22,22 @@
    - Relevancia: 5 (product)
    - Resumen: Tim Cook's first product launch as Apple's (AAPL) CEO on Oct. 4, 2011, featured the unveiling of the iPhone 4s and the debut of Siri.
 
-4. **Apple Just Raised Mac and iPad Prices 20%, So Who Is Getting Rich Off the Shortage?** [positive | conf 0.60]
-   - Fecha: 2026-08-31T19:35:18+00:00
-   - Tickers afectados: AAPL
-   - Score positivo: 1
-   - Relevancia: 5 (earnings)
-   - Resumen: Mac and iPad prices just jumped 20% because of a memory shortage, and someone in the supply chain is pocketing enormous profits. Tracing the money reveals a winner most Apple investors are not watching.
-
-5. **This Little-Known AI Company Is Quietly Building for the Data Center Boom** [positive | conf 0.60]
+4. **This Little-Known AI Company Is Quietly Building for the Data Center Boom** [positive | conf 0.60]
    - Fecha: 2026-08-31T13:00:22+00:00
    - Tickers afectados: AAOI
    - Score positivo: 1
    - Relevancia: 5 (contract)
    - Resumen: A tiny photonics company just landed a massive purchase order from a hyperscaler supplier, and its balance sheet suddenly gives it years to prove whether that deal is the beginning of something enormous or just another f...
 
+5. **C3.ai (AI) Adds A New Director, Is The Stock Too Expensive?** [positive | conf 0.60]
+   - Fecha: 2026-08-31T11:10:57+00:00
+   - Tickers afectados: AI
+   - Score positivo: 1
+   - Relevancia: 5 (shareholder)
+   - Resumen: C3.ai (AI) shares are drawing fresh attention after the company appointed John C. Dwyer to its board on August 25, 2026. This board change adds another layer to what has already been an eventful year. For investors, the...
+
 ## Contexto técnico útil
-- Estado de fuentes: fmp=http_403, alpha_vantage=empty_or_unusable, yfinance=fallback_ok_60
+- Estado de fuentes: fmp=http_429, alpha_vantage=empty_or_unusable, yfinance=fallback_ok_60
 - **A**: precio $153.56
   - RSI(14): 57.4
   - EMA9/EMA21: 153.96 / 150.18
@@ -53,6 +53,14 @@
   - EMA9/EMA21: 313.92 / 313.18
   - Tendencia: bullish
   - Volumen relativo: 0.94
+- **AI**: precio $10.82
+  - RSI(14): 52.6
+  - EMA9/EMA21: 10.28 / 10.03
+  - Tendencia: bullish
+  - Volumen relativo: 1.47
 
 ## Empresas a revisar
-No se pudo obtener la lista de empresas (AIProviderError).
+- **A:** Q3 2026 earnings beat with pharma revenue up 12% and advanced therapeutics up ~30%; earnings momentum warrants a look; execute `python -m investmentops investigate A`
+- **FINV:** Q2 2026 overseas revenue reached 27.3% of total amid international expansion offsetting China headwinds; international growth signals resilience; execute `python -m investmentops investigate FINV`
+- **AAOI:** Secured massive purchase order from a hyperscaler supplier for photonics; contract win could drive revenue surge; execute `python -m investmentops investigate AAOI`
+- **AI:** Added new director John C. Dwyer to board on Aug 25 2026; governance change may improve investor confidence; execute `python -m investmentops investigate AI`

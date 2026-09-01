@@ -854,7 +854,7 @@ def summarize_news_for_trading(
     except Exception as exc:
         return (
             "## Empresas a revisar\n"
-            f"No se pudo obtener la lista de empresas ({type(exc).__name__})."
+            f"No se pudo obtener la lista de empresas ({type(exc).__name__}): {exc}"
         )
     content = getattr(response, "content", response)
     text = str(content).strip()
