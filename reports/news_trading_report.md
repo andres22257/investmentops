@@ -1,4 +1,4 @@
-# Global News Catalyst Radar - A, AA, AAMI, AAOI, AAPL, AGRO, AI, AKAN, BW, CANG, CAPR, CDXS, CLBK, DFSC, EOSE, FINV, FLNC, FRGT, GENI, GETY, GPRO, GRPN, HELE, HTZ, INDI, JACK, JBLU, KOS, KPTI, LAC
+# Global News Catalyst Radar - A, AA, AAMI, AAOI, AAPL, AGRO, AI, AKAN, BIOX, BW, CANG, CAPR, CDXS, CLBK, COUR, DFSC, DH, EOSE, FINV, FLNC, FRGT, GENI, GPRK, GPRO, GRPN, HELE, HTZ, INDI, JACK, JBLU
 
 ## Eventos noticiosos comprimidos
 1. **Agilent (A) Q3 2026 Earnings Call Transcript** [positive | conf 0.60]
@@ -15,26 +15,26 @@
    - Relevancia: 5 (partnership)
    - Resumen: Overseas revenue reached 27.3% of total amid international expansion offsetting China headwinds.
 
-3. **Rewind to 2011: Tim Cook's first Apple product launch as CEO** [positive | conf 0.60]
+3. **Should Agilent’s (A) Upgraded 2026 Outlook and Margin Gains Require Action From Investors?** [positive | conf 0.60]
+   - Fecha: 2026-08-27T22:13:55+00:00
+   - Tickers afectados: A
+   - Score positivo: 2
+   - Relevancia: 5 (partnership)
+   - Resumen: Earlier this week, Agilent Technologies reported third-quarter fiscal 2026 results showing higher sales and earnings year on year, and raised its full-year 2026 revenue guidance to US$7.49 billion–US$7.51 billion alongsi...
+
+4. **Rewind to 2011: Tim Cook's first Apple product launch as CEO** [positive | conf 0.60]
    - Fecha: 2026-08-31T21:26:32+00:00
    - Tickers afectados: AAPL
    - Score positivo: 1
    - Relevancia: 5 (product)
    - Resumen: Tim Cook's first product launch as Apple's (AAPL) CEO on Oct. 4, 2011, featured the unveiling of the iPhone 4s and the debut of Siri.
 
-4. **This Little-Known AI Company Is Quietly Building for the Data Center Boom** [positive | conf 0.60]
+5. **This Little-Known AI Company Is Quietly Building for the Data Center Boom** [positive | conf 0.60]
    - Fecha: 2026-08-31T13:00:22+00:00
    - Tickers afectados: AAOI
    - Score positivo: 1
    - Relevancia: 5 (contract)
    - Resumen: A tiny photonics company just landed a massive purchase order from a hyperscaler supplier, and its balance sheet suddenly gives it years to prove whether that deal is the beginning of something enormous or just another f...
-
-5. **C3.ai (AI) Adds A New Director, Is The Stock Too Expensive?** [positive | conf 0.60]
-   - Fecha: 2026-08-31T11:10:57+00:00
-   - Tickers afectados: AI
-   - Score positivo: 1
-   - Relevancia: 5 (shareholder)
-   - Resumen: C3.ai (AI) shares are drawing fresh attention after the company appointed John C. Dwyer to its board on August 25, 2026. This board change adds another layer to what has already been an eventful year. For investors, the...
 
 ## Contexto técnico útil
 - Estado de fuentes: fmp=http_429, alpha_vantage=empty_or_unusable, yfinance=fallback_ok_60
@@ -53,14 +53,9 @@
   - EMA9/EMA21: 313.92 / 313.18
   - Tendencia: bullish
   - Volumen relativo: 0.94
-- **AI**: precio $10.82
-  - RSI(14): 52.6
-  - EMA9/EMA21: 10.28 / 10.03
-  - Tendencia: bullish
-  - Volumen relativo: 1.47
 
 ## Empresas a revisar
-- **A:** Q3 2026 earnings beat with pharma revenue up 12% and advanced therapeutics up ~30%; earnings momentum warrants a look; execute `python -m investmentops investigate A`
-- **FINV:** Q2 2026 overseas revenue reached 27.3% of total amid international expansion offsetting China headwinds; international growth signals resilience; execute `python -m investmentops investigate FINV`
-- **AAOI:** Secured massive purchase order from a hyperscaler supplier for photonics; contract win could drive revenue surge; execute `python -m investmentops investigate AAOI`
-- **AI:** Added new director John C. Dwyer to board on Aug 25 2026; governance change may improve investor confidence; execute `python -m investmentops investigate AI`
+- **A:** Agilent reporta crecimiento del 12% en ingresos farmacéuticos y casi 30% en terapias avanzadas, superando guidance; Momentum neutral con volumen relativo 1.36x y filing 8-K material reciente; ejecutar `python -m investmentops investigate A`
+- **FINV:** FinVolution reporta ingresos overseas del 27.3% del total en Q2 2026, expandiéndose internacionalmente; Positivo impacto de expansión internacional y diversificación geográfica; ejecutar `python -m investmentops investigate FINV`
+- **AAPL:** Se destaca el primer lanzamiento de producto de Tim Cook como CEO de Apple en 2011, recordando hitos de innovación; Tendencia alcista, RSI 65 y filing Form 4 reciente de insider; ejecutar `python -m investmentops investigate AAPL`
+- **AAOI:** Empresa de fotónica recibe gran orden de compra de un proveedor de hiperescala para el boom de centros de datos; Precio en tendencia bajista pero RSI bajo 38 indica posible sobreventa y filing 8-K material; ejecutar `python -m investmentops investigate AAOI`
