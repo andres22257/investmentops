@@ -6717,6 +6717,13 @@ def _summarize_review_with_ai(
             "Cuando la ola siga viva, estima también un TARGET DE CONTINUACIÓN para tomar ganancias: combina resistencia reciente, banda superior de Bollinger, rango/volatilidad, momentum, volumen, sentimiento/noticias y target de analistas. "
             "No uses automáticamente P25, percentil alto o una caída fija como precio de venta; indica un rango razonable, la confianza de la estimación y la señal que confirmaría que la ola terminó. "
             "Usa también analyst_context y sec_context como evidencia complementaria, nunca como sustituto de precio y fundamentales."
+            "\n\nSUBIDA REPENTINA (campo sudden_move): "
+            "Si una posición tiene sudden_move.detected == true, investiga POR QUÉ subió de golpe: "
+            "1) Si hay una explicación lógica (earnings, guidance al alza, upgrade de analistas, fusión/adquisición, "
+            "aprobación regulatoria, contrato) que justifica que SIGA subiendo, evalúa MANTENER y sube el HOLD ABOVE. "
+            "2) Si NO hay explicación lógica (sin noticias, sin filings, sin catalizador) y la subida fue brusca (>=8-10%), "
+            "trátalo como un desliz/especulación probable y RECOMIENDA VENDER o REDUCIR con un SELL IF BELOW cercano al nivel del salto. "
+            "3) Si change_since_surge ya es negativo, la subida se está revirtiendo: confirma la venta."
         )
         prompt = f"{prompt}{custom_instruction}"
         selection = resolve_agent_provider("portfolio", cfg)
@@ -6823,6 +6830,15 @@ def _summarize_review_with_ai(
                         technical_metrics[position.ticker]["volume_spike"] = vs
                 except Exception:
                     pass
+
+                # Detectar subida repentina y buscar su explicación
+                try:
+                    from investmentops.analysis_engines.sudden_move import analyze_sudden_move
+                    sudden_move_data = analyze_sudden_move(position.ticker, config=cfg)
+                    if sudden_move_data and sudden_move_data.get("detected"):
+                        technical_metrics[position.ticker]["sudden_move"] = sudden_move_data
+                except Exception:
+                    pass
                     
             except Exception:
                 # Si falla obtener noticias o métricas, continuar sin ellas
@@ -6905,6 +6921,7 @@ def _summarize_review_with_ai(
                 "momentum_90d": position_tech.get("momentum_90d"),
                 "momentum_reversal": momentum_reversal,
                 "peak_risk_flags": peak_risk_flags,
+                "sudden_move": position_tech.get("sudden_move"),
             }
             
             positions_data.append({
@@ -7820,6 +7837,44 @@ def review_portfolio(
         except Exception:
             pass
 
+        # NEW: Detección de subida repentina (ej. +8-10% en un día) y búsqueda
+        # de su explicación (noticias, filings SEC, volumen). Si la subida no
+        # tiene explicación lógica se tratará como probable desliz/especulación.
+        sudden_move: dict[str, Any] = {}
+        try:
+            from investmentops.analysis_engines.sudden_move import analyze_sudden_move
+            sudden_move = analyze_sudden_move(ticker, config=config) or {}
+        except Exception:
+            sudden_move = {}
+
+        if sudden_move.get("detected"):
+            lines.append("**⚠️ Subida Repentina Detectada:**")
+            surge_pct = sudden_move.get("surge_pct")
+            surge_date = sudden_move.get("surge_date")
+            if surge_pct is not None:
+                date_suffix = f" el {surge_date}" if surge_date else ""
+                lines.append(f"- Salto máximo reciente: +{surge_pct:.1%} en {sudden_move.get('spread_days') or 1} día(s){date_suffix}")
+            change_since = sudden_move.get("change_since_surge")
+            if change_since is not None:
+                lines.append(f"- Variación desde el salto: {change_since:+.1%}")
+            if sudden_move.get("volume_spike") is not None:
+                lines.append(f"- Volumen relativo: {sudden_move['volume_spike']:.1f}x")
+            if sudden_move.get("reason"):
+                lines.append(f"- Explicación encontrada: {sudden_move['reason']}")
+            elif sudden_move.get("reasoning"):
+                lines.append(f"- {sudden_move['reasoning']}")
+            evidence = sudden_move.get("evidence") or {}
+            news_titles = evidence.get("company_news_titles") or []
+            if news_titles:
+                lines.append(f"- Noticias recientes de la empresa: {len(news_titles)}")
+                for title in news_titles[:3]:
+                    lines.append(f"  - {title[:120]}")
+            sec_forms = evidence.get("sec_forms") or []
+            if sec_forms:
+                lines.append(f"- Filings SEC recientes: {', '.join(sec_forms[:4])}")
+            lines.append(f"- **Veredicto:** {sudden_move.get('recommendation') or 'REVISAR'} — {sudden_move.get('reasoning') or ''}")
+            lines.append("")
+
         # NEW: SEC Edgar Data (contexto regulatorio complementario)
         try:
             from investmentops.sec_edgar import fetch_filings_metadata, analyze_filings_for_insights
@@ -8500,6 +8555,34 @@ def review_portfolio(
             action = f"Vender {sell_quantity} acciones (25% de la posición) para reducir concentración."
             change_conditions.append("Revisar concentración cuando se agreguen nuevas posiciones")
             review_timeline = "21 días"
+        
+        # NEW: Sobreescribir por subida repentina sin explicación lógica.
+        # Si la subida tiene una razón que justifica su continuación → mantener;
+        # si no la tiene (probable desliz/especulación) → vender.
+        if sudden_move.get("detected"):
+            surge_recommendation = sudden_move.get("recommendation")
+            surge_reasoning = sudden_move.get("reasoning") or ""
+            if surge_recommendation == "VENDER" and status in ("MANTENER", "REVISAR"):
+                status = "VENDER"
+                confidence = sudden_move.get("confidence") or "Media"
+                sell_quantity = position.shares
+                action = sudden_move.get("action") or (
+                    "Vender la posición completa: la subida repentina no tiene "
+                    "explicación lógica y probablemente se revertirá."
+                )
+                if not any("subida repentina" in r.lower() for r in reasons):
+                    reasons.insert(0, surge_reasoning or "Subida repentina sin explicación lógica")
+                change_conditions.append("Si aparece un catalizador fundamental sólido que explique la subida, reconsiderar")
+                review_timeline = "7 días"
+            elif surge_recommendation == "VENDER" and status in ("VENDER PARCIALMENTE", "REDUCIR"):
+                # La señal de venta refuerza la reducción ya decidida.
+                if not any("subida repentina" in r.lower() for r in reasons):
+                    reasons.append(surge_reasoning or "Subida repentina sin explicación lógica")
+            elif surge_recommendation == "MANTENER" and status == "MANTENER":
+                if not any("subida repentina" in r.lower() for r in reasons):
+                    reasons.append(surge_reasoning or "Subida repentina con explicación lógica")
+                if review_timeline == "30 días":
+                    review_timeline = "14 días"
         
         lines.append(f"**Estado:** {status}")
         lines.append(f"**Confianza (cualitativa):** {confidence}")

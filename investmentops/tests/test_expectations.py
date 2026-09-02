@@ -11,9 +11,12 @@ from investmentops.expectations import (
     CLASSIFICATION_NO_ANCHOR,
     CLASSIFICATION_PREMIUM,
     ExpectationsCandidate,
+    _consensus_gap,
     _deduplicate_company_listings,
+    _extract_ai_reading,
     _extract_annual_series,
     _fallback_expectations_summary,
+    render_expectations_decision,
     _is_secondary_listing,
     _normalize_company_name,
     _normalize_fcf,
@@ -161,6 +164,25 @@ def test_classify_expectations_thresholds():
     assert classify_expectations(0.10, -0.10) == CLASSIFICATION_DISCOUNTED
     assert classify_expectations(0.10, 0.0) == CLASSIFICATION_ALIGNED
     assert classify_expectations(0.10, 0.10) == CLASSIFICATION_PREMIUM
+
+
+def test_consensus_gap_both_negative_returns_least_negative():
+    assert _consensus_gap(-0.10, -0.20) == pytest.approx(-0.10)
+
+
+def test_consensus_gap_both_positive_returns_least_positive():
+    assert _consensus_gap(0.10, 0.20) == pytest.approx(0.10)
+
+
+def test_consensus_gap_contradictory_returns_zero():
+    # Ingresos dicen barato, FCF dice caro → sin señal clara (ALINEADO).
+    assert _consensus_gap(-0.10, 0.15) == 0.0
+    assert _consensus_gap(0.10, -0.15) == 0.0
+
+
+def test_consensus_gap_falls_back_when_fcf_missing():
+    assert _consensus_gap(-0.10, None) == pytest.approx(-0.10)
+    assert _consensus_gap(None, -0.10) == pytest.approx(-0.10)
 
 
 # ---------------------------------------------------------------------------
@@ -337,9 +359,11 @@ def test_fallback_expectations_summary_excludes_overbought_from_buy():
         entry_signal="OVERBOUGHT",
     )
     summary = _fallback_expectations_summary([cheap_overbought])
-    # Sobrecomprado no debe aparecer en "Comprar", sino en "Cautela".
-    assert "**Comprar:** Ninguna" in summary
+    # Sobrecomprado no debe aparecer en "Comprar", sino en "No comprar / esperar".
+    assert "**Comprar:**" in summary
+    assert "- Ninguna." in summary
     assert "HOT" in summary
+    assert "sobrecomprada" in summary.lower()
 
 
 def test_build_expectations_ai_payload_includes_portfolio_context():
@@ -377,10 +401,50 @@ def test_fallback_expectations_summary_requires_three_years_of_fcf():
         fcf_years_used=3,
     )
     summary = _fallback_expectations_summary([one_year, solid])
-    # Solo la de 3+ años debe salir en "Comprar"; la de 1 año va a cautela.
-    assert "**Comprar:** SOLID" in summary
+    # Solo la de 3+ años debe salir en "Comprar"; la de 1 año va a "No comprar / esperar".
+    assert "- **SOLID**" in summary
     assert "NEW" in summary
-    assert "**Comprar:** NEW" not in summary
+    assert "- **NEW**" not in summary
+
+
+def test_render_expectations_decision_has_short_answer_and_buy_list():
+    cheap = _candidate(
+        ticker="CHEAP",
+        classification=CLASSIFICATION_DISCOUNTED,
+        gap_revenue=-0.10,
+        gap_fcf=-0.08,
+        entry_signal="NEUTRAL",
+    )
+    decision = render_expectations_decision([cheap])
+    assert "**Respuesta corta:**" in decision
+    assert "**Comprar:**" in decision
+    assert "- **CHEAP**" in decision
+    assert "**No comprar / esperar:**" in decision
+
+
+def test_render_expectations_decision_groups_skip_reasons():
+    premium = _candidate(
+        ticker="RICH", classification=CLASSIFICATION_PREMIUM, gap_revenue=0.10
+    )
+    no_anchor = _candidate(
+        ticker="EMPTY", classification=CLASSIFICATION_NO_ANCHOR
+    )
+    decision = render_expectations_decision([premium, no_anchor])
+    assert "RICH" in decision
+    assert "EMPTY" in decision
+    assert "**Comprar:**" in decision
+    assert "- Ninguna." in decision
+
+
+def test_extract_ai_reading_parses_single_line():
+    assert _extract_ai_reading("Lectura global: el mercado está barato vs expectativas.") == (
+        "el mercado está barato vs expectativas"
+    )
+
+
+def test_extract_ai_reading_rejects_messy_text():
+    messy = "## Decisión\n\n**Comprar:** - NVDA — razón; ZNZNF — razón; ..."
+    assert _extract_ai_reading(messy) is None
 
 
 def test_render_expectations_report_appends_ai_summary():

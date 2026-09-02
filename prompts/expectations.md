@@ -28,21 +28,15 @@ Clasificaciones (`classification`):
 
 - Cualquier empresa que no cumpla lo anterior. **NO recomiendes solo porque haya efectivo disponible en `portfolio_context`.**
 
-## Formato de salida (OBLIGATORIO, máximo 6 líneas)
+## Formato de salida (OBLIGATORIO)
 
-## Decisión
+Responde ÚNICAMENTE con una sola línea, sin listas de tickers ni razonamiento:
 
-**Comprar:**
-- TICKER — razón en UNA frase (ej. "descuenta -30pp de crecimiento vs su historial y la entrada es Neutral").
-
-**No comprar / esperar:**
-- TICKER — razón breve, o "Ninguna".
-
-**Lectura global:** una frase.
+Lectura global: [una frase que resuma si el mercado está barato, caro o mixto vs expectativas, y qué hacer].
 
 Reglas:
 
+- La decisión de qué COMPRAR / NO COMPRAR ya la calcula el sistema de forma determinista; tú NO debes listar tickers.
 - Expresa gaps y crecimientos en porcentaje (multiplica por 100).
-- Máximo 6 líneas; razones de una sola frase.
-- Si ninguna empresa cumple, escribe "Comprar: Ninguna" y una frase de por qué.
+- Máximo 1 línea.
 - No inventes precios ni montos.

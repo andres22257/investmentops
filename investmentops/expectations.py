@@ -464,6 +464,28 @@ def classify_expectations(
     return CLASSIFICATION_ALIGNED
 
 
+def _consensus_gap(
+    primary_gap: float | None,
+    fcf_gap: float | None,
+) -> float | None:
+    """Combina el gap primario (ingresos) con el de FCF para clasificar.
+
+    Un descuento/prima solo se confirma si ingresos y FCF están de acuerdo:
+    - ambos negativos → el menos negativo (exige que los dos sean claros)
+    - ambos positivos → el menos positivo
+    - se contradicen (uno barato, otro caro) → ``0.0`` (sin señal clara, ALINEADO)
+
+    Si falta el gap de FCF, manda el primario.
+    """
+    if primary_gap is not None and fcf_gap is not None:
+        if primary_gap <= 0 and fcf_gap <= 0:
+            return max(primary_gap, fcf_gap)
+        if primary_gap >= 0 and fcf_gap >= 0:
+            return min(primary_gap, fcf_gap)
+        return 0.0
+    return primary_gap if primary_gap is not None else fcf_gap
+
+
 def _normalize_fcf(values: Sequence[float | None]) -> tuple[float | None, int]:
     """Normaliza el FCF de referencia como mediana de los últimos 3 años positivos."""
     positives = [
@@ -717,9 +739,20 @@ def analyze_expectations_ticker(
     primary_gap = gap_revenue if gap_revenue is not None else gap_net_income
     classification = classify_expectations(
         implied_growth,
-        primary_gap,
+        _consensus_gap(primary_gap, gap_fcf),
         threshold=gap_threshold,
     )
+
+    if (
+        implied_growth is not None
+        and primary_gap is not None
+        and gap_fcf is not None
+        and (primary_gap > 0) != (gap_fcf > 0)
+    ):
+        warnings.append(
+            "Gap de ingresos y de FCF se contradicen (uno barato, otro caro): "
+            "sin descuento/prima claro, la clasificación queda ALINEADO."
+        )
 
     current_price = _convert_amount_to_usd(
         _safe_float(info.get("currentPrice")), listing_currency
@@ -999,45 +1032,143 @@ def build_expectations_ai_payload(
     }
 
 
+def _buy_reason(candidate: ExpectationsCandidate) -> str:
+    """Razón de una frase para comprar un candidato con descuento.
+
+    Usa el mismo gap que impulsa la clasificación (ingresos → beneficio →
+    FCF) para no contradecir el «DESCUENTO_EXPECTATIVAS»: el gap de FCF puede
+    ser positivo aunque la empresa esté barata por ingresos.
+    """
+    if candidate.gap_revenue is not None:
+        gap = f"gap ingresos {_pct(candidate.gap_revenue)}"
+    elif candidate.gap_net_income is not None:
+        gap = f"gap beneficio {_pct(candidate.gap_net_income)}"
+    elif candidate.gap_fcf is not None:
+        gap = f"gap FCF {_pct(candidate.gap_fcf)}"
+    else:
+        gap = "descuento vs historial"
+    return f"{gap} · entrada {_entry_label(candidate.entry_signal)}"
+
+
+def _deterministic_reading(candidates: Sequence[ExpectationsCandidate]) -> str:
+    """Frase resumen del conjunto, determinista y sin IA."""
+    buy = [
+        c
+        for c in candidates
+        if c.classification == CLASSIFICATION_DISCOUNTED
+        and c.entry_signal != "OVERBOUGHT"
+        and (c.fcf_years_used or 0) >= 3
+    ]
+    premium = [c for c in candidates if c.classification == CLASSIFICATION_PREMIUM]
+    if buy and not premium:
+        noun = "empresa" if len(buy) == 1 else "empresas"
+        return f"hay {len(buy)} {noun} con descuento comprable; el mercado está barato vs expectativas."
+    if premium and not buy:
+        return "mayormente caro vs expectativas (el precio paga más crecimiento del que se ha demostrado)."
+    return "mixto o alineado con su historial."
+
+
+def render_expectations_decision(
+    candidates: Sequence[ExpectationsCandidate],
+    *,
+    reading: str | None = None,
+) -> str:
+    """Renderiza una decisión determinista, clara y organizada.
+
+    Responde explícitamente "¿compro en todas?" (no) y separa en dos bloques
+    los tickers que SÍ cumplen los criterios de compra de los que no, con una
+    razón de una frase por grupo.
+    """
+    buy: list[ExpectationsCandidate] = []
+    skip_groups: dict[str, list[str]] = {}
+
+    for candidate in candidates:
+        if candidate.classification == CLASSIFICATION_DISCOUNTED:
+            if candidate.entry_signal == "OVERBOUGHT":
+                skip_groups.setdefault(
+                    "descuento, pero entrada sobrecomprada (esperar corrección)", []
+                ).append(candidate.ticker)
+            elif (candidate.fcf_years_used or 0) < 3:
+                skip_groups.setdefault(
+                    "descuento con menos de 3 años de FCF positivo (ancla débil)", []
+                ).append(candidate.ticker)
+            else:
+                buy.append(candidate)
+        elif candidate.classification == CLASSIFICATION_PREMIUM:
+            skip_groups.setdefault(
+                "el precio paga MÁS crecimiento del que ha demostrado", []
+            ).append(candidate.ticker)
+        elif candidate.classification == CLASSIFICATION_NO_ANCHOR:
+            skip_groups.setdefault(
+                "sin FCF positivo que ancle el cálculo", []
+            ).append(candidate.ticker)
+        else:
+            skip_groups.setdefault(
+                "precio alineado con su historial", []
+            ).append(candidate.ticker)
+
+    lines = [
+        "## Decisión",
+        "",
+        "**Respuesta corta:** NO compras en todas las empresas de la tabla; "
+        "solo en las de la lista «Comprar» (que cumplen los 3 criterios).",
+        "",
+        "**Comprar:**",
+    ]
+    if buy:
+        for candidate in buy:
+            lines.append(f"- **{candidate.ticker}** — {_buy_reason(candidate)}.")
+    else:
+        lines.append("- Ninguna.")
+
+    lines.extend(["", "**No comprar / esperar:**"])
+    if skip_groups:
+        for label, tickers in skip_groups.items():
+            lines.append(f"- {', '.join(tickers)} — {label}.")
+    else:
+        lines.append("- Ninguna.")
+
+    lines.extend(
+        [
+            "",
+            f"**Lectura global:** {reading or _deterministic_reading(candidates)}",
+            "",
+            "*Criterios para comprar: `DESCUENTO_EXPECTATIVAS` + FCF positivo "
+            "(≥3 años) + entrada distinta de `OVERBOUGHT`.*",
+            "",
+            "*No es obligatorio comprar todas las de la lista: úsala como "
+            "shortlist y prioriza las de mayor descuento con entrada favorable, "
+            "sin concentrar el capital.*",
+        ]
+    )
+    return "\n".join(lines)
+
+
 def _fallback_expectations_summary(
     candidates: Sequence[ExpectationsCandidate],
 ) -> str:
     """Conclusión determinista cuando la IA no está disponible."""
-    discounted = [c for c in candidates if c.classification == CLASSIFICATION_DISCOUNTED]
-    premium = [c for c in candidates if c.classification == CLASSIFICATION_PREMIUM]
-    no_anchor = [c for c in candidates if c.classification == CLASSIFICATION_NO_ANCHOR]
+    return render_expectations_decision(candidates)
 
-    buy = [
-        c
-        for c in discounted
-        if c.entry_signal != "OVERBOUGHT" and (c.fcf_years_used or 0) >= 3
-    ]
-    caution = [
-        *premium,
-        *no_anchor,
-        *[
-            c
-            for c in discounted
-            if c.entry_signal == "OVERBOUGHT" or (c.fcf_years_used or 0) < 3
-        ],
-    ]
-    buy_list = ", ".join(c.ticker for c in buy[:5]) or "Ninguna"
-    caution_list = ", ".join(c.ticker for c in caution[:5]) or "Ninguna"
 
-    if buy and not premium:
-        reading = "mayormente barato vs expectativas"
-    elif premium and not buy:
-        reading = "mayormente caro vs expectativas"
-    else:
-        reading = "mixto o alineado con su historial"
+def _extract_ai_reading(text: str) -> str | None:
+    """Extrae solo la frase «Lectura global» de una respuesta de IA.
 
-    return "\n".join([
-        "## Decisión",
-        "",
-        f"**Comprar:** {buy_list}",
-        f"**Cautela / no comprar:** {caution_list}",
-        f"**Lectura global:** el conjunto está {reading}.",
-    ])
+    Devuelve ``None`` si la respuesta no trae una lectura global corta y
+    limpia; en ese caso se descarta el texto de la IA por completo.
+    """
+    if not text or len(text) > 1500:
+        return None
+    for line in text.splitlines():
+        stripped = line.strip().lstrip("-*·• ").strip()
+        match = re.match(
+            r"(?i)(?:lectura global|reading|lectura)\s*[:\-]\s*(.+)", stripped
+        )
+        if match:
+            reading = match.group(1).strip().rstrip(".")
+            if 10 < len(reading) <= 400:
+                return reading
+    return None
 
 
 def summarize_expectations_with_ai(
@@ -1045,12 +1176,12 @@ def summarize_expectations_with_ai(
     *,
     config: dict[str, Any] | None = None,
 ) -> str:
-    """Pide a la IA un resumen de decisiones y lo devuelve en Markdown.
+    """Genera la sección «Decisión» del reporte de expectativas.
 
-    Usa el agente ``portfolio`` (como el resto de screeners); si la IA falla,
-    devuelve un resumen determinista en lugar de fallar el comando. El número
-    de empresas que se envían a la IA se limita a
-    ``[expectations].ai_payload_limit`` (por defecto 30).
+    La lista de COMPRAR / NO COMPRAR es **siempre determinista** y organizada
+    (no depende de que la IA respete un formato): la IA solo aporta, si
+    devuelve una frase limpia, la «Lectura global». Si la IA falla o responde
+    desordenada, se usa la lectura global determinista.
     """
     rows = list(candidates)
     cfg = config if config is not None else load_config()
@@ -1059,6 +1190,10 @@ def summarize_expectations_with_ai(
         expectations_cfg.get("ai_payload_limit", AI_PAYLOAD_LIMIT) or AI_PAYLOAD_LIMIT
     )
     capped_rows = rows[:max_candidates] if max_candidates > 0 else rows
+    if not capped_rows:
+        return "## Decisión\n\nNo hay candidatos con datos suficientes para resumir."
+
+    reading: str | None = None
     try:
         portfolio = load_portfolio_profile(None, config=cfg)
     except Exception:
@@ -1066,20 +1201,18 @@ def summarize_expectations_with_ai(
     payload = build_expectations_ai_payload(
         capped_rows, max_candidates=max_candidates, portfolio=portfolio
     )
-    if not payload["candidates"]:
-        return "## Decisión\n\nNo hay candidatos con datos suficientes para resumir."
 
     try:
         prompt = load_prompt("expectations")
     except Exception:
-        return _fallback_expectations_summary(capped_rows)
+        return render_expectations_decision(capped_rows)
 
     try:
         selection = resolve_agent_provider("portfolio", cfg)
     except Exception:
         provider_name = (cfg.get("ai_providers") or {}).get("default", {}).get("provider")
         if not provider_name:
-            return _fallback_expectations_summary(capped_rows)
+            return render_expectations_decision(capped_rows)
         selection = type("_Selection", (), {"provider": provider_name})()
 
     try:
@@ -1089,11 +1222,11 @@ def summarize_expectations_with_ai(
             provider = build_ai_provider(selection.provider, config=cfg)
         response = provider.complete(prompt, data=payload)
         text = str(getattr(response, "content", response)).strip()
-        if not text:
-            return _fallback_expectations_summary(capped_rows)
-        return text
+        reading = _extract_ai_reading(text)
     except Exception:
-        return _fallback_expectations_summary(capped_rows)
+        reading = None
+
+    return render_expectations_decision(capped_rows, reading=reading)
 
 
 def render_expectations_report(
