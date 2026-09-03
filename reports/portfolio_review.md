@@ -1,8 +1,8 @@
 # Review del Portafolio
 
-**Fecha y hora de generación:** 2026-09-03T10:10:06.063939
+**Fecha y hora de generación:** 2026-09-03T10:55:43.352889
 **Perfil de riesgo:** aggressive
-**Efectivo disponible:** $671.32
+**Efectivo disponible:** $471.64
 **Número de posiciones:** 2
 
 ## Fuentes de Datos Utilizadas
@@ -21,29 +21,29 @@
 
 **Cantidad:** 36.6972
 **Precio promedio:** $5.45
-**Precio actual:** $5.81
-**Ganancia/Pérdida no realizada:** $13.21 (+6.61%)
-**Valor de la posición:** $213.21
-**Peso en el portafolio:** 19.62%
+**Precio actual:** $5.76
+**Ganancia/Pérdida no realizada:** $11.38 (+5.69%)
+**Valor de la posición:** $211.38
+**Peso en el portafolio:** 23.88%
 
 **Análisis Estadístico de Precio:**
-- Precio actual: $5.81
-- Percentil histórico: 32.5%
+- Precio actual: $5.75
+- Percentil histórico: 31.1%
 - Posición: BELOW_MEDIAN
 - Referencia de compra (P25 últimos 12 meses): $5.82
 - Referencia de venta (P75 últimos 12 meses): $8.79
 - Confianza: MEDIUM
 
 **Momentum:**
-- Retorno 7d: +5.06%
-- Retorno 30d: +1.93%
-- Retorno 90d: +0.17%
-- Momentum score: 0.41
+- Retorno 7d: +4.16%
+- Retorno 30d: +1.05%
+- Retorno 90d: -0.69%
+- Momentum score: 0.39
 Lectura de momentum: Neutro/moderado
 
 **⚠️ Subida Repentina Detectada:**
 - Salto máximo reciente: +9.3% en 3 día(s) el 2026-09-02
-- Variación desde el salto: -1.2%
+- Variación desde el salto: -2.0%
 - Volumen relativo: 0.7x
 - Explicación encontrada: Resultados financieros/earnings como catalizador
 - Noticias recientes de la empresa: 10
@@ -59,27 +59,28 @@ Lectura de momentum: Neutro/moderado
 - (SEC data complementa datos financieros, no los reemplaza)
 
 **Análisis Fundamental:**
-- El margen neto de la empresa es del 15,6 % (net_margin ≈ 0,156). Esto indica que, por cada peso de ingresos, la empresa conserva aproximadamente 15,6 centavos como beneficio neto después de todos los gastos e impuestos. Un margen de este nivel se considera relativamente alto y sugiere buena rentabil...
-- **Interpretación de los múltiplos de valoración**
-
-- **Price‑to‑Earnings (P/E ≈ 50.8)**: este múltiplo indica que, por cada unidad de beneficio neto que la empresa generó en el último periodo, los inversionistas están pagando aproximadamente 50.8 veces esa cantidad. Un P/E relativamente alto sugiere...
+- **Interpretación del margen neto**  
+El margen neto de la empresa es del 15,6 % (net_margin ≈ 0,156). Esto significa que, por cada peso de ingresos, la empresa conserva aproximadamente 15,6 centavos como beneficio neto después de todos los gastos e impuestos. Un margen neto en este rango se consider...
+- El múltiplo precio/beneficio (P/E) de la empresa es aproximadamente **50.6**. Esto significa que, por cada unidad de beneficio neto que la compañía genera en un año, los inversionistas están pagando alrededor de 50 veces esa cantidad. Un P/E tan elevado suele interpretarse como una valoración relati...
 - Los ingresos muestran una tendencia creciente en los periodos analizados. Los beneficios muestran una tendencia creciente en los periodos analizados. La variación de ingresos tiene una volatilidad de 1.4% y fue positiva en el 100% de los periodos comparables. El margen neto está en expansión: varió ...
 - No se encontraron noticias recientes relevantes en los últimos 7 día(s)....
 - Este bloque reúne evidencia técnica, liquidez, noticias y flujo actual para evaluar una operación de corto plazo....
-- Desde el punto de vista del **value investing**, observamos cómo la empresa se valora respecto a sus propios fundamentales (beneficio neto e ingresos) sin compararla con otras compañías ni con promedios de mercado.
+- **Lectura desde el marco de value investing**
 
-- **Múltiplo P/E (precio/beneficio)**: 50,66. Esto indica que el mercado está pagand...
-- Desde el enfoque de **quality investing**, nos centramos en dos aspectos clave de la solidez financiera: la rentabilidad del negocio y el nivel de endeudamiento relativo a sus ingresos.
+- **Múltiplos de valoración**  
+  - El ratio **price‑to‑earnings (P/E)** es de aproximadamente **50.6**, lo que indica que el mercado está pagando alrededor de 50 veces el beneficio neto anual de la empresa.  
+  - El ratio **price‑to‑sales (P/S)** es de...
+- Desde el enfoque de **quality investing**, la solidez financiera se evalúa principalmente por la rentabilidad sostenida y el nivel de endeudamiento manejable.
 
 **Rentabilidad (net_margin)**  
-El margen neto de la empresa es del **15,6 %**, lo que significa que por cada 100...
-- **Tendencia agregada**  
-- Los ingresos muestran una tendencia **creciente** a lo largo de los periodos analizados, lo que indica que, en conjunto, la empresa ha ido aumentando sus ventas de forma sostenida.  
-- El beneficio neto también presenta una tendencia **creciente**, señalando que, además de...
+El margen neto de la empresa es del **15,6 %**, lo que indica que por cada peso de ingresos genera aproximad...
+- La tendencia agregada de ambos indicadores es **creciente**, lo que indica que, a lo largo de los periodos para los que se pudo calcular el crecimiento, tanto los ingresos como el beneficio neto han mostrado una dirección al alza de forma consistente.
+
+En cuanto a los ingresos, las variaciones inter...
 - ## Decisión de corto plazo (trading)
 - **Acción:** NO INVERTIR
-- **Motivo:** Señal técnica débil (LOW_OPPORTUNITY), flujo vendedor y bajo RVOL pese a noticias positivas; falta de datos de comparables limita valoración relativa.
-- **Qué debe confirmarse:** Mejora en RVOL y flujo de órdenes, ruptura d...
+- **Motivo:** Flujo de órdenes vendedor fuerte, bajo volumen relativo y alta volatilidad implícita pese a noticias positivas.
+- **Qué debe confirmarse:** Se necesita un aumento del RVOL y flujo comprador que confirme un cambio de momentu...
 
 
 **Análisis Táctico (Picos Históricos, Precio vs Fundamentales, Momentum, RSI):**
@@ -139,24 +140,24 @@ El margen neto de la empresa es del **15,6 %**, lo que significa que por cada 
 
 **Cantidad:** 5.454
 **Precio promedio:** $36.70
-**Precio actual:** $37.05
-**Ganancia/Pérdida no realizada:** $1.91 (+0.95%)
-**Valor de la posición:** $202.07
-**Peso en el portafolio:** 18.60%
+**Precio actual:** $37.09
+**Ganancia/Pérdida no realizada:** $2.13 (+1.06%)
+**Valor de la posición:** $202.29
+**Peso en el portafolio:** 22.85%
 
 **Análisis Estadístico de Precio:**
-- Precio actual: $37.15
-- Percentil histórico: 74.3%
+- Precio actual: $37.08
+- Percentil histórico: 74.1%
 - Posición: ABOVE_MEDIAN
 - Referencia de compra (P25 últimos 12 meses): $32.88
 - Referencia de venta (P75 últimos 12 meses): $41.81
 - Confianza: MEDIUM
 
 **Momentum:**
-- Retorno 7d: -1.44%
-- Retorno 30d: +28.69%
-- Retorno 90d: -1.97%
-- Momentum score: 0.58
+- Retorno 7d: -1.25%
+- Retorno 30d: +28.93%
+- Retorno 90d: -1.79%
+- Momentum score: 0.59
 Lectura de momentum: Neutro/moderado
 
 **Contexto Regulatorio SEC Edgar:**
@@ -165,26 +166,24 @@ Lectura de momentum: Neutro/moderado
 - (SEC data complementa datos financieros, no los reemplaza)
 
 **Análisis Fundamental:**
-- **Interpretación del margen neto**  
-El margen neto de la empresa es del ≈ 49 %. Esto significa que, por cada peso de ingresos, la empresa conserva casi medio peso como beneficio neto después de pagar todos sus costos, impuestos y gastos. Un margen neto tan elevado indica una rentabilidad muy fuerte...
-- **Interpretación de los múltiplos de valoración**
-
-- **Price‑to‑Earnings (P/E = 17.55)**  
-  Este múltiplo indica que, por cada unidad de beneficio neto que la empresa generó en el último periodo, los inversionistas están pagando aproximadamente 17.5 veces esa cantidad. En términos simples, el preci...
+- **Interpretación de la rentabilidad (net_margin)**  
+El margen neto es del ≈ 49 %, lo que significa que por cada peso de ingresos la empresa genera casi medio peso de beneficio neto. Este nivel es muy alto y indica una fuerte capacidad para convertir ventas en utilidades después de cubrir todos los ...
+- El múltiplo **price‑to‑earnings (P/E)** de la empresa es **17.5**. Esto indica que, según el precio actual de mercado, los inversionistas están pagando aproximadamente 17,5 veces el beneficio neto anual que la compañía reportó para el periodo finalizado el 31 de diciembre de 2025. Un P/E en este ran...
 - Los ingresos muestran una tendencia creciente en los periodos analizados. Los beneficios muestran una tendencia creciente en los periodos analizados. Los ingresos crecen a una tasa compuesta de 30.1% por periodo en el tramo analizado. Los beneficios crecen a una tasa compuesta de 188.0% por periodo ...
 - Se encontraron 3 noticias recientes relevantes en los últimos 7 día(s)....
 - Este bloque reúne evidencia técnica, liquidez, noticias y flujo actual para evaluar una operación de corto plazo....
-- Desde el punto de vista del **value investing**, observamos cómo el precio de la empresa se relaciona con sus propios fundamentales (beneficio neto e ingresos) sin compararlo con otras compañías ni con promedios de mercado.
+- Desde la perspectiva del **value investing**, observamos cómo la empresa se valora en relación con sus propios fundamentales (beneficio neto e ingresos) sin compararla con otras compañías ni con promedios de mercado.
 
-- **Precio sobre beneficio (P/E)**: 17,6 veces. Esto significa que, por cad...
-- Según los datos proporcionados, la empresa muestra una **tendencia creciente tanto en ingresos como en beneficio neto** a lo largo de los periodos analizados.
+- **Múltiplo precio/beneficio (P/E)**: 17,5 veces. Este indicador muestra cuántos ...
+- Desde el enfoque de **quality investing**, la empresa muestra una rentabilidad muy sólida: su margen neto es del **≈ 49 %**, lo que indica que casi la mitad de cada peso de ingreso se convierte en beneficio neto. Al mismo tiempo, su nivel de endeudamiento respecto a los ingresos es bajo, con una raz...
+- **Lectura desde el marco de growth investing**
 
-**Ingresos:**  
-- El indicador `revenue_trend` es “creciente”, lo que significa que, en conjunto, los ingresos han ido aumentando de un peri...
+- **Tendencia de ingresos:** El indicador `revenue_trend` muestra un comportamiento **creciente**, lo que indica que, en el periodo analizado, los ingresos de la empresa han ido aumentando de forma consistente año a año.  
+- **Tendencia de beneficio ne...
 - ## Decisión de corto plazo (trading)
 - **Acción:** ESPERAR
-- **Motivo:** Score de oportunidad bajo, volumen relativo bajo y flujo neutral, aunque la EMA muestra señal alcista y el momentum es ligeramente positivo.
-- **Qué debe confirmarse:** Aumento significativo del RVOL y flujo comprador que acomp...
+- **Motivo:** señal de baja oportunidad (score 49, RVOL bajo) y limitaciones de liquidez y señal puntual que pueden revertirse sin aviso.
+- **Qué debe confirmarse:** ruptura del precio por encima de 34.63 con RVOL > 1 y flujo comprador que c...
 
 
 **Análisis Táctico (Picos Históricos, Precio vs Fundamentales, Momentum, RSI):**
@@ -243,7 +242,7 @@ El margen neto de la empresa es del ≈ 49 %. Esto significa que, por cada
 
 **Estado general del portafolio:** Mayormente equilibrado pero podría mejorar diversificación
 **Nivel de riesgo:** aggressive
-**Valor total del portafolio:** $1,086.60
+**Valor total del portafolio:** $885.30
 **Diversificación:** 2 posiciónes
 **Nota:** Portafolio con baja diversificación. Considerar agregar más posiciones.
 
@@ -253,13 +252,13 @@ El margen neto de la empresa es del ≈ 49 %. Esto significa que, por cada
 
 ### 🟢 INTR - MANTENER
 
-**Peso en portafolio:** 19.6%
+**Peso en portafolio:** 23.9%
 **Confianza:** Media
 **Acción:** Mantener la posición. Revisar regularmente.
 
 ### 🟢 AGI - MANTENER
 
-**Peso en portafolio:** 18.6%
+**Peso en portafolio:** 22.8%
 **Confianza:** Media
 **Acción:** Mantener la posición. Revisar regularmente.
 
@@ -274,6 +273,6 @@ El margen neto de la empresa es del ≈ 49 %. Esto significa que, por cada
 
 ## Análisis de IA - Recomendaciones de Entry/Exit
 
-INTR: MANTENER si > $5.70 | VENDER si < $5.50 | Razón: Tendencia alcista con impulso de ganancias; soporte en EMA21~5.50.  
-AGI: MANTENER si > $35.50 | VENDER si < $32.88 | Razón: Sobrecompra percentil 90 y debilidad semanal; soporte en precio de entrada recomendado.
+INTR: MANTENER si > $5.50 | VENDER si < $4.80 | Razón: Precio en percentil medio con momentum positivo y soporte cerca de la banda inferior de Bollinger.  
+AGI: MANTENER si > $35.00 | VENDER si < $32.00 | Razón: Percentil alto (89.6) y reversión de momentum semanal indican riesgo de corrección.
 
