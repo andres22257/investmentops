@@ -11,6 +11,7 @@ from investmentops.expectations import (
     CLASSIFICATION_NO_ANCHOR,
     CLASSIFICATION_PREMIUM,
     ExpectationsCandidate,
+    _buy_skip_reason,
     _consensus_gap,
     _deduplicate_company_listings,
     _extract_ai_reading,
@@ -24,10 +25,13 @@ from investmentops.expectations import (
     build_expectations_ai_payload,
     calculate_entry_context,
     classify_expectations,
+    classify_implied_expectations,
     compute_cagr,
     compute_expectations_gap,
     compute_implied_growth,
+    compute_quality_score,
     compute_wacc,
+    damp_growth,
     format_expectations_candidate,
     render_expectations_report,
 )
@@ -510,3 +514,115 @@ def test_calculate_entry_context_neutral_mid_range():
 def test_calculate_entry_context_requires_enough_data():
     context = calculate_entry_context(list(range(1, 14)))
     assert context == {"rsi_14": None, "price_percentile_52w": None, "entry_signal": None}
+
+
+# ---------------------------------------------------------------------------
+# Clasificación revisada (techo de crecimiento perpetuo + CAGR amortiguado)
+# ---------------------------------------------------------------------------
+
+
+def test_damp_growth_caps_positive_boom():
+    assert damp_growth(1.00, cap=0.20) == pytest.approx(0.20)
+    assert damp_growth(0.10, cap=0.20) == pytest.approx(0.10)
+    assert damp_growth(None) is None
+
+
+def test_damp_growth_preserves_negative_growth():
+    assert damp_growth(-0.05, cap=0.20) == pytest.approx(-0.05)
+
+
+def test_classify_implied_expectations_ceiling_forces_premium():
+    # NVDA-like: implied 14.3% es exigente aunque el histórico crezca 100%.
+    classification, consensus, gaps = classify_implied_expectations(
+        0.143, 1.00, 1.00, 1.00,
+        implied_ceiling=0.08,
+        sustainable_cap=0.20,
+    )
+    assert classification == CLASSIFICATION_PREMIUM
+    assert consensus is None
+
+
+def test_classify_implied_expectations_damped_discount():
+    # Implied bajo (4%) vs histórico 30% amortiguado a 20% → descuento.
+    classification, consensus, gaps = classify_implied_expectations(
+        0.04, 0.30, 0.25, 0.30,
+        threshold=0.05,
+        implied_ceiling=0.08,
+        sustainable_cap=0.20,
+    )
+    assert classification == CLASSIFICATION_DISCOUNTED
+    assert consensus == pytest.approx(-0.16)
+
+
+def test_classify_implied_expectations_no_anchor():
+    classification, consensus, gaps = classify_implied_expectations(
+        None, 0.10, 0.10, 0.10
+    )
+    assert classification == CLASSIFICATION_NO_ANCHOR
+
+
+# ---------------------------------------------------------------------------
+# Calidad (filtro de ideas)
+# ---------------------------------------------------------------------------
+
+
+def test_compute_quality_score_averages_available_signals():
+    score = compute_quality_score(
+        net_income_positive=True,
+        debt_ratio=0.30,
+        fcf_years_used=3,
+        revenue_growth_recent=0.10,
+    )
+    assert score == pytest.approx(1.0)
+
+
+def test_compute_quality_score_penalizes_bad_signals():
+    score = compute_quality_score(
+        net_income_positive=False,
+        debt_ratio=0.80,
+        fcf_years_used=1,
+        revenue_growth_recent=-0.05,
+    )
+    assert score == pytest.approx(0.0)
+
+
+def test_compute_quality_score_missing_data_is_neutral():
+    score = compute_quality_score(
+        net_income_positive=None,
+        debt_ratio=None,
+        fcf_years_used=3,
+        revenue_growth_recent=None,
+    )
+    assert score == pytest.approx(1.0)
+
+
+def test_buy_skip_reason_filters_negative_income_and_debt():
+    value_trap = _candidate(
+        ticker="TRAP",
+        classification=CLASSIFICATION_DISCOUNTED,
+        entry_signal="NEUTRAL",
+        fcf_years_used=3,
+        net_income_positive=False,
+    )
+    assert _buy_skip_reason(value_trap) is not None
+
+    leveraged = _candidate(
+        ticker="DEBT",
+        classification=CLASSIFICATION_DISCOUNTED,
+        entry_signal="NEUTRAL",
+        fcf_years_used=3,
+        net_income_positive=True,
+        debt_ratio=0.80,
+    )
+    assert _buy_skip_reason(leveraged) is not None
+
+    healthy = _candidate(
+        ticker="GOOD",
+        classification=CLASSIFICATION_DISCOUNTED,
+        entry_signal="NEUTRAL",
+        fcf_years_used=3,
+        net_income_positive=True,
+        debt_ratio=0.30,
+        revenue_growth_recent=0.05,
+    )
+    assert _buy_skip_reason(healthy) is None

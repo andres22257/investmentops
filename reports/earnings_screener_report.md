@@ -2,36 +2,36 @@
 
 | Ticker | Company | Score | RSI | Trend | RVOL | Flow | News | Momentum | Risk | Entry Target | Exit Target | Stop Loss |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| WFC | Wells Fargo & Company | 62 | 46.4 | bullish | 1.04 | neutral | neutral | +0.0% | 1.3% | $81.74 | $89.23 | $77.65 |
-| LEG | Leggett & Platt, Incorporated | 62 | 21.3 | bearish_strong | n/a | n/a | positive | -0.2% | 3.8% | $8.56 | $9.73 | $8.13 |
-| ZTF.L | ZOTEFOAMS PLC ORD 5P | 61 | 56.3 | bullish | 1.03 | neutral | neutral | +0.1% | 2.0% | $567.12 | $621.79 | $538.76 |
-| SLB | SLB Limited | 60 | 64.2 | bullish_strong | 1.04 | neutral | positive | +0.8% | 3.2% | $54.01 | $60.85 | $51.31 |
-| VYX | NCR Voyix Corporation | 58 | 57.9 | bullish_strong | 1.04 | neutral | neutral | +0.3% | 4.6% | $8.06 | $9.31 | $7.66 |
-| ZTO | ZTO Express (Cayman) Inc. | 58 | 12.6 | bearish_strong | 0.53 | neutral | very_positive | -0.4% | 1.6% | $19.79 | $21.70 | $18.80 |
-| MMM | 3M Company | 57 | 20.4 | bearish_strong | 0.76 | neutral | neutral | +0.3% | 1.9% | $160.45 | $175.73 | $152.43 |
-| ZETA | Zeta Global Holdings Corp. | 57 | 62.2 | bullish_strong | 1.12 | neutral | neutral | +1.4% | 4.2% | $29.54 | $34.04 | $28.06 |
-| EC | Ecopetrol S.A. | 57 | 56.5 | bullish_strong | 1.27 | neutral | positive | +0.3% | 2.3% | $16.37 | $18.07 | $15.55 |
-| ABBV | AbbVie Inc. | 57 | 61.5 | bullish_strong | 0.44 | neutral | neutral | +0.1% | 1.5% | $245.15 | $267.86 | $232.89 |
-| GMRS | GMR Solutions Inc. | 56 | 57.5 | bullish | 0.71 | neutral | positive | +0.1% | 3.6% | $12.10 | $13.69 | $11.49 |
-| ZURN.SW | ZURICH INSURANCE N | 56 | 57.9 | bullish | 0.85 | n/a | positive | -0.1% | 0.8% | $694.21 | $756.21 | $659.50 |
-| XOM | ExxonMobil Holdings Corporation | 56 | 59.6 | bullish_strong | 0.47 | neutral | neutral | +0.4% | 1.6% | $154.78 | $169.24 | $147.04 |
-| EOG | EOG Resources, Inc. | 55 | 59.6 | bullish_strong | 0.73 | neutral | positive | +0.2% | 2.3% | $139.27 | $153.70 | $132.31 |
-| PFE | Pfizer, Inc. | 55 | 69.9 | bullish_strong | 0.74 | neutral | neutral | +0.5% | 1.3% | $26.89 | $29.34 | $25.55 |
-| WTTR | Select Water Solutions, Inc. | 54 | 40.2 | bullish | 0.64 | neutral | neutral | +0.1% | 4.7% | $18.60 | $21.48 | $17.67 |
-| NTST | NetSTREIT Corp. | 54 | 59.2 | bearish_strong | 0.31 | neutral | positive | -0.2% | 1.3% | $19.22 | $21.01 | $18.26 |
-| WCCB | West Coast Community Bancorp | 54 | 62.7 | bullish | 5.06 | neutral | positive | +0.1% | 1.3% | $53.01 | $57.89 | $50.36 |
-| JNJ | Johnson & Johnson | 54 | 64.3 | bullish_strong | 0.52 | neutral | positive | +0.3% | 1.3% | $255.40 | $278.85 | $242.63 |
-| LMT | Lockheed Martin Corporation | 54 | 30.4 | bearish_strong | 0.66 | neutral | positive | +0.2% | 2.5% | $508.12 | $563.46 | $482.71 |
-| ZYDUSWELL.NS | ZYDUS WELLNESS LIMITED | 53 | 61.9 | bullish | 0.46 | n/a | positive | -0.4% | 2.3% | $5.22 | $5.76 | $4.96 |
-| RTX | RTX Corporation | 53 | 25.8 | bearish_strong | 0.39 | neutral | positive | +0.2% | 1.9% | $192.29 | $210.56 | $182.68 |
-| GOLD | Gold.com, Inc. | 53 | 49.0 | bearish | 1.06 | neutral | neutral | +0.5% | 3.2% | $40.18 | $45.23 | $38.17 |
-| KSS | Kohl's Corporation | 52 | 42.7 | bearish_strong | 0.67 | neutral | neutral | +0.0% | 3.3% | $16.37 | $18.41 | $15.55 |
-| COP | ConocoPhillips | 52 | 69.8 | bullish_strong | 0.60 | neutral | neutral | +0.6% | 1.9% | $127.66 | $139.90 | $121.28 |
-| GTE | Gran Tierra Energy Inc. | 52 | 65.1 | bullish_strong | 0.26 | neutral | neutral | +1.7% | 8.0% | $9.35 | $11.60 | $8.88 |
-| COUR | Coursera, Inc. | 51 | 61.9 | bullish_strong | 0.51 | neutral | neutral | +0.5% | 4.5% | $5.75 | $6.64 | $5.46 |
-| DE | Deere & Company | 51 | 64.4 | bullish_strong | 1.24 | neutral | neutral | +0.5% | 2.5% | $631.65 | $700.30 | $600.07 |
-| MRK | Merck & Company, Inc. | 51 | 70.0 | bullish_strong | 0.47 | neutral | positive | +0.7% | 2.7% | $140.43 | $156.39 | $133.41 |
-| GENI | Genius Sports Limited | 51 | 42.0 | bearish | 0.40 | neutral | neutral | +0.3% | 4.8% | $6.63 | $7.68 | $6.30 |
+| LEG | Leggett & Platt, Incorporated | 64 | 21.3 | bearish_strong | n/a | n/a | positive | -0.2% | 3.8% | $8.56 | $9.73 | $8.13 |
+| MMM | 3M Company | 64 | 17.6 | bearish_strong | 0.06 | neutral | positive | -0.0% | 1.4% | $159.23 | $173.93 | $151.27 |
+| YUBICO.ST | Yubico AB | 63 | 41.1 | bullish_strong | 1.55 | neutral | very_positive | +1.6% | 6.8% | $8.80 | $10.66 | $8.36 |
+| USB | U.S. Bancorp | 59 | 40.9 | bullish | 0.08 | neutral | positive | -0.0% | 1.2% | $59.97 | $65.45 | $56.97 |
+| GOOGL | Alphabet Inc. | 58 | 47.9 | bullish | 0.13 | sell | neutral | +0.3% | 2.1% | $323.10 | $355.34 | $306.94 |
+| GOLD | Gold.com, Inc. | 57 | 38.3 | bearish_strong | 1.11 | sell | positive | -0.0% | 3.7% | $36.17 | $41.00 | $34.36 |
+| UAMY | United States Antimony Corporat | 56 | 46.7 | bullish | 0.05 | sell | neutral | +0.2% | 7.5% | $4.81 | $5.88 | $4.57 |
+| ZTO | ZTO Express (Cayman) Inc. | 56 | 11.6 | bearish_strong | 0.17 | neutral | positive | -0.5% | 1.7% | $19.35 | $21.22 | $18.38 |
+| ABBV | AbbVie Inc. | 56 | 61.4 | bullish_strong | 0.04 | n/a | neutral | +0.1% | 1.4% | $245.63 | $268.35 | $233.35 |
+| MS | Morgan Stanley | 55 | 47.6 | bullish | 0.08 | neutral | neutral | +0.0% | 1.7% | $204.08 | $223.20 | $193.88 |
+| NAT | Nordic American Tankers Limited | 54 | 63.8 | bullish_strong | 0.13 | n/a | neutral | +0.4% | 2.3% | $6.61 | $7.29 | $6.28 |
+| KGC | Kinross Gold Corporation | 54 | 64.4 | bullish_strong | 0.17 | neutral | positive | +0.9% | 3.6% | $28.68 | $32.55 | $27.25 |
+| ZEAL.CO | Zealand Pharma A/S | 54 | 45.9 | bullish | 0.80 | neutral | neutral | +0.2% | 2.6% | $45.54 | $50.57 | $43.26 |
+| AI | C3.ai, Inc. | 54 | 53.8 | bullish_strong | 0.15 | sell | neutral | +0.9% | 3.1% | $9.77 | $11.00 | $9.28 |
+| VYX | NCR Voyix Corporation | 54 | 57.0 | bullish_strong | 0.06 | neutral | neutral | +0.6% | 4.6% | $8.39 | $9.69 | $7.97 |
+| IVR | INVESCO MORTGAGE CAPITAL INC | 53 | 40.8 | bearish_strong | 0.06 | n/a | positive | -0.2% | 0.9% | $6.81 | $7.42 | $6.47 |
+| NEM | Newmont Corporation | 53 | 64.0 | bullish_strong | 0.17 | neutral | positive | +1.0% | 3.1% | $119.47 | $134.47 | $113.50 |
+| COUR | Coursera, Inc. | 53 | 60.4 | bullish_strong | 0.02 | n/a | neutral | +0.6% | 4.5% | $5.77 | $6.66 | $5.48 |
+| ADBE | Adobe Inc. | 53 | 62.3 | bullish_strong | 0.14 | neutral | neutral | +1.0% | 3.2% | $272.45 | $307.03 | $258.83 |
+| BA | Boeing Company (The) | 53 | 20.3 | bearish_strong | 0.08 | neutral | neutral | +0.0% | 2.3% | $196.71 | $216.91 | $186.87 |
+| MSFT | Microsoft Corporation | 52 | 60.4 | bullish_strong | 0.14 | neutral | neutral | +1.0% | 3.1% | $478.67 | $539.09 | $454.74 |
+| ARIS | Aris Mining Corporation | 52 | 64.5 | bullish_strong | 0.12 | neutral | positive | +1.1% | 4.3% | $18.81 | $21.68 | $17.87 |
+| TSLA | Tesla, Inc. | 52 | 63.6 | bullish_strong | 0.36 | strong_buy | neutral | +0.6% | 2.7% | $353.92 | $393.99 | $336.22 |
+| EOG | EOG Resources, Inc. | 52 | 62.4 | bullish_strong | 0.06 | sell | positive | +0.1% | 2.3% | $138.71 | $152.98 | $131.77 |
+| C | Citigroup, Inc. | 52 | 44.9 | bullish | 0.08 | sell | positive | +0.1% | 1.6% | $128.62 | $140.67 | $122.19 |
+| SAP | SAP  SE | 52 | 58.3 | bullish_strong | 0.20 | neutral | neutral | +1.3% | 2.9% | $203.13 | $227.85 | $192.97 |
+| XOM | ExxonMobil Holdings Corporation | 51 | 62.2 | bullish_strong | 0.09 | neutral | positive | +0.2% | 1.5% | $155.10 | $169.55 | $147.34 |
+| VLO | Valero Energy Corporation | 51 | 70.0 | bullish_strong | 0.13 | neutral | positive | +0.6% | 1.9% | $346.86 | $380.77 | $329.52 |
+| DIS | Walt Disney Company (The) | 51 | 56.8 | bullish_strong | 0.09 | neutral | neutral | +0.4% | 1.8% | $101.39 | $110.99 | $96.32 |
+| PFE | Pfizer, Inc. | 50 | 67.6 | bullish_strong | 0.12 | neutral | positive | +0.5% | 1.3% | $26.93 | $29.40 | $25.58 |
 
 ## Criterio de clasificación
 - STRONG_OPPORTUNITY: score >= 85
@@ -49,10 +49,11 @@
 - **Momentum**: dirección reciente del precio; **Risk**: volatilidad observada
 
 ## Análisis de IA
-- WCCB: RVOL 5.06 (volumen fuerte), precio por encima de la banda superior de Bollinger (sobrecomprado), bid/ask 0.996 (<1), RSI 62.6, noticias positivas. Riesgo de pico y falta de presión compradora.  
-- Resto de candidatos: RVOL ≤1.3, bid/ask <1 en la mayoría, RSI mixto y sin confirmación de volumen; ninguno muestra flujo comprador sólido ni momentum técnico limpio.  
-- No se observa una acción con RVOL>2, bid/ask>1 y precio dentro de rango técnico saludable.  
-- Por lo tanto, no hay setup de momentum operable en la lista actual.
+- LEG – Catalyst: fusión con Somnigroup; Señal: RSI 21 (sobreventa) y precio bajo EMA9/EMA21; Riesgo: falta de volumen y tendencia bajista.  
+- MMM – Catalyst: segmento de seguridad fuerte; Señal: RSI 18 (sobreventa) y precio bajo EMAs; Riesgo: RVOL 0.06 y bid/ask<1.  
+- YUBICO.ST – Catalyst: crecimiento orgánico 12% y margen bruto 80%; Señal: precio > EMA9>EMA21 pero RVOL 1.55 y bid/ask<1; Riesgo: volumen insuficiente para confirmar impulso.  
+- TSLA – Catalyst: evento Cybercab anticipado; Señal: precio > EMAs y bid/ask 1.05 (>1); Riesgo: RVOL solo 0.36, volumen muy bajo.  
+- VLO – Catalyst: márgenes de refinación positivos; Señal: RSI 70 (casi sobrecompra) y precio > EMAs; Riesgo: bid/ask<1 y RVOL bajo, riesgo de extensión.
 
 ## Decisión final
 - **Empresa principal:** N/A  
@@ -61,6 +62,6 @@
 - **Salida:** N/A  
 - **Stop Loss:** N/A  
 - **Capital:** 0%  
-- **Qué hacer ahora:** Esperar a que aparezca una acción con RVOL>2, bid/ask>1, precio entre EMAs y Bollinger, RSI 30‑60 y noticias directas que respalden el impulso.  
-- **Argumento final:** Ninguna empresa cumple simultáneamente los requisitos de volumen real (RVOL>2), flujo comprador (bid/ask>1) y setup técnico sano; la única con volumen alto (WCCB) está sobrecomprada y carece de presión de compra, lo que aumenta el riesgo de reversión.  
-- **Riesgo principal:** Entrar en una posición sin confirmación de flujo y volumen podría llevar a pérdidas por reversión rápida o falta de seguimiento.
+- **Qué hacer ahora:** Esperar a que aparezca un candidato con RVOL>2, bid/ask>1, RSI entre 30‑70 y precio por encima de EMA9 y EMA21, acompañado de noticias directas y positivas.  
+- **Argumento final:** Ninguno de los ocho candidatos analizados muestra suficiente volumen real (RVOL>2) ni flujo comprador sostenido (bid/ask>1) para respaldar un impulso confiable; operar sin esa confirmación aumentaría la probabilidad de falsas rupturas y pérdidas.  
+- **Riesgo principal:** Entrar en una posición sin validación de volumen y flujo, lo que podría llevar a entradas en movimientos débiles o ya agotados.

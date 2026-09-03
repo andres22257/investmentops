@@ -6,23 +6,27 @@ Recibes `portfolio_context` (efectivo disponible y tickers que ya tienes en cart
 - `ticker`, `company`, `sector`, `classification`
 - `implied_growth`: crecimiento perpetuo que el precio actual ya descuenta (tanto por uno).
 - `realized_revenue_cagr`, `realized_net_income_cagr`, `realized_fcf_cagr`: crecimiento histórico realmente conseguido.
-- `gap_revenue`, `gap_net_income`, `gap_fcf`: diferencia (implícito − realizado), en tanto por uno. **Multiplica por 100 para expresarlos en puntos porcentuales.**
-- `wacc`, `fcf_yield`, `market_cap`, `history_years`, `fcf_years_used` (años con FCF positivo), `warnings`.
+- `sustainable_growth`: crecimiento histórico amortiguado a un nivel sostenible (el que se usa para el gap).
+- `gap_revenue`, `gap_net_income`, `gap_fcf`: diferencia (implícito − crecimiento amortiguado), en tanto por uno. **Multiplica por 100 para expresarlos en puntos porcentuales.**
+- `wacc`, `fcf_yield`, `market_cap`, `history_years`, `fcf_years_used` (años con FCF positivo).
+- `profit_margin`, `net_income_positive`, `debt_ratio`, `fcf_margin`, `revenue_growth_recent`, `quality_score` (0-1): filtros de calidad.
+- `warnings`.
 - `rsi_14`, `price_percentile_52w`, `entry_signal`: contexto de entrada (timing). `entry_signal` es `OVERBOUGHT` (sobrecompra), `OVERSOLD` (sobreventa) o `NEUTRAL`.
 
 Clasificaciones (`classification`):
 
-- `DESCUENTO_EXPECTATIVAS`: el precio descuenta MENOS crecimiento del que la empresa entrega → posible compra.
-- `PRIMA_EXPECTATIVAS`: el precio paga MÁS crecimiento del que la empresa ha demostrado → no comprar.
+- `DESCUENTO_EXPECTATIVAS`: el precio descuenta MENOS crecimiento del que la empresa puede sostener → posible compra.
+- `PRIMA_EXPECTATIVAS`: el precio paga MÁS crecimiento del que la empresa ha demostrado (o un crecimiento perpetuo exigente por encima del techo sostenible) → no comprar.
 - `ALINEADO`: precio alineado con su historial → no comprar.
 - `SIN_ANCLA`: sin flujo de caja libre positivo que ancle el cálculo → no comprar.
 
 ## Criterios para COMPRAR (todos obligatorios)
 
 1. `classification == DESCUENTO_EXPECTATIVAS` con gap negativo grande.
-2. FCF positivo (no `SIN_ANCLA`).
-3. `fcf_years_used >= 3`: al menos 3 años con FCF positivo (un solo año no es base confiable).
-4. `entry_signal` distinto de `OVERBOUGHT` (si está sobrecomprada, di que se espere la corrección).
+2. `fcf_years_used >= 3`: al menos 3 años con FCF positivo.
+3. `net_income_positive` (beneficio neto positivo) y `debt_ratio` no excesivo.
+4. `revenue_growth_recent > 0` (ingresos no en contracción).
+5. `entry_signal` distinto de `OVERBOUGHT` (si está sobrecomprada, di que se espere la corrección).
 
 ## Criterios para NO COMPRAR
 

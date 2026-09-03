@@ -117,6 +117,26 @@ _CLASS_LABEL: dict[str, str] = {
     CLASSIFICATION_NO_ANCHOR: "Sin flujo de caja libre positivo que ancle el cálculo",
 }
 
+#: Umbrales por defecto de la lógica de clasificación revisada. Configurables
+#: en ``[expectations]`` de `config.local.toml` (ver `config.example.toml`).
+#:
+#: ``DEFAULT_IMPLIED_GROWTH_CEILING`` es el techo de crecimiento perpetuo
+#: implícito que se considera realista: por encima de él el precio es
+#: exigente (PRIMA) aunque el histórico reciente haya crecido más rápido.
+#: Evita que una burbuja reciente (ej. +100% de CAGR en 4 años) se lea como
+#: «descuento» cuando en realidad el mercado ya paga un crecimiento
+#: perpetuo agresivo.
+DEFAULT_IMPLIED_GROWTH_CEILING = 0.08
+
+#: Tope al que se amortigua el CAGR histórico a la hora de compararlo con
+#: el crecimiento implícito: un CAGR del 100% no es sostenible en
+#: perpetuidad, así que se recorta a este nivel para el gap.
+DEFAULT_SUSTAINABLE_GROWTH_CAP = 0.20
+
+#: Apalancamiento máximo (deuda / (equity + deuda)) para considerar que
+#: una empresa con descuento es «comprable» sin riesgo de balance.
+DEFAULT_DEBT_RATIO_MAX = 0.65
+
 
 @dataclass(frozen=True)
 class ExpectationsCandidate:
@@ -146,6 +166,16 @@ class ExpectationsCandidate:
     rsi_14: float | None = None
     price_percentile_52w: float | None = None
     entry_signal: str | None = None
+    # Crecimiento histórico amortiguado a un nivel sostenible (usa el gap).
+    sustainable_growth: float | None = None
+    # Métricas de calidad para filtrar ideas (value traps, apalancamiento).
+    profit_margin: float | None = None
+    net_income_positive: bool | None = None
+    debt_ratio: float | None = None
+    fcf_margin: float | None = None
+    revenue_growth_recent: float | None = None
+    quality_score: float | None = None
+    debt_ratio_max: float = DEFAULT_DEBT_RATIO_MAX
 
 
 # --------------------------------------------------------------------------
@@ -486,6 +516,81 @@ def _consensus_gap(
     return primary_gap if primary_gap is not None else fcf_gap
 
 
+def damp_growth(cagr: float | None, *, cap: float = DEFAULT_SUSTAINABLE_GROWTH_CAP) -> float | None:
+    """Amortigua un CAGR histórico a un nivel sostenible para la comparación.
+
+    Un CAGR de 4 años del +100% (p. ej. un boom de la IA) no es un ritmo
+    que pueda sostenerse en perpetuidad: comparar el crecimiento implícito
+    contra él produciría «descuentos» falsos. Esta función recorta el lado
+    positivo del CAGR al ``cap`` (por defecto 20%) y conserva el lado
+    negativo tal cual (una empresa en contracción no se disfraza).
+
+    Returns
+    -------
+    float | None
+        El CAGR amortiguado, o ``None`` si la entrada es ``None``.
+    """
+    value = _safe_float(cagr)
+    if value is None:
+        return None
+    ceiling = max(0.0, float(cap))
+    if value <= 0.0:
+        return value
+    return min(value, ceiling)
+
+
+def classify_implied_expectations(
+    implied_growth: float | None,
+    revenue_cagr: float | None,
+    net_income_cagr: float | None,
+    fcf_cagr: float | None,
+    *,
+    threshold: float = 0.05,
+    implied_ceiling: float = DEFAULT_IMPLIED_GROWTH_CEILING,
+    sustainable_cap: float = DEFAULT_SUSTAINABLE_GROWTH_CAP,
+) -> tuple[str, float | None, dict[str, float | None]]:
+    """Clasifica el desalineamiento con techo de crecimiento y CAGR amortiguado.
+
+    A diferencia de ``classify_expectations`` (que compara contra el CAGR
+    crudo), aquí se aplican dos correcciones para que las recomendaciones
+    sean creíbles:
+
+    1. **Techo de crecimiento perpetuo**: si el precio ya descuenta un
+       ``implied_growth`` por encima de ``implied_ceiling`` (p. ej. 8%), la
+       expectativa es exigente y se clasifica como PRIMA aunque el histórico
+       reciente haya crecido más.
+    2. **CAGR amortiguado**: los CAGRs históricos se recortan a
+       ``sustainable_cap`` antes de calcular el gap, para no premiar booms
+       insostenibles.
+
+    Returns
+    -------
+    tuple[str, float | None, dict[str, float | None]]
+        ``(classification, consensus_gap, damped_gaps)`` donde
+        ``damped_gaps`` trae ``gap_revenue``/``gap_net_income``/
+        ``gap_fcf`` ya calculados con los CAGRs amortiguados.
+    """
+    damped_revenue = damp_growth(revenue_cagr, cap=sustainable_cap)
+    damped_net_income = damp_growth(net_income_cagr, cap=sustainable_cap)
+    damped_fcf = damp_growth(fcf_cagr, cap=sustainable_cap)
+
+    gaps = {
+        "gap_revenue": compute_expectations_gap(implied_growth, damped_revenue),
+        "gap_net_income": compute_expectations_gap(implied_growth, damped_net_income),
+        "gap_fcf": compute_expectations_gap(implied_growth, damped_fcf),
+    }
+
+    if implied_growth is None:
+        return CLASSIFICATION_NO_ANCHOR, None, gaps
+    if implied_growth > implied_ceiling:
+        return CLASSIFICATION_PREMIUM, None, gaps
+
+    primary = gaps["gap_revenue"] if gaps["gap_revenue"] is not None else gaps["gap_net_income"]
+    consensus = _consensus_gap(primary, gaps["gap_fcf"])
+    classification = classify_expectations(implied_growth, consensus, threshold=threshold)
+    return classification, consensus, gaps
+
+
 def _normalize_fcf(values: Sequence[float | None]) -> tuple[float | None, int]:
     """Normaliza el FCF de referencia como mediana de los últimos 3 años positivos."""
     positives = [
@@ -497,6 +602,44 @@ def _normalize_fcf(values: Sequence[float | None]) -> tuple[float | None, int]:
         return None, 0
     sample = positives[-3:]
     return float(median(sample)), len(sample)
+
+
+def compute_quality_score(
+    *,
+    net_income_positive: bool | None,
+    debt_ratio: float | None,
+    fcf_years_used: int,
+    revenue_growth_recent: float | None,
+    debt_ratio_max: float = DEFAULT_DEBT_RATIO_MAX,
+) -> float | None:
+    """Puntuación de calidad (0-1) que filtra ideas no invertibles.
+
+    Combina cuatro señales de calidad; un dato ausente no penaliza (se omite
+    del promedio) para no castigar empresas con cobertura incompleta:
+
+    - **rentabilidad**: beneficio neto positivo (0/1).
+    - **apalancamiento**: ``debt_ratio`` <= ``debt_ratio_max`` (0/1).
+    - **ancla de FCF**: >= 3 años positivos → 1.0, 2 años → 0.5, si no → 0.0.
+    - **crecimiento reciente**: ingresos interanuales positivos (0/1).
+
+    Returns
+    -------
+    float | None
+        Promedio de las señales disponibles, o ``None`` si no hay ninguna.
+    """
+    components: list[float] = []
+    if net_income_positive is not None:
+        components.append(1.0 if net_income_positive else 0.0)
+    if debt_ratio is not None:
+        components.append(1.0 if debt_ratio <= debt_ratio_max else 0.0)
+    components.append(
+        1.0 if fcf_years_used >= 3 else (0.5 if fcf_years_used == 2 else 0.0)
+    )
+    if revenue_growth_recent is not None:
+        components.append(1.0 if revenue_growth_recent > 0.0 else 0.0)
+    if not components:
+        return None
+    return sum(components) / len(components)
 
 
 def _extract_annual_series(
@@ -608,6 +751,15 @@ def analyze_expectations_ticker(
     tax_rate = _safe_float(expectations_cfg.get("tax_rate", 0.21))
     gap_threshold = _safe_float(expectations_cfg.get("gap_threshold", 0.05))
     min_history_years = int(expectations_cfg.get("min_history_years", 3) or 3)
+    implied_ceiling = _safe_float(
+        expectations_cfg.get("implied_growth_ceiling", DEFAULT_IMPLIED_GROWTH_CEILING)
+    )
+    sustainable_cap = _safe_float(
+        expectations_cfg.get("sustainable_growth_cap", DEFAULT_SUSTAINABLE_GROWTH_CAP)
+    )
+    debt_ratio_max = _safe_float(
+        expectations_cfg.get("debt_ratio_max", DEFAULT_DEBT_RATIO_MAX)
+    )
 
     if risk_free_rate is None:
         risk_free_rate = 0.045
@@ -619,6 +771,12 @@ def analyze_expectations_ticker(
         tax_rate = 0.21
     if gap_threshold is None:
         gap_threshold = 0.05
+    if implied_ceiling is None:
+        implied_ceiling = DEFAULT_IMPLIED_GROWTH_CEILING
+    if sustainable_cap is None:
+        sustainable_cap = DEFAULT_SUSTAINABLE_GROWTH_CAP
+    if debt_ratio_max is None:
+        debt_ratio_max = DEFAULT_DEBT_RATIO_MAX
 
     try:
         asset = yf.Ticker(symbol)
@@ -732,22 +890,37 @@ def analyze_expectations_ticker(
             f"{min_history_years}): el crecimiento realizado no es comparable."
         )
 
-    gap_revenue = compute_expectations_gap(implied_growth, revenue_cagr)
-    gap_net_income = compute_expectations_gap(implied_growth, net_income_cagr)
-    gap_fcf = compute_expectations_gap(implied_growth, fcf_cagr)
-
-    primary_gap = gap_revenue if gap_revenue is not None else gap_net_income
-    classification = classify_expectations(
+    sustainable_growth = damp_growth(revenue_cagr, cap=sustainable_cap)
+    classification, consensus_gap, damped_gaps = classify_implied_expectations(
         implied_growth,
-        _consensus_gap(primary_gap, gap_fcf),
+        revenue_cagr,
+        net_income_cagr,
+        fcf_cagr,
         threshold=gap_threshold,
+        implied_ceiling=implied_ceiling,
+        sustainable_cap=sustainable_cap,
     )
+    gap_revenue = damped_gaps["gap_revenue"]
+    gap_net_income = damped_gaps["gap_net_income"]
+    gap_fcf = damped_gaps["gap_fcf"]
 
     if (
-        implied_growth is not None
-        and primary_gap is not None
+        classification == CLASSIFICATION_PREMIUM
+        and implied_growth is not None
+        and implied_growth > implied_ceiling
+    ):
+        warnings.append(
+            f"El precio descuenta un crecimiento perpetuo del "
+            f"{implied_growth * 100:.1f}% (por encima del techo sostenible del "
+            f"{implied_ceiling * 100:.0f}%): expectativa exigente, se clasifica "
+            "como PRIMA aunque el histórico reciente haya crecido más."
+        )
+    elif (
+        consensus_gap is not None
+        and implied_growth is not None
+        and gap_revenue is not None
         and gap_fcf is not None
-        and (primary_gap > 0) != (gap_fcf > 0)
+        and (gap_revenue > 0) != (gap_fcf > 0)
     ):
         warnings.append(
             "Gap de ingresos y de FCF se contradicen (uno barato, otro caro): "
@@ -765,6 +938,48 @@ def analyze_expectations_ticker(
             entry_context = calculate_entry_context(closes)
         except Exception:
             entry_context = {}
+
+    latest_revenue = revenue_usd[-1] if revenue_usd else None
+    prev_revenue = revenue_usd[-2] if len(revenue_usd) >= 2 else None
+    latest_net_income = net_income_usd[-1] if net_income_usd else None
+
+    profit_margin = (
+        latest_net_income / latest_revenue
+        if latest_net_income is not None
+        and latest_revenue is not None
+        and latest_revenue > 0
+        else None
+    )
+    net_income_positive = latest_net_income is not None and latest_net_income > 0
+
+    debt_ratio = None
+    if total_debt is not None and market_cap_usd is not None:
+        base = market_cap_usd + max(0.0, total_debt)
+        if base > 0:
+            debt_ratio = _clamp(total_debt / base, 0.0, 1.0)
+
+    fcf_margin = (
+        fcf_norm / latest_revenue
+        if fcf_norm is not None
+        and latest_revenue is not None
+        and latest_revenue > 0
+        else None
+    )
+    revenue_growth_recent = (
+        latest_revenue / prev_revenue - 1.0
+        if latest_revenue is not None
+        and prev_revenue is not None
+        and prev_revenue > 0
+        and latest_revenue > 0
+        else None
+    )
+    quality_score = compute_quality_score(
+        net_income_positive=net_income_positive,
+        debt_ratio=debt_ratio,
+        fcf_years_used=fcf_years,
+        revenue_growth_recent=revenue_growth_recent,
+        debt_ratio_max=debt_ratio_max,
+    )
 
     return ExpectationsCandidate(
         ticker=symbol,
@@ -791,6 +1006,14 @@ def analyze_expectations_ticker(
         rsi_14=entry_context.get("rsi_14"),
         price_percentile_52w=entry_context.get("price_percentile_52w"),
         entry_signal=entry_context.get("entry_signal"),
+        sustainable_growth=sustainable_growth,
+        profit_margin=profit_margin,
+        net_income_positive=net_income_positive,
+        debt_ratio=debt_ratio,
+        fcf_margin=fcf_margin,
+        revenue_growth_recent=revenue_growth_recent,
+        quality_score=quality_score,
+        debt_ratio_max=debt_ratio_max,
     )
 
 
@@ -888,6 +1111,12 @@ def _pct(value: float | None) -> str:
     return f"{value * 100:+.1f}%"
 
 
+def _quality_label(value: float | None) -> str:
+    if value is None:
+        return "n/d"
+    return f"{value:.2f}"
+
+
 _ENTRY_LABEL: dict[str, str] = {
     "OVERBOUGHT": "Sobrecompra",
     "OVERSOLD": "Sobreventa",
@@ -939,6 +1168,23 @@ def format_expectations_candidate(candidate: ExpectationsCandidate) -> str:
         f"percentil 52s {_num(candidate.price_percentile_52w)}%, "
         f"señal {_entry_label(candidate.entry_signal)}"
     )
+    if candidate.sustainable_growth is not None:
+        lines.append(
+            f"Crecimiento sostenible asumido (CAGR amortiguado): "
+            f"{_pct(candidate.sustainable_growth)}"
+        )
+    if candidate.profit_margin is not None:
+        lines.append(f"Margen neto: {_pct(candidate.profit_margin)}")
+    if candidate.debt_ratio is not None:
+        lines.append(f"Deuda / (E+D): {_pct(candidate.debt_ratio)}")
+    if candidate.fcf_margin is not None:
+        lines.append(f"Margen FCF: {_pct(candidate.fcf_margin)}")
+    if candidate.revenue_growth_recent is not None:
+        lines.append(
+            f"Crecimiento ingresos (YoY): {_pct(candidate.revenue_growth_recent)}"
+        )
+    if candidate.quality_score is not None:
+        lines.append(f"Calidad: {candidate.quality_score:.2f}/1.00")
     if candidate.warnings:
         lines.append("Advertencias:")
         for warning in candidate.warnings:
@@ -992,8 +1238,11 @@ def build_expectations_ai_payload(
             "do_not_force_buy": True,
             "no_buy_just_because_cash_available": True,
             "buy_requires": (
-                "classification DESCUENTO_EXPECTATIVAS, FCF positivo (no "
-                "SIN_ANCLA) y entry_signal distinto de OVERBOUGHT"
+                "classification DESCUENTO_EXPECTATIVAS (gap con CAGR "
+                "amortiguado y crecimiento implícito bajo el techo sostenible), "
+                "FCF positivo >= 3 años, beneficio neto positivo, deuda no "
+                "excesiva, ingresos no en contracción y entry_signal distinto "
+                "de OVERBOUGHT"
             ),
             "allowed_actions": ["COMPRAR", "NO COMPRAR"],
         },
@@ -1021,6 +1270,13 @@ def build_expectations_ai_payload(
                 "market_cap": candidate.market_cap,
                 "history_years": candidate.history_years,
                 "fcf_years_used": candidate.fcf_years_used,
+                "sustainable_growth": candidate.sustainable_growth,
+                "profit_margin": candidate.profit_margin,
+                "net_income_positive": candidate.net_income_positive,
+                "debt_ratio": candidate.debt_ratio,
+                "fcf_margin": candidate.fcf_margin,
+                "revenue_growth_recent": candidate.revenue_growth_recent,
+                "quality_score": candidate.quality_score,
                 "warnings": list(candidate.warnings),
                 "rsi_14": candidate.rsi_14,
                 "price_percentile_52w": candidate.price_percentile_52w,
@@ -1036,18 +1292,66 @@ def _buy_reason(candidate: ExpectationsCandidate) -> str:
     """Razón de una frase para comprar un candidato con descuento.
 
     Usa el mismo gap que impulsa la clasificación (ingresos → beneficio →
-    FCF) para no contradecir el «DESCUENTO_EXPECTATIVAS»: el gap de FCF puede
-    ser positivo aunque la empresa esté barata por ingresos.
+    FCF) y añade FCF yield y margen para que la idea se entienda sola.
     """
+    parts: list[str] = []
     if candidate.gap_revenue is not None:
-        gap = f"gap ingresos {_pct(candidate.gap_revenue)}"
+        parts.append(f"gap ingresos {_pct(candidate.gap_revenue)}")
     elif candidate.gap_net_income is not None:
-        gap = f"gap beneficio {_pct(candidate.gap_net_income)}"
+        parts.append(f"gap beneficio {_pct(candidate.gap_net_income)}")
     elif candidate.gap_fcf is not None:
-        gap = f"gap FCF {_pct(candidate.gap_fcf)}"
+        parts.append(f"gap FCF {_pct(candidate.gap_fcf)}")
     else:
-        gap = "descuento vs historial"
-    return f"{gap} · entrada {_entry_label(candidate.entry_signal)}"
+        parts.append("descuento vs historial")
+    if candidate.fcf_yield is not None:
+        parts.append(f"FCF yield {_pct(candidate.fcf_yield)}")
+    if candidate.profit_margin is not None:
+        parts.append(f"margen {_pct(candidate.profit_margin)}")
+    parts.append(f"entrada {_entry_label(candidate.entry_signal)}")
+    return " · ".join(parts)
+
+
+def _buy_skip_reason(candidate: ExpectationsCandidate) -> str | None:
+    """Devuelve por qué un DESCUENTO no es comprable, o ``None`` si lo es.
+
+    Los criterios se aplican en orden y un dato ausente no penaliza (solo
+    excluye cuando el dato está presente y es malo), para no descartar
+    empresas con cobertura incompleta.
+    """
+    if candidate.entry_signal == "OVERBOUGHT":
+        return "descuento, pero entrada sobrecomprada (esperar corrección)"
+    if (candidate.fcf_years_used or 0) < 3:
+        return "descuento con menos de 3 años de FCF positivo (ancla débil)"
+    if candidate.net_income_positive is False:
+        return "descuento, pero con beneficio neto negativo (posible value trap)"
+    if (
+        candidate.debt_ratio is not None
+        and candidate.debt_ratio > candidate.debt_ratio_max
+    ):
+        return (
+            f"descuento, pero con apalancamiento alto "
+            f"(deuda > {candidate.debt_ratio_max:.0%} del valor)"
+        )
+    if (
+        candidate.revenue_growth_recent is not None
+        and candidate.revenue_growth_recent <= 0
+    ):
+        return "descuento, pero con ingresos en contracción"
+    return None
+
+
+def _buy_rank_key(candidate: ExpectationsCandidate) -> tuple[float, float, float]:
+    """Ordena los comprables: mayor descuento, mayor calidad, mayor FCF yield."""
+    gap = candidate.gap_revenue
+    if gap is None:
+        gap = candidate.gap_net_income
+    if gap is None:
+        gap = candidate.gap_fcf
+    if gap is None:
+        gap = 0.0
+    quality = candidate.quality_score if candidate.quality_score is not None else 0.0
+    fcf_yield = candidate.fcf_yield if candidate.fcf_yield is not None else 0.0
+    return (gap, -quality, -fcf_yield)
 
 
 def _deterministic_reading(candidates: Sequence[ExpectationsCandidate]) -> str:
@@ -1056,13 +1360,12 @@ def _deterministic_reading(candidates: Sequence[ExpectationsCandidate]) -> str:
         c
         for c in candidates
         if c.classification == CLASSIFICATION_DISCOUNTED
-        and c.entry_signal != "OVERBOUGHT"
-        and (c.fcf_years_used or 0) >= 3
+        and _buy_skip_reason(c) is None
     ]
     premium = [c for c in candidates if c.classification == CLASSIFICATION_PREMIUM]
     if buy and not premium:
         noun = "empresa" if len(buy) == 1 else "empresas"
-        return f"hay {len(buy)} {noun} con descuento comprable; el mercado está barato vs expectativas."
+        return f"hay {len(buy)} {noun} con descuento comprable y calidad suficiente; el mercado está barato vs expectativas."
     if premium and not buy:
         return "mayormente caro vs expectativas (el precio paga más crecimiento del que se ha demostrado)."
     return "mixto o alineado con su historial."
@@ -1077,27 +1380,32 @@ def render_expectations_decision(
 
     Responde explícitamente "¿compro en todas?" (no) y separa en dos bloques
     los tickers que SÍ cumplen los criterios de compra de los que no, con una
-    razón de una frase por grupo.
+    razón de una frase por grupo. La lista «Comprar» se ordena por descuento,
+    calidad y FCF yield.
     """
     buy: list[ExpectationsCandidate] = []
     skip_groups: dict[str, list[str]] = {}
 
     for candidate in candidates:
         if candidate.classification == CLASSIFICATION_DISCOUNTED:
-            if candidate.entry_signal == "OVERBOUGHT":
-                skip_groups.setdefault(
-                    "descuento, pero entrada sobrecomprada (esperar corrección)", []
-                ).append(candidate.ticker)
-            elif (candidate.fcf_years_used or 0) < 3:
-                skip_groups.setdefault(
-                    "descuento con menos de 3 años de FCF positivo (ancla débil)", []
-                ).append(candidate.ticker)
+            reason = _buy_skip_reason(candidate)
+            if reason:
+                skip_groups.setdefault(reason, []).append(candidate.ticker)
             else:
                 buy.append(candidate)
         elif candidate.classification == CLASSIFICATION_PREMIUM:
-            skip_groups.setdefault(
-                "el precio paga MÁS crecimiento del que ha demostrado", []
-            ).append(candidate.ticker)
+            if (
+                candidate.implied_growth is not None
+                and candidate.implied_growth > DEFAULT_IMPLIED_GROWTH_CEILING
+            ):
+                skip_groups.setdefault(
+                    "el precio descuenta un crecimiento perpetuo exigente "
+                    f"(> {DEFAULT_IMPLIED_GROWTH_CEILING:.0%})", []
+                ).append(candidate.ticker)
+            else:
+                skip_groups.setdefault(
+                    "el precio paga MÁS crecimiento del que ha demostrado", []
+                ).append(candidate.ticker)
         elif candidate.classification == CLASSIFICATION_NO_ANCHOR:
             skip_groups.setdefault(
                 "sin FCF positivo que ancle el cálculo", []
@@ -1107,11 +1415,13 @@ def render_expectations_decision(
                 "precio alineado con su historial", []
             ).append(candidate.ticker)
 
+    buy.sort(key=_buy_rank_key)
+
     lines = [
         "## Decisión",
         "",
         "**Respuesta corta:** NO compras en todas las empresas de la tabla; "
-        "solo en las de la lista «Comprar» (que cumplen los 3 criterios).",
+        "solo en las de la lista «Comprar» (que cumplen los criterios).",
         "",
         "**Comprar:**",
     ]
@@ -1133,8 +1443,11 @@ def render_expectations_decision(
             "",
             f"**Lectura global:** {reading or _deterministic_reading(candidates)}",
             "",
-            "*Criterios para comprar: `DESCUENTO_EXPECTATIVAS` + FCF positivo "
-            "(≥3 años) + entrada distinta de `OVERBOUGHT`.*",
+            "*Criterios para comprar: `DESCUENTO_EXPECTATIVAS` (gap con CAGR "
+            "amortiguado + crecimiento implícito bajo el techo sostenible) + "
+            "FCF positivo ≥3 años + beneficio neto positivo + deuda no "
+            "excesiva + ingresos no en contracción + entrada distinta de "
+            "`OVERBOUGHT`.*",
             "",
             "*No es obligatorio comprar todas las de la lista: úsala como "
             "shortlist y prioriza las de mayor descuento con entrada favorable, "
@@ -1244,25 +1557,46 @@ def render_expectations_report(
         )
         return f"{base}\n\n{ai_summary}" if ai_summary else base
 
+    discounted = sum(1 for c in rows if c.classification == CLASSIFICATION_DISCOUNTED)
+    aligned = sum(1 for c in rows if c.classification == CLASSIFICATION_ALIGNED)
+    premium = sum(1 for c in rows if c.classification == CLASSIFICATION_PREMIUM)
+    no_anchor = sum(1 for c in rows if c.classification == CLASSIFICATION_NO_ANCHOR)
+    buyable = sum(
+        1
+        for c in rows
+        if c.classification == CLASSIFICATION_DISCOUNTED
+        and _buy_skip_reason(c) is None
+    )
+
     lines = [
         "# Expectativas del mercado",
         "",
         "Crecimiento perpetuo implícito en el precio (reverse DCF) frente al "
-        "crecimiento histórico realmente conseguido. Un gap positivo indica "
-        "que el mercado paga más crecimiento del que la empresa ha "
-        "demostrado; un gap negativo, que descuenta menos del que entrega.",
+        "crecimiento histórico realmente conseguido, amortiguado a un nivel "
+        "sostenible. Un gap positivo indica que el mercado paga más "
+        "crecimiento del que la empresa puede sostener; un gap negativo, que "
+        "descuenta menos del que entrega.",
         "",
-        "| Ticker | Empresa | Implícito | Rev CAGR | Gap (rev) | FCF yield | WACC | Entrada | Clasificación |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---|",
+        f"**Universo:** {len(rows)} empresa(s) analizada(s) · "
+        f"{discounted} con descuento · {aligned} alineada(s) · "
+        f"{premium} con prima · {no_anchor} sin ancla de FCF · "
+        f"**{buyable} comprable(s)** según los criterios.",
+        "",
+        "| Ticker | Empresa | Sector | Implícito | Crec. sost. | Gap (rev) | Gap (FCF) | FCF yield | WACC | Margen neto | Calidad | Entrada | Clasificación |",
+        "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|---|",
     ]
     for candidate in rows:
         lines.append(
             f"| {candidate.ticker} | {candidate.company_name} | "
+            f"{candidate.sector or 'n/d'} | "
             f"{_pct(candidate.implied_growth)} | "
-            f"{_pct(candidate.realized_revenue_cagr)} | "
+            f"{_pct(candidate.sustainable_growth)} | "
             f"{_pct(candidate.gap_revenue)} | "
+            f"{_pct(candidate.gap_fcf)} | "
             f"{_pct(candidate.fcf_yield)} | "
             f"{_pct(candidate.wacc)} | "
+            f"{_pct(candidate.profit_margin)} | "
+            f"{_quality_label(candidate.quality_score)} | "
             f"{_entry_label(candidate.entry_signal)} | "
             f"{candidate.classification} |"
         )
