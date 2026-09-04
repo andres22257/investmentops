@@ -90,6 +90,18 @@ Para cada comando, la otra IA debe determinar qué problema de inversión intent
 
 El objetivo es que los comandos importantes sean útiles y relevantes, no ejecutar comandos que generen sugerencias pobres y gasten dinero o tokens sin aportar información.
 
+### Requisito de concisión y rigor para los comandos secundarios
+
+Los comandos distintos de `portfolio` y `portfolio-review` deben ser concisos, estrictos y selectivos. No deben producir una recomendación de compra o venta por cada pequeña variación de precio, noticia, métrica aislada o cambio de redondeo.
+
+Cada uno debe entregar primero un resumen corto con el resultado principal, los tickers afectados, la evidencia mínima necesaria, la calidad de los datos, el motivo exacto para actuar o no actuar y un enlace al análisis completo cuando sea necesario.
+
+Una señal decisiva solo debe aparecer cuando se cumplan condiciones fuertes y configurables, con datos recientes y suficientes. Si no se alcanza el umbral, el comando debe indicar `NO_ACTION`, `WATCH` o `INSUFFICIENT_DATA`, sin forzar una recomendación.
+
+El sistema debe aplicar anti-ruido global: nunca enviar correos cada pocos segundos, no repetir el mismo evento, imponer un tiempo mínimo entre correos del mismo comando y ticker, agrupar cambios pequeños del mismo ciclo, enviar inmediatamente solo una señal realmente importante o un error grave y registrar por qué una señal fue descartada o suprimida.
+
+El usuario quiere que los comandos secundarios sean útiles, pero no quiere pagar tokens ni recibir correos por resultados insignificantes. La prioridad es precisión, evidencia y valor inmediato, no generar más alertas.
+
 ---
 
 ## Hallazgo sobre OpenRouter: múltiples API keys
@@ -173,7 +185,9 @@ InvestmentOps: resultado de expectations
 InvestmentOps: error en earnings-screener
 ```
 
-Debe existir una forma de evitar enviar el mismo correo repetidamente cuando un ciclo se reintenta o cuando no hay cambios. También debe ser posible configurar qué comandos envían correo, con qué frecuencia y si se envían individualmente o agrupados.
+Debe existir una forma de evitar enviar el mismo correo repetidamente cuando un ciclo se reintenta o cuando no hay cambios. También debe existir un limitador de frecuencia para impedir correos cada pocos segundos. Debe ser posible configurar por comando y ticker el umbral de importancia, el intervalo mínimo entre avisos, una ventana de silencio y si los resultados se envían individualmente o agrupados.
+
+La política por defecto debe ser conservadora: un comando puede ejecutarse frecuentemente para observar el mercado, pero solo debe mandar correo cuando aparezca una señal nueva, fuerte y respaldada por datos. Los resultados sin acción pueden guardarse en el histórico sin enviar un correo inmediato.
 
 ---
 
@@ -248,6 +262,8 @@ La ejecución automática en broker queda fuera del alcance de este trabajo.
 ## Principios de mejora
 
 La otra IA debe investigar la causa de los problemas antes de cambiar prompts de forma superficial. Debe revisar, para cada comando, calidad y actualidad de datos, cálculos determinísticos, normalización, filtros, scoring, pesos, prompts, parsing, tratamiento de datos faltantes, reportes, claridad, coste de APIs, tokens, pruebas existentes, coherencia entre comandos y utilidad para una decisión humana.
+
+Para los comandos secundarios debe priorizar salidas breves y estrictas, umbrales de señal, deduplicación, cooldowns y evidencia mínima antes que textos largos o recomendaciones frecuentes.
 
 No se deben eliminar secciones profundas de `investigate` para reducir tamaño. No se deben convertir opiniones de IA en hechos. No se deben enviar señales con apariencia de certeza cuando los datos son incompletos.
 
