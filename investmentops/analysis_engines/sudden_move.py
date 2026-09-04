@@ -225,7 +225,8 @@ def explain_surge(
         ``volume_spike`` (float|None).
     change_since_surge:
         Variación desde el cierre del salto hasta el precio actual.
-        Si ya cayó más de un -3%, el salto se está revirtiendo.
+        Si ya cayó más de un -5%, el salto se está revirtiendo de forma
+        significativa.
 
     Returns
     -------
@@ -282,8 +283,8 @@ def explain_surge(
             else "Sin catalizador claro que justifique la magnitud de la subida"
         )
 
-    # El salto ya se está devolviendo: confirma la salida aunque haya explicación.
-    reversing = change_since_surge is not None and change_since_surge <= -0.03
+    # Una toma de beneficios moderada no confirma por sí sola un cambio de tendencia.
+    reversing = change_since_surge is not None and change_since_surge <= -0.05
 
     if reversing:
         recommendation = "VENDER"
@@ -301,17 +302,17 @@ def explain_surge(
         confidence = "Media"
         reasoning = f"Subida contradictoria con el fundamento: {reason}."
     else:
-        recommendation = "VENDER"
-        confidence = "Alta"
+        recommendation = "MANTENER"
+        confidence = "Baja"
         reasoning = (
-            f"Subida sin explicación lógica: {reason}. "
-            "Probable desliz/especulación que se revertirá; conviene vender o reducir."
+            f"No se encontró un catalizador claro: {reason}. "
+            "La falta de noticias no confirma por sí sola un desliz; conviene mantener "
+            "bajo vigilancia y confirmar una ruptura antes de vender."
         )
 
     if recommendation == "VENDER":
         action = (
-            "Vender (o reducir fuertemente) la posición: la subida repentina no tiene "
-            "sustento que justifique su continuación."
+            "Mantener la posición bajo vigilancia y confirmar una ruptura antes de vender."
         )
     else:
         action = (

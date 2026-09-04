@@ -67,7 +67,7 @@ def test_explain_surge_earnings_holds():
     assert result["recommendation"] == "MANTENER"
 
 
-def test_explain_surge_unexplained_sells():
+def test_explain_surge_without_catalyst_does_not_panic_sell():
     evidence = {
         "company_news_titles": [],
         "sector_news_titles": [],
@@ -78,7 +78,8 @@ def test_explain_surge_unexplained_sells():
     }
     result = explain_surge(evidence)
     assert result["explained"] is False
-    assert result["recommendation"] == "VENDER"
+    assert result["recommendation"] == "MANTENER"
+    assert result["confidence"] == "Baja"
 
 
 def test_explain_surge_guidance_down_sells():
@@ -107,6 +108,20 @@ def test_explain_surge_reversal_overrides_explanation():
     }
     result = explain_surge(evidence, change_since_surge=-0.05)
     assert result["recommendation"] == "VENDER"
+
+
+def test_explain_surge_moderate_pullback_keeps_position():
+    evidence = {
+        "company_news_titles": [],
+        "sector_news_titles": [],
+        "sec_forms": [],
+        "material_8k": False,
+        "guidance_change": None,
+        "volume_spike": 1.2,
+    }
+    result = explain_surge(evidence, change_since_surge=-0.03)
+    assert result["recommendation"] == "MANTENER"
+    assert result["reversing"] is False
 
 
 def test_explain_surge_material_8k_holds():
