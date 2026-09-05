@@ -642,6 +642,59 @@ def compute_quality_score(
     return sum(components) / len(components)
 
 
+def _gordon_ev(fcff: float, wacc: float, growth: float) -> float | None:
+    """Valor de empresa por el modelo de Gordon: EV = FCFF_0·(1+g)/(WACC−g)."""
+    if wacc <= growth:
+        return None
+    return fcff * (1.0 + growth) / (wacc - growth)
+
+
+def compute_scenarios(candidate: ExpectationsCandidate) -> dict[str, Any] | None:
+    """Escenarios alcista/base/bajista deterministas de un candidato.
+
+    No usa IA ni red. Base = crecimiento implícito actual; bajista = revertir
+    al crecimiento sostenible realizado (mínimo 0); alcista = techo
+    sostenible. Valora cada escenario con Gordon y devuelve el rango de EV,
+    la pérdida/ganancia potencial y la incertidumbre. Devuelve ``None`` si no
+    hay ancla (sin FCF, WACC o crecimiento implícito).
+    """
+    implied = _safe_float(candidate.implied_growth)
+    wacc = _safe_float(candidate.wacc)
+    fcff = _safe_float(candidate.free_cash_flow)
+    if implied is None or wacc is None or fcff is None or fcff <= 0:
+        return None
+
+    bear_growth = _safe_float(candidate.sustainable_growth)
+    if bear_growth is None:
+        bear_growth = damp_growth(candidate.realized_revenue_cagr)
+    bear_growth = max(0.0, bear_growth or 0.0)
+
+    bull_growth = DEFAULT_SUSTAINABLE_GROWTH_CAP
+
+    ceiling = wacc - 0.005  # el modelo exige g < WACC
+    base_growth = min(implied, ceiling)
+    bear_growth = min(bear_growth, ceiling)
+    bull_growth = min(bull_growth, ceiling)
+
+    base_ev = _gordon_ev(fcff, wacc, base_growth)
+    bear_ev = _gordon_ev(fcff, wacc, bear_growth)
+    bull_ev = _gordon_ev(fcff, wacc, bull_growth)
+    if base_ev is None or bear_ev is None or bull_ev is None or base_ev <= 0:
+        return None
+
+    return {
+        "base_growth": base_growth,
+        "bear_growth": bear_growth,
+        "bull_growth": bull_growth,
+        "base_ev": base_ev,
+        "bear_ev": bear_ev,
+        "bull_ev": bull_ev,
+        "potential_loss_pct": bear_ev / base_ev - 1.0,
+        "potential_upside_pct": bull_ev / base_ev - 1.0,
+        "uncertainty_spread_pct": (bull_ev - bear_ev) / base_ev,
+    }
+
+
 def _extract_annual_series(
     statements: pd.DataFrame | None,
     row_candidates: tuple[str, ...],
@@ -1185,6 +1238,9 @@ def format_expectations_candidate(candidate: ExpectationsCandidate) -> str:
         )
     if candidate.quality_score is not None:
         lines.append(f"Calidad: {candidate.quality_score:.2f}/1.00")
+    scenario_summary = _scenario_summary(candidate)
+    if scenario_summary:
+        lines.append(f"Escenarios: {scenario_summary}")
     if candidate.warnings:
         lines.append("Advertencias:")
         for warning in candidate.warnings:
@@ -1230,21 +1286,20 @@ def build_expectations_ai_payload(
     return {
         "screening_type": "expectations",
         "objective": (
-            "Identificar qué expectativas de crecimiento ya descuenta el precio "
-            "y si están alineadas con el crecimiento histórico realmente conseguido."
+            "Estimar qué expectativas de crecimiento descuenta el precio y "
+            "presentar escenarios alcista/base/bajista con sus supuestos, "
+            "riesgos y condiciones que los invalidarían. NO emitir "
+            "recomendaciones de compra o venta."
         ),
         "portfolio_context": portfolio_context,
         "decision_rules": {
+            "expectation_not_recommendation": True,
+            "no_buy_sell_verdict": True,
+            "scenario_based": True,
+            "require_risks_and_invalidation": True,
             "do_not_force_buy": True,
             "no_buy_just_because_cash_available": True,
-            "buy_requires": (
-                "classification DESCUENTO_EXPECTATIVAS (gap con CAGR "
-                "amortiguado y crecimiento implícito bajo el techo sostenible), "
-                "FCF positivo >= 3 años, beneficio neto positivo, deuda no "
-                "excesiva, ingresos no en contracción y entry_signal distinto "
-                "de OVERBOUGHT"
-            ),
-            "allowed_actions": ["COMPRAR", "NO COMPRAR"],
+            "no_optimistic_scenario_without_evidence": True,
         },
         "classifications": {
             CLASSIFICATION_DISCOUNTED: "el precio descuenta MENOS crecimiento del que la empresa entrega (posible oportunidad)",
@@ -1281,6 +1336,7 @@ def build_expectations_ai_payload(
                 "rsi_14": candidate.rsi_14,
                 "price_percentile_52w": candidate.price_percentile_52w,
                 "entry_signal": candidate.entry_signal,
+                "scenarios": compute_scenarios(candidate),
             }
             for candidate in rows
         ],
@@ -1354,20 +1410,42 @@ def _buy_rank_key(candidate: ExpectationsCandidate) -> tuple[float, float, float
     return (gap, -quality, -fcf_yield)
 
 
+def _scenario_summary(candidate: ExpectationsCandidate) -> str:
+    """Resumen compacto de escenarios para mostrar junto a un candidato."""
+    scenarios = compute_scenarios(candidate)
+    if not scenarios:
+        return ""
+    return (
+        f"escenarios: base {scenarios['base_growth']:.1%}, "
+        f"bajista {scenarios['bear_growth']:.1%} (pérdida potencial "
+        f"{scenarios['potential_loss_pct']:.1%}), alcista "
+        f"{scenarios['bull_growth']:.1%} "
+        f"(+{scenarios['potential_upside_pct']:.1%}); incertidumbre "
+        f"{scenarios['uncertainty_spread_pct']:.1%}"
+    )
+
+
 def _deterministic_reading(candidates: Sequence[ExpectationsCandidate]) -> str:
-    """Frase resumen del conjunto, determinista y sin IA."""
-    buy = [
+    """Frase resumen del conjunto, determinista y sin IA (sin recomendación)."""
+    discounted = [
         c
         for c in candidates
         if c.classification == CLASSIFICATION_DISCOUNTED
         and _buy_skip_reason(c) is None
     ]
     premium = [c for c in candidates if c.classification == CLASSIFICATION_PREMIUM]
-    if buy and not premium:
-        noun = "empresa" if len(buy) == 1 else "empresas"
-        return f"hay {len(buy)} {noun} con descuento comprable y calidad suficiente; el mercado está barato vs expectativas."
-    if premium and not buy:
-        return "mayormente caro vs expectativas (el precio paga más crecimiento del que se ha demostrado)."
+    if discounted and not premium:
+        noun = "empresa" if len(discounted) == 1 else "empresas"
+        return (
+            f"hay {len(discounted)} {noun} con expectativa de descuento "
+            "(el precio descuenta menos crecimiento del que entrega); "
+            "son candidatas a revisión, no una orden de compra."
+        )
+    if premium and not discounted:
+        return (
+            "mayormente caro vs expectativas (el precio paga más crecimiento "
+            "del que se ha demostrado); riesgo de corrección."
+        )
     return "mixto o alineado con su historial."
 
 
@@ -1376,12 +1454,12 @@ def render_expectations_decision(
     *,
     reading: str | None = None,
 ) -> str:
-    """Renderiza una decisión determinista, clara y organizada.
+    """Renderiza una lectura determinista de expectativas (sin recomendación).
 
-    Responde explícitamente "¿compro en todas?" (no) y separa en dos bloques
-    los tickers que SÍ cumplen los criterios de compra de los que no, con una
-    razón de una frase por grupo. La lista «Comprar» se ordena por descuento,
-    calidad y FCF yield.
+    Separa en dos bloques las empresas cuya expectativa es de descuento
+    (candidatas a revisión) del resto, con una razón de una frase por grupo y
+    el escenario bajista/alcista con pérdida potencial e incertidumbre. La
+    lista de candidatas se ordena por descuento, calidad y FCF yield.
     """
     buy: list[ExpectationsCandidate] = []
     skip_groups: dict[str, list[str]] = {}
@@ -1418,20 +1496,25 @@ def render_expectations_decision(
     buy.sort(key=_buy_rank_key)
 
     lines = [
-        "## Decisión",
+        "## Lectura de expectativas",
         "",
-        "**Respuesta corta:** NO compras en todas las empresas de la tabla; "
-        "solo en las de la lista «Comprar» (que cumplen los criterios).",
+        "**Respuesta corta:** este análisis es una EXPECTATIVA, no una "
+        "recomendación de compra. Identifica candidatas a REVISIÓN según si el "
+        "precio descuenta menos crecimiento del que la empresa entrega.",
         "",
-        "**Comprar:**",
+        "**Candidatas a revisar (expectativa de descuento):**",
     ]
     if buy:
         for candidate in buy:
-            lines.append(f"- **{candidate.ticker}** — {_buy_reason(candidate)}.")
+            line = f"- **{candidate.ticker}** — {_buy_reason(candidate)}"
+            scenario = _scenario_summary(candidate)
+            if scenario:
+                line += f" · {scenario}"
+            lines.append(line + ".")
     else:
         lines.append("- Ninguna.")
 
-    lines.extend(["", "**No comprar / esperar:**"])
+    lines.extend(["", "**Resto (expectativa no favorable o sin ancla):**"])
     if skip_groups:
         for label, tickers in skip_groups.items():
             lines.append(f"- {', '.join(tickers)} — {label}.")
@@ -1443,15 +1526,16 @@ def render_expectations_decision(
             "",
             f"**Lectura global:** {reading or _deterministic_reading(candidates)}",
             "",
-            "*Criterios para comprar: `DESCUENTO_EXPECTATIVAS` (gap con CAGR "
-            "amortiguado + crecimiento implícito bajo el techo sostenible) + "
-            "FCF positivo ≥3 años + beneficio neto positivo + deuda no "
-            "excesiva + ingresos no en contracción + entrada distinta de "
-            "`OVERBOUGHT`.*",
+            "*Criterios para considerar una empresa candidata a revisión: "
+            "`DESCUENTO_EXPECTATIVAS` (gap con CAGR amortiguado + crecimiento "
+            "implícito bajo el techo sostenible) + FCF positivo ≥3 años + "
+            "beneficio neto positivo + deuda no excesiva + ingresos no en "
+            "contracción + entrada distinta de `OVERBOUGHT`.*",
             "",
-            "*No es obligatorio comprar todas las de la lista: úsala como "
-            "shortlist y prioriza las de mayor descuento con entrada favorable, "
-            "sin concentrar el capital.*",
+            "*Cada escenario se invalida si: el FCF deja de ser positivo, el "
+            "crecimiento realizado cae por debajo del escenario bajista, o el "
+            "WACC sube hasta alcanzar el crecimiento implícito. La decisión "
+            "final es siempre del usuario.*",
         ]
     )
     return "\n".join(lines)
@@ -1580,7 +1664,7 @@ def render_expectations_report(
         f"**Universo:** {len(rows)} empresa(s) analizada(s) · "
         f"{discounted} con descuento · {aligned} alineada(s) · "
         f"{premium} con prima · {no_anchor} sin ancla de FCF · "
-        f"**{buyable} comprable(s)** según los criterios.",
+        f"**{buyable} candidata(s) a revisar** según los criterios.",
         "",
         "| Ticker | Empresa | Sector | Implícito | Crec. sost. | Gap (rev) | Gap (FCF) | FCF yield | WACC | Margen neto | Calidad | Entrada | Clasificación |",
         "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|---|",

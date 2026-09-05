@@ -481,7 +481,7 @@ def analyze_opportunity_ticker(ticker: str, *, config: dict[str, Any] | None = N
         and metrics["reward_to_risk"] is not None
         and metrics["reward_to_risk"] >= float(cfg.get("minimum_reward_to_risk", 0.75) or 0.75)
         and confidence >= float(cfg.get("minimum_buy_confidence", 0.50) or 0.50)
-        and metrics["favorable_category_count"] >= int(cfg.get("minimum_favorable_categories", 2) or 2)
+        and metrics["favorable_category_count"] >= int(cfg.get("minimum_favorable_categories", 3) or 3)
     )
     classification = classify_opportunity(score, expected_return=expected_return, data_confidence=confidence)
     metrics.update(category_scores)

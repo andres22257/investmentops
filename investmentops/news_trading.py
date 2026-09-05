@@ -14,7 +14,7 @@ from investmentops.ai_providers.factory import build_ai_provider
 from investmentops.ai_providers.selection import resolve_agent_provider
 from investmentops.analysis_engines.prompts import load_prompt
 from investmentops.config import load_config
-from investmentops.core.orchestrator import fetch_and_normalize_news
+from investmentops.core.orchestrator import fetch_and_normalize_news, investigate_and_generate_reports
 from investmentops.screening import passes_min_price
 from investmentops.data_layer.news import News
 from investmentops.earnings_screener import _calculate_bollinger_bands, _calculate_ema, _calculate_rsi, _calculate_rvol
@@ -343,8 +343,9 @@ def _fetch_market_news_first(
     *,
     config: dict[str, Any],
     limit: int,
+    max_age_days: float = 3.0,
 ) -> tuple[list[News], dict[str, str], dict[str, str]]:
-    """Consulta feeds generales y devuelve noticias junto a sus símbolos."""
+    """Consulta feeds generales y devuelve noticias recientes junto a sus símbolos."""
     providers = ("fmp", "alpha_vantage")
     statuses: dict[str, str] = {}
     ticker_by_url: dict[str, str] = {}
@@ -393,6 +394,15 @@ def _fetch_market_news_first(
                 if relevance_score >= 2:
                     relevant_items.append(item)
             selected_items = relevant_items or news_items
+            if max_age_days is not None and max_age_days > 0:
+                cutoff = datetime.now(timezone.utc) - timedelta(days=max_age_days)
+                selected_items = [
+                    item for item in selected_items
+                    if _as_utc(item.published_at) >= cutoff
+                ]
+            selected_items = sorted(
+                selected_items, key=lambda item: _as_utc(item.published_at), reverse=True
+            )
             selected_urls = {item.url for item in selected_items}
             ticker_by_url = {
                 url: symbols for url, symbols in ticker_by_url.items() if url in selected_urls
@@ -545,7 +555,7 @@ def compress_news_events(
             continue
         events.append(event)
 
-    events.sort(key=lambda e: (e["positive_score"], e["published_at"]), reverse=True)
+    events.sort(key=lambda e: (e["relevance_score"], e["published_at"]), reverse=True)
     return events[:max_items]
 
 
@@ -866,13 +876,17 @@ def summarize_news_for_trading(
 def screen_news_trading(
     ticker: str | None = None,
     *,
-    days: int = 10,
+    days: int | None = None,
     limit: int = 5,
     universe_limit: int = 30,
     config: dict[str, Any] | None = None,
+    auto_investigate: bool = False,
+    output_dir: str | Path | None = None,
 ) -> dict[str, Any]:
     """Orquesta el flujo: noticias -> filtrado -> compresión -> snapshot técnico -> IA -> reporte final."""
     cfg = config if config is not None else load_config()
+    if days is None:
+        days = int((cfg.get("news_trading") or {}).get("max_news_age_days", 3) or 3)
     tickers = _parse_news_tickers(ticker or "")
     news_first = not tickers
     ticker_by_url: dict[str, str] = {}
@@ -881,6 +895,7 @@ def screen_news_trading(
         news_items, ticker_by_url, provider_status = _fetch_market_news_first(
             config=cfg,
             limit=max(50, universe_limit * 2),
+            max_age_days=days,
         )
         discovered = {
             symbol
@@ -966,6 +981,13 @@ def screen_news_trading(
         provider_status=provider_status,
     )
 
+    review_tickers = sorted(event_tickers)
+    investigate_report_paths: list[Path] = []
+    if auto_investigate and review_tickers:
+        investigate_report_paths = _auto_investigate(
+            review_tickers, config=cfg, output_dir=output_dir
+        )
+
     return {
         "ticker": ", ".join(tickers) or "MARKET",
         "tickers": tickers,
@@ -978,4 +1000,34 @@ def screen_news_trading(
         "relevant_count": len(compact_events),
         "news_observed_count": len(news_items),
         "provider_status": provider_status,
+        "review_tickers": review_tickers,
+        "investigate_report_paths": investigate_report_paths,
     }
+
+
+def _auto_investigate(
+    tickers: Sequence[str],
+    *,
+    config: dict[str, Any] | None,
+    output_dir: str | Path | None,
+) -> list[Path]:
+    """Ejecuta `investigate` (reporte Markdown) para cada ticker, sin detener el flujo."""
+    resolved_output_dir = (
+        output_dir
+        or ((config or {}).get("output") or {}).get("output_dir")
+        or "reports"
+    )
+    paths: list[Path] = []
+    for ticker in tickers:
+        try:
+            _, report_paths = investigate_and_generate_reports(
+                ticker,
+                config=config,
+                output_dir=resolved_output_dir,
+                formats=("markdown",),
+                concise=True,
+            )
+            paths.extend(report_paths)
+        except Exception:
+            continue
+    return paths

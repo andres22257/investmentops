@@ -99,6 +99,17 @@ api_key = ""
 # model = ""            # ej. "deepseek-chat"
 # base_url = "https://api.deepseek.com/v1"  # opcional; por defecto lo usa el proveedor
 
+[ai_providers.openrouter]
+# OpenRouter (API OpenAI-compatible). Las claves NUNCA van aquí (este
+# archivo se versiona): usa config.local.toml (api_key o api_keys) o las
+# variables de entorno OPENROUTER_API_KEY / OPENROUTER_API_KEY_1..N.
+api_key = ""
+# api_keys = []         # lista ordenada para rotar; vacío = usa api_key o env
+# model = ""            # ej. "nvidia/nemotron-3-super-120b-a12b:free"
+# base_url = ""         # opcional; por defecto https://openrouter.ai/api/v1
+# max_retries = 2       # reintentos por clave ante errores transitorios
+# max_rotations = 0     # 0 = sin límite (usa todas las claves)
+
 [ai_providers.ollama]
 # Ollama corre localmente; normalmente no requiere api_key.
 base_url = "http://localhost:11434"
@@ -128,6 +139,33 @@ model = ""
 [output]
 default_format = "markdown"   # markdown | html | json
 output_dir = "reports/"
+save_json = false             # guardar RunResult JSON en <output>/runs/ por ejecución
+
+[notifications]
+# Correo transaccional por comando (Fase 4). El correo es la EXCEPCIÓN:
+# solo se envía ante una señal SIGNAL nueva, multifactor y respaldada.
+enabled = false            # OFF por defecto
+provider = "brevo"
+dry_run = true             # nunca enviar de verdad hasta revisar el contenido
+digest = true              # agrupar cambios menores en UN resumen diario
+min_interval_seconds = 21600   # 6h mínimo entre correos del mismo (comando, ticker)
+max_emails_per_day = 3         # tope diario global de correos
+silence_window = "22:00-08:00" # ventana de silencio (no molestar de noche)
+state_path = ".investmentops_cache/notifications_state.json"
+
+[notifications.brevo]      # credenciales SOLO vía env o config.local.toml
+# sender_email = ""        # BREVO_SENDER_EMAIL
+# sender_name = ""         # BREVO_SENDER_NAME
+# recipient = ""           # BREVO_ALERT_RECIPIENT
+
+[monitor]
+# Vigilancia programada (Fase 5): ejecuta comandos en ciclos hasta la hora
+# `end`. Reutiliza Fase 2 (histórico JSON) y Fase 4 (correo con anti-ruido).
+# `portfolio` y `portfolio-review` pueden incluirse en `commands` y se
+# ejecutan TAL CUAL (congelados), sin modificar su código ni su salida.
+interval_seconds = 1800    # espera entre ciclos
+end = ""                   # hora de fin ISO (ej. "2026-09-05T18:00:00+00:00"); vacío = sin fin
+commands = []              # comandos por ciclo (ej. ["portfolio", "investigate", "expectations"])
 
 [opportunity_screener]
 # Configuracion del screener independiente de operaciones menores a un ano.
@@ -140,7 +178,7 @@ max_candidates_in_report = 20
 minimum_expected_return = 0.05
 minimum_reward_to_risk = 0.75
 minimum_buy_confidence = 0.50
-minimum_favorable_categories = 2
+minimum_favorable_categories = 3   # Fase 7: al menos 3 categorías favorables (confirmación multifactor)
 
 [expectations]
 # Análisis de expectativas incorporadas en el precio (reverse DCF implícito).
@@ -166,3 +204,8 @@ ai_payload_limit = 30              # máximo de empresas que se envían a la IA 
 # incompletos, poca liquidez y mayor riesgo de manipulación.
 # Usa 0 (cero) para desactivar el filtro.
 min_price = 5.0
+
+[news_trading]
+# Frescura de noticias del radar global (Fase 7B). El radar solo considera
+# noticias publicadas dentro de esta ventana (en días).
+max_news_age_days = 3

@@ -907,6 +907,14 @@ def _render_result_body_lines(result: ResearchResult) -> list[str]:
         if strategy_result is not None:
             lines.extend(_render_analysis_body_html(strategy_result))
 
+    lines.append("<h2>Escenarios (1-2 años)</h2>")
+    scenarios_result = _find_analysis(result, "scenarios")
+    if scenarios_result is not None and scenarios_result.findings:
+        lines.append("<ul>")
+        for finding in scenarios_result.findings:
+            lines.append(f"<li>{escape(finding)}</li>")
+        lines.append("</ul>")
+
     if result.failures:
         lines.append("<h2>Fallos parciales</h2><ul>")
         for failure in result.failures:

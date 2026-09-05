@@ -544,6 +544,10 @@ from investmentops.analysis_engines.trends import (
     TrendAnalysisResult,
     assemble_trend_analysis,
 )
+from investmentops.analysis_engines.scenarios import (
+    AGENT_ID as SCENARIOS_AGENT_ID,
+    build_scenarios,
+)
 from investmentops.analysis_engines.valuation import (
     AGENT_ID as VALUATION_AGENT_ID,
     analyze_valuation,
@@ -552,6 +556,8 @@ from investmentops.analysis_engines.value import AGENT_ID as VALUE_AGENT_ID, ana
 from investmentops.config import ConfigError, load_config
 from investmentops.core.change_detection import ChangeSummary, detect_changes, mark_changes
 from investmentops.core.research_result import ResearchFailure, ResearchResult
+from investmentops.core.run_history import build_run_result, save_run_result
+from investmentops.core.run_result import RunResult
 from investmentops.data_layer.cache import (
     save_financial_statement,
     save_market_data,
@@ -653,6 +659,8 @@ SHORT_TERM_TRADING_AGENT_ID = "short_term_trading"
 COMPARABLES_AI_PROVIDER = "none"
 COMPARABLES_AI_MODEL = "deterministic"
 RESEARCH_SUMMARY_AGENT_ID = "research_summary"
+SCENARIOS_AI_PROVIDER = "none"
+SCENARIOS_AI_MODEL = "deterministic"
 
 
 def _has_usable_fundamentals_payload(raw_data: RawProviderData) -> bool:
@@ -2788,6 +2796,69 @@ def run_trend_analysis_engine(
     return _trend_analysis_result_to_analysis_result(trend_result)
 
 
+def run_scenarios_engine(
+    ticker: str,
+    *,
+    config: dict[str, Any] | None = None,
+    provider: FMPFundamentalsProvider | None = None,
+) -> AnalysisResult:
+    """Registra la invocación del motor de escenarios a 1-2 años (Fase 8).
+
+    Encadena `fetch_and_normalize_historical` con
+    `investmentops.analysis_engines.scenarios.build_scenarios` y envuelve el
+    resultado en un `AnalysisResult` con procedencia centinela
+    (``ai_provider="none"``, ``ai_model="deterministic"``), igual que el motor
+    de tendencia: la proyección es determinística, no generada por IA.
+    """
+    series = fetch_and_normalize_historical(ticker, config=config, provider=provider)
+    scenarios = build_scenarios(series)
+    provenance = AnalysisProvenance(
+        ai_provider=SCENARIOS_AI_PROVIDER,
+        ai_model=SCENARIOS_AI_MODEL,
+        generated_at=datetime.now(timezone.utc),
+    )
+    if scenarios is None:
+        return AnalysisResult(
+            analysis_id=SCENARIOS_AGENT_ID,
+            findings=[],
+            supporting_metrics={},
+            limitations=[
+                "Serie histórica insuficiente para proyectar escenarios a 1-2 años."
+            ],
+            provenance=provenance,
+        )
+
+    def _money(value: float | None) -> str:
+        return "n/d" if value is None else f"${value:,.0f}"
+
+    findings = [
+        "Proyección determinista (sin IA) de ingresos/beneficios a 1 y 2 años, "
+        "con múltiplo constante y ±5pp de incertidumbre sobre el crecimiento "
+        "del último año.",
+        (
+            f"Base: ingresos +{scenarios['base']['revenue_growth']:.1%} → "
+            f"{_money(scenarios['base']['revenue_1y'])} (1a) / "
+            f"{_money(scenarios['base']['revenue_2y'])} (2a)."
+        ),
+        (
+            f"Bajista: ingresos +{scenarios['bear']['revenue_growth']:.1%}; "
+            f"alcista: +{scenarios['bull']['revenue_growth']:.1%}."
+        ),
+        (
+            "Invalidación: el escenario deja de ser válido si el crecimiento "
+            "realizado cae por debajo del bajista o el margen/múltiplo se "
+            "deteriora."
+        ),
+    ]
+    return AnalysisResult(
+        analysis_id=SCENARIOS_AGENT_ID,
+        findings=findings,
+        supporting_metrics=scenarios,
+        limitations=[],
+        provenance=provenance,
+    )
+
+
 def run_analysis_engines(
     company_data: NormalizedCompanyData,
     *,
@@ -3168,6 +3239,23 @@ def investigate(
                 )
             )
 
+    # Motor de escenarios a 1-2 años (Fase 8): determinístico, se intenta
+    # bajo la misma condición que el motor de tendencia (proveedor con series
+    # históricas o uso real). Un fallo de datos no detiene el resto del flujo.
+    if provider is None or hasattr(provider, "fetch_historical"):
+        try:
+            analysis_results.append(
+                run_scenarios_engine(ticker, config=config, provider=provider)
+            )
+        except (DataProviderError, NormalizationError) as exc:
+            failures.append(
+                ResearchFailure(
+                    stage="data_provider",
+                    identifier=SCENARIOS_AGENT_ID,
+                    reason=str(exc),
+                )
+            )
+
     # Motor de noticias relevantes (Fase 4): a diferencia del motor de
     # tendencia (que reutiliza el mismo `provider` de datos
     # fundamentales), este motor necesita un proveedor de un tipo
@@ -3492,6 +3580,70 @@ def investigate_and_generate_reports(
         result, output_dir=output_dir, config=config, formats=formats, concise=concise
     )
     return result, report_paths
+
+
+def investigate_and_generate_reports_with_run_result(
+    ticker: str,
+    *,
+    config: dict[str, Any] | None = None,
+    provider: DataProvider | None = None,
+    news_provider: FMPNewsProvider | None = None,
+    output_dir: str | Path | None = None,
+    formats: Sequence[str] | None = None,
+    concise: bool = True,
+    save_json: bool = False,
+    run_id: str | None = None,
+) -> tuple[ResearchResult, list[Path], RunResult]:
+    """Ejecuta `investigate_and_generate_reports` y registra un `RunResult`.
+
+    Fase 2 del plan `PLAN_ACCION.md`: devuelve el resultado y las rutas de
+    reporte sin cambios, más el `RunResult` construido (con `changes` frente
+    a la ejecución previa). Si `save_json` es verdadero, además lo persiste
+    en `<output_dir>/runs/<run_id>.json`. No modifica
+    `investigate_and_generate_reports` ni `investigate`.
+    """
+    started_at = datetime.now(timezone.utc)
+    result, report_paths = investigate_and_generate_reports(
+        ticker,
+        config=config,
+        provider=provider,
+        news_provider=news_provider,
+        output_dir=output_dir,
+        formats=formats,
+        concise=concise,
+    )
+    finished_at = datetime.now(timezone.utc)
+
+    resolved_output_dir = (
+        output_dir
+        or ((config or {}).get("output") or {}).get("output_dir")
+        or "reports"
+    )
+
+    items = [
+        {
+            "ticker": ticker.strip().upper() if ticker else ticker,
+            "analyses": sorted(
+                analysis.analysis_id for analysis in result.analysis_results
+            ),
+            "failure_count": len(result.failures),
+        }
+    ]
+    limitations = [failure.reason for failure in result.failures]
+
+    run = build_run_result(
+        command="investigate",
+        items=items,
+        limitations=limitations,
+        report_paths=report_paths,
+        started_at=started_at,
+        finished_at=finished_at,
+        output_dir=resolved_output_dir,
+        run_id=run_id,
+    )
+    if save_json:
+        save_run_result(run, resolved_output_dir)
+    return result, report_paths, run
 # --- Bloque nuevo, insertado al final del archivo, después de
 #     investigate_and_generate_reports ---
 

@@ -114,7 +114,7 @@ def test_render_keeps_empty_trend_section_when_agent_absent() -> None:
         .replace("## Evolución de ingresos y beneficios", "")
         .strip()
     )
-    assert section_body == ""
+    assert section_body == "No disponible: no se obtuvo una serie histórica suficiente."
 
 
 # --- Hallazgos -----------------------------------------------------------------

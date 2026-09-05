@@ -140,6 +140,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(format_watchlist(dispatch_result))
         return 0
 
+    if args.command == "monitor":
+        from investmentops.monitor import format_monitor_results
+
+        print(format_monitor_results(dispatch_result))
+        return 0
+
     if args.command == "news-trading":
         if isinstance(dispatch_result, dict):
             from investmentops.news_trading import render_news_trading_report, save_news_trading_report

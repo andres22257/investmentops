@@ -363,8 +363,8 @@ def test_fallback_expectations_summary_excludes_overbought_from_buy():
         entry_signal="OVERBOUGHT",
     )
     summary = _fallback_expectations_summary([cheap_overbought])
-    # Sobrecomprado no debe aparecer en "Comprar", sino en "No comprar / esperar".
-    assert "**Comprar:**" in summary
+    # Sobrecomprado no debe aparecer entre las candidatas a revisar.
+    assert "**Candidatas a revisar (expectativa de descuento):**" in summary
     assert "- Ninguna." in summary
     assert "HOT" in summary
     assert "sobrecomprada" in summary.lower()
@@ -421,9 +421,9 @@ def test_render_expectations_decision_has_short_answer_and_buy_list():
     )
     decision = render_expectations_decision([cheap])
     assert "**Respuesta corta:**" in decision
-    assert "**Comprar:**" in decision
+    assert "**Candidatas a revisar (expectativa de descuento):**" in decision
     assert "- **CHEAP**" in decision
-    assert "**No comprar / esperar:**" in decision
+    assert "**Resto (expectativa no favorable o sin ancla):**" in decision
 
 
 def test_render_expectations_decision_groups_skip_reasons():
@@ -436,7 +436,7 @@ def test_render_expectations_decision_groups_skip_reasons():
     decision = render_expectations_decision([premium, no_anchor])
     assert "RICH" in decision
     assert "EMPTY" in decision
-    assert "**Comprar:**" in decision
+    assert "**Candidatas a revisar (expectativa de descuento):**" in decision
     assert "- Ninguna." in decision
 
 

@@ -1153,6 +1153,23 @@ def render_markdown(
             lines.append("No disponible: esta lectura estratégica no pudo completarse.")
             lines.append("")
 
+    lines.append("## Escenarios (1-2 años)")
+    lines.append("")
+    scenarios_result = _find_analysis(result, "scenarios")
+    if scenarios_result is not None and scenarios_result.findings:
+        for finding in scenarios_result.findings:
+            lines.append(f"- {finding}")
+        lines.append("")
+        lines.append(
+            "**Nota:** proyección determinista calculada en código (sin IA); "
+            "múltiplo constante. Se invalida si el crecimiento realizado cae "
+            "por debajo del escenario bajista."
+        )
+        lines.append("")
+    else:
+        lines.append("No disponible: no se pudo proyectar escenarios a 1-2 años.")
+        lines.append("")
+
     summary_result = _find_analysis(result, "research_summary")
     lines.append("## Resumen ejecutivo")
     lines.append("")

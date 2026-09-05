@@ -31,12 +31,12 @@ def test_build_fundamentals_provider_returns_fmp_instance_for_fmp() -> None:
 
 def test_build_fundamentals_provider_raises_for_unsupported_provider() -> None:
     with pytest.raises(DataProviderError, match="No hay una integración concreta"):
-        build_fundamentals_provider("finnhub", config={})
+        build_fundamentals_provider("unknown", config={})
 
 
 def test_build_fundamentals_provider_error_message_lists_supported_providers() -> None:
     with pytest.raises(DataProviderError, match="fmp"):
-        build_fundamentals_provider("finnhub", config={})
+        build_fundamentals_provider("unknown", config={})
 
 
 def test_build_fundamentals_provider_propagates_construction_errors() -> None:

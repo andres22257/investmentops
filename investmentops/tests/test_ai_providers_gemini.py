@@ -62,15 +62,14 @@ def test_complete_returns_ai_provider_response_for_valid_prompt(mock_post: Mock)
 
 
 @patch("investmentops.ai_providers.gemini_provider.requests.post")
-def test_complete_sends_api_key_as_query_param_and_prompt_with_data(mock_post: Mock) -> None:
+def test_complete_sends_api_key_as_header_and_prompt_with_data(mock_post: Mock) -> None:
     mock_post.return_value = _mock_response(_success_payload())
 
     provider = GeminiAIProvider(api_key="my-secret-key", model="gemini-pro")
     provider.complete("interpreta estos ratios", data={"current_ratio": 1.5})
 
     call = mock_post.call_args
-    assert call.kwargs["params"] == {"key": "my-secret-key"}
-    assert "x-api-key" not in call.kwargs.get("headers", {})
+    assert call.kwargs["headers"]["X-goog-api-key"] == "my-secret-key"
     assert "Authorization" not in call.kwargs.get("headers", {})
     body = call.kwargs["json"]
     message_content = body["contents"][0]["parts"][0]["text"]

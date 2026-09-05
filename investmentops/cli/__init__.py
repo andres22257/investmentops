@@ -164,6 +164,7 @@ from investmentops.core.orchestrator import (
     resolve_fundamentals_provider,
     investigate,
     investigate_and_generate_reports,
+    investigate_and_generate_reports_with_run_result,
     run_watchlist,
 )
 from investmentops.core.research_result import ResearchResult
@@ -536,6 +537,14 @@ def build_parser() -> argparse.ArgumentParser:
             "ambos). Por defecto se genera Markdown en reports/."
         ),
     )
+    investigate_parser.add_argument(
+        "--json",
+        action="store_true",
+        help=(
+            "Guarda además un registro JSON de la ejecución (RunResult) "
+            "en <output_dir>/runs/ para automatización y comparación."
+        ),
+    )
 
     compare_parser = subparsers.add_parser(
         "compare",
@@ -636,8 +645,8 @@ def build_parser() -> argparse.ArgumentParser:
     news_trading_parser.add_argument(
         "--days",
         type=int,
-        default=10,
-        help="Ventana de frescura de noticias a considerar (por defecto 10 días).",
+        default=3,
+        help="Ventana de frescura de noticias a considerar (por defecto 3 días).",
     )
     news_trading_parser.add_argument(
         "--limit",
@@ -655,6 +664,14 @@ def build_parser() -> argparse.ArgumentParser:
         "--output-dir",
         default="reports",
         help="Carpeta donde guardar el reporte Markdown (por defecto reports).",
+    )
+    news_trading_parser.add_argument(
+        "--investigate",
+        action="store_true",
+        help=(
+            "Tras el radar, ejecuta `investigate` (reporte Markdown) sobre las "
+            "empresas recomendadas y añade sus rutas a la salida."
+        ),
     )
 
     earnings_screener_parser = subparsers.add_parser(
@@ -876,6 +893,17 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
 
+    monitor_parser = subparsers.add_parser(
+        "monitor",
+        help="Ejecuta ciclos de los comandos configurados en [monitor].commands.",
+    )
+    monitor_parser.add_argument(
+        "--max-cycles",
+        type=int,
+        default=None,
+        help="Límite de ciclos (por defecto ilimitado hasta [monitor].end).",
+    )
+
     return parser
 
 
@@ -981,6 +1009,18 @@ def dispatch(
 
     if args.command == "investigate":
         requested_format = getattr(args, "format", None)
+        if getattr(args, "json", False):
+            requested_format = requested_format or "markdown"
+            result, report_paths = investigate_and_generate_reports_with_run_result(
+                args.ticker,
+                config=config,
+                provider=provider,
+                output_dir=output_dir,
+                formats=_FORMAT_TO_REPORT_FORMATS[requested_format],
+                save_json=True,
+            )
+            return result, report_paths
+
         if requested_format is None or output_dir is None:
             return investigate(
                 args.ticker,
@@ -1019,10 +1059,12 @@ def dispatch(
         ticker = getattr(args, "ticker", None)
         return screen_news_trading(
             ticker,
-            days=getattr(args, "days", 10),
+            days=getattr(args, "days", 3),
             limit=getattr(args, "limit", 5),
             universe_limit=getattr(args, "universe_limit", 30),
             config=config,
+            auto_investigate=getattr(args, "investigate", False),
+            output_dir=getattr(args, "output_dir", "reports"),
         )
 
     if args.command in {"momentum-screener", "earnings-screener"}:
@@ -1276,6 +1318,15 @@ def dispatch(
             )
         raise ValueError(
             f"Acción de watchlist desconocida: {args.watchlist_action!r}"
+        )
+
+    if args.command == "monitor":
+        from investmentops.monitor import default_command_runner, run_monitor
+
+        return run_monitor(
+            config=config,
+            max_cycles=getattr(args, "max_cycles", None),
+            run_command=default_command_runner,
         )
 
     raise ValueError(f"Comando desconocido: {args.command!r}")

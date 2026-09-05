@@ -78,7 +78,19 @@ class AIProviderError(RuntimeError):
     captura este tipo de excepción para señalar su propio fallo mediante
     `AnalysisEngineError`, sin detener el resto del flujo de investigación
     (ver ARCHITECTURE.md, "Manejo de errores y limitaciones").
+
+    Attributes
+    ----------
+    kind:
+        Categoría opcional del error para decidir la rotación de claves en
+        proveedores con varias credenciales: ``"auth"``, ``"quota"``,
+        ``"rate_limit"``, ``"transient"``, ``"permanent"``. ``None`` si no
+        se indicó.
     """
+
+    def __init__(self, message: str, *, kind: str | None = None) -> None:
+        super().__init__(message)
+        self.kind = kind
 
 
 @dataclass(frozen=True)
