@@ -1,6 +1,7 @@
 """Pruebas del runner del monitor (conversión de resultados, sin red)."""
 
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 from investmentops.monitor import (
@@ -61,6 +62,32 @@ def test_outcome_from_dispatch_derives_signal_from_strong_candidates():
     candidate.classification = "OPPORTUNITY"
     outcome = outcome_from_dispatch("earnings-screener", [candidate])
     assert outcome.decision == SignalDecision.SIGNAL
+
+
+def test_outcome_from_dispatch_derives_signal_from_portfolio_buy():
+    rec = SimpleNamespace(
+        recommendation="buy",
+        portfolio_tickers=("AAPL", "MSFT"),
+        actions=(
+            SimpleNamespace(ticker="AAPL", action="buy"),
+            SimpleNamespace(ticker="MSFT", action="hold"),
+        ),
+    )
+    outcome = outcome_from_dispatch("portfolio", rec)
+
+    assert outcome.decision == SignalDecision.SIGNAL
+    assert set(outcome.tickers) == {"AAPL", "MSFT"}
+
+
+def test_outcome_from_dispatch_no_action_for_hold_only_portfolio():
+    rec = SimpleNamespace(
+        recommendation="hold",
+        portfolio_tickers=("MSFT",),
+        actions=(SimpleNamespace(ticker="MSFT", action="hold"),),
+    )
+    outcome = outcome_from_dispatch("portfolio", rec)
+
+    assert outcome.decision == SignalDecision.NO_ACTION
 
 
 def test_parse_end_accepts_time_of_day():

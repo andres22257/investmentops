@@ -1,6 +1,6 @@
 """Pruebas del comando `monitor` (Fase 5, sin red y sin esperas reales)."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from investmentops.monitor import CommandOutcome, run_monitor
@@ -9,6 +9,19 @@ from investmentops.signals import SignalDecision
 
 def _fixed_now():
     return datetime(2026, 9, 5, 9, 0, tzinfo=timezone.utc)
+
+
+class _Clock:
+    """Reloj inyectable que avanza manualmente (o vía `sleep`)."""
+
+    def __init__(self, start: datetime):
+        self.current = start
+
+    def __call__(self) -> datetime:
+        return self.current
+
+    def advance(self, seconds: float) -> None:
+        self.current += timedelta(seconds=seconds)
 
 
 def _base_cfg(tmp_path, notifications):
@@ -141,3 +154,62 @@ def test_command_outcome_to_items():
     assert items == [
         {"command": "portfolio", "status": "completed", "tickers": ["AAPL"], "decision": "SIGNAL"}
     ]
+
+
+def test_run_monitor_schedules_each_command_on_its_own_cadence(tmp_path):
+    clock = _Clock(datetime(2026, 9, 5, 9, 0, tzinfo=timezone.utc))
+    calls = []
+
+    def runner(name, cfg):
+        clock.advance(5)  # simula el tiempo de ejecución del comando
+        calls.append(name)
+        return CommandOutcome(command=name, status="completed")
+
+    results = run_monitor(
+        {
+            "monitor": {
+                "commands": ["fast", "slow"],
+                "interval_seconds": 100,
+                "command_intervals": {"fast": 10, "slow": 50},
+            },
+            "output": {"output_dir": str(tmp_path)},
+            "notifications": {"enabled": False},
+        },
+        now=clock,
+        sleep=lambda s: clock.advance(s),
+        run_command=runner,
+        max_cycles=5,
+    )
+
+    # "fast" (cadencia 10 s) se repite; "slow" (cadencia 50 s) solo 1 vez.
+    assert calls == ["fast", "slow", "fast", "fast", "fast"]
+    assert [r["command"] for r in results] == calls
+
+
+def test_run_monitor_does_not_rerun_command_immediately_after_finishing(tmp_path):
+    clock = _Clock(datetime(2026, 9, 5, 9, 0, tzinfo=timezone.utc))
+    calls = []
+
+    def runner(name, cfg):
+        clock.advance(5)
+        calls.append(name)
+        return CommandOutcome(command=name, status="completed")
+
+    run_monitor(
+        {
+            "monitor": {
+                "commands": ["portfolio"],
+                "interval_seconds": 60,  # 1 min tras terminar, no inmediato
+            },
+            "output": {"output_dir": str(tmp_path)},
+            "notifications": {"enabled": False},
+        },
+        now=clock,
+        sleep=lambda s: clock.advance(s),
+        run_command=runner,
+        max_cycles=2,
+    )
+
+    # La 2ª ejecución solo ocurre tras agotar el intervalo (fin + 60 s).
+    assert calls == ["portfolio", "portfolio"]
+    assert clock.current == datetime(2026, 9, 5, 9, 1, 10, tzinfo=timezone.utc)

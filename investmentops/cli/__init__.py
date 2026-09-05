@@ -895,13 +895,16 @@ def build_parser() -> argparse.ArgumentParser:
 
     monitor_parser = subparsers.add_parser(
         "monitor",
-        help="Ejecuta ciclos de los comandos configurados en [monitor].commands.",
+        help="Vigila [monitor].commands con cadencia propia por comando.",
     )
     monitor_parser.add_argument(
         "--max-cycles",
         type=int,
         default=None,
-        help="Límite de ciclos (por defecto ilimitado hasta [monitor].end).",
+        help=(
+            "Límite de ejecuciones totales de comandos (para pruebas; "
+            "por defecto ilimitado hasta [monitor].end)."
+        ),
     )
 
     return parser

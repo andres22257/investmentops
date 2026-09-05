@@ -159,13 +159,18 @@ state_path = ".investmentops_cache/notifications_state.json"
 # recipient = ""           # BREVO_ALERT_RECIPIENT
 
 [monitor]
-# Vigilancia programada (Fase 5): ejecuta comandos en ciclos hasta la hora
-# `end`. Reutiliza Fase 2 (histórico JSON) y Fase 4 (correo con anti-ruido).
-# `portfolio` y `portfolio-review` pueden incluirse en `commands` y se
-# ejecutan TAL CUAL (congelados), sin modificar su código ni su salida.
-interval_seconds = 1800    # espera entre ciclos
+# Vigilancia durante el día. Cada comando, al TERMINAR, espera
+# `interval_seconds` antes de poder ejecutarse de nuevo (la MISMA espera
+# para todos). `portfolio` y `portfolio-review` pueden incluirse en
+# `commands` y se ejecutan TAL CUAL (congelados), sin modificar su código
+# ni su salida. Reutiliza Fase 2 (histórico JSON) y Fase 4 (correo).
+interval_seconds = 1200    # espera (segundos) entre fin y siguiente ejecución (1200 = 20 min)
 end = ""                   # hora de fin ISO (ej. "2026-09-05T18:00:00+00:00"); vacío = sin fin
-commands = []              # comandos por ciclo (ej. ["portfolio", "investigate", "expectations"])
+commands = []              # comandos a vigilar (ej. ["portfolio", "investigate", "expectations"])
+
+[monitor.command_intervals]  # opcional: cadencia propia por comando, en segundos
+# portfolio = 21600          # ej. cada 6 horas (solo si quieres distinto ritmo)
+# earnings-screener = 7200   # ej. cada 2 horas
 
 [opportunity_screener]
 # Configuracion del screener independiente de operaciones menores a un ano.

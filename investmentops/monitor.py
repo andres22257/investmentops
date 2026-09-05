@@ -88,7 +88,8 @@ def run_monitor(
     run_command: Callable[[str, Mapping[str, Any] | None], CommandOutcome],
     max_cycles: int | None = None,
 ) -> list[dict[str, Any]]:
-    """Ejecuta ciclos de comandos hasta la hora `end` (o `max_cycles`).
+    """Ejecuta cada comando con su propia cadencia hasta la hora `end`
+    (o `max_cycles` ejecuciones totales).
 
     Parameters
     ----------
@@ -103,7 +104,8 @@ def run_monitor(
         un comando. Requerido: el monitor no conoce las implementaciones
         concretas de cada comando.
     max_cycles:
-        Límite de ciclos (para tests); si es ``None``, se repite hasta `end`.
+        Límite de ejecuciones totales de comandos (para tests); si es
+        ``None``, se repite hasta `end`.
 
     Returns
     -------
@@ -117,7 +119,12 @@ def run_monitor(
         for command in (monitor_cfg.get("commands") or [])
         if str(command).strip()
     ]
-    interval = float(monitor_cfg.get("interval_seconds", 1800) or 1800)
+    raw_default = monitor_cfg.get("interval_seconds")
+    # OJO: no usar `or 1800`: `interval_seconds = 0` es válido (ejecución continua).
+    default_interval = (
+        1800.0 if raw_default in (None, "") else max(0.0, float(raw_default))
+    )
+    per_command = monitor_cfg.get("command_intervals") or {}
     _now = now or _utcnow
     end_at = _parse_end(monitor_cfg.get("end"), now=_now())
 
@@ -130,37 +137,63 @@ def run_monitor(
 
     output_dir = str((cfg.get("output") or {}).get("output_dir") or "reports")
 
+    def _interval_for(spec: str) -> float:
+        """Cadencia (segundos) de un comando: su valor propio o el default."""
+        raw = per_command.get(spec, default_interval)
+        try:
+            value = float(raw)
+        except (TypeError, ValueError):
+            return max(0.0, default_interval)
+        return max(0.0, value)
+
+    # Cadencia independiente por comando: al arrancar todos vencen de una
+    # vez (primera pasada completa), y cada uno se reprograma a
+    # "fin + su intervalo". Así un comando lento no atropella a los rápidos
+    # ni se repite apenas termina.
+    next_due: dict[str, datetime] = {spec: _now() for spec in commands}
+
     cycle_results: list[dict[str, Any]] = []
-    cycle_index = 0
-    while True:
-        cycle_index += 1
-        if max_cycles is not None and cycle_index > max_cycles:
+    runs = 0
+    while commands:
+        current = _now()
+        if end_at is not None and current >= end_at:
             break
-        if end_at is not None and _now() >= end_at:
+        if max_cycles is not None and runs >= max_cycles:
             break
 
-        cycle_id = _now().isoformat()
-        for command in commands:
+        due = [spec for spec in commands if next_due[spec] <= current]
+        if not due:
+            earliest = min(next_due.values())
+            wait = max(0.0, (earliest - current).total_seconds())
+            if end_at is not None:
+                wait = min(wait, max(0.0, (end_at - current).total_seconds()))
+            if wait > 0:
+                _sleep(wait)
+            continue
+
+        for spec in due:
+            if max_cycles is not None and runs >= max_cycles:
+                break
             started = _now()
             try:
-                outcome = run_command(command, cfg)
-            except Exception as exc:  # noqa: BLE001 — fallo parcial, no detiene el ciclo
+                outcome = run_command(spec, cfg)
+            except (Exception, SystemExit) as exc:  # noqa: BLE001 — fallo parcial, no detiene el ciclo
                 outcome = CommandOutcome(
-                    command=command,
+                    command=spec,
                     status="error",
                     limitations=[f"excepción al ejecutar: {type(exc).__name__}"],
                 )
             finished = _now()
 
             run = build_run_result(
-                command=command,
+                command=spec,
                 items=outcome.to_items(),
                 limitations=outcome.limitations,
                 report_paths=outcome.report_paths,
                 started_at=started,
                 finished_at=finished,
                 output_dir=output_dir,
-                run_id=f"{cycle_id}::{command}",
+                run_id=f"{started.isoformat()}::{spec}",
                 status=outcome.status,
             )
             save_run_result(run, output_dir)
@@ -170,7 +203,7 @@ def run_monitor(
             if notifications_enabled:
                 primary_ticker = outcome.tickers[0] if outcome.tickers else "GENERAL"
                 allowed, reason = policy.should_send(
-                    command=command,
+                    command=spec,
                     ticker=primary_ticker,
                     decision=outcome.decision,
                     event_key=outcome.event_key,
@@ -178,7 +211,7 @@ def run_monitor(
                 notify_reason = reason
                 if allowed:
                     subject, html_body, text_body = build_command_email(
-                        command=command,
+                        command=spec,
                         run_id=run.run_id,
                         status=outcome.status,
                         tickers=outcome.tickers,
@@ -191,7 +224,7 @@ def run_monitor(
                         subject=subject, html_body=html_body, text_body=text_body
                     )
                     policy.record_sent(
-                        command=command,
+                        command=spec,
                         ticker=primary_ticker,
                         event_key=outcome.event_key,
                     )
@@ -199,8 +232,8 @@ def run_monitor(
 
             cycle_results.append(
                 {
-                    "cycle": cycle_id,
-                    "command": command,
+                    "cycle": started.isoformat(),
+                    "command": spec,
                     "status": outcome.status,
                     "decision": outcome.decision.value,
                     "notified": notified,
@@ -208,8 +241,8 @@ def run_monitor(
                     "run_id": run.run_id,
                 }
             )
-
-        _sleep(interval)
+            runs += 1
+            next_due[spec] = finished + timedelta(seconds=_interval_for(spec))
 
     return cycle_results
 
@@ -219,19 +252,25 @@ def _extract_tickers(value: Any) -> list[str]:
     found: list[str] = []
     seen: set[str] = set()
 
+    def _add(raw: str) -> None:
+        for part in raw.replace(";", ",").split(","):
+            normalized = part.strip().upper()
+            if normalized and normalized not in seen:
+                seen.add(normalized)
+                found.append(normalized)
+
     def _walk(item: Any) -> None:
+        if isinstance(item, str):
+            _add(item)
+            return
         if isinstance(item, dict):
             for key in ("ticker", "tickers", "symbol"):
                 if key in item:
                     raw = item[key]
                     values = raw if isinstance(raw, (list, tuple)) else [raw]
                     for value in values:
-                        if isinstance(value, str) and value.strip():
-                            for part in value.replace(";", ",").split(","):
-                                normalized = part.strip().upper()
-                                if normalized and normalized not in seen:
-                                    seen.add(normalized)
-                                    found.append(normalized)
+                        if isinstance(value, str):
+                            _add(value)
             for nested in item.values():
                 _walk(nested)
         elif isinstance(item, (list, tuple)):
@@ -239,12 +278,13 @@ def _extract_tickers(value: Any) -> list[str]:
                 _walk(nested)
         else:
             ticker = getattr(item, "ticker", None)
-            if isinstance(ticker, str) and ticker.strip():
-                for part in ticker.replace(";", ",").split(","):
-                    normalized = part.strip().upper()
-                    if normalized and normalized not in seen:
-                        seen.add(normalized)
-                        found.append(normalized)
+            if isinstance(ticker, str):
+                _add(ticker)
+            for attr in ("portfolio_tickers", "holdings_tickers", "actions"):
+                nested = getattr(item, attr, None)
+                # Solo secuencias concretas: evita recursión infinita con MagicMock.
+                if isinstance(nested, (list, tuple)):
+                    _walk(nested)
 
     _walk(value)
     return found
@@ -270,6 +310,19 @@ def _derive_decision(payload: Any) -> SignalDecision:
                 return SignalDecision.SIGNAL
             if getattr(item, "buy_eligible", False) is True:
                 return SignalDecision.SIGNAL
+
+    # Objetos tipo PortfolioRecommendation: acciones de compra explícitas.
+    actions = getattr(payload, "actions", None)
+    if actions:
+        for action in actions:
+            if str(getattr(action, "action", "")).lower() == "buy":
+                return SignalDecision.SIGNAL
+
+    # Recomendación agregada "buy" (PortfolioRecommendation.recommendation).
+    recommendation = getattr(payload, "recommendation", None)
+    if isinstance(recommendation, str) and recommendation.strip().lower() == "buy":
+        return SignalDecision.SIGNAL
+
     return SignalDecision.NO_ACTION
 
 
