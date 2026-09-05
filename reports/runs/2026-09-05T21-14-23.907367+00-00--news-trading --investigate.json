@@ -1,0 +1,33 @@
+{
+  "run_id": "2026-09-05T21:14:23.907367+00:00::news-trading --investigate",
+  "command": "news-trading --investigate",
+  "status": "completed",
+  "started_at": "2026-09-05T21:14:23.907367+00:00",
+  "finished_at": "2026-09-05T21:21:16.884229+00:00",
+  "items": [
+    {
+      "command": "news-trading",
+      "status": "completed",
+      "tickers": [
+        "CHPT"
+      ],
+      "decision": "REVIEW_REQUIRED"
+    }
+  ],
+  "changes": [
+    {
+      "type": "added",
+      "item": {
+        "command": "news-trading",
+        "status": "completed",
+        "tickers": [
+          "CHPT"
+        ],
+        "decision": "REVIEW_REQUIRED"
+      }
+    }
+  ],
+  "limitations": [],
+  "report_path": null,
+  "notification": {}
+}

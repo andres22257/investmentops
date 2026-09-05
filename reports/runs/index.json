@@ -8,5 +8,25 @@
     "run_id": "2026-09-05T17:07:31.367278+00:00::portfolio-review",
     "command": "portfolio-review",
     "finished_at": "2026-09-05T17:56:45.438966+00:00"
+  },
+  {
+    "run_id": "2026-09-05T19:09:32.282565+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-09-05T19:52:37.815013+00:00"
+  },
+  {
+    "run_id": "2026-09-05T20:29:54.673483+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-09-05T21:09:29.809307+00:00"
+  },
+  {
+    "run_id": "2026-09-05T21:09:31.330827+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-05T21:14:23.900199+00:00"
+  },
+  {
+    "run_id": "2026-09-05T21:14:23.907367+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-05T21:21:16.884229+00:00"
   }
 ]

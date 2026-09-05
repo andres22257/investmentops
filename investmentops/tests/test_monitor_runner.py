@@ -26,12 +26,14 @@ def test_outcome_from_dispatch_research_result():
     assert outcome.decision == SignalDecision.NO_ACTION
 
 
-def test_outcome_from_dispatch_dict_extracts_tickers():
+def test_outcome_from_dispatch_dict_without_review_tickers_is_no_action():
     outcome = outcome_from_dispatch(
-        "news-trading", {"ticker": "AAPL, MSFT", "tickers": ["AAPL", "MSFT"]}
+        "news-trading",
+        {"ticker": "MARKET", "tickers": ["AAPL"], "summary": "Sin señales"},
     )
 
-    assert set(outcome.tickers) == {"AAPL", "MSFT"}
+    assert outcome.decision == SignalDecision.NO_ACTION
+    assert outcome.tickers == []
 
 
 def test_format_monitor_results():
@@ -57,6 +59,22 @@ def test_outcome_from_dispatch_derives_review_required_from_news_trading():
     assert outcome.decision == SignalDecision.REVIEW_REQUIRED
 
 
+def test_outcome_from_dispatch_news_trading_only_lists_review_tickers():
+    outcome = outcome_from_dispatch(
+        "news-trading",
+        {
+            "ticker": "MARKET",
+            "tickers": ["AAPL", "MSFT", "TSLA"],
+            "summary": "## Empresas a revisar\nAAPL subió, MSFT cayó, TSLA estable.",
+            "review_tickers": ["AAPL", "MSFT"],
+        },
+    )
+
+    assert outcome.decision == SignalDecision.REVIEW_REQUIRED
+    assert outcome.tickers == ["AAPL", "MSFT"]
+    assert outcome.results == ["Revisar: AAPL, MSFT"]
+
+
 def test_outcome_from_dispatch_derives_signal_from_strong_candidates():
     candidate = Mock()
     candidate.classification = "OPPORTUNITY"
@@ -69,14 +87,43 @@ def test_outcome_from_dispatch_derives_signal_from_portfolio_buy():
         recommendation="buy",
         portfolio_tickers=("AAPL", "MSFT"),
         actions=(
-            SimpleNamespace(ticker="AAPL", action="buy"),
+            SimpleNamespace(
+                ticker="AAPL",
+                action="buy",
+                suggested_shares=10,
+                buy_price=100.0,
+                reason="descuento",
+            ),
             SimpleNamespace(ticker="MSFT", action="hold"),
         ),
     )
     outcome = outcome_from_dispatch("portfolio", rec)
 
     assert outcome.decision == SignalDecision.SIGNAL
-    assert set(outcome.tickers) == {"AAPL", "MSFT"}
+    # Solo la acción ejecutable entra en tickers y en el cuerpo del correo.
+    assert outcome.tickers == ["AAPL"]
+    assert outcome.results and outcome.results[0].startswith("COMPRAR AAPL")
+
+
+def test_outcome_from_dispatch_derives_signal_from_portfolio_sell():
+    rec = SimpleNamespace(
+        recommendation="sell",
+        portfolio_tickers=("MSFT",),
+        actions=(
+            SimpleNamespace(
+                ticker="MSFT",
+                action="sell",
+                suggested_shares=5,
+                sell_price=120.0,
+                reason="sobrevalorada",
+            ),
+        ),
+    )
+    outcome = outcome_from_dispatch("portfolio", rec)
+
+    assert outcome.decision == SignalDecision.SIGNAL
+    assert outcome.tickers == ["MSFT"]
+    assert outcome.results and outcome.results[0].startswith("VENDER MSFT")
 
 
 def test_outcome_from_dispatch_no_action_for_hold_only_portfolio():
@@ -88,6 +135,25 @@ def test_outcome_from_dispatch_no_action_for_hold_only_portfolio():
     outcome = outcome_from_dispatch("portfolio", rec)
 
     assert outcome.decision == SignalDecision.NO_ACTION
+
+
+def test_outcome_from_dispatch_reads_review_report_sell(tmp_path):
+    report = tmp_path / "portfolio_review.md"
+    report.write_text(
+        "## Acciones Inmediatas a Tomar\n\n"
+        "### 🔴 MSFT - VENDER\n\n"
+        "**Acción:** Vender la posición completa.\n\n"
+        "### 🟡 AAPL - REDUCIR\n\n"
+        "**Acción:** Reducir exposición.\n\n"
+        "### 🟢 GOOG - MANTENER\n\n"
+        "**Acción:** Mantener.\n",
+        encoding="utf-8",
+    )
+    outcome = outcome_from_dispatch("portfolio-review", report)
+
+    assert outcome.decision == SignalDecision.SIGNAL
+    assert outcome.tickers == ["MSFT", "AAPL"]
+    assert outcome.results == ["MSFT: VENDER", "AAPL: REDUCIR"]
 
 
 def test_parse_end_accepts_time_of_day():

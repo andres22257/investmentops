@@ -264,15 +264,16 @@ def _extract_tickers(value: Any) -> list[str]:
             _add(item)
             return
         if isinstance(item, dict):
-            for key in ("ticker", "tickers", "symbol"):
+            # Solo claves de ticker: NO recorrer `summary`/`news`/etc. como si
+            # fueran tickers (evita listas falsas de "tickers" en el correo).
+            for key in ("ticker", "tickers", "symbol", "review_tickers"):
                 if key in item:
                     raw = item[key]
                     values = raw if isinstance(raw, (list, tuple)) else [raw]
                     for value in values:
                         if isinstance(value, str):
                             _add(value)
-            for nested in item.values():
-                _walk(nested)
+            return
         elif isinstance(item, (list, tuple)):
             for nested in item:
                 _walk(nested)
@@ -294,6 +295,119 @@ _STRONG_CLASSIFICATIONS = frozenset(
     {"STRONG_OPPORTUNITY", "OPPORTUNITY", "BUY", "DESCUENTO_EXPECTATIVAS"}
 )
 
+#: Acciones de portfolio que constituyen una decisión ejecutable (compra/venta).
+_ACTIONABLE_ACTIONS = frozenset({"buy", "sell"})
+
+#: Estados del review de cartera que implican una acción de venta/reducción.
+_SELL_STATUSES = frozenset(
+    {"VENDER", "VENDER COMPLETAMENTE", "VENDER PARCIALMENTE", "REDUCIR"}
+)
+
+#: Cabecera "### {emoji} {TICKER} - {ESTADO}" del reporte de portfolio-review.
+_REVIEW_HEADER_RE = re.compile(
+    r"^###\s+\S+\s+([A-Z0-9.\-]+)\s+-\s+(VENDER(?:\s+\w+)?|REDUCIR)\s*$"
+)
+
+
+def _format_portfolio_action(action: Any) -> str:
+    """Convierte una `PortfolioAction` de compra/venta en una línea legible."""
+    act = str(getattr(action, "action", "") or "").strip().lower()
+    ticker = str(getattr(action, "ticker", "") or "").strip().upper()
+    verb = "COMPRAR" if act == "buy" else "VENDER" if act == "sell" else act.upper()
+    shares = getattr(action, "suggested_shares", None)
+    price = (
+        getattr(action, "buy_price", None)
+        if act == "buy"
+        else getattr(action, "sell_price", None)
+    )
+    reason = str(getattr(action, "reason", "") or "").strip()
+    parts = [f"{verb} {ticker}"]
+    if shares:
+        parts.append(f"{shares} acc.")
+    if isinstance(price, (int, float)):
+        parts.append(f"~${price:,.2f}")
+    if reason:
+        parts.append(f"— {reason}")
+    return " ".join(parts)
+
+
+def _signal_action_tickers(actions: Any) -> list[str]:
+    """Tickers de las acciones ejecutables (compra/venta), sin duplicados."""
+    tickers: list[str] = []
+    seen: set[str] = set()
+    for action in actions:
+        if str(getattr(action, "action", "") or "").strip().lower() not in _ACTIONABLE_ACTIONS:
+            continue
+        ticker = str(getattr(action, "ticker", "") or "").strip().upper()
+        if ticker and ticker not in seen:
+            seen.add(ticker)
+            tickers.append(ticker)
+    return tickers
+
+
+def _summarize_signal_results(payload: Any) -> list[str]:
+    """Líneas legibles con la decisión a tomar (para el cuerpo del correo)."""
+    if isinstance(payload, dict):
+        review = payload.get("review_tickers")
+        if review:
+            return [f"Revisar: {', '.join(str(t) for t in review)}"]
+        return []
+    if isinstance(payload, (list, tuple)):
+        lines: list[str] = []
+        for item in payload:
+            ticker = str(getattr(item, "ticker", "") or "").strip().upper() or "?"
+            cls = getattr(item, "classification", None)
+            if cls in _STRONG_CLASSIFICATIONS:
+                lines.append(f"{ticker}: {cls}")
+            elif getattr(item, "buy_eligible", False) is True:
+                lines.append(f"{ticker}: compra elegible")
+        return lines
+    actions = getattr(payload, "actions", None)
+    if actions:
+        return [
+            _format_portfolio_action(action)
+            for action in actions
+            if str(getattr(action, "action", "") or "").strip().lower() in _ACTIONABLE_ACTIONS
+        ]
+    return []
+
+
+def _outcome_from_review_report(
+    command: str, path: Path, paths: list[Path]
+) -> CommandOutcome:
+    """Interpreta el reporte de `portfolio-review` (ruta) buscando ventas/reducciones."""
+    report = Path(path)
+    text = ""
+    if report.exists():
+        try:
+            text = report.read_text(encoding="utf-8")
+        except OSError:
+            text = ""
+
+    tickers: list[str] = []
+    decisions: list[str] = []
+    seen: set[str] = set()
+    for raw_line in text.splitlines():
+        match = _REVIEW_HEADER_RE.match(raw_line.strip())
+        if not match:
+            continue
+        ticker = match.group(1).upper()
+        status = match.group(2)
+        decisions.append(f"{ticker}: {status}")
+        if ticker not in seen:
+            seen.add(ticker)
+            tickers.append(ticker)
+
+    report_paths = paths if paths else ([report] if report.exists() else [])
+    return CommandOutcome(
+        command=command,
+        status="completed",
+        tickers=tickers,
+        results=decisions,
+        report_paths=report_paths,
+        decision=SignalDecision.SIGNAL if decisions else SignalDecision.NO_ACTION,
+    )
+
 
 def _derive_decision(payload: Any) -> SignalDecision:
     """Deriva una decisión conservadora del resultado de un comando.
@@ -311,16 +425,22 @@ def _derive_decision(payload: Any) -> SignalDecision:
             if getattr(item, "buy_eligible", False) is True:
                 return SignalDecision.SIGNAL
 
-    # Objetos tipo PortfolioRecommendation: acciones de compra explícitas.
+    # Objetos tipo PortfolioRecommendation: acciones de compra/venta explícitas.
     actions = getattr(payload, "actions", None)
     if actions:
         for action in actions:
-            if str(getattr(action, "action", "")).lower() == "buy":
+            if (
+                str(getattr(action, "action", "") or "").strip().lower()
+                in _ACTIONABLE_ACTIONS
+            ):
                 return SignalDecision.SIGNAL
 
-    # Recomendación agregada "buy" (PortfolioRecommendation.recommendation).
+    # Recomendación agregada "buy"/"sell" (PortfolioRecommendation.recommendation).
     recommendation = getattr(payload, "recommendation", None)
-    if isinstance(recommendation, str) and recommendation.strip().lower() == "buy":
+    if (
+        isinstance(recommendation, str)
+        and recommendation.strip().lower() in _ACTIONABLE_ACTIONS
+    ):
         return SignalDecision.SIGNAL
 
     return SignalDecision.NO_ACTION
@@ -353,19 +473,60 @@ def outcome_from_dispatch(command: str, result: Any) -> CommandOutcome:
             report_paths=paths,
         )
 
+    # `portfolio-review` devuelve la ruta del reporte: interpretar ventas.
+    if isinstance(payload, Path):
+        return _outcome_from_review_report(command, payload, paths)
+
     if isinstance(payload, str):
         return CommandOutcome(
             command=command, status="completed", results=[payload], report_paths=paths
+        )
+
+    # `news-trading` devuelve un dict: el correo solo debe listar los tickers
+    # a revisar (`review_tickers`), no el universo completo ni el `summary`.
+    if isinstance(payload, dict):
+        review = payload.get("review_tickers") or []
+        tickers: list[str] = []
+        seen: set[str] = set()
+        for raw in review:
+            for part in str(raw).replace(";", ",").split(","):
+                ticker = part.strip().upper()
+                if ticker and ticker not in seen:
+                    seen.add(ticker)
+                    tickers.append(ticker)
+        return CommandOutcome(
+            command=command,
+            status="completed",
+            tickers=tickers,
+            results=_summarize_signal_results(payload),
+            report_paths=paths,
+            decision=_derive_decision(payload),
         )
 
     report_path = getattr(payload, "report_path", None)
     if report_path and not paths:
         paths = [Path(report_path)]
 
+    # Objetos con acciones (PortfolioRecommendation): incluir la decisión.
+    actions = getattr(payload, "actions", None)
+    if actions:
+        signal_tickers = _signal_action_tickers(actions)
+        return CommandOutcome(
+            command=command,
+            status="completed",
+            tickers=signal_tickers,
+            results=_summarize_signal_results(payload),
+            report_paths=paths,
+            decision=(
+                SignalDecision.SIGNAL if signal_tickers else _derive_decision(payload)
+            ),
+        )
+
     return CommandOutcome(
         command=command,
         status="completed",
         tickers=_extract_tickers(payload),
+        results=_summarize_signal_results(payload),
         report_paths=paths,
         decision=_derive_decision(payload),
     )
