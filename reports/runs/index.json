@@ -203,5 +203,10 @@
     "run_id": "2026-09-06T22:41:45.690417+00:00::news-trading --investigate",
     "command": "news-trading --investigate",
     "finished_at": "2026-09-06T22:51:00.632504+00:00"
+  },
+  {
+    "run_id": "2026-09-06T23:06:17.639952+00:00::expectations",
+    "command": "expectations",
+    "finished_at": "2026-09-06T23:10:42.028081+00:00"
   }
 ]
