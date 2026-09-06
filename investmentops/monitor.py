@@ -210,25 +210,33 @@ def run_monitor(
                 )
                 notify_reason = reason
                 if allowed:
-                    subject, html_body, text_body = build_command_email(
-                        command=spec,
-                        run_id=run.run_id,
-                        status=outcome.status,
-                        tickers=outcome.tickers,
-                        results=outcome.results,
-                        changes=outcome.changes,
-                        limitations=outcome.limitations,
-                        report_path=run.report_path,
-                    )
-                    send_result = sender.send(
-                        subject=subject, html_body=html_body, text_body=text_body
-                    )
-                    policy.record_sent(
-                        command=spec,
-                        ticker=primary_ticker,
-                        event_key=outcome.event_key,
-                    )
-                    notified = send_result.get("status") in ("sent", "dry_run")
+                    try:
+                        subject, html_body, text_body = build_command_email(
+                            command=spec,
+                            run_id=run.run_id,
+                            status=outcome.status,
+                            tickers=outcome.tickers,
+                            results=outcome.results,
+                            changes=outcome.changes,
+                            limitations=outcome.limitations,
+                            report_path=run.report_path,
+                        )
+                        send_result = sender.send(
+                            subject=subject, html_body=html_body, text_body=text_body
+                        )
+                        policy.record_sent(
+                            command=spec,
+                            ticker=primary_ticker,
+                            event_key=outcome.event_key,
+                        )
+                        notified = send_result.get("status") in ("sent", "dry_run")
+                        if not notified:
+                            notify_reason = (
+                                f"envío no confirmado ({send_result.get('status')})"
+                            )
+                    except Exception as exc:  # noqa: BLE001 — un correo fallido no debe detener el monitor
+                        notify_reason = f"fallo al enviar correo: {type(exc).__name__}"
+                        notified = False
 
             cycle_results.append(
                 {
@@ -345,6 +353,33 @@ def _signal_action_tickers(actions: Any) -> list[str]:
     return tickers
 
 
+def _format_candidate(item: Any) -> str:
+    """Formatea un candidato de screener/expectations en una línea accionable."""
+    ticker = str(getattr(item, "ticker", "") or "").strip().upper() or "?"
+    cls = getattr(item, "classification", "") or ""
+    parts = [f"{ticker}: {cls}"]
+    score = getattr(item, "score", None)
+    if isinstance(score, (int, float)):
+        parts.append(f"(score {score:.0f})")
+    price = getattr(item, "current_price", None)
+    if isinstance(price, (int, float)) and price > 0:
+        parts.append(f"~${price:,.2f}")
+    entry = getattr(item, "entry_target", None)
+    if entry is None:
+        entry = getattr(item, "suggested_entry_price", None)
+    exit_ = getattr(item, "exit_target", None)
+    if exit_ is None:
+        exit_ = getattr(item, "suggested_exit_price", None)
+    if isinstance(entry, (int, float)) and entry > 0:
+        parts.append(f"entrada ${entry:,.2f}")
+    if isinstance(exit_, (int, float)) and exit_ > 0:
+        parts.append(f"salida ${exit_:,.2f}")
+    days = getattr(item, "days_to_earnings", None)
+    if isinstance(days, int):
+        parts.append(f"(earnings en {days} d)")
+    return " ".join(parts)
+
+
 def _summarize_signal_results(payload: Any) -> list[str]:
     """Líneas legibles con la decisión a tomar (para el cuerpo del correo)."""
     if isinstance(payload, dict):
@@ -355,11 +390,11 @@ def _summarize_signal_results(payload: Any) -> list[str]:
     if isinstance(payload, (list, tuple)):
         lines: list[str] = []
         for item in payload:
-            ticker = str(getattr(item, "ticker", "") or "").strip().upper() or "?"
             cls = getattr(item, "classification", None)
             if cls in _STRONG_CLASSIFICATIONS:
-                lines.append(f"{ticker}: {cls}")
+                lines.append(_format_candidate(item))
             elif getattr(item, "buy_eligible", False) is True:
+                ticker = str(getattr(item, "ticker", "") or "").strip().upper() or "?"
                 lines.append(f"{ticker}: compra elegible")
         return lines
     actions = getattr(payload, "actions", None)

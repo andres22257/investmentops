@@ -142,6 +142,48 @@ def test_run_monitor_captures_runner_error(tmp_path):
     assert results[0]["notified"] is False
 
 
+def test_run_monitor_survives_email_send_failure(tmp_path, monkeypatch):
+    import investmentops.monitor as monitor_mod
+
+    class _BoomSender:
+        def send(self, **kwargs):
+            raise RuntimeError("smtp caido")
+
+    monkeypatch.setattr(
+        monitor_mod, "TransactionalEmailSender", lambda config=None: _BoomSender()
+    )
+
+    def runner(name, cfg):
+        return CommandOutcome(
+            command=name,
+            status="completed",
+            tickers=["AAPL"],
+            results=["COMPRAR AAPL"],
+            decision=SignalDecision.SIGNAL,
+        )
+
+    results = run_monitor(
+        _base_cfg(
+            tmp_path,
+            {
+                "enabled": True,
+                "dry_run": False,
+                "min_interval_seconds": 0,
+                "max_emails_per_day": 10,
+                "silence_window": "",
+            },
+        ),
+        now=_fixed_now,
+        sleep=lambda s: None,
+        run_command=runner,
+        max_cycles=1,
+    )
+
+    # El correo falla, pero el monitor NO crashea y deja registrado el motivo.
+    assert results[0]["notified"] is False
+    assert "fallo al enviar" in results[0]["notify_reason"]
+
+
 def test_command_outcome_to_items():
     outcome = CommandOutcome(
         command="portfolio",

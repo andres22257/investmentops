@@ -82,6 +82,23 @@ def test_outcome_from_dispatch_derives_signal_from_strong_candidates():
     assert outcome.decision == SignalDecision.SIGNAL
 
 
+def test_outcome_from_dispatch_formats_candidate_with_prices():
+    candidate = SimpleNamespace(
+        ticker="AAPL",
+        classification="OPPORTUNITY",
+        score=88.0,
+        current_price=210.5,
+        entry_target=205.0,
+        exit_target=235.0,
+    )
+    outcome = outcome_from_dispatch("opportunity-screener", [candidate])
+
+    assert outcome.decision == SignalDecision.SIGNAL
+    assert outcome.results == [
+        "AAPL: OPPORTUNITY (score 88) ~$210.50 entrada $205.00 salida $235.00"
+    ]
+
+
 def test_outcome_from_dispatch_derives_signal_from_portfolio_buy():
     rec = SimpleNamespace(
         recommendation="buy",

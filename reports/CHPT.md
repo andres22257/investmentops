@@ -1,17 +1,11 @@
 # Investigación: CHPT
 
-Generado: 2026-09-05T21:20:32.930947+00:00
+Generado: 2026-09-06T16:44:36.261338+00:00
 
 ## Decisión
 
-## Decisión de corto plazo (trading)
 - **Acción:** NO INVERTIR
-- **Motivo:** Señales técnicas adversas (RSI sobrecomprado, precio por encima de Banda Superior, flujo vendedor y put/call bearish) pese a noticias positivas; la señal es puntual y depende de una entrada ejecutable.
-- **Qué debe confirmarse:** Reversión del flujo de órdenes, caída del RSI bajo 70 y volumen sostenido, con verificación de disponibilidad de datos de liquidez y ejecución de entrada.
+- **Motivo:** No se pudo generar una decisión ejecutiva confiable.
+- **Qué debe confirmarse:** Disponibilidad de datos y análisis completo.
 
-## Decisión de inversión a 1-2 años
-- **Acción:** ESPERAR
-- **Motivo:** Crecimiento sólido de ingresos (+17,7 %) y momentum favorable, pero rentabilidad negativa (margen neto ‑40,6 %, ROE ‑10,15 %), valuación elevada respecto al libro (P/B ≈ 11,3) y falta de datos de comparables y liquidez limitan la confianza.
-- **Qué debe confirmarse:** Mejora sostenida de márgenes netos y retorno sobre capital, reducción del apalancamiento, y confirmación de datos de comparables y liquidez que reduzcan incertidumbre.
-
-**Avisos:** Falta la API key del proveedor de comparables (FMP). Configúrala en config.local.toml, sección [data_providers.comparables] (ver CONFIGURATION.md).
+**Avisos:** No se obtuvieron datos fundamentales completos para CHPT. Intentos: fmp: No se pudo contactar a FMP para el ticker 'CHPT': HTTPSConnectionPool(host='financialmodelingprep.com', port=443): Max retries exceeded with url: /api/v3/income-statement/CHPT?apikey=j60OPyze1KcvaD4pBCjirpdE0OlzlNs1 (Caused by NameResolutionError("HTTPSConnection(host='financialmodelingprep.com', port=443): Failed to resolve 'financialmodelingprep.com' ([Errno 11001] getaddrinfo failed)")); yfinance: No se pudo consultar yfinance para 'CHPT': Failed to perform, curl: (6) Could not resolve host: query2.finance.yahoo.com. See https://curl.se/libcurl/c/libcurl-errors.html first for more details.; alpha_vantage: No se pudo contactar a Alpha Vantage para el ticker 'CHPT': HTTPSConnectionPool(host='www.alphavantage.co', port=443): Max retries exceeded with url: /query?function=INCOME_STATEMENT&symbol=CHPT&apikey=7M4ZIWQKQ1TZZEPD (Caused by NameResolutionError("HTTPSConnection(host='www.alphavantage.co', port=443): Failed to resolve 'www.alphavantage.co' ([Errno 11001] getaddrinfo failed)"))

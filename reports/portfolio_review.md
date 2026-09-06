@@ -1,6 +1,6 @@
 # Review del Portafolio
 
-**Fecha y hora de generación:** 2026-09-05T16:13:12.585915
+**Fecha y hora de generación:** 2026-09-05T18:15:46.955281
 **Perfil de riesgo:** aggressive
 **Efectivo disponible:** $481.10
 **Número de posiciones:** 2
@@ -59,30 +59,29 @@ Lectura de momentum: Positivo (impulso reciente)
 - (SEC data complementa datos financieros, no los reemplaza)
 
 **Análisis Fundamental:**
-- **Interpretación del margen neto**  
-El margen neto de la empresa es aproximadamente **0,313**, es decir, **31,3 %**. Esto significa que por cada unidad de moneda de ingresos, la empresa retiene alrededor de 0,31 unidades como beneficio neto después de todos los gastos, impuestos e intereses. Un mar...
-- El múltiplo **price‑to‑earnings (P/E)** de la empresa es de aproximadamente **2 448**. Esto significa que, por cada dólar de beneficio neto que la compañía generó en el último periodo, los inversionistas están pagando alrededor de 2 448 dólares en el precio de la acción. Un P/E tan elevado sugiere q...
+- El margen neto de la empresa es del **31,3 %**, lo que indica que por cada peso de ingresos retiene aproximadamente 31,3 centavos como beneficio neto después de todos los gastos. Este nivel es relativamente alto y sugiere una buena rentabilidad en el periodo analizado.
+
+La razón deuda‑sobre‑ingresos...
+- El múltiplo **price‑to‑earnings (P/E)** de la empresa es aproximadamente **2 448**. Esto significa que, por cada dólar de beneficio neto que la compañía generó en el último periodo, los inversionistas están pagando alrededor de 2 448 dólares en el precio de la acción. Un P/E tan elevado indica que e...
 - Los ingresos muestran una tendencia creciente en los periodos analizados. Los beneficios muestran una tendencia creciente en los periodos analizados. Los ingresos crecen a una tasa compuesta de 23.1% por periodo en el tramo analizado. La variación de ingresos tiene una volatilidad de 3.8% y fue posi...
 - Proyección determinista (sin IA) de ingresos/beneficios a 1 y 2 años, con múltiplo constante y ±5pp de incertidumbre sobre el crecimiento del último año. Base: ingresos +25.0% → $18,824,473 (1a) / $23,530,591 (2a). Bajista: ingresos +20.0%; alcista: +25.0%. Invalidación: el escenario deja de ser vál...
 - No se encontraron noticias recientes relevantes en los últimos 7 día(s)....
 - Este bloque reúne evidencia técnica, liquidez, noticias y flujo actual para evaluar una operación de corto plazo....
-- Desde el punto de vista del **value investing**, se examina cuánto se está pagando por cada unidad de beneficio neto y de ingresos que la empresa genera, sin comparar con otras compañías ni con promedios del mercado.
+- Desde la perspectiva del **value investing**, se observa cómo la empresa está valorada en relación con sus propios fundamentales (beneficio neto e ingresos) sin compararla con otras compañías ni con promedios de mercado.
 
-**Múltiplos de valoración**  
-- El ratio **price‑to‑earnings (P/E)** es de aproxim...
-- Desde el enfoque de **quality investing**, nos centramos en cuán sólida y rentable es la operación del negocio, sin considerar si su acción está cara o barata ni su ritmo de crecimiento.
+- **Múltiplos de valoración**  
+  - El **P/E (precio sobre beneficio neto)** e...
+- Desde el enfoque de **quality investing**, lo que buscamos es un negocio que genere ganancias de forma sostenida y que mantenga un nivel de endeudamiento que no ponga en riesgo su estabilidad financiera.
 
 **Rentabilidad (net_margin)**  
-El margen neto es del ≈ 31 % (0.313). Esto significa que, por cada peso de ingre...
-- **Crecimiento de ingresos**  
-- La tendencia agregada de los ingresos es **creciente**, lo que indica que, en el periodo analizado, la empresa ha ido aumentando sus ventas de forma general.  
-- Observando el crecimiento por periodo:  
-  - 2024‑03‑31: +25,8 %  
-  - 2025‑03‑31: +17,8 % (una desacelera...
+El margen neto de la empresa es del **31,3 %** (beneficio neto ...
+- **Tendencia agregada**  
+- Los ingresos muestran una tendencia **creciente** a lo largo de la serie analizada, lo que indica que, en conjunto, la empresa ha ido aumentando sus ventas periodo a periodo.  
+- El beneficio neto también presenta una tendencia **creciente**, lo que sugiere que, además de ...
 - ## Decisión de corto plazo (trading)
-- **Acción:** ESPERAR
-- **Motivo:** Señales técnicas mixtas (sobrecompra, flujo vendedor y score bajo) y la puntualidad de la señal, que requiere confirmación de entrada.
-- **Qué debe confirmarse:** Precio acercarse a la zona de entrada sugerida (~15,84) con fluj...
+- **Acción:** ESPERAR  
+- **Motivo:** Señales técnicas mixtas: momentum positivo y EMA alcista, pero flujo de órdenes fuerte vendedor, precio por encima de la banda superior de Bollinger y RSI cercano a sobrecompra, lo que sugiere posible agotamiento alcista.  
+-...
 
 
 **Análisis Táctico (Picos Históricos, Precio vs Fundamentales, Momentum, RSI):**
@@ -126,9 +125,9 @@ El margen neto es del ≈ 31 % (0.313). Esto significa que, por cada peso 
   *Fecha: 2026-05-29 07:00:00+00:00*
   *Fuente: CNBC*
 
-- **Software’s Big Sell-Off: Structural Risk or Narrative Noise? - AllianceBernstein**
+- **Software’s Big Sell-Off: Structural Risk or Narrative Noise? - alliancebernstein.com**
   *Fecha: 2026-03-05 08:00:00+00:00*
-  *Fuente: AllianceBernstein*
+  *Fuente: alliancebernstein.com*
 
 ### AGI - Últimas Noticias
 
@@ -150,13 +149,13 @@ El margen neto es del ≈ 31 % (0.313). Esto significa que, por cada peso 
   *Fecha: 2026-09-02 21:20:00+00:00*
   *Fuente: The Motley Fool*
 
-- **Antam stock holds steady as gold prices edge higher - AD HOC NEWS**
-  *Fecha: 2026-09-05 19:42:42+00:00*
-  *Fuente: AD HOC NEWS*
-
 - **TSX rises 1.5% amid basic materials gains, U.S. stock markets also higher - BNN Bloomberg**
   *Fecha: 2026-09-03 20:59:39+00:00*
   *Fuente: BNN Bloomberg*
+
+- **Antam stock holds steady as gold prices edge higher - AD HOC NEWS**
+  *Fecha: 2026-09-05 19:42:42+00:00*
+  *Fuente: AD HOC NEWS*
 
 ### AGI
 
@@ -190,22 +189,23 @@ Lectura de momentum: Neutro/moderado
 **Análisis Fundamental:**
 - **Interpretación del margen neto**  
 El margen neto de la empresa es del ≈ 49 %. Esto significa que, por cada 100 pesos de ingresos, la empresa conserva aproximadamente 49 pesos como beneficio neto después de pagar todos sus costos, impuestos y gastos. Un margen neto tan elevado indica una rentabili...
-- **Interpretación del múltiplo P/E (precio sobre beneficio neto)**  
-El ratio P/E de la empresa es aproximadamente **17.5**. Esto indica que, por cada unidad de beneficio neto anual que la compañía genera, los inversionistas están pagando alrededor de 17.5 veces esa cantidad en el precio de la acción...
+- El múltiplo precio‑beneficio (P/E) de la empresa es aproximadamente **17,5**. Esto significa que, por cada unidad de beneficio neto que la compañía genera en un año, los inversionistas están pagando alrededor de 17,5 veces esa cantidad. Un P/E en este rango sugiere que la valoración no es extremadam...
 - Los ingresos muestran una tendencia creciente en los periodos analizados. Los beneficios muestran una tendencia creciente en los periodos analizados. Los ingresos crecen a una tasa compuesta de 30.1% por periodo en el tramo analizado. Los beneficios crecen a una tasa compuesta de 188.0% por periodo ...
 - Proyección determinista (sin IA) de ingresos/beneficios a 1 y 2 años, con múltiplo constante y ±5pp de incertidumbre sobre el crecimiento del último año. Base: ingresos +25.0% → $2,261,000,000 (1a) / $2,826,250,000 (2a). Bajista: ingresos +20.0%; alcista: +25.0%. Invalidación: el escenario deja de s...
 - Se encontraron 2 noticias recientes relevantes en los últimos 7 día(s)....
 - Este bloque reúne evidencia técnica, liquidez, noticias y flujo actual para evaluar una operación de corto plazo....
-- Desde el punto de vista del **value investing**, observamos cómo la cotización de la empresa se relaciona con sus propios fundamentales de beneficio y ventas.
+- Desde el punto de vista del **value investing**, observamos cómo la empresa se valora en relación con sus propios fundamentales, sin compararla con otras compañías ni con promedios de mercado.
 
-- **Precio sobre beneficio (P/E)**: 17,5 veces. Esto indica que, por cada unidad de beneficio neto anual, el mercado está pagando aproximada...
-- Desde el enfoque de **quality investing**, la empresa muestra una rentabilidad muy sólida: su margen neto es del **≈ 49 %**, lo que significa que casi la mitad de cada peso de ingreso se convierte en beneficio neto. Ese nivel alto sugiere que el negocio genera ganancias de forma consistente y eficie...
-- **Crecimiento de ingresos**  
-La tendencia agregada de los ingresos es **creciente**, lo que indica que, en el periodo analizado, la empresa ha ido aumentando sus ventas de forma general. Al observar el crecimiento por periodo, los ingresos subieron un ≈ 24,6 % en 2023, un ≈ 31,6 % en 2024 y un ≈ 34...
+**Múltiplos de valoración disponibles**  
+- **Precio/Beneficio (P/E)**: 17,5 veces. Esto indica que, por c...
+- Desde el enfoque de **quality investing**, la empresa muestra señales de solidez financiera en las dos dimensiones que este marco prioriza: rentabilidad y nivel de endeudamiento.
+
+- **Rentabilidad (net_margin)**: el margen neto es del **≈ 49 %**, lo que indica que casi la mitad de cada peso de ingre...
+- La empresa muestra una tendencia de crecimiento tanto en ingresos como en beneficio neto, ya que ambos indicadores (`revenue_trend` y `net_income_trend`) están marcados como **crecientes**. Esto indica que, a lo largo de los periodos analizados, la facturación y las utilidades han ido aumentando de ...
 - ## Decisión de corto plazo (trading)
-- **Acción:** ESPERAR  
-- **Motivo:** La señal técnica está en WATCH con bajo RVOL, momentum débil y sentimiento neutral; las noticias recientes no presentan un catalizador claro y alcista.  
-- **Qué debe confirmarse:** Un aumento sostenido del volumen relativo (...
+- **Acción:** ESPERAR
+- **Motivo:** Momentum alcista débil y volumen relativo bajo (RVOL<1), a pesar de EMA alcista y RSI neutral; falta de confirmación de volumen y flujo.
+- **Qué debe confirmarse:** Aumento sostenido del RVOL >1 y ruptura de precio con flujo co...
 
 
 **Análisis Táctico (Picos Históricos, Precio vs Fundamentales, Momentum, RSI):**
@@ -248,9 +248,9 @@ La tendencia agregada de los ingresos es **creciente**, lo que indica que, en el
   *Fecha: 2026-05-29 07:00:00+00:00*
   *Fuente: CNBC*
 
-- **Software’s Big Sell-Off: Structural Risk or Narrative Noise? - AllianceBernstein**
+- **Software’s Big Sell-Off: Structural Risk or Narrative Noise? - alliancebernstein.com**
   *Fecha: 2026-03-05 08:00:00+00:00*
-  *Fuente: AllianceBernstein*
+  *Fuente: alliancebernstein.com*
 
 ### AGI - Últimas Noticias
 
@@ -272,13 +272,13 @@ La tendencia agregada de los ingresos es **creciente**, lo que indica que, en el
   *Fecha: 2026-09-02 21:20:00+00:00*
   *Fuente: The Motley Fool*
 
-- **Antam stock holds steady as gold prices edge higher - AD HOC NEWS**
-  *Fecha: 2026-09-05 19:42:42+00:00*
-  *Fuente: AD HOC NEWS*
-
 - **TSX rises 1.5% amid basic materials gains, U.S. stock markets also higher - BNN Bloomberg**
   *Fecha: 2026-09-03 20:59:39+00:00*
   *Fuente: BNN Bloomberg*
+
+- **Antam stock holds steady as gold prices edge higher - AD HOC NEWS**
+  *Fecha: 2026-09-05 19:42:42+00:00*
+  *Fuente: AD HOC NEWS*
 
 ## Resumen Ejecutivo
 
@@ -315,6 +315,6 @@ La tendencia agregada de los ingresos es **creciente**, lo que indica que, en el
 
 ## Análisis de IA - Recomendaciones de Entry/Exit
 
-PAYP: MANTENER si > $15.05 | VENDER si < $13.80 | Razón: Momentum positivo y impulso de ganancias, pero sobrecompra y valoración extrema requieren stop protector.  
-AGI: MANTENER si > $32.95 | VENDER si < $31.60 | Razón: Tendencia alcista de 30‑días sólida, pero percentil alto y valoración cara aconsejan stop cerca del soporte.
+PAYP: MANTENER si > $20.10 | VENDER si < $15.05 | Razón: Precio arriba de Bollinger superior con momentum positivo y impulso de ganancias; objetivo alcista a 20.10, stop en 15.05.  
+AGI: MANTENER si > $41.81 | VENDER si < $32.95 | Razón: Precio cerca del percentil alto pero dentro de bandas, momentum moderado; objetivo alcista a 41.81, stop en 32.95.
 
