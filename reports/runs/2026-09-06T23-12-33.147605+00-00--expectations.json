@@ -1,0 +1,40 @@
+{
+  "run_id": "2026-09-06T23:12:33.147605+00:00::expectations",
+  "command": "expectations",
+  "status": "completed",
+  "started_at": "2026-09-06T23:12:33.147605+00:00",
+  "finished_at": "2026-09-06T23:16:46.057551+00:00",
+  "items": [
+    {
+      "command": "expectations",
+      "status": "completed",
+      "tickers": [
+        "ZURNZ.XC",
+        "ZR5.F",
+        "ZNZNF",
+        "META",
+        "ZTO",
+        "JPM",
+        "ZSV.F",
+        "WFC",
+        "C",
+        "CRM",
+        "RTX",
+        "SLB",
+        "ZWS",
+        "LLY",
+        "ZSHOF",
+        "UNH",
+        "AXP",
+        "MSFT",
+        "USB",
+        "ZJS1.F"
+      ],
+      "decision": "SIGNAL"
+    }
+  ],
+  "changes": [],
+  "limitations": [],
+  "report_path": null,
+  "notification": {}
+}

@@ -208,5 +208,30 @@
     "run_id": "2026-09-06T23:06:17.639952+00:00::expectations",
     "command": "expectations",
     "finished_at": "2026-09-06T23:10:42.028081+00:00"
+  },
+  {
+    "run_id": "2026-09-06T23:12:33.147605+00:00::expectations",
+    "command": "expectations",
+    "finished_at": "2026-09-06T23:16:46.057551+00:00"
+  },
+  {
+    "run_id": "2026-09-06T23:12:33.100365+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-06T23:18:33.248206+00:00"
+  },
+  {
+    "run_id": "2026-09-06T23:12:33.110140+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-06T23:19:24.297984+00:00"
+  },
+  {
+    "run_id": "2026-09-06T23:36:46.075053+00:00::expectations",
+    "command": "expectations",
+    "finished_at": "2026-09-06T23:40:57.167382+00:00"
+  },
+  {
+    "run_id": "2026-09-06T23:38:33.248581+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-06T23:44:51.069210+00:00"
   }
 ]
