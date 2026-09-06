@@ -14,6 +14,7 @@ modifica su código ni su salida.
 from __future__ import annotations
 
 import re
+import threading
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -88,8 +89,8 @@ def run_monitor(
     run_command: Callable[[str, Mapping[str, Any] | None], CommandOutcome],
     max_cycles: int | None = None,
 ) -> list[dict[str, Any]]:
-    """Ejecuta cada comando con su propia cadencia hasta la hora `end`
-    (o `max_cycles` ejecuciones totales).
+    """Ejecuta cada comando EN PARALELO (un hilo por comando) con su propia
+    cadencia, hasta la hora `end` (o `max_cycles` ejecuciones totales).
 
     Parameters
     ----------
@@ -146,38 +147,28 @@ def run_monitor(
             return max(0.0, default_interval)
         return max(0.0, value)
 
-    # Cadencia independiente por comando: al arrancar todos vencen de una
-    # vez (primera pasada completa), y cada uno se reprograma a
-    # "fin + su intervalo". Así un comando lento no atropella a los rápidos
-    # ni se repite apenas termina.
-    next_due: dict[str, datetime] = {spec: _now() for spec in commands}
-
+    # Cada comando corre en SU PROPIO hilo con SU PROPIA cadencia (fin ->
+    # siguiente arranque), independiente de los demás. Comparten un lock para
+    # el historial de runs, la política anti-ruido y la lista de resultados.
+    stop_event = threading.Event()
+    state_lock = threading.Lock()
     cycle_results: list[dict[str, Any]] = []
-    runs = 0
-    while commands:
-        current = _now()
-        if end_at is not None and current >= end_at:
-            break
-        if max_cycles is not None and runs >= max_cycles:
-            break
+    runs_counter = {"n": 0}
 
-        due = [spec for spec in commands if next_due[spec] <= current]
-        if not due:
-            earliest = min(next_due.values())
-            wait = max(0.0, (earliest - current).total_seconds())
-            if end_at is not None:
-                wait = min(wait, max(0.0, (end_at - current).total_seconds()))
-            if wait > 0:
-                _sleep(wait)
-            continue
-
-        for spec in due:
-            if max_cycles is not None and runs >= max_cycles:
+    def _worker(spec: str) -> None:
+        interval = _interval_for(spec)
+        while not stop_event.is_set():
+            if end_at is not None and _now() >= end_at:
                 break
+            with state_lock:
+                if max_cycles is not None and runs_counter["n"] >= max_cycles:
+                    break
+                runs_counter["n"] += 1
+
             started = _now()
             try:
                 outcome = run_command(spec, cfg)
-            except (Exception, SystemExit) as exc:  # noqa: BLE001 — fallo parcial, no detiene el ciclo
+            except (Exception, SystemExit) as exc:  # noqa: BLE001 — fallo parcial, no detiene el hilo
                 outcome = CommandOutcome(
                     command=spec,
                     status="error",
@@ -185,72 +176,113 @@ def run_monitor(
                 )
             finished = _now()
 
-            run = build_run_result(
-                command=spec,
-                items=outcome.to_items(),
-                limitations=outcome.limitations,
-                report_paths=outcome.report_paths,
-                started_at=started,
-                finished_at=finished,
-                output_dir=output_dir,
-                run_id=f"{started.isoformat()}::{spec}",
-                status=outcome.status,
-            )
-            save_run_result(run, output_dir)
-
-            notified = False
-            notify_reason = "notificaciones deshabilitadas"
-            if notifications_enabled:
-                primary_ticker = outcome.tickers[0] if outcome.tickers else "GENERAL"
-                allowed, reason = policy.should_send(
+            with state_lock:
+                run = build_run_result(
                     command=spec,
-                    ticker=primary_ticker,
-                    decision=outcome.decision,
-                    event_key=outcome.event_key,
+                    items=outcome.to_items(),
+                    limitations=outcome.limitations,
+                    report_paths=outcome.report_paths,
+                    started_at=started,
+                    finished_at=finished,
+                    output_dir=output_dir,
+                    run_id=f"{started.isoformat()}::{spec}",
+                    status=outcome.status,
                 )
-                notify_reason = reason
-                if allowed:
-                    try:
-                        subject, html_body, text_body = build_command_email(
-                            command=spec,
-                            run_id=run.run_id,
-                            status=outcome.status,
-                            tickers=outcome.tickers,
-                            results=outcome.results,
-                            changes=outcome.changes,
-                            limitations=outcome.limitations,
-                            report_path=run.report_path,
-                        )
-                        send_result = sender.send(
-                            subject=subject, html_body=html_body, text_body=text_body
-                        )
-                        policy.record_sent(
-                            command=spec,
-                            ticker=primary_ticker,
-                            event_key=outcome.event_key,
-                        )
-                        notified = send_result.get("status") in ("sent", "dry_run")
-                        if not notified:
-                            notify_reason = (
-                                f"envío no confirmado ({send_result.get('status')})"
-                            )
-                    except Exception as exc:  # noqa: BLE001 — un correo fallido no debe detener el monitor
-                        notify_reason = f"fallo al enviar correo: {type(exc).__name__}"
-                        notified = False
+                save_run_result(run, output_dir)
 
-            cycle_results.append(
-                {
-                    "cycle": started.isoformat(),
-                    "command": spec,
-                    "status": outcome.status,
-                    "decision": outcome.decision.value,
-                    "notified": notified,
-                    "notify_reason": notify_reason,
-                    "run_id": run.run_id,
-                }
-            )
-            runs += 1
-            next_due[spec] = finished + timedelta(seconds=_interval_for(spec))
+                notified = False
+                notify_reason = "notificaciones deshabilitadas"
+                if notifications_enabled:
+                    primary_ticker = outcome.tickers[0] if outcome.tickers else "GENERAL"
+                    allowed, reason = policy.should_send(
+                        command=spec,
+                        ticker=primary_ticker,
+                        decision=outcome.decision,
+                        event_key=outcome.event_key,
+                    )
+                    notify_reason = reason
+                    if allowed:
+                        try:
+                            subject, html_body, text_body = build_command_email(
+                                command=spec,
+                                run_id=run.run_id,
+                                status=outcome.status,
+                                tickers=outcome.tickers,
+                                results=outcome.results,
+                                changes=outcome.changes,
+                                limitations=outcome.limitations,
+                                report_path=run.report_path,
+                            )
+                            send_result = sender.send(
+                                subject=subject, html_body=html_body, text_body=text_body
+                            )
+                            policy.record_sent(
+                                command=spec,
+                                ticker=primary_ticker,
+                                event_key=outcome.event_key,
+                            )
+                            notified = send_result.get("status") in ("sent", "dry_run")
+                            if not notified:
+                                notify_reason = (
+                                    f"envío no confirmado ({send_result.get('status')})"
+                                )
+                        except Exception as exc:  # noqa: BLE001 — un correo fallido no debe detener el monitor
+                            notify_reason = f"fallo al enviar correo: {type(exc).__name__}"
+                            notified = False
+
+                cycle_results.append(
+                    {
+                        "cycle": started.isoformat(),
+                        "command": spec,
+                        "status": outcome.status,
+                        "decision": outcome.decision.value,
+                        "notified": notified,
+                        "notify_reason": notify_reason,
+                        "run_id": run.run_id,
+                    }
+                )
+
+            # Si ya se alcanzó el límite, terminar sin esperar.
+            with state_lock:
+                reached = max_cycles is not None and runs_counter["n"] >= max_cycles
+            if reached or stop_event.is_set():
+                break
+
+            # Esperar hasta el próximo arranque (fin + intervalo), interrumpible.
+            due = finished + timedelta(seconds=interval)
+            while not stop_event.is_set():
+                wait = (due - _now()).total_seconds()
+                if wait <= 0:
+                    break
+                _sleep(min(wait, 1.0))
+
+    threads = [
+        threading.Thread(
+            target=_worker, args=(spec,), daemon=True, name=f"monitor:{spec}"
+        )
+        for spec in commands
+    ]
+    for thread in threads:
+        thread.start()
+
+    # El hilo principal espera: fin por `end`, por `max_cycles`, o Ctrl+C.
+    try:
+        while any(thread.is_alive() for thread in threads):
+            if end_at is not None and _now() >= end_at:
+                break
+            if max_cycles is not None:
+                with state_lock:
+                    done = runs_counter["n"] >= max_cycles
+                if done:
+                    break
+            time.sleep(0.1)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        stop_event.set()
+
+    for thread in threads:
+        thread.join(timeout=5)
 
     return cycle_results
 

@@ -1,5 +1,6 @@
 """Pruebas del comando `monitor` (Fase 5, sin red y sin esperas reales)."""
 
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -198,34 +199,40 @@ def test_command_outcome_to_items():
     ]
 
 
-def test_run_monitor_schedules_each_command_on_its_own_cadence(tmp_path):
-    clock = _Clock(datetime(2026, 9, 5, 9, 0, tzinfo=timezone.utc))
-    calls = []
+def test_run_monitor_runs_commands_in_parallel(tmp_path):
+    """Cada comando corre en su propio hilo: 'fast' arranca aunque 'slow' siga."""
+    import threading as th
+
+    slow_started = th.Event()
+    fast_seen = th.Event()
 
     def runner(name, cfg):
-        clock.advance(5)  # simula el tiempo de ejecución del comando
-        calls.append(name)
+        if name == "slow":
+            slow_started.set()
+            # Solo se desbloquea si "fast" corre A LA VEZ (paralelismo).
+            fast_seen.wait(timeout=10)
+        else:
+            fast_seen.set()
         return CommandOutcome(command=name, status="completed")
 
-    results = run_monitor(
+    start = time.monotonic()
+    run_monitor(
         {
-            "monitor": {
-                "commands": ["fast", "slow"],
-                "interval_seconds": 100,
-                "command_intervals": {"fast": 10, "slow": 50},
-            },
+            "monitor": {"commands": ["slow", "fast"], "interval_seconds": 0},
             "output": {"output_dir": str(tmp_path)},
             "notifications": {"enabled": False},
         },
-        now=clock,
-        sleep=lambda s: clock.advance(s),
+        now=_fixed_now,
+        sleep=lambda s: None,
         run_command=runner,
-        max_cycles=5,
+        max_cycles=2,
     )
+    elapsed = time.monotonic() - start
 
-    # "fast" (cadencia 10 s) se repite; "slow" (cadencia 50 s) solo 1 vez.
-    assert calls == ["fast", "slow", "fast", "fast", "fast"]
-    assert [r["command"] for r in results] == calls
+    assert slow_started.is_set()
+    assert fast_seen.is_set()
+    # En secuencial "slow" bloquearía ~10 s; en paralelo termina casi al instante.
+    assert elapsed < 5
 
 
 def test_run_monitor_does_not_rerun_command_immediately_after_finishing(tmp_path):

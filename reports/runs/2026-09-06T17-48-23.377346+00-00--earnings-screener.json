@@ -1,0 +1,91 @@
+{
+  "run_id": "2026-09-06T17:48:23.377346+00:00::earnings-screener",
+  "command": "earnings-screener",
+  "status": "completed",
+  "started_at": "2026-09-06T17:48:23.377346+00:00",
+  "finished_at": "2026-09-06T18:28:09.993208+00:00",
+  "items": [
+    {
+      "command": "earnings-screener",
+      "status": "completed",
+      "tickers": [
+        "GOLD",
+        "SNOW",
+        "MU",
+        "AI",
+        "WOSG.L",
+        "WOLF",
+        "AVGO",
+        "GOOGL",
+        "METC",
+        "PFE",
+        "VLO",
+        "UAMY",
+        "ABBV",
+        "BA",
+        "USB",
+        "WRBY",
+        "TSLA",
+        "XOM",
+        "NEM",
+        "HAL",
+        "RTX",
+        "CAT",
+        "PSX",
+        "CIB",
+        "NAT",
+        "ADBE",
+        "JPM",
+        "CVX",
+        "GTE",
+        "GE"
+      ],
+      "decision": "NO_ACTION"
+    }
+  ],
+  "changes": [
+    {
+      "type": "added",
+      "item": {
+        "command": "earnings-screener",
+        "status": "completed",
+        "tickers": [
+          "GOLD",
+          "SNOW",
+          "MU",
+          "AI",
+          "WOSG.L",
+          "WOLF",
+          "AVGO",
+          "GOOGL",
+          "METC",
+          "PFE",
+          "VLO",
+          "UAMY",
+          "ABBV",
+          "BA",
+          "USB",
+          "WRBY",
+          "TSLA",
+          "XOM",
+          "NEM",
+          "HAL",
+          "RTX",
+          "CAT",
+          "PSX",
+          "CIB",
+          "NAT",
+          "ADBE",
+          "JPM",
+          "CVX",
+          "GTE",
+          "GE"
+        ],
+        "decision": "NO_ACTION"
+      }
+    }
+  ],
+  "limitations": [],
+  "report_path": null,
+  "notification": {}
+}

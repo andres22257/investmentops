@@ -1,11 +1,17 @@
 # Investigación: CHPT
 
-Generado: 2026-09-06T16:44:36.261338+00:00
+Generado: 2026-09-06T17:47:43.471665+00:00
 
 ## Decisión
 
-- **Acción:** NO INVERTIR
-- **Motivo:** No se pudo generar una decisión ejecutiva confiable.
-- **Qué debe confirmarse:** Disponibilidad de datos y análisis completo.
+## Decisión de corto plazo (trading)
+- **Acción:** ESPERAR
+- **Motivo:** señal RSI sobrecomprada, precio por encima de Banda Superior y baja oportunidad de trading; limitaciones: falta de datos de liquidez y dependencia de señal puntual.
+- **Qué debe confirmarse:** retroceso del precio hacia la media móvil o RSI <70 con flujo comprador confirmado.
 
-**Avisos:** No se obtuvieron datos fundamentales completos para CHPT. Intentos: fmp: No se pudo contactar a FMP para el ticker 'CHPT': HTTPSConnectionPool(host='financialmodelingprep.com', port=443): Max retries exceeded with url: /api/v3/income-statement/CHPT?apikey=j60OPyze1KcvaD4pBCjirpdE0OlzlNs1 (Caused by NameResolutionError("HTTPSConnection(host='financialmodelingprep.com', port=443): Failed to resolve 'financialmodelingprep.com' ([Errno 11001] getaddrinfo failed)")); yfinance: No se pudo consultar yfinance para 'CHPT': Failed to perform, curl: (6) Could not resolve host: query2.finance.yahoo.com. See https://curl.se/libcurl/c/libcurl-errors.html first for more details.; alpha_vantage: No se pudo contactar a Alpha Vantage para el ticker 'CHPT': HTTPSConnectionPool(host='www.alphavantage.co', port=443): Max retries exceeded with url: /query?function=INCOME_STATEMENT&symbol=CHPT&apikey=7M4ZIWQKQ1TZZEPD (Caused by NameResolutionError("HTTPSConnection(host='www.alphavantage.co', port=443): Failed to resolve 'www.alphavantage.co' ([Errno 11001] getaddrinfo failed)"))
+## Decisión de inversión a 1-2 años
+- **Acción:** ESPERAR
+- **Motivo:** crecimiento de ingresos positivo pero márgenes negativos, alta deuda y falta de rentabilidad; limitaciones: ausencia de datos de comparables y liquidez, pérdidas operativas.
+- **Qué debe confirmarse:** mejora sostenible del margen neto y reducción de la deuda relativa a ingresos.
+
+**Avisos:** Falta la API key del proveedor de comparables (FMP). Configúrala en config.local.toml, sección [data_providers.comparables] (ver CONFIGURATION.md).
