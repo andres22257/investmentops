@@ -1,0 +1,21 @@
+{
+  "run_id": "2026-09-06T21:12:49.676540+00:00::news-trading --investigate",
+  "command": "news-trading --investigate",
+  "status": "completed",
+  "started_at": "2026-09-06T21:12:49.676540+00:00",
+  "finished_at": "2026-09-06T21:19:56.139859+00:00",
+  "items": [
+    {
+      "command": "news-trading",
+      "status": "completed",
+      "tickers": [
+        "CHPT"
+      ],
+      "decision": "REVIEW_REQUIRED"
+    }
+  ],
+  "changes": [],
+  "limitations": [],
+  "report_path": null,
+  "notification": {}
+}
