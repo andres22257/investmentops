@@ -42,11 +42,16 @@ class NotificationPolicy:
         cls, config: Mapping[str, Any] | None, *, clock: Callable[[], float] | None = None
     ) -> "NotificationPolicy":
         notifications = (config or {}).get("notifications") or {}
+        # OJO: no usar `or` con el default: `0` es válido (sin cooldown / sin tope).
+        raw_interval = notifications.get("min_interval_seconds", 21600)
+        min_interval_seconds = (
+            21600.0 if raw_interval in (None, "") else max(0.0, float(raw_interval))
+        )
+        raw_cap = notifications.get("max_emails_per_day", 3)
+        max_emails_per_day = 3 if raw_cap in (None, "") else int(raw_cap)
         return cls(
-            min_interval_seconds=float(
-                notifications.get("min_interval_seconds", 21600) or 21600
-            ),
-            max_emails_per_day=int(notifications.get("max_emails_per_day", 3) or 3),
+            min_interval_seconds=min_interval_seconds,
+            max_emails_per_day=max_emails_per_day,
             silence_window=notifications.get("silence_window", "22:00-08:00") or "",
             state_path=notifications.get("state_path"),
             clock=clock,

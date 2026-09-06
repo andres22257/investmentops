@@ -1,6 +1,6 @@
 # Portfolio Report
 
-**Generado:** 2026-09-06 21:26:46 UTC
+**Generado:** 2026-09-06 22:28:22 UTC
 
 ## Recomendación final
 
@@ -33,7 +33,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yahooquery
 - Motivo: crecimiento sólido; rentabilidad saludable; valoración razonable; momentum favorable sin sobrevaloración extrema; presencia en screeners de calidad
 - Componentes: growth=0.9762732666318861, quality=0.48493745663607496, valuation=0.6796530176911425, momentum=0.6777623429142152, risk=0.0, consistency=0.4525465332637722
-- Fundamentales: market_cap=11538519040.00, revenue=2356907062.00, net_income=737695384.50, debt=3684212379.58
+- Fundamentales: market_cap=11538519040.00, revenue=2354536374.94, net_income=736953376.07, debt=3680506626.91
 
 ### 3. FICO (seleccionada para IA)
 - Score preanálisis: 0.6608
@@ -57,7 +57,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: crecimiento sólido; rentabilidad saludable; fortaleza financiera; valoración razonable; momentum favorable sin sobrevaloración extrema; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.9198911499010388, quality=0.6685654878847412, valuation=0.5893413449947643, momentum=0.5674404813531594, risk=0.9472, consistency=0.3906301067974591
-- Fundamentales: market_cap=259206975.01, revenue=78378031.86, net_income=10198254.88, debt=86616.19
+- Fundamentales: market_cap=259107230.00, revenue=78347871.33, net_income=10194330.51, debt=86582.86
 
 ### 6. KGC (seleccionada para IA)
 - Score preanálisis: 0.7273
@@ -81,7 +81,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yahooquery
 - Motivo: crecimiento sólido; rentabilidad saludable; valoración razonable; consistencia histórica; momentum favorable sin sobrevaloración extrema; interés institucional; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.9718211775635922, quality=0.1790503863970848, valuation=0.8377229459330037, momentum=0.73831435775667, risk=0.6744, consistency=0.8757737047500517
-- Fundamentales: market_cap=12668292096.00, revenue=3847971900.43, net_income=538336152.58, debt=144191586.23
+- Fundamentales: market_cap=12668292096.00, revenue=3848517012.98, net_income=538412414.51, debt=144212012.74
 
 ### 9. ZTOEF (seleccionada para IA)
 - Score preanálisis: 0.6700
@@ -89,7 +89,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: crecimiento sólido; rentabilidad saludable; valoración razonable; interés institucional; presencia en screeners de calidad
 - Componentes: growth=0.9827310741563297, quality=0.3186816769859217, valuation=0.7717532228593569, momentum=0.34285714285714286, risk=1.0, consistency=0.5057850138948985
-- Fundamentales: market_cap=12876593152.00, revenue=7316910955.83, net_income=1353240705.86, debt=1710441729.46
+- Fundamentales: market_cap=12876593152.00, revenue=7326737440.10, net_income=1355058084.62, debt=1712738822.98
 
 ### 10. GOOGL (seleccionada para IA)
 - Score preanálisis: 0.6781
@@ -121,7 +121,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yahooquery
 - Motivo: crecimiento sólido; rentabilidad saludable; valoración razonable; momentum favorable sin sobrevaloración extrema; interés institucional; presencia en screeners de calidad; rendimiento por dividendo [Alertas: consistencia histórica muy baja]
 - Componentes: growth=0.8337422521178208, quality=0.20409314797167255, valuation=0.8947937770348499, momentum=0.696030419170624, risk=1.0, consistency=0.14064345303332512
-- Fundamentales: market_cap=129660657664.00, revenue=17408317091.02, net_income=3831996163.07, debt=13621600703.33
+- Fundamentales: market_cap=129660657664.00, revenue=17404242042.60, net_income=3831099145.29, debt=13618412073.31
 
 ### 14. FSM (seleccionada para IA)
 - Score preanálisis: 0.6598
@@ -257,7 +257,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: crecimiento sólido; rentabilidad saludable; valoración razonable; consistencia histórica; momentum favorable sin sobrevaloración extrema; interés institucional; presencia en screeners de calidad
 - Componentes: growth=0.5951137105417006, quality=0.36421075734317593, valuation=0.6549396003319699, momentum=0.7882913285599653, risk=0.18279999999999996, consistency=0.6428612514908321
-- Fundamentales: market_cap=4074163915.02, revenue=927664000.00, net_income=78345000.00, debt=525510000.00
+- Fundamentales: market_cap=4071798178.55, revenue=927664000.00, net_income=78345000.00, debt=525510000.00
 
 ### 31. WDC (descartada)
 - Score preanálisis: 0.6071
@@ -313,7 +313,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yahooquery
 - Motivo: crecimiento sólido; rentabilidad saludable; valoración razonable; momentum favorable sin sobrevaloración extrema; interés institucional; presencia en screeners de calidad; rendimiento por dividendo [Alertas: consistencia histórica muy baja]
 - Componentes: growth=0.8243355132466177, quality=0.2924853841633334, valuation=0.8028745767912358, momentum=0.6517344615095251, risk=0.8004, consistency=0.14508681856018804
-- Fundamentales: market_cap=59698208768.00, revenue=38139686206.22, net_income=2841443134.55, debt=10271853082.06
+- Fundamentales: market_cap=59698208768.00, revenue=38131416948.08, net_income=2840827066.90, debt=10269625989.68
 
 ### 38. DINO (descartada)
 - Score preanálisis: 0.5975
@@ -387,7 +387,15 @@ Shortlist enviado a IA: **30** empresas.
 - Componentes: growth=0.8154074459273682, quality=0.2979597810351068, valuation=0.6177316937049794, momentum=0.667943013691838, risk=0.9464, consistency=0.20828209344372842
 - Fundamentales: market_cap=161291567104.00, revenue=58944000000.00, net_income=7988000000.00, debt=23444000000.00
 
-### 47. FIS (descartada)
+### 47. ZWS (descartada)
+- Score preanálisis: 0.5857
+- Score screeners: 1.00
+- Screeners: yfinance
+- Motivo: crecimiento sólido; rentabilidad saludable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo
+- Componentes: growth=0.8370675549545349, quality=0.39556184523458543, valuation=0.4290211064984922, momentum=0.26532220662668404, risk=0.6904, consistency=0.44554257072602693
+- Fundamentales: market_cap=7896789504.00, revenue=1695900000.00, net_income=198000000.00, debt=553200000.00
+
+### 48. FIS (descartada)
 - Score preanálisis: 0.5854
 - Score screeners: 1.00
 - Screeners: yahooquery
@@ -395,15 +403,15 @@ Shortlist enviado a IA: **30** empresas.
 - Componentes: growth=0.887094014588713, quality=0.14620516062564393, valuation=0.7723043816112726, momentum=0.3657193920479937, risk=0.6796, consistency=0.38709401458871295
 - Fundamentales: market_cap=21602920448.00, revenue=10677000000.00, net_income=382000000.00, debt=13331000000.00
 
-### 48. MFG (descartada)
+### 49. MFG (descartada)
 - Score preanálisis: 0.5844
 - Score screeners: 1.00
 - Screeners: yahooquery
 - Motivo: crecimiento sólido; rentabilidad saludable; valoración razonable; consistencia histórica; momentum favorable sin sobrevaloración extrema; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.9706708321611901, quality=0.0, valuation=0.7802904539306509, momentum=0.6148450405909794, risk=0.846, consistency=0.6204977594071123
-- Fundamentales: market_cap=135917273088.00, revenue=27070488593.55, net_income=8006309697.76, debt=167873808885.57
+- Fundamentales: market_cap=135917273088.00, revenue=27018515271.71, net_income=7990938179.46, debt=167551503676.05
 
-### 49. BLK (descartada)
+### 50. BLK (descartada)
 - Score preanálisis: 0.5840
 - Score screeners: 1.00
 - Screeners: yfinance
@@ -411,7 +419,7 @@ Shortlist enviado a IA: **30** empresas.
 - Componentes: growth=0.9449801591969104, quality=0.38222662702345556, valuation=0.5075982514974677, momentum=0.42363034163270863, risk=0.4284, consistency=0.3963583201862479
 - Fundamentales: market_cap=182345416704.00, revenue=24216000000.00, net_income=5553000000.00, debt=14996000000.00
 
-### 50. TER (descartada)
+### 51. TER (descartada)
 - Score preanálisis: 0.5816
 - Score screeners: 1.00
 - Screeners: yahooquery
@@ -419,7 +427,7 @@ Shortlist enviado a IA: **30** empresas.
 - Componentes: growth=0.8736912275159359, quality=0.3933973470628016, valuation=0.4546548076070634, momentum=0.2781240797997407, risk=0.28879999999999995, consistency=0.40057372943943953
 - Fundamentales: market_cap=55818338304.00, revenue=3190024000.00, net_income=554047000.00, debt=283239000.00
 
-### 51. GS (descartada)
+### 52. GS (descartada)
 - Score preanálisis: 0.5816
 - Score screeners: 1.00
 - Screeners: yfinance
@@ -427,7 +435,7 @@ Shortlist enviado a IA: **30** empresas.
 - Componentes: growth=0.9535051342140111, quality=0.2605, valuation=0.6404416358829433, momentum=0.36665096351739274, risk=0.4868, consistency=0.4133025558556354
 - Fundamentales: market_cap=302413512704.00, revenue=58283000000.00, net_income=17176000000.00, debt=386150000000.00
 
-### 52. MPC (descartada)
+### 53. MPC (descartada)
 - Score preanálisis: 0.5784
 - Score screeners: 1.00
 - Screeners: yfinance
@@ -435,7 +443,7 @@ Shortlist enviado a IA: **30** empresas.
 - Componentes: growth=0.8389319600040106, quality=0.22030780186738408, valuation=0.7434733053962487, momentum=1.0, risk=0.7892, consistency=0.15281706249259444
 - Fundamentales: market_cap=109212753920.00, revenue=132699000000.00, net_income=4047000000.00, debt=34358000000.00
 
-### 53. CRM (descartada)
+### 54. CRM (descartada)
 - Score preanálisis: 0.5784
 - Score screeners: 1.00
 - Screeners: yfinance
@@ -443,7 +451,7 @@ Shortlist enviado a IA: **30** empresas.
 - Componentes: growth=0.878620190342433, quality=0.25544240417419223, valuation=0.44149758814557494, momentum=1.0, risk=0.5192, consistency=0.4050320843999137
 - Fundamentales: market_cap=213346304000.00, revenue=41525000000.00, net_income=7457000000.00, debt=17176000000.00
 
-### 54. LLY (descartada)
+### 55. LLY (descartada)
 - Score preanálisis: 0.5759
 - Score screeners: 1.00
 - Screeners: yfinance
@@ -451,7 +459,7 @@ Shortlist enviado a IA: **30** empresas.
 - Componentes: growth=0.9358418241482105, quality=0.25633395469911063, valuation=0.44190410046457335, momentum=0.3061656214952245, risk=0.7992, consistency=0.28206269391956285
 - Fundamentales: market_cap=1024931856384.00, revenue=65179000000.00, net_income=20640000000.00, debt=42503000000.00
 
-### 55. AVGO (descartada)
+### 56. AVGO (descartada)
 - Score preanálisis: 0.5720
 - Score screeners: 1.00
 - Screeners: yahooquery
@@ -459,7 +467,7 @@ Shortlist enviado a IA: **30** empresas.
 - Componentes: growth=0.9076738623832818, quality=0.47375835459483145, valuation=0.46114784504190826, momentum=0.1055032620951048, risk=0.4172, consistency=0.32051290321490217
 - Fundamentales: market_cap=1702714146816.00, revenue=63887000000.00, net_income=23126000000.00, debt=65136000000.00
 
-### 56. OVV (descartada)
+### 57. OVV (descartada)
 - Score preanálisis: 0.5717
 - Score screeners: 1.00
 - Screeners: yahooquery
@@ -467,7 +475,7 @@ Shortlist enviado a IA: **30** empresas.
 - Componentes: growth=1.0, quality=0.22067947598542836, valuation=0.6605387542278902, momentum=0.564416164430821, risk=0.7836, consistency=0.15589847174990523
 - Fundamentales: market_cap=17912616960.00, revenue=9523000320.00, net_income=1242000000.00, debt=6424000000.00
 
-### 57. CLS (descartada)
+### 58. CLS (descartada)
 - Score preanálisis: 0.5716
 - Score screeners: 1.00
 - Screeners: yahooquery
@@ -475,7 +483,7 @@ Shortlist enviado a IA: **30** empresas.
 - Componentes: growth=0.952039050172139, quality=0.21666227365781876, valuation=0.6210919285055699, momentum=0.22768828541327732, risk=0.4144, consistency=0.6349231621386094
 - Fundamentales: market_cap=39390810112.00, revenue=12390900000.00, net_income=832500000.00, debt=776500000.00
 
-### 58. SSRM (descartada)
+### 59. SSRM (descartada)
 - Score preanálisis: 0.5680
 - Score screeners: 1.00
 - Screeners: yahooquery
@@ -483,7 +491,7 @@ Shortlist enviado a IA: **30** empresas.
 - Componentes: growth=0.36685579857766587, quality=0.708539092107288, valuation=0.5815975755007786, momentum=0.9903571441791453, risk=0.6072, consistency=0.018711597155331827
 - Fundamentales: market_cap=7575231488.00, revenue=1629637000.00, net_income=395754000.00, debt=377821000.00
 
-### 59. AAPL (descartada)
+### 60. AAPL (descartada)
 - Score preanálisis: 0.5664
 - Score screeners: 1.00
 - Screeners: yfinance
@@ -491,15 +499,15 @@ Shortlist enviado a IA: **30** empresas.
 - Componentes: growth=0.873506406101616, quality=0.246276274086231, valuation=0.2763112846112121, momentum=0.40754209376274414, risk=0.5660000000000001, consistency=0.49224031661886963
 - Fundamentales: market_cap=4669700046848.00, revenue=416161000000.00, net_income=112010000000.00, debt=98657000000.00
 
-### 60. ZXOM.NE (descartada)
+### 61. ZXOM.NE (descartada)
 - Score preanálisis: 0.5653
 - Score screeners: 1.00
 - Screeners: yfinance
 - Motivo: crecimiento sólido; valoración razonable; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.8392914642706107, quality=0.2134659725330987, valuation=0.8717455644852208, momentum=0.5389597764798596, risk=0.93, consistency=0.24963767983891666
-- Fundamentales: market_cap=42178031562.86, revenue=323905000000.00, net_income=28844000000.00, debt=43537000000.00
+- Fundamentales: market_cap=42144497787.27, revenue=323905000000.00, net_income=28844000000.00, debt=43537000000.00
 
-### 61. PSX (descartada)
+### 62. PSX (descartada)
 - Score preanálisis: 0.5647
 - Score screeners: 2.00
 - Screeners: yfinance, yahooquery
@@ -507,7 +515,7 @@ Shortlist enviado a IA: **30** empresas.
 - Componentes: growth=0.8440484143465917, quality=0.2268718398098346, valuation=0.7922335206694209, momentum=1.0, risk=0.7184, consistency=0.10687453597053972
 - Fundamentales: market_cap=102274506752.00, revenue=132376000000.00, net_income=4403000000.00, debt=19716000000.00
 
-### 62. SCHW (descartada)
+### 63. SCHW (descartada)
 - Score preanálisis: 0.5630
 - Score screeners: 1.00
 - Screeners: yfinance
@@ -515,7 +523,7 @@ Shortlist enviado a IA: **30** empresas.
 - Componentes: growth=0.908064172035223, quality=0.23127694633724902, valuation=0.5261719270964663, momentum=0.5752182141854766, risk=0.6988, consistency=0.2954110742453204
 - Fundamentales: market_cap=188999090176.00, revenue=23921000000.00, net_income=8852000000.00, debt=30951000000.00
 
-### 63. OXY (descartada)
+### 64. OXY (descartada)
 - Score preanálisis: 0.5626
 - Score screeners: 1.00
 - Screeners: yahooquery
@@ -523,15 +531,15 @@ Shortlist enviado a IA: **30** empresas.
 - Componentes: growth=0.8036764423886605, quality=0.2985359684465645, valuation=0.7008934533212656, momentum=0.4826501697035723, risk=0.9344, consistency=0.12772143035922842
 - Fundamentales: market_cap=60018229248.00, revenue=21593000000.00, net_income=2326000000.00, debt=23351000000.00
 
-### 64. UMC (descartada)
+### 65. UMC (descartada)
 - Score preanálisis: 0.5620
 - Score screeners: 1.00
 - Screeners: yahooquery
 - Motivo: crecimiento sólido; rentabilidad saludable; valoración razonable; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.7946742575759685, quality=0.40227303499008377, valuation=0.678227581724491, momentum=0.5372899050862189, risk=0.3188, consistency=0.20277079479583088
-- Fundamentales: market_cap=52089262080.00, revenue=7512276294.03, net_income=1276336548.44, debt=1890508901.90
+- Fundamentales: market_cap=52089262080.00, revenue=7512513461.87, net_income=1276376843.28, debt=1890568586.59
 
-### 65. SMCI (descartada)
+### 66. SMCI (descartada)
 - Score preanálisis: 0.5618
 - Score screeners: 1.00
 - Screeners: yahooquery
@@ -539,29 +547,21 @@ Shortlist enviado a IA: **30** empresas.
 - Componentes: growth=0.8371080756267958, quality=0.3333333333333333, valuation=0.8392440452871789, momentum=0.691405046608805, risk=0.2016, consistency=0.15773356568432176
 - Fundamentales: market_cap=26009260032.00, revenue=39063072000.00, net_income=2230453000.00, debt=8760913000.00
 
-### 66. CNQ (descartada)
+### 67. CNQ (descartada)
 - Score preanálisis: 0.5613
 - Score screeners: 1.00
 - Screeners: yahooquery
 - Motivo: crecimiento sólido; rentabilidad saludable; valoración razonable; momentum favorable sin sobrevaloración extrema; interés institucional; presencia en screeners de calidad; rendimiento por dividendo [Alertas: consistencia histórica muy baja]
 - Componentes: growth=0.8367662016066741, quality=0.22958757669753435, valuation=0.7601876865038144, momentum=0.5868549368110028, risk=0.6488, consistency=0.12312212790276426
-- Fundamentales: market_cap=104023285760.00, revenue=31933338148.47, net_income=7823006289.01, debt=12014315665.84
+- Fundamentales: market_cap=104023285760.00, revenue=31924105766.36, net_income=7820744546.65, debt=12010842156.35
 
-### 67. AXP (descartada)
+### 68. AXP (descartada)
 - Score preanálisis: 0.5605
 - Score screeners: 1.00
 - Screeners: yfinance
 - Motivo: crecimiento sólido; rentabilidad saludable; valoración razonable; consistencia histórica; interés institucional; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.6295416514775222, quality=0.3326853800359961, valuation=0.5506893343486478, momentum=0.32728885322430623, risk=0.5808, consistency=0.5934452753203149
 - Fundamentales: market_cap=220259057664.00, revenue=72230000000.00, net_income=10833000000.00, debt=57759000000.00
-
-### 68. ZWS (descartada)
-- Score preanálisis: 0.5594
-- Score screeners: 1.00
-- Screeners: yfinance
-- Motivo: crecimiento sólido; rentabilidad saludable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo [Alertas: consistencia histórica muy baja]
-- Componentes: growth=0.8416666666666667, quality=0.3924027037093398, valuation=0.4290211064984922, momentum=0.26532220662668404, risk=0.6904, consistency=0.17996708050029459
-- Fundamentales: market_cap=7896789504.00, revenue=1786599936.00, net_income=198000000.00, debt=553200000.00
 
 ### 69. KEYS (descartada)
 - Score preanálisis: 0.5593
@@ -617,7 +617,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: crecimiento sólido; valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.8652998215216927, quality=0.24930620511956383, valuation=0.6643033306134982, momentum=0.3697244952589614, risk=1.0, consistency=0.36813241338808855
-- Fundamentales: market_cap=9021611008.00, revenue=8105657518.72, net_income=293766465.68, debt=2537919880.27
+- Fundamentales: market_cap=9021611008.00, revenue=8098232070.52, net_income=293497351.47, debt=2535594937.16
 
 ### 76. ORCL (descartada)
 - Score preanálisis: 0.5519
@@ -697,7 +697,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: crecimiento sólido; valoración razonable; presencia en screeners de calidad [Alertas: momentum extremadamente bajo]
 - Componentes: growth=0.9964628937146395, quality=0.25489621341740837, valuation=0.9272627556756904, momentum=0.0, risk=0.5267999999999999, consistency=0.24646289371463947
-- Fundamentales: market_cap=11424083173.34, revenue=52017000000.00, net_income=10053000000.00, debt=12080000000.00
+- Fundamentales: market_cap=11417475616.77, revenue=52017000000.00, net_income=10053000000.00, debt=12080000000.00
 
 ### 86. TJX (descartada)
 - Score preanálisis: 0.5421
@@ -713,7 +713,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yahooquery
 - Motivo: crecimiento sólido; rentabilidad saludable; valoración razonable; momentum favorable sin sobrevaloración extrema; presencia en screeners de calidad
 - Componentes: growth=0.75, quality=0.4184066961976139, valuation=0.7851064758671025, momentum=0.7102917047070925, risk=0.044400000000000106, consistency=0.0
-- Fundamentales: market_cap=1256443084800.00, revenue=72201168723.59, net_income=31898391604.07, debt=18400481135.16
+- Fundamentales: market_cap=1256443084800.00, revenue=72221565156.94, net_income=31907402724.38, debt=18405679169.95
 
 ### 88. META (descartada)
 - Score preanálisis: 0.5416
@@ -737,7 +737,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: crecimiento sólido; valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.9783872651303057, quality=0.0, valuation=0.9268893931208383, momentum=0.5077964597980902, risk=0.5, consistency=0.46063664091005646
-- Fundamentales: market_cap=4549151903.25, revenue=1179385900.50, net_income=377549865.84, debt=2669301599.26
+- Fundamentales: market_cap=4546510356.48, revenue=1180669734.48, net_income=377960852.06, debt=2672207297.98
 
 ### 91. USB (descartada)
 - Score preanálisis: 0.5405
@@ -793,7 +793,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: crecimiento sólido; valoración razonable; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.8934802889397496, quality=0.29018827127218577, valuation=0.8687502289518833, momentum=0.29183357928753023, risk=0.568, consistency=0.22775429688641732
-- Fundamentales: market_cap=570502464.00, revenue=331670290.54, net_income=33909540.30, debt=5433016.80
+- Fundamentales: market_cap=570502464.00, revenue=331763245.76, net_income=33919043.93, debt=5434539.48
 
 ### 98. ABBV (descartada)
 - Score preanálisis: 0.5344
@@ -841,7 +841,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.4904997237618004, quality=0.35371978497048984, valuation=0.7144163382120128, momentum=0.43676137544277516, risk=0.8744000000000001, consistency=0.3224323732302873
-- Fundamentales: market_cap=111133101632.09, revenue=88670000000.00, net_income=6798000000.00, debt=15681000000.00
+- Fundamentales: market_cap=111064465404.99, revenue=88670000000.00, net_income=6798000000.00, debt=15681000000.00
 
 ### 104. ZUR.NE (descartada)
 - Score preanálisis: 0.5294
@@ -849,7 +849,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: valoración razonable; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.4904997237618004, quality=0.35371978497048984, valuation=0.7949593349819801, momentum=0.4668648022811402, risk=0.8744000000000001, consistency=0.3224323732302873
-- Fundamentales: market_cap=113237379909.24, revenue=88670000000.00, net_income=6798000000.00, debt=15681000000.00
+- Fundamentales: market_cap=113171884728.32, revenue=88670000000.00, net_income=6798000000.00, debt=15681000000.00
 
 ### 105. ZZ-B.ST (descartada)
 - Score preanálisis: 0.5277
@@ -857,7 +857,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: crecimiento sólido; rentabilidad saludable; valoración razonable; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.8934802889397496, quality=0.29018827127218577, valuation=0.5916932698588455, momentum=0.3900702815245305, risk=0.568, consistency=0.22775429688641732
-- Fundamentales: market_cap=571775170.94, revenue=331670290.54, net_income=33909540.30, debt=5433016.80
+- Fundamentales: market_cap=571745875.67, revenue=331653297.20, net_income=33907802.93, debt=5432738.44
 
 ### 106. SIMO (descartada)
 - Score preanálisis: 0.5277
@@ -873,7 +873,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: crecimiento sólido; rentabilidad saludable; valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.9085655275417721, quality=0.22167364923128696, valuation=0.6640821399731814, momentum=0.39502730410526243, risk=0.5048, consistency=0.20731552754177218
-- Fundamentales: market_cap=298882312.22, revenue=214224878.89, net_income=30600271.52, debt=77063645.94
+- Fundamentales: market_cap=298845962.04, revenue=214198824.78, net_income=30596549.90, debt=77054273.43
 
 ### 108. ZTFL.XC (descartada)
 - Score preanálisis: 0.5273
@@ -881,7 +881,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: crecimiento sólido; rentabilidad saludable; valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.9085655275417721, quality=0.22167364923128696, valuation=0.6812176857593315, momentum=0.36205721707785316, risk=0.5048, consistency=0.20731552754177218
-- Fundamentales: market_cap=294107442.56, revenue=214224878.89, net_income=30600271.52, debt=77063645.94
+- Fundamentales: market_cap=294071673.10, revenue=214198824.78, net_income=30596549.90, debt=77054273.43
 
 ### 109. CAT (descartada)
 - Score preanálisis: 0.5272
@@ -897,7 +897,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.4904997237618004, quality=0.35371978497048984, valuation=0.6719232800526509, momentum=0.4564510769484042, risk=0.8744000000000001, consistency=0.3224323732302873
-- Fundamentales: market_cap=111076071543.59, revenue=88670000000.00, net_income=6798000000.00, debt=15681000000.00
+- Fundamentales: market_cap=111007470538.49, revenue=88670000000.00, net_income=6798000000.00, debt=15681000000.00
 
 ### 111. KURA (descartada)
 - Score preanálisis: 0.5254
@@ -1009,7 +1009,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yahooquery
 - Motivo: crecimiento sólido; valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.75, quality=0.3333333333333333, valuation=0.6913326533697653, momentum=0.4986937750799104, risk=0.3588, consistency=0.0
-- Fundamentales: market_cap=33900460032.00, revenue=7777577121.26, net_income=1013051835.89, debt=6946744459.27
+- Fundamentales: market_cap=33900460032.00, revenue=7775609562.16, net_income=1012795555.65, debt=6944987082.90
 
 ### 125. NLY (descartada)
 - Score preanálisis: 0.5036
@@ -1089,7 +1089,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: rentabilidad saludable; consistencia histórica; interés institucional; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.23134800913635273, quality=0.4137178268370832, valuation=0.2309509896774096, momentum=0.18983957993902148, risk=0.7084, consistency=0.6371073548022105
-- Fundamentales: market_cap=31344967042.69, revenue=9467000000.00, net_income=2673000000.00, debt=9238000000.00
+- Fundamentales: market_cap=31341920798.40, revenue=9467000000.00, net_income=2673000000.00, debt=9238000000.00
 
 ### 135. FORM (descartada)
 - Score preanálisis: 0.4945
@@ -1105,7 +1105,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: crecimiento sólido; rentabilidad saludable; valoración razonable; momentum favorable sin sobrevaloración extrema; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.8496021219157234, quality=0.0, valuation=0.5859400266494992, momentum=0.6037816738060005, risk=0.7283999999999999, consistency=0.493759454828024
-- Fundamentales: market_cap=51983121486.88, revenue=15025557448.86, net_income=3049488812.69, debt=84273930262.33
+- Fundamentales: market_cap=51971044707.30, revenue=15022066693.78, net_income=3048780351.88, debt=84254351644.28
 
 ### 137. HAL (descartada)
 - Score preanálisis: 0.4920
@@ -1129,7 +1129,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.19670536132367417, quality=0.506584355142078, valuation=0.8301414669149552, momentum=0.27537306285423213, risk=1.0, consistency=0.43339277236581275
-- Fundamentales: market_cap=591141376.00, revenue=584529858.64, net_income=38348329.20, debt=9183078.16
+- Fundamentales: market_cap=591141376.00, revenue=583975562.96, net_income=38311964.39, debt=9174370.07
 
 ### 140. ZYA.F (descartada)
 - Score preanálisis: 0.4905
@@ -1137,7 +1137,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: rentabilidad saludable; fortaleza financiera; interés institucional; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.19865348993879875, quality=0.7764411027568923, valuation=0.5340935667542194, momentum=0.5489919319629435, risk=0.4328000000000001, consistency=0.4640606475376378
-- Fundamentales: market_cap=53002821520.98, revenue=13965000000.00, net_income=2945000000.00, debt=28964000000.00
+- Fundamentales: market_cap=52972044480.57, revenue=13965000000.00, net_income=2945000000.00, debt=28964000000.00
 
 ### 141. BBY (descartada)
 - Score preanálisis: 0.4902
@@ -1177,7 +1177,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yahooquery
 - Motivo: rentabilidad saludable; valoración razonable; consistencia histórica; momentum favorable sin sobrevaloración extrema; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.45870868354065275, quality=0.0, valuation=0.576518163513626, momentum=0.595850079658034, risk=0.6268, consistency=0.8914840060304784
-- Fundamentales: market_cap=216816533504.00, revenue=69729320763.35, net_income=16381273046.73, debt=378963750309.94
+- Fundamentales: market_cap=216816533504.00, revenue=69713121165.99, net_income=16377467330.22, debt=378875709008.22
 
 ### 146. ZZMS.F (descartada)
 - Score preanálisis: 0.4863
@@ -1185,7 +1185,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: crecimiento sólido; rentabilidad saludable; valoración razonable; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.8496021219157234, quality=0.0, valuation=0.5882912110896987, momentum=0.5075337002872906, risk=0.7283999999999999, consistency=0.493759454828024
-- Fundamentales: market_cap=51480866622.74, revenue=15025557448.86, net_income=3049488812.69, debt=84273930262.33
+- Fundamentales: market_cap=51468906527.60, revenue=15022066693.78, net_income=3048780351.88, debt=84254351644.28
 
 ### 147. JNJ (descartada)
 - Score preanálisis: 0.4854
@@ -1217,7 +1217,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: valoración razonable; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.2731497202358766, quality=0.22094147558437016, valuation=0.9745878452169537, momentum=0.3033920747609249, risk=1.0, consistency=0.4069713078638225
-- Fundamentales: market_cap=981339531.48, revenue=41954000000.00, net_income=4182000000.00, debt=17019000000.00
+- Fundamentales: market_cap=980849970.30, revenue=41954000000.00, net_income=4182000000.00, debt=17019000000.00
 
 ### 151. NKE (descartada)
 - Score preanálisis: 0.4821
@@ -1289,7 +1289,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yahooquery
 - Motivo: crecimiento sólido; rentabilidad saludable; valoración razonable; interés institucional; presencia en screeners de calidad [Alertas: momentum extremadamente bajo]
 - Componentes: growth=0.7375348418733643, quality=0.3643994691439947, valuation=0.610538188150125, momentum=0.0, risk=0.1664, consistency=0.20001742093668212
-- Fundamentales: market_cap=9354669056.00, revenue=3725586950.54, net_income=251792323.10, debt=644622957.77
+- Fundamentales: market_cap=9354669056.00, revenue=3720895612.24, net_income=251475260.85, debt=643811234.83
 
 ### 160. NET (descartada)
 - Score preanálisis: 0.4725
@@ -1417,7 +1417,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.2626302871130571, quality=0.30791048075983446, valuation=0.8510634042862508, momentum=0.46386176076200336, risk=0.5, consistency=0.5209895682043587
-- Fundamentales: market_cap=2200627170.50, revenue=15946280560.91, net_income=244557170.95, debt=0.00
+- Fundamentales: market_cap=2198838654.85, revenue=15921469482.46, net_income=244176660.45, debt=0.00
 
 ### 176. LOW (descartada)
 - Score preanálisis: 0.4482
@@ -1433,7 +1433,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yahooquery
 - Motivo: crecimiento sólido; rentabilidad saludable; valoración razonable; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.6882411176774392, quality=0.0, valuation=0.5889686390377761, momentum=0.5172428759815818, risk=0.6376, consistency=0.4123759641601793
-- Fundamentales: market_cap=87981309952.00, revenue=27069253714.08, net_income=6296966899.04, debt=128595173987.75
+- Fundamentales: market_cap=87981309952.00, revenue=27071082557.20, net_income=6297392332.43, debt=128603862088.32
 
 ### 178. MLCO (descartada)
 - Score preanálisis: 0.4481
@@ -1457,7 +1457,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: valoración razonable; consistencia histórica; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.299029546524767, quality=0.13480836335218363, valuation=0.6804197239517377, momentum=0.2504965509257362, risk=0.762, consistency=0.7663032061223976
-- Fundamentales: market_cap=57682256369.52, revenue=713163000000.00, net_income=21893000000.00, debt=67095000000.00
+- Fundamentales: market_cap=57653064232.26, revenue=713163000000.00, net_income=21893000000.00, debt=67095000000.00
 
 ### 181. DDOG (descartada)
 - Score preanálisis: 0.4445
@@ -1497,7 +1497,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yahooquery
 - Motivo: crecimiento sólido; valoración razonable; interés institucional; presencia en screeners de calidad [Alertas: pérdidas operativas (net income negativo), momentum extremadamente bajo]
 - Componentes: growth=0.7753232704516848, quality=0.16216666666666665, valuation=0.5637900161209551, momentum=0.0, risk=0.89, consistency=0.5
-- Fundamentales: market_cap=1813485824.00, revenue=1482684994.55, net_income=-38265204.70, debt=4197752609.68
+- Fundamentales: market_cap=1813485824.00, revenue=1484676214.73, net_income=-38316594.20, debt=4203390118.49
 
 ### 186. MRK (descartada)
 - Score preanálisis: 0.4363
@@ -1545,7 +1545,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yahooquery
 - Motivo: rentabilidad saludable; valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo
 - Componentes: growth=0.18101315823843853, quality=0.16698711241894174, valuation=0.7573747219465514, momentum=0.37206067064618975, risk=0.7544, consistency=0.2600344177057583
-- Fundamentales: market_cap=22072887296.00, revenue=17690694813.25, net_income=4670667340.76, debt=29686212127.57
+- Fundamentales: market_cap=22072887296.00, revenue=17685196620.94, net_income=4669215717.32, debt=29676985779.76
 
 ### 192. ENOV (descartada)
 - Score preanálisis: 0.4275
@@ -1561,7 +1561,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: valoración razonable; interés institucional; presencia en screeners de calidad
 - Componentes: growth=0.25486768693621464, quality=0.3, valuation=0.7303012600062768, momentum=0.31857778408661225, risk=0.5052, consistency=0.21107685176743074
-- Fundamentales: market_cap=4569053925.42, revenue=7198815587.75, net_income=506873175.50, debt=3419569191.21
+- Fundamentales: market_cap=4566930974.09, revenue=7199593971.17, net_income=506927981.97, debt=3419938937.58
 
 ### 194. HD (descartada)
 - Score preanálisis: 0.4202
@@ -1633,7 +1633,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: valoración razonable; presencia en screeners de calidad [Alertas: momentum extremadamente bajo]
 - Componentes: growth=0.3847186767307826, quality=0.14913880342682398, valuation=0.8745631936425906, momentum=0.0, risk=0.8284, consistency=0.38522019772632454
-- Fundamentales: market_cap=389894909451.85, revenue=447567000000.00, net_income=12056000000.00, debt=78389000000.00
+- Fundamentales: market_cap=389669398779.90, revenue=447567000000.00, net_income=12056000000.00, debt=78389000000.00
 
 ### 203. FWRG (descartada)
 - Score preanálisis: 0.4010
@@ -1648,8 +1648,8 @@ Shortlist enviado a IA: **30** empresas.
 - Score screeners: 1.00
 - Screeners: yahooquery
 - Motivo: valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo
-- Componentes: growth=0.28653904834816424, quality=0.198715108199325, valuation=0.6959110187918357, momentum=0.5212254731347588, risk=0.7528, consistency=0.26332278667126047
-- Fundamentales: market_cap=13571937280.00, revenue=31215431604.39, net_income=1135254492.16, debt=4333023542.76
+- Componentes: growth=0.28653904834816424, quality=0.198715108199325, valuation=0.6958094887719444, momentum=0.5212254731347588, risk=0.7528, consistency=0.26332278667126047
+- Fundamentales: market_cap=13571937280.00, revenue=31204552921.30, net_income=1134858852.15, debt=4331513469.46
 
 ### 205. CAPR (descartada)
 - Score preanálisis: 0.3995
@@ -1753,7 +1753,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: valoración razonable; momentum favorable sin sobrevaloración extrema; interés institucional; presencia en screeners de calidad; rendimiento por dividendo [Alertas: pérdidas operativas (net income negativo), consistencia histórica muy baja]
 - Componentes: growth=0.12665461689796842, quality=0.31502036750055346, valuation=0.6364090642496256, momentum=0.5936349733669025, risk=0.7728, consistency=0.12040461689796843
-- Fundamentales: market_cap=26629621369.14, revenue=10497327617.41, net_income=-1256100415.59, debt=6131768633.72
+- Fundamentales: market_cap=26617248262.77, revenue=10492450170.99, net_income=-1255516784.91, debt=6128919587.37
 
 ### 218. ZYDUSWELL.NS (descartada)
 - Score preanálisis: 0.3586
@@ -1785,7 +1785,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: valoración razonable; presencia en screeners de calidad
 - Componentes: growth=0.4275464415110494, quality=0.3453643775858493, valuation=0.5664418616949094, momentum=0.32923166289945377, risk=0.262, consistency=0.205389097485508
-- Fundamentales: market_cap=23714999402.38, revenue=94827000000.00, net_income=3794000000.00, debt=14719000000.00
+- Fundamentales: market_cap=23695458304.17, revenue=94827000000.00, net_income=3794000000.00, debt=14719000000.00
 
 ### 222. BA (descartada)
 - Score preanálisis: 0.3525
@@ -1808,7 +1808,7 @@ Shortlist enviado a IA: **30** empresas.
 - Score screeners: 1.00
 - Screeners: yahooquery
 - Motivo: rentabilidad saludable; valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo [Alertas: consistencia histórica muy baja]
-- Componentes: growth=0.0, quality=0.15312780560192915, valuation=0.6186614943883842, momentum=0.42410696387673963, risk=0.4788, consistency=0.12859310724695933
+- Componentes: growth=0.0, quality=0.15312780560192915, valuation=0.6186614943883842, momentum=0.4241070637983168, risk=0.4788, consistency=0.12859310724695933
 - Fundamentales: market_cap=12625377280.00, revenue=1797000000.00, net_income=1670000000.00, debt=56000000.00
 
 ### 225. AIG (descartada)
@@ -1833,7 +1833,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: valoración razonable; momentum favorable sin sobrevaloración extrema; presencia en screeners de calidad; rendimiento por dividendo [Alertas: pérdidas operativas (net income negativo), consistencia histórica muy baja]
 - Componentes: growth=0.12665461689796842, quality=0.31502036750055346, valuation=0.6667033848072773, momentum=0.58263574234365, risk=0.7728, consistency=0.12040461689796843
-- Fundamentales: market_cap=23291628807.07, revenue=10497327617.41, net_income=-1256100415.59, debt=6131768633.72
+- Fundamentales: market_cap=23280806655.42, revenue=10492450170.99, net_income=-1255516784.91, debt=6128919587.37
 
 ### 228. UAMY (descartada)
 - Score preanálisis: 0.3282
@@ -1905,7 +1905,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: valoración razonable; interés institucional; presencia en screeners de calidad; rendimiento por dividendo [Alertas: pérdidas operativas (net income negativo), consistencia histórica muy baja, momentum extremadamente bajo]
 - Componentes: growth=0.04503199428399811, quality=0.18866666666666665, valuation=0.9153316679613059, momentum=0.0, risk=0.8088, consistency=0.030021329522665407
-- Fundamentales: market_cap=634089417.75, revenue=9760762824.75, net_income=-662428513.35, debt=7916553303.88
+- Fundamentales: market_cap=633574074.28, revenue=9773871359.62, net_income=-663318143.33, debt=7927185097.40
 
 ### 237. CSIQ (descartada)
 - Score preanálisis: 0.2764
@@ -1945,7 +1945,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: valoración razonable; interés institucional; presencia en screeners de calidad [Alertas: pérdidas operativas (net income negativo)]
 - Componentes: growth=0.0, quality=0.1185, valuation=0.5873557806616163, momentum=0.15893244493825914, risk=0.017200000000000104, consistency=0.5
-- Fundamentales: market_cap=1107856155.67, revenue=0.00, net_income=-75449000.00, debt=249506000.00
+- Fundamentales: market_cap=1107341404.75, revenue=0.00, net_income=-75449000.00, debt=249506000.00
 
 ### 242. CMPS (descartada)
 - Score preanálisis: 0.2120
@@ -1985,7 +1985,7 @@ Shortlist enviado a IA: **30** empresas.
 - Screeners: yfinance
 - Motivo: interés institucional; presencia en screeners de calidad [Alertas: pérdidas operativas (net income negativo), momentum extremadamente bajo]
 - Componentes: growth=0.0, quality=0.12433333333333334, valuation=0.0698483957848503, momentum=0.006258828921710774, risk=0.0, consistency=0.5
-- Fundamentales: market_cap=8194774904.92, revenue=168455000.00, net_income=-661416000.00, debt=5195726000.00
+- Fundamentales: market_cap=8190967309.61, revenue=168455000.00, net_income=-661416000.00, debt=5195726000.00
 
 ### 247. PXD (descartada)
 - Score preanálisis: 0.0997
@@ -2039,7 +2039,7 @@ Shortlist enviado a IA: **30** empresas.
 
 ### PAYP (score=0.8240)
 - Categorías: momentum=0.6777623429142152, valuation=0.6796530176911425, growth=0.9762732666318861, quality=0.48493745663607496, risk=0.0, consistency=0.4525465332637722
-- Datos: price=17.04, market_cap=11538519040.00, revenue=2356907062.00, net_income=737695384.50, debt=3684212379.58, forward_pe=22.571173, momentum_30d=0.1064935933520228, volume_spike=None, current_ratio=0.999, liquidity_score=0.4995, free_cashflow=2251582471.06, profit_margins=0.30616, return_on_assets=0.01186, quality_score=0.48493745663607496, consistency_score=0.4525465332637722
+- Datos: price=17.04, market_cap=11538519040.00, revenue=2354536374.94, net_income=736953376.07, debt=3680506626.91, forward_pe=22.571173, momentum_30d=0.1064935933520228, volume_spike=None, current_ratio=0.999, liquidity_score=0.4995, free_cashflow=2249317724.38, profit_margins=0.30616, return_on_assets=0.01186, quality_score=0.48493745663607496, consistency_score=0.4525465332637722
 - Último filing SEC: 6-K (2026-08-07) — https://www.sec.gov/ix?doc=/Archives/edgar/data/2080845/000119312526338991/fy26q1_quarterly_fs.htm
 - Fortalezas: crecimiento excepcional, valoración atractiva
 
@@ -2059,7 +2059,7 @@ Shortlist enviado a IA: **30** empresas.
 
 ### ZWACK.BD (score=0.7676)
 - Categorías: momentum=0.5674404813531594, valuation=0.5893413449947643, growth=0.9198911499010388, quality=0.6685654878847412, risk=0.9472, consistency=0.3906301067974591
-- Datos: price=129.60, market_cap=259206975.01, revenue=78378031.86, net_income=10198254.88, debt=86616.19, forward_pe=None, momentum_30d=0.05483028720626626, volume_spike=None, current_ratio=1.966, liquidity_score=0.983, free_cashflow=9486077.28, profit_margins=0.13012, return_on_assets=0.16021, quality_score=0.6685654878847412, consistency_score=0.3906301067974591
+- Datos: price=129.55, market_cap=259107230.00, revenue=78347871.33, net_income=10194330.51, debt=86582.86, forward_pe=None, momentum_30d=0.05483028720626626, volume_spike=None, current_ratio=1.966, liquidity_score=0.983, free_cashflow=9482426.96, profit_margins=0.13012, return_on_assets=0.16021, quality_score=0.6685654878847412, consistency_score=0.3906301067974591
 - Fortalezas: crecimiento excepcional
 
 ### KGC (score=0.7413)
@@ -2076,14 +2076,14 @@ Shortlist enviado a IA: **30** empresas.
 
 ### HMY (score=0.7229)
 - Categorías: momentum=0.73831435775667, valuation=0.8377229459330037, growth=0.9718211775635922, quality=0.1790503863970848, risk=0.6744, consistency=0.8757737047500517
-- Datos: price=20.27, market_cap=12668292096.00, revenue=3847971900.43, net_income=538336152.58, debt=144191586.23, forward_pe=7.94902, momentum_30d=0.12299176257830435, volume_spike=None, current_ratio=0.838, liquidity_score=0.419, free_cashflow=454642340.57, profit_margins=0.29574, return_on_assets=0.25061, quality_score=0.1790503863970848, consistency_score=0.8757737047500517
+- Datos: price=20.27, market_cap=12668292096.00, revenue=3848517012.98, net_income=538412414.51, debt=144212012.74, forward_pe=7.94902, momentum_30d=0.12299176257830435, volume_spike=None, current_ratio=0.838, liquidity_score=0.419, free_cashflow=454706746.25, profit_margins=0.29574, return_on_assets=0.25061, quality_score=0.1790503863970848, consistency_score=0.8757737047500517
 - Último filing SEC: 6-K (2026-08-27) — https://www.sec.gov/ix?doc=/Archives/edgar/data/1023514/000162828026059198/harmony-shortformxresultsf.htm
 - Fortalezas: crecimiento excepcional, valoración atractiva, historial estable
 - Debilidades: calidad financiera moderada
 
 ### ZTOEF (score=0.7161)
 - Categorías: momentum=0.34285714285714286, valuation=0.7717532228593569, growth=0.9827310741563297, quality=0.3186816769859217, risk=1.0, consistency=0.5057850138948985
-- Datos: price=17.00, market_cap=12876593152.00, revenue=7316910955.83, net_income=1353240705.86, debt=1710441729.46, forward_pe=None, momentum_30d=0.0, volume_spike=None, current_ratio=1.672, liquidity_score=0.836, free_cashflow=878358802.21, profit_margins=0.19035, return_on_assets=0.07378, quality_score=0.3186816769859217, consistency_score=0.5057850138948985
+- Datos: price=17.00, market_cap=12876593152.00, revenue=7326737440.10, net_income=1355058084.62, debt=1712738822.98, forward_pe=None, momentum_30d=0.0, volume_spike=None, current_ratio=1.672, liquidity_score=0.836, free_cashflow=879538422.82, profit_margins=0.19035, return_on_assets=0.07378, quality_score=0.3186816769859217, consistency_score=0.5057850138948985
 - Último filing SEC: 6-K (2026-08-31) — https://www.sec.gov/ix?doc=/Archives/edgar/data/1677250/000110465926103533/tm2624345d1_6k.htm
 - Fortalezas: crecimiento excepcional, valoración atractiva
 - Debilidades: calidad financiera moderada
@@ -2111,7 +2111,7 @@ Shortlist enviado a IA: **30** empresas.
 
 ### PBR (score=0.6467)
 - Categorías: momentum=0.696030419170624, valuation=0.8947937770348499, growth=0.8337422521178208, quality=0.20409314797167255, risk=1.0, consistency=0.14064345303332512
-- Datos: price=20.12, market_cap=129660657664.00, revenue=17408317091.02, net_income=3831996163.07, debt=13621600703.33, forward_pe=5.0468187, momentum_30d=0.11825737291846816, volume_spike=None, current_ratio=0.854, liquidity_score=0.427, free_cashflow=3225403310.12, profit_margins=0.24317, return_on_assets=0.10073, quality_score=0.20409314797167255, consistency_score=0.14064345303332512
+- Datos: price=20.12, market_cap=129660657664.00, revenue=17404242042.60, net_income=3831099145.29, debt=13618412073.31, forward_pe=5.0468187, momentum_30d=0.11825737291846816, volume_spike=None, current_ratio=0.854, liquidity_score=0.427, free_cashflow=3224648287.42, profit_margins=0.24317, return_on_assets=0.10073, quality_score=0.20409314797167255, consistency_score=0.14064345303332512
 - Último filing SEC: 6-K (2026-08-27) — https://www.sec.gov/ix?doc=/Archives/edgar/data/1119639/000129281426004365/pbr20260826_6k.htm
 - Alertas: consistencia histórica muy baja
 - Fortalezas: crecimiento excepcional, valoración atractiva
@@ -2232,31 +2232,31 @@ Shortlist enviado a IA: **30** empresas.
 
 ### ZP1.F (score=0.4243)
 - Categorías: momentum=0.7882913285599653, valuation=0.6549396003319699, growth=0.5951137105417006, quality=0.36421075734317593, risk=0.18279999999999996, consistency=0.6428612514908321
-- Datos: price=19.74, market_cap=4074163915.02, revenue=927664000.00, net_income=78345000.00, debt=525510000.00, forward_pe=None, momentum_30d=0.2703815075344196, volume_spike=None, current_ratio=1.907, liquidity_score=0.9535, free_cashflow=129068000.00, profit_margins=0.22431, return_on_assets=0.14079, quality_score=0.36421075734317593, consistency_score=0.6428612514908321
+- Datos: price=19.72, market_cap=4071798178.55, revenue=927664000.00, net_income=78345000.00, debt=525510000.00, forward_pe=None, momentum_30d=0.2703815075344196, volume_spike=None, current_ratio=1.907, liquidity_score=0.9535, free_cashflow=129068000.00, profit_margins=0.22431, return_on_assets=0.14079, quality_score=0.36421075734317593, consistency_score=0.6428612514908321
 - Fortalezas: valoración atractiva
 - Debilidades: calidad financiera moderada
 
 ## Acciones sugeridas
 
 ### INTR — **BUY**
-- Motivo: Seleccionada explícitamente por la IA y validada por presupuesto.
+- Motivo: Aparece bien rankeado y el precio actual aún está por debajo de un objetivo definido.
 - Precio actual: 5.66
 - Precio objetivo: 8.7478
-- Límite inferior del objetivo (-5%): 5.8 | Límite superior del objetivo (+5%): 8.75
+- Límite inferior del objetivo (-5%): 8.31041 | Límite superior del objetivo (+5%): 9.18519
 - Análisis estadístico de precio:
   - Percentil histórico: 28.5%
   - Posición: BELOW_MEDIAN
   - Referencia de compra (P25 últimos 12 meses): $5.80
   - Referencia de venta (P75 últimos 12 meses): $8.79
 - Acciones actuales: 0
-- Acciones sugeridas: 62.212
-- Asignación sugerida: 352.12 (40.0% del portafolio)
+- Acciones sugeridas: 62
+- Asignación sugerida: 350.92 (39.9% del portafolio)
 
 ### PAYP — **HOLD**
 - Motivo: Está en tu portafolio y no hay una señal clara y fuerte para cambiar la posición ahora.
 - Precio actual: 17.04
-- Precio objetivo: 24.546717
-- Límite inferior del objetivo (-5%): 23.319381149999998 | Límite superior del objetivo (+5%): 25.774052850000004
+- Precio objetivo: 24.522343
+- Límite inferior del objetivo (-5%): 23.29622585 | Límite superior del objetivo (+5%): 25.74846015
 - Análisis estadístico de precio:
   - Percentil histórico: 52.0%
   - Posición: ABOVE_MEDIAN
@@ -2265,7 +2265,7 @@ Shortlist enviado a IA: **30** empresas.
 - Acciones actuales: 11.5942
 
 ### FICO — **WAIT**
-- Motivo: No fue seleccionada por la IA.
+- Motivo: La oportunidad no tiene presupuesto suficiente para una compra ejecutable.
 - Precio actual: 932.26
 - Precio objetivo: 1463.8406
 - Límite inferior del objetivo (-5%): 1390.6485699999998 | Límite superior del objetivo (+5%): 1537.0326300000002
@@ -2277,7 +2277,7 @@ Shortlist enviado a IA: **30** empresas.
 - Acciones actuales: 0
 
 ### FN — **WAIT**
-- Motivo: No fue seleccionada por la IA.
+- Motivo: La oportunidad no tiene presupuesto suficiente para una compra ejecutable.
 - Precio actual: 407.4
 - Precio objetivo: 734.1111
 - Límite inferior del objetivo (-5%): 697.405545 | Límite superior del objetivo (+5%): 770.816655
@@ -2289,19 +2289,19 @@ Shortlist enviado a IA: **30** empresas.
 - Acciones actuales: 0
 
 ### ZWACK.BD — **WAIT**
-- Motivo: No fue seleccionada por la IA.
-- Precio actual: 129.60349079221487
+- Motivo: Falta un objetivo de precio claro o no hay suficiente evidencia para una acción más directa.
+- Precio actual: 129.5536182820797
 - Precio objetivo: n/d
 - Límite inferior del objetivo (-5%): n/d | Límite superior del objetivo (+5%): n/d
 - Análisis estadístico de precio:
   - Percentil histórico: 100.0%
   - Posición: VERY_EXPENSIVE
-  - Referencia de compra (P25 últimos 12 meses): $102.15
-  - Referencia de venta (P75 últimos 12 meses): $113.53
+  - Referencia de compra (P25 últimos 12 meses): $102.18
+  - Referencia de venta (P75 últimos 12 meses): $113.57
 - Acciones actuales: 0
 
 ### KGC — **WAIT**
-- Motivo: No fue seleccionada por la IA.
+- Motivo: Candidato bien rankeado pero la calidad de entrada es pobre (precio alto/percentil elevado). Esperar corrección o retroceso antes de comprar.
 - Precio actual: 30.87
 - Precio objetivo: 35.93
 - Límite inferior del objetivo (-5%): 34.1335 | Límite superior del objetivo (+5%): 37.7265
@@ -2313,7 +2313,7 @@ Shortlist enviado a IA: **30** empresas.
 - Acciones actuales: 0
 
 ### FRO — **WAIT**
-- Motivo: No fue seleccionada por la IA.
+- Motivo: Falta un objetivo de precio claro o no hay suficiente evidencia para una acción más directa.
 - Precio actual: 46.12
 - Precio objetivo: 47.0
 - Límite inferior del objetivo (-5%): 44.65 | Límite superior del objetivo (+5%): 49.35
@@ -2325,7 +2325,7 @@ Shortlist enviado a IA: **30** empresas.
 - Acciones actuales: 0
 
 ### HMY — **WAIT**
-- Motivo: No fue seleccionada por la IA.
+- Motivo: Falta un objetivo de precio claro o no hay suficiente evidencia para una acción más directa.
 - Precio actual: 20.27
 - Precio objetivo: 20.72537
 - Límite inferior del objetivo (-5%): 19.6891015 | Límite superior del objetivo (+5%): 21.761638500000004
@@ -2337,7 +2337,7 @@ Shortlist enviado a IA: **30** empresas.
 - Acciones actuales: 0
 
 ### ZTOEF — **WAIT**
-- Motivo: No fue seleccionada por la IA.
+- Motivo: Falta un objetivo de precio claro o no hay suficiente evidencia para una acción más directa.
 - Precio actual: 17.0
 - Precio objetivo: n/d
 - Límite inferior del objetivo (-5%): n/d | Límite superior del objetivo (+5%): n/d
@@ -2349,7 +2349,7 @@ Shortlist enviado a IA: **30** empresas.
 - Acciones actuales: 0
 
 ### GOOGL — **WAIT**
-- Motivo: No fue seleccionada por la IA.
+- Motivo: Candidato bien rankeado pero la calidad de entrada es pobre (precio alto/percentil elevado). Esperar corrección o retroceso antes de comprar.
 - Precio actual: 338.46
 - Precio objetivo: 428.06668
 - Límite inferior del objetivo (-5%): 406.663346 | Límite superior del objetivo (+5%): 449.47001400000005
@@ -2373,7 +2373,7 @@ Shortlist enviado a IA: **30** empresas.
 - Acciones actuales: 5.454
 
 ### TAL — **WAIT**
-- Motivo: No fue seleccionada por la IA.
+- Motivo: Candidato bien rankeado pero la calidad de entrada es pobre (precio alto/percentil elevado). Esperar corrección o retroceso antes de comprar.
 - Precio actual: 12.4
 - Precio objetivo: 16.11833
 - Límite inferior del objetivo (-5%): 15.3124135 | Límite superior del objetivo (+5%): 16.924246500000002
@@ -2385,7 +2385,7 @@ Shortlist enviado a IA: **30** empresas.
 - Acciones actuales: 0
 
 ### PBR — **WAIT**
-- Motivo: No fue seleccionada por la IA.
+- Motivo: Candidato bien rankeado pero la calidad de entrada es pobre (precio alto/percentil elevado). Esperar corrección o retroceso antes de comprar.
 - Precio actual: 20.12
 - Precio objetivo: 22.09893
 - Límite inferior del objetivo (-5%): 20.9939835 | Límite superior del objetivo (+5%): 23.2038765
@@ -2397,7 +2397,7 @@ Shortlist enviado a IA: **30** empresas.
 - Acciones actuales: 0
 
 ### FSM — **WAIT**
-- Motivo: No fue seleccionada por la IA.
+- Motivo: Candidato bien rankeado pero la calidad de entrada es pobre (precio alto/percentil elevado). Esperar corrección o retroceso antes de comprar.
 - Precio actual: 12.31
 - Precio objetivo: 14.5
 - Límite inferior del objetivo (-5%): 13.774999999999999 | Límite superior del objetivo (+5%): 15.225000000000001
@@ -2409,7 +2409,7 @@ Shortlist enviado a IA: **30** empresas.
 - Acciones actuales: 0
 
 ### PAAS — **WAIT**
-- Motivo: No fue seleccionada por la IA.
+- Motivo: Candidato bien rankeado pero la calidad de entrada es pobre (precio alto/percentil elevado). Esperar corrección o retroceso antes de comprar.
 - Precio actual: 51.34
 - Precio objetivo: 65.9
 - Límite inferior del objetivo (-5%): 62.605000000000004 | Límite superior del objetivo (+5%): 69.19500000000001
@@ -2421,7 +2421,7 @@ Shortlist enviado a IA: **30** empresas.
 - Acciones actuales: 0
 
 ### CDE — **WAIT**
-- Motivo: No fue seleccionada por la IA.
+- Motivo: Candidato bien rankeado pero la calidad de entrada es pobre (precio alto/percentil elevado). Esperar corrección o retroceso antes de comprar.
 - Precio actual: 21.24
 - Precio objetivo: 23.31818
 - Límite inferior del objetivo (-5%): 22.152271 | Límite superior del objetivo (+5%): 24.484089000000004
@@ -2433,7 +2433,7 @@ Shortlist enviado a IA: **30** empresas.
 - Acciones actuales: 0
 
 ### AFRM — **WAIT**
-- Motivo: No fue seleccionada por la IA.
+- Motivo: Falta un objetivo de precio claro o no hay suficiente evidencia para una acción más directa.
 - Precio actual: 72.35
 - Precio objetivo: 99.23333
 - Límite inferior del objetivo (-5%): 94.27166349999999 | Límite superior del objetivo (+5%): 104.1949965
@@ -2445,7 +2445,7 @@ Shortlist enviado a IA: **30** empresas.
 - Acciones actuales: 0
 
 ### PAY — **WAIT**
-- Motivo: No fue seleccionada por la IA.
+- Motivo: Candidato bien rankeado pero la calidad de entrada es pobre (precio alto/percentil elevado). Esperar corrección o retroceso antes de comprar.
 - Precio actual: 36.19
 - Precio objetivo: 39.33333
 - Límite inferior del objetivo (-5%): 37.366663499999994 | Límite superior del objetivo (+5%): 41.2999965
@@ -2456,8 +2456,8 @@ Shortlist enviado a IA: **30** empresas.
   - Referencia de venta (P75 últimos 12 meses): $33.02
 - Acciones actuales: 0
 
-### PLAB — **WAIT**
-- Motivo: No fue seleccionada por la IA.
+### PLAB — **BUY**
+- Motivo: Aparece bien rankeado y el precio actual aún está por debajo de un objetivo definido.
 - Precio actual: 29.13
 - Precio objetivo: 41.33333
 - Límite inferior del objetivo (-5%): 39.26666349999999 | Límite superior del objetivo (+5%): 43.3999965
@@ -2467,9 +2467,11 @@ Shortlist enviado a IA: **30** empresas.
   - Referencia de compra (P25 últimos 12 meses): $25.03
   - Referencia de venta (P75 últimos 12 meses): $36.99
 - Acciones actuales: 0
+- Acciones sugeridas: 2
+- Asignación sugerida: 58.26 (6.6% del portafolio)
 
 ### EOG — **WAIT**
-- Motivo: No fue seleccionada por la IA.
+- Motivo: Candidato bien rankeado pero la calidad de entrada es pobre (precio alto/percentil elevado). Esperar corrección o retroceso antes de comprar.
 - Precio actual: 145.19
 - Precio objetivo: 159.88889
 - Límite inferior del objetivo (-5%): 151.8944455 | Límite superior del objetivo (+5%): 167.88333450000002
@@ -2481,7 +2483,7 @@ Shortlist enviado a IA: **30** empresas.
 - Acciones actuales: 0
 
 ### TSM — **WAIT**
-- Motivo: No fue seleccionada por la IA.
+- Motivo: Candidato bien rankeado pero la calidad de entrada es pobre (precio alto/percentil elevado). Esperar corrección o retroceso antes de comprar.
 - Precio actual: 428.91
 - Precio objetivo: 552.3783
 - Límite inferior del objetivo (-5%): 524.759385 | Límite superior del objetivo (+5%): 579.997215
@@ -2493,7 +2495,7 @@ Shortlist enviado a IA: **30** empresas.
 - Acciones actuales: 0
 
 ### AU — **WAIT**
-- Motivo: No fue seleccionada por la IA.
+- Motivo: Falta un objetivo de precio claro o no hay suficiente evidencia para una acción más directa.
 - Precio actual: 109.07
 - Precio objetivo: 113.125
 - Límite inferior del objetivo (-5%): 107.46875 | Límite superior del objetivo (+5%): 118.78125
@@ -2505,7 +2507,7 @@ Shortlist enviado a IA: **30** empresas.
 - Acciones actuales: 0
 
 ### GFI — **WAIT**
-- Motivo: No fue seleccionada por la IA.
+- Motivo: Falta un objetivo de precio claro o no hay suficiente evidencia para una acción más directa.
 - Precio actual: 47.4
 - Precio objetivo: 48.4625
 - Límite inferior del objetivo (-5%): 46.039375 | Límite superior del objetivo (+5%): 50.885625
@@ -2517,7 +2519,7 @@ Shortlist enviado a IA: **30** empresas.
 - Acciones actuales: 0
 
 ### NEM — **WAIT**
-- Motivo: No fue seleccionada por la IA.
+- Motivo: Falta un objetivo de precio claro o no hay suficiente evidencia para una acción más directa.
 - Precio actual: 128.09
 - Precio objetivo: 132.86714
 - Límite inferior del objetivo (-5%): 126.223783 | Límite superior del objetivo (+5%): 139.51049700000002
@@ -2529,7 +2531,7 @@ Shortlist enviado a IA: **30** empresas.
 - Acciones actuales: 0
 
 ### MS — **WAIT**
-- Motivo: No fue seleccionada por la IA.
+- Motivo: Falta un objetivo de precio claro o no hay suficiente evidencia para una acción más directa.
 - Precio actual: 217.72
 - Precio objetivo: 236.61905
 - Límite inferior del objetivo (-5%): 224.78809749999996 | Límite superior del objetivo (+5%): 248.4500025
@@ -2541,7 +2543,7 @@ Shortlist enviado a IA: **30** empresas.
 - Acciones actuales: 0
 
 ### CF — **WAIT**
-- Motivo: No fue seleccionada por la IA.
+- Motivo: Falta un objetivo de precio claro o no hay suficiente evidencia para una acción más directa.
 - Precio actual: 133.35
 - Precio objetivo: 125.03789
 - Límite inferior del objetivo (-5%): 118.7859955 | Límite superior del objetivo (+5%): 131.2897845
@@ -2553,7 +2555,7 @@ Shortlist enviado a IA: **30** empresas.
 - Acciones actuales: 0
 
 ### MSFT — **WAIT**
-- Motivo: No fue seleccionada por la IA.
+- Motivo: Falta un objetivo de precio claro o no hay suficiente evidencia para una acción más directa.
 - Precio actual: 499.7
 - Precio objetivo: 572.91516
 - Límite inferior del objetivo (-5%): 544.269402 | Límite superior del objetivo (+5%): 601.560918
@@ -2565,7 +2567,7 @@ Shortlist enviado a IA: **30** empresas.
 - Acciones actuales: 0
 
 ### APH — **WAIT**
-- Motivo: No fue seleccionada por la IA.
+- Motivo: Falta un objetivo de precio claro o no hay suficiente evidencia para una acción más directa.
 - Precio actual: 82.78
 - Precio objetivo: 99.14706
 - Límite inferior del objetivo (-5%): 94.189707 | Límite superior del objetivo (+5%): 104.104413
@@ -2577,7 +2579,7 @@ Shortlist enviado a IA: **30** empresas.
 - Acciones actuales: 0
 
 ### NTNX — **WAIT**
-- Motivo: No fue seleccionada por la IA.
+- Motivo: Falta un objetivo de precio claro o no hay suficiente evidencia para una acción más directa.
 - Precio actual: 68.06
 - Precio objetivo: 76.40571
 - Límite inferior del objetivo (-5%): 72.5854245 | Límite superior del objetivo (+5%): 80.2259955
@@ -2589,8 +2591,8 @@ Shortlist enviado a IA: **30** empresas.
 - Acciones actuales: 0
 
 ### ZP1.F — **WAIT**
-- Motivo: No fue seleccionada por la IA.
-- Precio actual: 19.736230859160422
+- Motivo: Falta un objetivo de precio claro o no hay suficiente evidencia para una acción más directa.
+- Precio actual: 19.72477066218853
 - Precio objetivo: n/d
 - Límite inferior del objetivo (-5%): n/d | Límite superior del objetivo (+5%): n/d
 - Análisis estadístico de precio:
@@ -2600,28 +2602,62 @@ Shortlist enviado a IA: **30** empresas.
   - Referencia de venta (P75 últimos 12 meses): $18.71
 - Acciones actuales: 0
 
-**Efectivo restante estimado:** 128.98
+**Efectivo restante estimado:** 71.92
 
 ## Resumen de IA
 
-INTR: COMPRAR a $5.80 (entrada) | VENDER a $8.75 (salida) | Razón: crecimiento sólido, PE bajo y momentum positivo.
+La IA no devolvió una conclusión accionable; se muestra la decisión del sistema como fallback.
 
 ## Decisión final del portafolio
 
-**Decisión global:** BUY
-**Efectivo disponible:** $481.10
+### Decisión del sistema (sin análisis de IA disponible)
+**Decisión global: BUY**
 
-### Acciones a considerar en orden de prioridad
-- **INTR: COMPRAR**; entrada máxima $5.80
-  - Salida objetivo: $8.75
-  - Acciones: 62.212; importe: $352.12
-  - Motivo: Seleccionada explícitamente por la IA y validada por presupuesto.
-- Efectivo restante estimado: $128.98
+### Plan de acción sugerido
+Comprar en el siguiente orden de prioridad:
+1. **INTR**: Aparece bien rankeado y el precio actual aún está por debajo de un objetivo definido.
+   - Acciones sugeridas: 62
+   - Valor aproximado: $350.92
+2. **PLAB**: Aparece bien rankeado y el precio actual aún está por debajo de un objetivo definido.
+   - Acciones sugeridas: 2
+   - Valor aproximado: $58.26
 
-### Posiciones a mantener
-- **PAYP: MANTENER**; Está en tu portafolio y no hay una señal clara y fuerte para cambiar la posición ahora.
-- **AGI: MANTENER**; Está en tu portafolio y no hay una señal clara y fuerte para cambiar la posición ahora.
+### Distribución de efectivo sugerida
+- 39.9% INTR
+- 6.6% PLAB
+- 8.2% efectivo (conservar)
 
-Esta decisión resume las acciones estructuradas y los límites de efectivo calculados por el sistema; el texto de IA se conserva arriba como contexto.
+**Completitud de datos del sistema: 10/10** (sin análisis de IA: refleja solo la cobertura de datos, no una opinión de IA)
+
+## Fuentes de datos utilizadas
+
+El análisis utiliza datos de múltiples proveedores con fallback automático:
+- **Financial Modeling Prep (FMP):** Principal para analyst ratings, earnings calendar, ratios
+- **yfinance:** Fallback para datos de precios, sector, beta, earnings history
+- **Alpha Vantage:** Último fallback para fundamentales y precios si FMP/yfinance fallan
+- **SEC EDGAR:** Datos regulatorios de filings 10-K, 10-Q, 8-K para contexto de riesgo
+
+## Disponibilidad de datos en el análisis
+
+Datos clave disponibles:
+- OK Ranking Y Shortlist
+- OK Acciones Específicas
+- OK Estadísticas De Precios
+- OK Métricas De Consistencia
+- OK Screeners De Calidad
+- OK Volatilidad De Riesgo
+- OK Información De Sector
+
+## Explicación del nivel de confianza
+
+El nivel de confianza (10/10) se basa en:
+- Base: ranking (1) + shortlist (2) + acciones sugeridas (2) = 5 puntos
+- Profundidad: >= 3 candidatos rankeados (1 punto)
+- Precisión: Estadísticas de precios (1 punto)
+- Consistencia: Métricas históricas específicas (1 punto)
+- Calidad: Screeners identificados (1 punto)
+- Riesgo: Volatilidad disponible (1 punto)
+
+10/10 = máximo de datos disponibles para decisiones informadas.
 
 

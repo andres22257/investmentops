@@ -115,6 +115,24 @@ def test_policy_cooldown_blocks_second_signal():
     assert "cooldown" in reason
 
 
+def test_policy_from_config_respects_zero_interval():
+    policy = NotificationPolicy.from_config(
+        {"notifications": {"min_interval_seconds": 0, "max_emails_per_day": 500, "silence_window": ""}}
+    )
+
+    assert policy.min_interval_seconds == 0.0
+    assert policy.max_emails_per_day == 500
+
+    # Sin cooldown, la misma señal se vuelve a autorizar de inmediato.
+    assert policy.should_send(
+        command="portfolio", ticker="AAPL", decision=SignalDecision.SIGNAL
+    )[0] is True
+    policy.record_sent(command="portfolio", ticker="AAPL")
+    assert policy.should_send(
+        command="portfolio", ticker="AAPL", decision=SignalDecision.SIGNAL
+    )[0] is True
+
+
 def test_policy_daily_cap_blocks():
     clock = {"now": 1_000_000.0}
     policy = NotificationPolicy(
