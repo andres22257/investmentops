@@ -1,6 +1,6 @@
 # Review del Portafolio
 
-**Fecha y hora de generación:** 2026-09-06T19:33:49.893592
+**Fecha y hora de generación:** 2026-09-06T20:21:49.413607
 **Perfil de riesgo:** aggressive
 **Efectivo disponible:** $481.10
 **Número de posiciones:** 2
@@ -59,33 +59,31 @@ Lectura de momentum: Positivo (impulso reciente)
 - (SEC data complementa datos financieros, no los reemplaza)
 
 **Análisis Fundamental:**
-- El margen neto de la empresa es del **31,3 %**, lo que significa que por cada peso de ingresos la empresa retiene aproximadamente 31 centavos como beneficio neto después de todos los gastos e impuestos. Este nivel es relativamente alto y indica una buena rentabilidad en el periodo analizado.
+- El margen neto de la empresa es del **31,3 %**, lo que indica que por cada peso de ingresos retiene aproximadamente 31 centavos como beneficio neto después de todos los gastos e impuestos. Este nivel es relativamente alto y sugiere una buena rentabilidad en el periodo analizado.
 
-La raz...
-- **Interpretación de los múltiplos de valoración**
-
-- **Price‑to‑Earnings (P/E = 2 438)**  
-  Este múltiplo muestra cuántas veces el precio de mercado (o la capitalización) está pagando por cada unidad de beneficio neto anual. Un P/E de aproximadamente 2 400 indica que, para obtener un dólar de utili...
+La razón deuda‑sobr...
+- El múltiplo **price‑to‑earnings (P/E)** de la empresa es aproximadamente **2 442**. Esto significa que, por cada unidad de beneficio neto que la compañía genera en un año, los inversionistas están pagando alrededor de 2 442 veces esa cantidad. Un P/E tan elevado sugiere que el mercado está valorando...
 - Los ingresos muestran una tendencia creciente en los periodos analizados. Los beneficios muestran una tendencia creciente en los periodos analizados. Los ingresos crecen a una tasa compuesta de 23.1% por periodo en el tramo analizado. La variación de ingresos tiene una volatilidad de 3.8% y fue posi...
-- Proyección determinista (sin IA) de ingresos/beneficios a 1 y 2 años, con múltiplo constante y ±5pp de incertidumbre sobre el crecimiento del último año. Base: ingresos +25.0% → $18,903,527 (1a) / $23,629,408 (2a). Bajista: ingresos +20.0%; alcista: +25.0%. Invalidación: el escenario deja de ser vál...
+- Proyección determinista (sin IA) de ingresos/beneficios a 1 y 2 años, con múltiplo constante y ±5pp de incertidumbre sobre el crecimiento del último año. Base: ingresos +25.0% → $18,867,565 (1a) / $23,584,456 (2a). Bajista: ingresos +20.0%; alcista: +25.0%. Invalidación: el escenario deja de ser vál...
 - No se encontraron noticias recientes relevantes en los últimos 7 día(s)....
 - Este bloque reúne evidencia técnica, liquidez, noticias y flujo actual para evaluar una operación de corto plazo....
-- **Lectura desde el marco de value investing**
+- Desde el punto de vista del **value investing**, se observa cómo el precio de la empresa se relaciona con sus propios beneficios y ventas, sin comparar con otras compañías ni con promedios de mercado.
 
-- **Múltiplos de valoración**  
-  - El ratio **price‑to‑earnings (P/E)** es de aproximadamente **2 438**, lo que indica que el mercado está pagando casi 2 500 veces el beneficio neto anual de la empresa.  
-  - El ratio **price‑to‑sales (P/S)** es de alr...
-- Desde el enfoque de **calidad (quality investing)**, nos centramos en dos aspectos clave: la rentabilidad del negocio y cuán manejable es su nivel de endeudamiento, sin considerar si la acción está cara o barata ni su ritmo de crecimiento.
+- **Múltiplo precio/beneficio (P/E)**: el valor de 2 442 indica que, por cada unidad de beneficio ...
+- Desde el enfoque de **quality investing**, nos centramos en dos aspectos clave: la rentabilidad sostenida del negocio y la capacidad de manejar su endeudamiento.
 
 **Rentabilidad (net_margin)**  
-El margen neto es del **31 ...
-- **Lectura desde el marco de growth investing**
+El margen neto es del ≈ 31 % (0,313), lo que indica que por cada peso de ingreso la empresa genera alrede...
+- **Interpretación desde el enfoque de growth investing**
 
-- **Tendencia agregada**: Tanto los ingresos como el beneficio neto presentan una tendencia **creciente** según los indicadores `revenue_trend` y `net_income_trend`. Esto indica que, en el periodo analizado, la empresa ha ido incrementando sus ventas y...
+- **Tendencia de ingresos:** El indicador `revenue_trend` muestra un comportamiento **creciente**, lo que indica que, en el periodo analizado, los ingresos de la empresa han ido aumentando de forma consistente año a año.  
+- **Tendencia de ben...
 - ## Decisión de corto plazo (trading)
-- **Acción:** ESPERAR
-- **Motivo:** Señales mixtas: momentum alcista y EMA alcista pero flujo de órdenes vendedor fuerte, precio sobre la banda superior de Bollinger y RVOL alto, lo que sugiere posible agotamiento.
-- **Qué debe confirmarse:** Reversión del flujo ...
+- **Acción:** NO INVERTIR
+- **Motivo:** señal de flujo vendedor fuerte y precio sobre la banda superior de Bollinger pese a alto RVOL.
+- **Qué debe confirmarse:** reversión del flujo de órdenes y retorno del precio bajo la banda superior de Bollinger.
+
+## Decisió...
 
 
 **Análisis Táctico (Picos Históricos, Precio vs Fundamentales, Momentum, RSI):**
@@ -129,9 +127,9 @@ El margen neto es del **31 ...
   *Fecha: 2026-05-29 07:00:00+00:00*
   *Fuente: CNBC*
 
-- **Software’s Big Sell-Off: Structural Risk or Narrative Noise? - alliancebernstein.com**
+- **Software’s Big Sell-Off: Structural Risk or Narrative Noise? - AllianceBernstein**
   *Fecha: 2026-03-05 08:00:00+00:00*
-  *Fuente: alliancebernstein.com*
+  *Fuente: AllianceBernstein*
 
 ### AGI - Últimas Noticias
 
@@ -153,13 +151,13 @@ El margen neto es del **31 ...
   *Fecha: 2026-09-02 21:20:00+00:00*
   *Fuente: The Motley Fool*
 
+- **Shandong Gold stock falls as gold stocks extend declines - AD HOC NEWS**
+  *Fecha: 2026-09-02 19:52:23+00:00*
+  *Fuente: AD HOC NEWS*
+
 - **S&P/TSX composite falls more than 100 points as basic materials stocks weigh - Yahoo! Finance Canada**
   *Fecha: 2026-06-19 07:00:00+00:00*
   *Fuente: Yahoo! Finance Canada*
-
-- **Basic Materials Stocks Investing - MarketBeat**
-  *Fecha: 2026-07-31 17:29:33+00:00*
-  *Fuente: MarketBeat*
 
 ### AGI
 
@@ -172,7 +170,7 @@ El margen neto es del **31 ...
 
 **Análisis Estadístico de Precio:**
 - Precio actual: $36.97
-- Percentil histórico: 73.9%
+- Percentil histórico: 73.8%
 - Posición: ABOVE_MEDIAN
 - Referencia de compra (P25 últimos 12 meses): $32.95
 - Referencia de venta (P75 últimos 12 meses): $41.81
@@ -192,24 +190,24 @@ Lectura de momentum: Neutro/moderado
 
 **Análisis Fundamental:**
 - **Interpretación del margen neto**  
-El margen neto de la empresa es del ≈ 49 %. Esto significa que, por cada peso de ingresos que obtuvo, casi la mitad quedó como beneficio neto después de pagar todos los costos, impuestos y gastos. Un margen neto tan elevado indica una rentabilidad muy fuerte para...
-- El múltiplo **price‑to‑earnings (P/E)** de la empresa es **≈ 17,5**. Esto significa que, por cada unidad de beneficio neto que la compañía genera en un año, los inversionistas están pagando aproximadamente 17,5 veces esa cantidad en el precio de la acción. Un P/E alrededor de 15‑20 suele considerars...
+El margen neto de la empresa es del ≈ 49 %. Esto significa que, por cada peso de ingresos que genera, casi la mitad queda como beneficio neto después de restar todos los costos, impuestos y gastos. Un margen neto tan alto indica una rentabilidad muy fuerte para e...
+- El múltiplo precio‑beneficio (P/E) de la empresa es aproximadamente **17,5**. Esto indica que, al precio actual de mercado, los inversionistas están pagando alrededor de 17,5 veces el beneficio neto anual que la empresa reportó para el periodo terminado el 31 de diciembre de 2025. Un P/E en este ran...
 - Los ingresos muestran una tendencia creciente en los periodos analizados. Los beneficios muestran una tendencia creciente en los periodos analizados. Los ingresos crecen a una tasa compuesta de 30.1% por periodo en el tramo analizado. Los beneficios crecen a una tasa compuesta de 188.0% por periodo ...
 - Proyección determinista (sin IA) de ingresos/beneficios a 1 y 2 años, con múltiplo constante y ±5pp de incertidumbre sobre el crecimiento del último año. Base: ingresos +25.0% → $2,261,000,000 (1a) / $2,826,250,000 (2a). Bajista: ingresos +20.0%; alcista: +25.0%. Invalidación: el escenario deja de s...
 - Se encontraron 2 noticias recientes relevantes en los últimos 7 día(s)....
 - Este bloque reúne evidencia técnica, liquidez, noticias y flujo actual para evaluar una operación de corto plazo....
-- Desde el punto de vista del **value investing**, observamos los múltiplos de valoración disponibles y los fundamentales de la empresa para evaluar si el precio actual parece reflejar una valoración “barata” o “cara” en relación con sus propios beneficios y ventas.
+- Desde el punto de vista del **value investing**, observamos cómo la empresa se valora en relación con sus propios fundamentales de beneficio neto e ingresos, sin compararla con otras compañías ni con promedios de mercado.
 
-- **Price‑to‑Earnings (P/E)**: 17,...
-- **Perspectiva de calidad (quality investing)**  
+- **Precio sobre beneficio (P/E)**: 17,5 veces. Este múltiplo indica que el m...
+- Desde el enfoque de **quality investing**, lo que se valora es la capacidad de la empresa para generar ganancias de forma sostenida y mantener un nivel de endeudamiento que no comprometa su estabilidad financiera.
 
-- **Rentabilidad (net_margin):** El margen neto es del ≈ 49 %, lo que indica que casi la mitad de cada peso de ingreso se convierte en beneficio neto. Este nivel alto sugiere que el negocio genera ganancias sustanciales y sostenibles a partir de sus ...
+- **Rentabilidad (net_margin)**: el margen neto es del ≈ 49 %, lo que indica que casi...
 - **Crecimiento de ingresos**  
-La tendencia agregada de los ingresos es **creciente**, lo que indica que, en el periodo analizado, la empresa ha ido incrementando sus ventas de forma consistente. Al observar las variaciones por periodo, el crecimiento de ingresos ha ido **acelerándose**: pasó de un 2...
+La tendencia agregada de los ingresos es **creciente**, lo que indica que, en el periodo analizado, la empresa ha ido aumentando sus ventas de forma general. Al observar el crecimiento por periodo, los ingresos subieron un 24,6 % en 2023, un 31,6 % en 2024 y un 34,3 % e...
 - ## Decisión de corto plazo (trading)
-- **Acción:** NO INVERTIR
-- **Motivo:** flujo de órdenes vendedor fuerte y RVOL bajo pese a momentum ligeramente positivo (limitado por falta de datos de liquidez y ausencia de análisis de comparables).
-- **Qué debe confirmarse:** mejora en el flujo de órdenes y ...
+- **Acción:** ESPERAR
+- **Motivo:** Señales técnicas mixtas (momentum ligeramente positivo pero bajo RVOL y fuerte señal de venta en el flujo de órdenes) que requieren confirmación antes de operar.
+- **Qué debe confirmarse:** Aumento sostenido del volumen relativ...
 
 
 **Análisis Táctico (Picos Históricos, Precio vs Fundamentales, Momentum, RSI):**
@@ -252,9 +250,9 @@ La tendencia agregada de los ingresos es **creciente**, lo que indica que, en el
   *Fecha: 2026-05-29 07:00:00+00:00*
   *Fuente: CNBC*
 
-- **Software’s Big Sell-Off: Structural Risk or Narrative Noise? - alliancebernstein.com**
+- **Software’s Big Sell-Off: Structural Risk or Narrative Noise? - AllianceBernstein**
   *Fecha: 2026-03-05 08:00:00+00:00*
-  *Fuente: alliancebernstein.com*
+  *Fuente: AllianceBernstein*
 
 ### AGI - Últimas Noticias
 
@@ -276,13 +274,13 @@ La tendencia agregada de los ingresos es **creciente**, lo que indica que, en el
   *Fecha: 2026-09-02 21:20:00+00:00*
   *Fuente: The Motley Fool*
 
+- **Shandong Gold stock falls as gold stocks extend declines - AD HOC NEWS**
+  *Fecha: 2026-09-02 19:52:23+00:00*
+  *Fuente: AD HOC NEWS*
+
 - **S&P/TSX composite falls more than 100 points as basic materials stocks weigh - Yahoo! Finance Canada**
   *Fecha: 2026-06-19 07:00:00+00:00*
   *Fuente: Yahoo! Finance Canada*
-
-- **Basic Materials Stocks Investing - MarketBeat**
-  *Fecha: 2026-07-31 17:29:33+00:00*
-  *Fuente: MarketBeat*
 
 ## Resumen Ejecutivo
 
@@ -319,6 +317,6 @@ La tendencia agregada de los ingresos es **creciente**, lo que indica que, en el
 
 ## Análisis de IA - Recomendaciones de Entry/Exit
 
-PAYP: MANTENER si > $15.05 | VENDER si < $13.84 | Razón: Precio en percentil 52, momentum positivo y salto explicado por resultados, con soporte en media móvil y banda inferior de Bollinger.  
-AGI: MANTENER si > $32.95 | VENDER si < $31.66 | Razón: Precio en percentil 89.5 (caro históricamente), momentum 30d positivo pero 7d débil, riesgo de pullback; soporte en EMA21 y banda inferior de Bollinger.
+PAYP: MANTENER si > $15.05 | VENDER si cae < $14.90 | Razón: Momentum positivo y resultados explicados, pero stop bajo el nivel del salto protege contra retroceso.  
+AGI: MANTENER si > $33.00 | VENDER si cae < $31.00 | Razón: Percentil alto indica sobrecompra, pero tendencia alcista de 30d mantiene; stop bajo soporte protege de corrección.
 

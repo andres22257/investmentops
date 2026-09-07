@@ -258,5 +258,20 @@
     "run_id": "2026-09-07T00:29:13.567357+00:00::portfolio-review",
     "command": "portfolio-review",
     "finished_at": "2026-09-07T00:35:37.610397+00:00"
+  },
+  {
+    "run_id": "2026-09-07T00:51:31.348289+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-07T00:57:39.133747+00:00"
+  },
+  {
+    "run_id": "2026-09-07T01:17:39.134067+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-07T01:22:46.425011+00:00"
+  },
+  {
+    "run_id": "2026-09-07T00:51:31.338392+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-09-07T01:23:59.969634+00:00"
   }
 ]
