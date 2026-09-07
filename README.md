@@ -10,17 +10,16 @@ como Tyba o Trii: revisar sus estados financieros, su valoración, su
 evolución histórica, las noticias recientes que la afectan y cómo se compara
 con empresas similares del mismo sector.
 
-Es una herramienta de **apoyo al análisis**, no un sistema de gestión de
-portafolio ni un asesor automático. Se ejecuta completamente en local, desde
-la línea de comandos, y usa modelos de lenguaje para interpretar datos
-financieros ya calculados de forma determinística, presentando distintas
-lecturas (salud financiera, valoración, evolución en el tiempo, noticias,
-comparables, y lecturas por estrategia de inversión) de forma clara y
-contrastable.
+Es una herramienta de **apoyo al análisis**, con comandos de investigación,
+screeners y revisión de cartera. Se ejecuta en local desde la línea de
+comandos y usa modelos de lenguaje para interpretar datos financieros ya
+calculados de forma determinística. Puede clasificar oportunidades y emitir
+señales internas (`BUY`, `SELL`, `SIGNAL` o `NO_ACTION`) para ordenar el
+análisis y activar alertas configuradas.
 
-Principio rector: **el sistema informa y contextualiza, nunca decide por el
-usuario**. En ningún punto del flujo se emite una recomendación de compra o
-venta, ni un veredicto de inversión. Quien invierte sigue siendo, en todo
+Principio rector: **el sistema informa y contextualiza; no ejecuta órdenes**.
+Las señales no sustituyen el criterio del usuario y ninguna operación se
+envía a un bróker automáticamente. Quien invierte sigue siendo, en todo
 momento, quien decide.
 
 ## Qué NO es InvestmentOps
@@ -31,10 +30,10 @@ Para que el alcance del proyecto quede explícito:
 - No tiene múltiples usuarios ni autenticación: es una herramienta personal,
   de un solo usuario.
 - No tiene frontend web ni gráfico, ni expone una API REST.
-- No administra portafolios: no hace seguimiento de posiciones, aportes,
-  rendimientos, ni rebalanceo.
-- No ejecuta ni conecta con órdenes de compra/venta en ningún bróker.
-- No toma decisiones de inversión ni entrega recomendaciones prescriptivas.
+- No es un gestor de portafolio completo: no ejecuta órdenes, no conecta con
+  brókers ni sustituye un sistema contable de posiciones y rendimientos.
+- No ejecuta automáticamente las señales: las presenta como apoyo para la
+  decisión del usuario.
 
 ## Objetivos
 
@@ -60,8 +59,10 @@ intervención manual diaria.
 ## Arquitectura resumida
 
 InvestmentOps es un monolito modular (no microservicios), operado
-íntegramente desde la CLI, sin servidor ni proceso persistente. Se organiza
-en capas con responsabilidades claras:
+íntegramente desde la CLI. Los comandos normales son procesos puntuales; el
+comando `monitor` es la excepción y mantiene un proceso local para ejecutar
+los comandos configurados con cadencias independientes. Se organiza en capas
+con responsabilidades claras:
 
 - **CLI** — interpreta comandos y argumentos del usuario; no contiene
   lógica financiera ni de formateo de reportes.
@@ -256,12 +257,12 @@ lo supera, revisa los planes pagos disponibles en su propio sitio.
    separada de `[data_providers.fundamentals]`, incluso si activas
    Finnhub como proveedor).
 
-### Proveedor de IA (Anthropic, OpenAI, Gemini u Ollama)
+### Proveedor de IA (Anthropic, OpenAI, Gemini, DeepSeek, OpenRouter u Ollama)
 
 Los agentes de análisis invocan un modelo de lenguaje a través de la
-interfaz común de proveedores de IA. InvestmentOps tiene cuatro
-integraciones concretas implementadas: **Anthropic**, **OpenAI**,
-**Gemini** y **Ollama** (modelos locales). El proveedor activo por
+interfaz común de proveedores de IA. InvestmentOps tiene integraciones
+concretas para **Anthropic**, **OpenAI**, **Gemini**, **DeepSeek**,
+**OpenRouter** y **Ollama** (modelos locales). El proveedor activo por
 defecto se selecciona con `[ai_providers.default].provider`; solo es
 necesario obtener y configurar la API key del proveedor que efectivamente
 vayas a usar.
@@ -353,9 +354,10 @@ Notas:
   propia `api_key`, aunque en la práctica sea el mismo valor.
 - `[ai_providers.default].provider` selecciona el proveedor de IA activo
   para cualquier agente que no tenga una asignación específica en
-  `[agents]`: `"anthropic"`, `"openai"`, `"gemini"` u `"ollama"`. Solo
-  hace falta completar la sección `[ai_providers.<proveedor>]`
-  correspondiente al que efectivamente vayas a usar.
+  `[agents]`: `"anthropic"`, `"openai"`, `"gemini"`, `"deepseek"`,
+  `"openrouter"` u `"ollama"`. Solo hace falta completar la sección
+  `[ai_providers.<proveedor>]` correspondiente al que efectivamente vayas a
+  usar.
 - `[ai_providers.default].model` acepta cualquier identificador de modelo
   válido para el proveedor configurado (ej. `"claude-sonnet-5"`,
   `"gpt-4o"`, `"gemini-pro"`, `"llama3"`).
@@ -394,7 +396,14 @@ directorio de trabajo actual.
 | `watchlist list` | Lista las empresas actuales de la watchlist. |
 | `watchlist run` | Re-investiga todas las empresas de la watchlist de una sola vez, generando sus reportes y mostrando qué cambió desde la última ejecución. |
 | `discover` | Escanea una lista de tickers con precios y volumen de yfinance, devuelve los top picks y puede ejecutar un backtest histórico. |
-| `portfolio` | Analiza un universo de tickers y devuelve una recomendación final resumida (`buy`/`hold`/`sell`) con un ranking de candidatos. |
+| `portfolio` | Analiza un universo y una cartera opcional; devuelve ranking, recomendación (`BUY`/`HOLD`/`SELL`/`WAIT`) y acciones sugeridas. |
+| `portfolio-review` | Revisa únicamente las posiciones de `portfolio.toml` y genera recomendaciones de mantenimiento. |
+| `earnings-screener` | Busca oportunidades de corto plazo combinando resultados, momentum, volumen, sentimiento y noticias. |
+| `momentum-screener` | Busca oportunidades basadas en momentum, indicadores técnicos, volumen y noticias. |
+| `opportunity-screener` | Busca operaciones de corto/mediano plazo con objetivos pequeños y control de riesgo. |
+| `expectations` | Compara el crecimiento que descuenta el precio con el crecimiento histórico sostenible (reverse DCF). |
+| `news-trading` | Detecta catalizadores recientes y puede investigar los tickers resultantes. |
+| `monitor` | Ejecuta en paralelo los comandos de `[monitor].commands`, cada uno con su propio intervalo. |
 
 A continuación, el detalle y un ejemplo completo de cada uno.
 
@@ -455,6 +464,107 @@ average_cost = 250
 ```
 
 Si quieres partir del ejemplo, copia `portfolio.example.toml` a `portfolio.toml` y edítalo con tus datos reales.
+
+### `portfolio-review` — revisar la cartera actual
+
+```bash
+python -m investmentops portfolio-review
+python -m investmentops portfolio-review --portfolio-file portfolio.toml
+```
+
+Analiza las posiciones declaradas en `portfolio.toml`, detecta acciones de
+mantenimiento y guarda el reporte en la carpeta configurada. No modifica el
+archivo de cartera ni ejecuta órdenes.
+
+### `earnings-screener` y `momentum-screener` — detectar oportunidades
+
+```bash
+python -m investmentops earnings-screener
+python -m investmentops momentum-screener --universe watchlist
+python -m investmentops earnings-screener --ticker AAPL
+```
+
+Ambos screeners combinan datos de mercado, momentum, volumen y noticias. El
+primero está orientado a eventos y resultados empresariales; el segundo, a
+señales técnicas de momentum. Admiten `--ticker`, `--universe market|watchlist|file`,
+`--market`, `--file`, `--limit` y `--output-dir` según el comando.
+
+### `opportunity-screener` — buscar operaciones de corto plazo
+
+```bash
+python -m investmentops opportunity-screener
+python -m investmentops opportunity-screener --universe watchlist --limit 10
+python -m investmentops opportunity-screener --ticker AAPL
+```
+
+Evalúa objetivos, retorno esperado, volatilidad, liquidez, confianza y
+relación recompensa/riesgo. El reporte distingue oportunidades operables de
+`NO TRADE`; una clasificación positiva no implica ejecución automática.
+
+### `expectations` — analizar expectativas incorporadas en el precio
+
+```bash
+python -m investmentops expectations
+python -m investmentops expectations --universe watchlist --top 10
+python -m investmentops expectations --ticker AAPL
+```
+
+Calcula un reverse DCF y compara el crecimiento implícito con el crecimiento
+histórico sostenible. Clasifica cada empresa como `DESCUENTO_EXPECTATIVAS`,
+`ALINEADO`, `PRIMA_EXPECTATIVAS` o `SIN_ANCLA`, sujeto a la disponibilidad de
+datos.
+
+### `news-trading` — radar de catalizadores recientes
+
+```bash
+python -m investmentops news-trading
+python -m investmentops news-trading --days 3 --limit 5
+python -m investmentops news-trading --investigate
+python -m investmentops news-trading --ticker AAPL
+```
+
+Busca noticias recientes, resume posibles catalizadores y puede lanzar una
+investigación adicional con `--investigate`. Los reportes individuales se
+guardan en la carpeta indicada por `--output-dir`.
+
+### `monitor` — ejecutar comandos con cadencias independientes
+
+```bash
+python -m investmentops monitor
+python -m investmentops monitor --max-cycles 1
+```
+
+El monitor lee `[monitor].commands` y ejecuta cada entrada en su propio hilo.
+`interval_seconds` define el intervalo predeterminado en segundos y
+`[monitor.command_intervals]` permite sobrescribirlo por comando. El intervalo
+se cuenta desde el final de una ejecución hasta el siguiente inicio.
+
+Ejemplo:
+
+```toml
+[monitor]
+interval_seconds = 1200
+commands = [
+  "portfolio",
+  "portfolio-review",
+  "earnings-screener",
+  "news-trading --investigate",
+  "opportunity-screener",
+  "expectations",
+]
+
+[monitor.command_intervals]
+portfolio = 600
+portfolio-review = 1800
+earnings-screener = 600
+"news-trading --investigate" = 300
+opportunity-screener = 300
+expectations = 1800
+```
+
+`--max-cycles` sirve para pruebas controladas. Para ejecuciones periódicas
+sin mantener un proceso abierto, usa el programador de tareas del sistema
+operativo; consulta `AUTOMATION.md` y `AUTOMATION_SETUP.md`.
 
 ### `investigate` — investigar una empresa
 
@@ -729,9 +839,12 @@ Cada sección indica qué proveedor y modelo de IA generó su interpretación
 - **Cada sección es una lectura independiente.** Salud financiera,
   valoración, evolución en el tiempo, noticias, comparables y cada
   estrategia de inversión (value, growth, calidad) se presentan por
-  separado, nunca fusionadas en una única conclusión o puntuación. El
-  sistema **nunca** dice "compra" o "vende": solo informa y contextualiza,
-  siendo el usuario quien decide.
+  separado. Los screeners pueden producir clasificaciones y señales como
+  `BUY`, `SELL`, `SIGNAL`, `WATCH` o `NO_ACTION`, pero son apoyo para el
+  análisis y no órdenes ejecutadas.
+- **Las señales no llegan a un bróker.** `BUY`/`SELL` y las acciones
+  sugeridas requieren revisión del usuario; InvestmentOps nunca envía órdenes
+  de compra o venta.
 - **"Métricas de soporte"** son los números ya calculados de forma
   determinística en código (nunca por el modelo de IA); el texto que las
   acompaña es la interpretación del modelo de lenguaje sobre esos mismos
@@ -754,3 +867,36 @@ Cada sección indica qué proveedor y modelo de IA generó su interpretación
   describe hechos ya calculados (cantidad de noticias nuevas, dirección y
   magnitud de la variación de precio), nunca una sugerencia de qué hacer al
   respecto.
+
+## Notificaciones por correo
+
+Las notificaciones son opcionales y se configuran en `[notifications]`.
+Permanecen desactivadas en `config.example.toml`; para Brevo se necesitan
+credenciales y un remitente verificado.
+
+La política de notificación aplica deduplicación, ventana de silencio,
+cooldown y límite diario. Solo se envían señales fuertes y accionables; en
+particular, `news-trading` no notifica candidatos que únicamente estén para
+revisión ni resultados `NO INVERTIR` o `ESPERAR`. Los reportes y el histórico
+de ejecuciones se conservan aunque no se envíe correo.
+
+Ejemplo mínimo seguro:
+
+```toml
+[notifications]
+enabled = true
+provider = "brevo"
+dry_run = true
+min_interval_seconds = 21600
+max_emails_per_day = 3
+state_path = ".investmentops_cache/notifications_state.json"
+
+[notifications.brevo]
+# api_key = "..."       # preferiblemente BREVO_API_KEY
+# sender_email = "..."  # preferiblemente BREVO_SENDER_EMAIL
+# recipient = "..."     # preferiblemente BREVO_ALERT_RECIPIENT
+```
+
+Para ejecutar el monitor de forma puntual durante las pruebas, usa
+`--max-cycles 1`. Para automatización recurrente, revisa
+`AUTOMATION.md` y `AUTOMATION_SETUP.md`.
