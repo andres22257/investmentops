@@ -1,15 +1,16 @@
 {
-  "run_id": "2026-09-06T16:57:26.527203+00:00::portfolio",
+  "run_id": "2026-09-07T12:45:19.346526+00:00::portfolio",
   "command": "portfolio",
   "status": "completed",
-  "started_at": "2026-09-06T16:57:26.527203+00:00",
-  "finished_at": "2026-09-06T17:37:42.995434+00:00",
+  "started_at": "2026-09-07T12:45:19.346526+00:00",
+  "finished_at": "2026-09-07T13:22:32.060390+00:00",
   "items": [
     {
       "command": "portfolio",
       "status": "completed",
       "tickers": [
-        "INTR"
+        "INTR",
+        "PLAB"
       ],
       "decision": "SIGNAL"
     }
@@ -21,20 +22,8 @@
         "command": "portfolio",
         "status": "completed",
         "tickers": [
-          "INTR"
-        ],
-        "decision": "SIGNAL"
-      }
-    },
-    {
-      "type": "removed",
-      "item": {
-        "command": "portfolio",
-        "status": "completed",
-        "tickers": [
           "INTR",
-          "PAYP",
-          "NTNX"
+          "PLAB"
         ],
         "decision": "SIGNAL"
       }

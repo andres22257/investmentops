@@ -1,9 +1,9 @@
 {
-  "run_id": "2026-09-07T00:51:31.348289+00:00::portfolio-review",
+  "run_id": "2026-09-07T17:04:15.557060+00:00::portfolio-review",
   "command": "portfolio-review",
   "status": "completed",
-  "started_at": "2026-09-07T00:51:31.348289+00:00",
-  "finished_at": "2026-09-07T00:57:39.133747+00:00",
+  "started_at": "2026-09-07T17:04:15.557060+00:00",
+  "finished_at": "2026-09-07T17:12:08.712719+00:00",
   "items": [
     {
       "command": "portfolio-review",

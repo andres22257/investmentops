@@ -1,9 +1,9 @@
 {
-  "run_id": "2026-09-05T17:07:31.367278+00:00::portfolio-review",
+  "run_id": "2026-09-07T12:45:19.360069+00:00::portfolio-review",
   "command": "portfolio-review",
   "status": "completed",
-  "started_at": "2026-09-05T17:48:45.846946+00:00",
-  "finished_at": "2026-09-05T17:56:45.438966+00:00",
+  "started_at": "2026-09-07T12:45:19.360069+00:00",
+  "finished_at": "2026-09-07T12:53:05.899400+00:00",
   "items": [
     {
       "command": "portfolio-review",
@@ -24,6 +24,6 @@
     }
   ],
   "limitations": [],
-  "report_path": null,
+  "report_path": "reports\\portfolio_review.md",
   "notification": {}
 }

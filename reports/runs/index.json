@@ -273,5 +273,105 @@
     "run_id": "2026-09-07T00:51:31.338392+00:00::portfolio",
     "command": "portfolio",
     "finished_at": "2026-09-07T01:23:59.969634+00:00"
+  },
+  {
+    "run_id": "2026-09-07T01:42:46.425909+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-07T01:47:54.251101+00:00"
+  },
+  {
+    "run_id": "2026-09-07T02:07:54.251674+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-07T02:13:28.470541+00:00"
+  },
+  {
+    "run_id": "2026-09-07T01:43:59.969995+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-09-07T02:19:53.999937+00:00"
+  },
+  {
+    "run_id": "2026-09-07T02:33:28.471152+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-07T02:40:03.845153+00:00"
+  },
+  {
+    "run_id": "2026-09-07T12:45:19.360069+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-07T12:53:05.899400+00:00"
+  },
+  {
+    "run_id": "2026-09-07T12:45:19.346526+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-09-07T13:22:32.060390+00:00"
+  },
+  {
+    "run_id": "2026-09-07T13:13:05.899736+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-07T13:23:04.999212+00:00"
+  },
+  {
+    "run_id": "2026-09-07T13:43:04.999349+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-07T13:51:19.884153+00:00"
+  },
+  {
+    "run_id": "2026-09-07T13:32:32.060822+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-09-07T14:11:42.582189+00:00"
+  },
+  {
+    "run_id": "2026-09-07T14:11:19.897476+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-07T14:20:04.508582+00:00"
+  },
+  {
+    "run_id": "2026-09-07T14:40:04.508950+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-07T14:48:13.829504+00:00"
+  },
+  {
+    "run_id": "2026-09-07T14:21:42.582492+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-09-07T15:03:23.502407+00:00"
+  },
+  {
+    "run_id": "2026-09-07T15:08:13.830026+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-07T15:14:04.706070+00:00"
+  },
+  {
+    "run_id": "2026-09-07T15:34:04.706544+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-07T15:45:58.052617+00:00"
+  },
+  {
+    "run_id": "2026-09-07T15:13:23.502707+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-09-07T15:57:40.013630+00:00"
+  },
+  {
+    "run_id": "2026-09-07T16:05:58.052951+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-07T16:15:07.690522+00:00"
+  },
+  {
+    "run_id": "2026-09-07T16:35:07.690722+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-07T16:44:15.556759+00:00"
+  },
+  {
+    "run_id": "2026-09-07T16:07:40.014162+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-09-07T16:46:04.622964+00:00"
+  },
+  {
+    "run_id": "2026-09-07T17:04:15.557060+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-07T17:12:08.712719+00:00"
+  },
+  {
+    "run_id": "2026-09-07T16:56:04.623142+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-09-07T17:35:00.876909+00:00"
   }
 ]
