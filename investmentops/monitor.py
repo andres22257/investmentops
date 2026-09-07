@@ -544,6 +544,29 @@ def _news_investigation_results(paths: Sequence[Path]) -> list[str]:
     return results
 
 
+def _news_actionable_results(paths: Sequence[Path]) -> tuple[list[str], list[str]]:
+    """Devuelve solo reportes con una acción explícita de compra o venta."""
+    results: list[str] = []
+    tickers: list[str] = []
+    for path in paths:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        if not re.search(
+            r"- \*\*Acción:\*\*\s*(?:COMPRAR|VENDER|BUY|SELL)\b",
+            text,
+            flags=re.IGNORECASE,
+        ):
+            continue
+        ticker = path.stem.upper()
+        report_results = _news_investigation_results([path])
+        if report_results:
+            tickers.append(ticker)
+            results.extend(report_results)
+    return tickers, results
+
+
 def _derive_decision(payload: Any) -> SignalDecision:
     """Deriva una decisión conservadora del resultado de un comando.
 
@@ -638,14 +661,20 @@ def outcome_from_dispatch(command: str, result: Any) -> CommandOutcome:
             for path in (payload.get("investigate_report_paths") or [])
             if path
         ]
-        investigation_results = _news_investigation_results(investigate_paths)
+        actionable_tickers, actionable_results = _news_actionable_results(
+            investigate_paths
+        )
         return CommandOutcome(
             command=command,
             status="completed",
-            tickers=tickers,
-            results=investigation_results or _summarize_signal_results(payload),
+            tickers=actionable_tickers,
+            results=actionable_results,
             report_paths=investigate_paths or paths,
-            decision=_derive_decision(payload),
+            decision=(
+                SignalDecision.SIGNAL
+                if actionable_tickers
+                else SignalDecision.NO_ACTION
+            ),
         )
 
     report_path = getattr(payload, "report_path", None)

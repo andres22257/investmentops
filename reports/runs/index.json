@@ -398,5 +398,20 @@
     "run_id": "2026-09-07T18:47:38.163025+00:00::news-trading",
     "command": "news-trading",
     "finished_at": "2026-09-07T18:52:47.455453+00:00"
+  },
+  {
+    "run_id": "2026-09-07T19:31:09.528641+00:00::expectations",
+    "command": "expectations",
+    "finished_at": "2026-09-07T19:37:23.528528+00:00"
+  },
+  {
+    "run_id": "2026-09-07T19:31:09.485136+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-07T19:41:31.150675+00:00"
+  },
+  {
+    "run_id": "2026-09-07T19:31:09.494047+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-07T19:47:02.760726+00:00"
   }
 ]

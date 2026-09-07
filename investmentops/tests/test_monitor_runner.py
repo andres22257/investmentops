@@ -54,12 +54,13 @@ def test_format_monitor_results():
     assert "NO_ACTION" in text
 
 
-def test_outcome_from_dispatch_derives_review_required_from_news_trading():
+def test_outcome_from_dispatch_ignores_news_trading_review_tickers():
     outcome = outcome_from_dispatch("news-trading", {"review_tickers": ["ESS"]})
-    assert outcome.decision == SignalDecision.REVIEW_REQUIRED
+    assert outcome.decision == SignalDecision.NO_ACTION
+    assert outcome.tickers == []
 
 
-def test_outcome_from_dispatch_news_trading_only_lists_review_tickers():
+def test_outcome_from_dispatch_news_trading_does_not_notify_review_tickers():
     outcome = outcome_from_dispatch(
         "news-trading",
         {
@@ -70,9 +71,28 @@ def test_outcome_from_dispatch_news_trading_only_lists_review_tickers():
         },
     )
 
-    assert outcome.decision == SignalDecision.REVIEW_REQUIRED
-    assert outcome.tickers == ["AAPL", "MSFT"]
-    assert outcome.results == ["Revisar: AAPL, MSFT"]
+    assert outcome.decision == SignalDecision.NO_ACTION
+    assert outcome.tickers == []
+    assert outcome.results == []
+
+
+def test_outcome_from_dispatch_news_trading_notifies_buy_action(tmp_path):
+    report = tmp_path / "AAPL.md"
+    report.write_text(
+        "## Decisión de corto plazo\n"
+        "- **Acción:** COMPRAR\n"
+        "- **Motivo:** señal multifactor\n",
+        encoding="utf-8",
+    )
+
+    outcome = outcome_from_dispatch(
+        "news-trading",
+        {"review_tickers": ["AAPL"], "investigate_report_paths": [str(report)]},
+    )
+
+    assert outcome.decision == SignalDecision.SIGNAL
+    assert outcome.tickers == ["AAPL"]
+    assert outcome.results[0].startswith("AAPL: corto plazo: COMPRAR")
 
 
 def test_outcome_from_dispatch_derives_signal_from_strong_candidates():
