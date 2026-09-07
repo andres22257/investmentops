@@ -1,0 +1,71 @@
+{
+  "run_id": "2026-09-07T18:27:23.286779+00:00::expectations",
+  "command": "expectations",
+  "status": "completed",
+  "started_at": "2026-09-07T18:27:23.286779+00:00",
+  "finished_at": "2026-09-07T18:31:30.466964+00:00",
+  "items": [
+    {
+      "command": "expectations",
+      "status": "completed",
+      "tickers": [
+        "ZURVY",
+        "ZR5.F",
+        "ZNZNF",
+        "META",
+        "ZTO",
+        "JPM",
+        "ZSV.F",
+        "WFC",
+        "C",
+        "CRM",
+        "RTX",
+        "SLB",
+        "ZWS",
+        "LLY",
+        "ZSHOF",
+        "UNH",
+        "AXP",
+        "MSFT",
+        "USB",
+        "ZJS1.F"
+      ],
+      "decision": "SIGNAL"
+    }
+  ],
+  "changes": [
+    {
+      "type": "added",
+      "item": {
+        "command": "expectations",
+        "status": "completed",
+        "tickers": [
+          "ZURVY",
+          "ZR5.F",
+          "ZNZNF",
+          "META",
+          "ZTO",
+          "JPM",
+          "ZSV.F",
+          "WFC",
+          "C",
+          "CRM",
+          "RTX",
+          "SLB",
+          "ZWS",
+          "LLY",
+          "ZSHOF",
+          "UNH",
+          "AXP",
+          "MSFT",
+          "USB",
+          "ZJS1.F"
+        ],
+        "decision": "SIGNAL"
+      }
+    }
+  ],
+  "limitations": [],
+  "report_path": null,
+  "notification": {}
+}

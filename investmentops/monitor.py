@@ -412,6 +412,36 @@ def _format_candidate(item: Any) -> str:
     return " ".join(parts)
 
 
+def _expectations_buy_candidate(item: Any) -> bool:
+    """Indica si un candidato de expectations está en la lista Comprar."""
+    if getattr(item, "classification", None) != "DESCUENTO_EXPECTATIVAS":
+        return False
+    try:
+        from investmentops.expectations import _buy_skip_reason
+
+        return _buy_skip_reason(item) is None
+    except (ImportError, TypeError, AttributeError):
+        return False
+
+
+def _format_expectations_buy(item: Any) -> str:
+    """Formatea una compra final de expectations para el correo."""
+    ticker = str(getattr(item, "ticker", "") or "").strip().upper()
+    price = getattr(item, "current_price", None)
+    entry = getattr(item, "entry_signal", None) or "N/D"
+    gap = getattr(item, "gap_revenue", None)
+    fcf_yield = getattr(item, "fcf_yield", None)
+    parts = [f"COMPRAR {ticker}"]
+    if isinstance(price, (int, float)) and price > 0:
+        parts.append(f"~${price:,.2f}")
+    if gap is not None:
+        parts.append(f"gap ingresos {gap:.1%}")
+    if fcf_yield is not None:
+        parts.append(f"FCF yield {fcf_yield:.1%}")
+    parts.append(f"entrada {entry}")
+    return " — ".join([parts[0], " ".join(parts[1:])])
+
+
 def _summarize_signal_results(payload: Any) -> list[str]:
     """Líneas legibles con la decisión a tomar (para el cuerpo del correo)."""
     if isinstance(payload, dict):
@@ -423,6 +453,10 @@ def _summarize_signal_results(payload: Any) -> list[str]:
         lines: list[str] = []
         for item in payload:
             cls = getattr(item, "classification", None)
+            if isinstance(getattr(item, "fcf_years_used", None), int):
+                if _expectations_buy_candidate(item):
+                    lines.append(_format_expectations_buy(item))
+                continue
             if cls in _STRONG_CLASSIFICATIONS:
                 lines.append(_format_candidate(item))
             elif getattr(item, "buy_eligible", False) is True:
@@ -476,6 +510,40 @@ def _outcome_from_review_report(
     )
 
 
+def _news_investigation_results(paths: Sequence[Path]) -> list[str]:
+    """Extrae las decisiones concretas de los reportes de news-trading."""
+    results: list[str] = []
+    for path in paths:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        ticker = path.stem.upper()
+        actions: list[str] = []
+        reasons: list[str] = []
+        current_section = ""
+        for raw_line in text.splitlines():
+            line = raw_line.strip()
+            if line.startswith("## Decisión de corto plazo"):
+                current_section = "corto plazo"
+            elif line.startswith("## Decisión de inversión"):
+                current_section = "inversión 1-2 años"
+            elif line.startswith("## "):
+                current_section = ""
+            elif line.startswith("- **Acción:**") and current_section:
+                action = line.split(":", 1)[1].replace("**", "").strip()
+                actions.append(f"{current_section}: {action}")
+            elif line.startswith("- **Motivo:**") and current_section:
+                reason = line.split(":", 1)[1].replace("**", "").strip()
+                reasons.append(reason)
+        if actions:
+            result = f"{ticker}: " + "; ".join(actions)
+            if reasons:
+                result += f" — {reasons[0]}"
+            results.append(result)
+    return results
+
+
 def _derive_decision(payload: Any) -> SignalDecision:
     """Deriva una decisión conservadora del resultado de un comando.
 
@@ -487,6 +555,10 @@ def _derive_decision(payload: Any) -> SignalDecision:
             return SignalDecision.REVIEW_REQUIRED
     if isinstance(payload, (list, tuple)):
         for item in payload:
+            if isinstance(getattr(item, "fcf_years_used", None), int):
+                if _expectations_buy_candidate(item):
+                    return SignalDecision.SIGNAL
+                continue
             if getattr(item, "classification", None) in _STRONG_CLASSIFICATIONS:
                 return SignalDecision.SIGNAL
             if getattr(item, "buy_eligible", False) is True:
@@ -561,12 +633,18 @@ def outcome_from_dispatch(command: str, result: Any) -> CommandOutcome:
                 if ticker and ticker not in seen:
                     seen.add(ticker)
                     tickers.append(ticker)
+        investigate_paths = [
+            Path(path)
+            for path in (payload.get("investigate_report_paths") or [])
+            if path
+        ]
+        investigation_results = _news_investigation_results(investigate_paths)
         return CommandOutcome(
             command=command,
             status="completed",
             tickers=tickers,
-            results=_summarize_signal_results(payload),
-            report_paths=paths,
+            results=investigation_results or _summarize_signal_results(payload),
+            report_paths=investigate_paths or paths,
             decision=_derive_decision(payload),
         )
 
@@ -592,7 +670,19 @@ def outcome_from_dispatch(command: str, result: Any) -> CommandOutcome:
     return CommandOutcome(
         command=command,
         status="completed",
-        tickers=_extract_tickers(payload),
+        tickers=(
+            [
+                str(getattr(item, "ticker", "")).strip().upper()
+                for item in payload
+                if _expectations_buy_candidate(item)
+            ]
+            if isinstance(payload, (list, tuple))
+            and any(
+                isinstance(getattr(item, "fcf_years_used", None), int)
+                for item in payload
+            )
+            else _extract_tickers(payload)
+        ),
         results=_summarize_signal_results(payload),
         report_paths=paths,
         decision=_derive_decision(payload),

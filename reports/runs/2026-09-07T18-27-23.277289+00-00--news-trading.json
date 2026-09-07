@@ -1,0 +1,37 @@
+{
+  "run_id": "2026-09-07T18:27:23.277289+00:00::news-trading",
+  "command": "news-trading",
+  "status": "completed",
+  "started_at": "2026-09-07T18:27:23.277289+00:00",
+  "finished_at": "2026-09-07T18:32:24.927859+00:00",
+  "items": [
+    {
+      "command": "news-trading",
+      "status": "completed",
+      "tickers": [
+        "A",
+        "CAPR",
+        "CHPT"
+      ],
+      "decision": "REVIEW_REQUIRED"
+    }
+  ],
+  "changes": [
+    {
+      "type": "added",
+      "item": {
+        "command": "news-trading",
+        "status": "completed",
+        "tickers": [
+          "A",
+          "CAPR",
+          "CHPT"
+        ],
+        "decision": "REVIEW_REQUIRED"
+      }
+    }
+  ],
+  "limitations": [],
+  "report_path": null,
+  "notification": {}
+}
