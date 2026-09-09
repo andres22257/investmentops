@@ -232,7 +232,7 @@ def explain_surge(
     -------
     dict
         ``explained``, ``positive``, ``reason``, ``recommendation``
-        ("MANTENER" o "VENDER"), ``confidence``, ``reasoning`` y ``action``.
+        ("MANTENER", "REVISAR" o "VENDER"), ``confidence``, ``reasoning`` y ``action``.
     """
     company_titles = [str(t) for t in evidence.get("company_news_titles") or []]
     sector_titles = [str(t) for t in evidence.get("sector_news_titles") or []]
@@ -287,11 +287,12 @@ def explain_surge(
     reversing = change_since_surge is not None and change_since_surge <= -0.05
 
     if reversing:
-        recommendation = "VENDER"
-        confidence = "Alta"
+        recommendation = "REVISAR"
+        confidence = "Media"
         reasoning = (
             f"La subida ya se está revirtiendo (desde el salto: {change_since_surge:+.1%}). "
-            "Aunque exista un catalizador, el movimiento no se está sosteniendo."
+            "Aunque exista un catalizador, el movimiento perdió impulso; revisar la tesis "
+            "sin forzar una venta mientras los fundamentales sigan vigentes."
         )
     elif explained and positive:
         recommendation = "MANTENER"
@@ -313,6 +314,11 @@ def explain_surge(
     if recommendation == "VENDER":
         action = (
             "Mantener la posición bajo vigilancia y confirmar una ruptura antes de vender."
+        )
+    elif recommendation == "REVISAR":
+        action = (
+            "Revisar fundamentales, soporte y horizonte de inversión; no vender automáticamente "
+            "solo por la reversión del salto."
         )
     else:
         action = (

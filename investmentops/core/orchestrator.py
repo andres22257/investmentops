@@ -6875,7 +6875,8 @@ def _summarize_review_with_ai(
             "aprobación regulatoria, contrato) que justifica que SIGA subiendo, evalúa MANTENER y sube el HOLD ABOVE. "
             "2) Si NO hay explicación lógica (sin noticias, sin filings, sin catalizador) y la subida fue brusca (>=8-10%), "
             "trátalo como un desliz/especulación probable y RECOMIENDA VENDER o REDUCIR con un SELL IF BELOW cercano al nivel del salto. "
-            "3) Si change_since_surge ya es negativo, la subida se está revirtiendo: confirma la venta."
+            "3) Si change_since_surge es negativo, trátalo como una alerta de pérdida de impulso, no como una orden de venta. "
+            "Evalúa la magnitud de la pérdida, soporte, fundamentales y horizonte antes de recomendar reducir o vender."
         )
         prompt = f"{prompt}{custom_instruction}"
         selection = resolve_agent_provider("portfolio", cfg)
@@ -8708,33 +8709,15 @@ def review_portfolio(
             change_conditions.append("Revisar concentración cuando se agreguen nuevas posiciones")
             review_timeline = "21 días"
         
-        # NEW: Sobreescribir por subida repentina sin explicación lógica.
-        # Si la subida tiene una razón que justifica su continuación → mantener;
-        # si no la tiene (probable desliz/especulación) → vender.
+        # Una subida repentina es evidencia contextual para la IA, no una orden
+        # determinista de venta que pueda materializar una pérdida pequeña.
         if sudden_move.get("detected"):
             surge_recommendation = sudden_move.get("recommendation")
             surge_reasoning = sudden_move.get("reasoning") or ""
-            if surge_recommendation == "VENDER" and status in ("MANTENER", "REVISAR"):
-                status = "VENDER"
-                confidence = sudden_move.get("confidence") or "Media"
-                sell_quantity = position.shares
-                action = sudden_move.get("action") or (
-                    "Vender la posición completa: la subida repentina no tiene "
-                    "explicación lógica y probablemente se revertirá."
-                )
-                if not any("subida repentina" in r.lower() for r in reasons):
-                    reasons.insert(0, surge_reasoning or "Subida repentina sin explicación lógica")
-                change_conditions.append("Si aparece un catalizador fundamental sólido que explique la subida, reconsiderar")
-                review_timeline = "7 días"
-            elif surge_recommendation == "VENDER" and status in ("VENDER PARCIALMENTE", "REDUCIR"):
-                # La señal de venta refuerza la reducción ya decidida.
-                if not any("subida repentina" in r.lower() for r in reasons):
-                    reasons.append(surge_reasoning or "Subida repentina sin explicación lógica")
-            elif surge_recommendation == "MANTENER" and status == "MANTENER":
-                if not any("subida repentina" in r.lower() for r in reasons):
-                    reasons.append(surge_reasoning or "Subida repentina con explicación lógica")
-                if review_timeline == "30 días":
-                    review_timeline = "14 días"
+            if not any("subida repentina" in r.lower() for r in reasons):
+                reasons.append(surge_reasoning or "Subida repentina detectada; requiere revisión")
+            if surge_recommendation == "REVISAR" and review_timeline == "30 días":
+                review_timeline = "14 días"
         
         lines.append(f"**Estado:** {status}")
         lines.append(f"**Confianza (cualitativa):** {confidence}")

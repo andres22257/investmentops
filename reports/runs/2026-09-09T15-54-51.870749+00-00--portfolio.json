@@ -1,16 +1,17 @@
 {
-  "run_id": "2026-09-07T14:21:42.582492+00:00::portfolio",
+  "run_id": "2026-09-09T15:54:51.870749+00:00::portfolio",
   "command": "portfolio",
   "status": "completed",
-  "started_at": "2026-09-07T14:21:42.582492+00:00",
-  "finished_at": "2026-09-07T15:03:23.502407+00:00",
+  "started_at": "2026-09-09T15:54:51.870749+00:00",
+  "finished_at": "2026-09-09T16:33:58.887692+00:00",
   "items": [
     {
       "command": "portfolio",
       "status": "completed",
       "tickers": [
         "INTR",
-        "AGI"
+        "FN",
+        "FICO"
       ],
       "decision": "SIGNAL"
     }
@@ -23,7 +24,8 @@
         "status": "completed",
         "tickers": [
           "INTR",
-          "AGI"
+          "FN",
+          "FICO"
         ],
         "decision": "SIGNAL"
       }

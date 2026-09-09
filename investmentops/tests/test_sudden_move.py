@@ -107,7 +107,8 @@ def test_explain_surge_reversal_overrides_explanation():
         "volume_spike": 1.5,
     }
     result = explain_surge(evidence, change_since_surge=-0.05)
-    assert result["recommendation"] == "VENDER"
+    assert result["recommendation"] == "REVISAR"
+    assert "sin forzar una venta" in result["reasoning"]
 
 
 def test_explain_surge_moderate_pullback_keeps_position():
@@ -218,4 +219,4 @@ def test_review_portfolio_renders_sudden_move_section(tmp_path, monkeypatch):
     content = report_path.read_text(encoding="utf-8")
     assert "Subida Repentina Detectada" in content
     assert "Salto máximo reciente: +12.0%" in content
-    assert "**Estado:** VENDER" in content
+    assert "**Estado:** MANTENER" in content

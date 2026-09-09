@@ -473,6 +473,31 @@ def _summarize_signal_results(payload: Any) -> list[str]:
     return []
 
 
+def _opportunity_ai_results(
+    candidates: Sequence[Any], config: Mapping[str, Any] | None
+) -> tuple[list[str], list[str]]:
+    """Obtiene solo acciones BUY validadas por la IA para opportunity-screener."""
+    try:
+        from investmentops.opportunity_screener import summarize_opportunities_with_ai
+
+        summary = summarize_opportunities_with_ai(candidates, config=dict(config or {}))
+    except Exception:
+        return [], []
+    if "**BUY**" not in summary or "## Acciones concretas" not in summary:
+        return [], []
+
+    tickers: list[str] = []
+    results: list[str] = []
+    for line in summary.splitlines():
+        match = re.match(r"- \*\*([A-Z][A-Z0-9.\-]{0,15})\*\*:\s*(.+)$", line)
+        if not match:
+            continue
+        ticker = match.group(1)
+        tickers.append(ticker)
+        results.append(f"{ticker}: BUY validado por IA — {match.group(2)}")
+    return tickers, results
+
+
 def _outcome_from_review_report(
     command: str, path: Path, paths: list[Path]
 ) -> CommandOutcome:
@@ -545,7 +570,7 @@ def _news_investigation_results(paths: Sequence[Path]) -> list[str]:
 
 
 def _news_actionable_results(paths: Sequence[Path]) -> tuple[list[str], list[str]]:
-    """Devuelve solo reportes con una acción explícita de compra o venta."""
+    """Devuelve solo acciones explícitas de la sección de trading."""
     results: list[str] = []
     tickers: list[str] = []
     for path in paths:
@@ -553,17 +578,33 @@ def _news_actionable_results(paths: Sequence[Path]) -> tuple[list[str], list[str
             text = path.read_text(encoding="utf-8")
         except OSError:
             continue
-        if not re.search(
-            r"- \*\*Acción:\*\*\s*(?:COMPRAR|VENDER|BUY|SELL)\b",
-            text,
+        trading_action = ""
+        trading_reason = ""
+        in_trading_section = False
+        for raw_line in text.splitlines():
+            line = raw_line.strip()
+            if line.startswith("## Decisión de corto plazo"):
+                in_trading_section = True
+            elif line.startswith("## "):
+                in_trading_section = False
+            elif in_trading_section and line.startswith("- **Acción:**"):
+                trading_action = line.split(":", 1)[1].replace("**", "").strip()
+            elif in_trading_section and line.startswith("- **Motivo:**"):
+                trading_reason = line.split(":", 1)[1].replace("**", "").strip()
+
+        action_match = re.match(
+            r"(?:COMPRAR|VENDER|INVERTIR|BUY|SELL)(?:\s|$)",
+            trading_action,
             flags=re.IGNORECASE,
-        ):
+        )
+        if not action_match:
             continue
         ticker = path.stem.upper()
-        report_results = _news_investigation_results([path])
-        if report_results:
-            tickers.append(ticker)
-            results.extend(report_results)
+        tickers.append(ticker)
+        result = f"{ticker}: trading: {trading_action}"
+        if trading_reason:
+            result += f" — {trading_reason}"
+        results.append(result)
     return tickers, results
 
 
@@ -677,6 +718,14 @@ def outcome_from_dispatch(command: str, result: Any) -> CommandOutcome:
             ),
         )
 
+    if command == "opportunity-screener" and isinstance(payload, (list, tuple)):
+        return CommandOutcome(
+            command=command,
+            status="completed",
+            report_paths=paths,
+            decision=SignalDecision.NO_ACTION,
+        )
+
     report_path = getattr(payload, "report_path", None)
     if report_path and not paths:
         paths = [Path(report_path)]
@@ -725,6 +774,15 @@ def default_command_runner(spec: str, config: Mapping[str, Any] | None) -> Comma
     argv = str(spec).split()
     args = build_parser().parse_args(argv)
     result = dispatch(args, config=config)
+    if args.command == "opportunity-screener" and isinstance(result, list):
+        tickers, results = _opportunity_ai_results(result, config)
+        return CommandOutcome(
+            command=args.command,
+            status="completed",
+            tickers=tickers,
+            results=results,
+            decision=SignalDecision.SIGNAL if tickers else SignalDecision.NO_ACTION,
+        )
     return outcome_from_dispatch(args.command, result)
 
 

@@ -1,9 +1,9 @@
 # Review del Portafolio
 
-**Fecha y hora de generación:** 2026-09-07T14:39:47.442289
+**Fecha y hora de generación:** 2026-09-09T11:32:49.395965
 **Perfil de riesgo:** aggressive
-**Efectivo disponible:** $481.10
-**Número de posiciones:** 2
+**Efectivo disponible:** $682.03
+**Número de posiciones:** 1
 
 ## Fuentes de Datos Utilizadas
 
@@ -17,70 +17,68 @@
 
 ## Análisis por Posición
 
-### PAYP
+### INTR
 
-**Cantidad:** 11.5942
-**Precio promedio:** $17.19
-**Precio actual:** $17.04
-**Ganancia/Pérdida no realizada:** $-1.74 (-0.87%)
-**Valor de la posición:** $197.57
-**Peso en el portafolio:** 22.44%
+**Cantidad:** 35.4609
+**Precio promedio:** $5.64
+**Precio actual:** $5.54
+**Ganancia/Pérdida no realizada:** $-3.72 (-1.86%)
+**Valor de la posición:** $196.28
+**Peso en el portafolio:** 22.35%
 
 **Análisis Estadístico de Precio:**
-- Precio actual: $17.04
-- Percentil histórico: 52.0%
-- Posición: ABOVE_MEDIAN
-- Referencia de compra (P25 últimos 12 meses): $15.05
-- Referencia de venta (P75 últimos 12 meses): $20.10
-- Confianza: LOW
+- Precio actual: $5.54
+- Percentil histórico: 23.3%
+- Posición: CHEAP
+- Referencia de compra (P25 últimos 12 meses): $5.77
+- Referencia de venta (P75 últimos 12 meses): $8.79
+- Confianza: MEDIUM
 
 **Momentum:**
-- Retorno 7d: +11.52%
-- Retorno 30d: +10.65%
-- Retorno 90d: +13.00%
-- Momentum score: 0.68
-Lectura de momentum: Positivo (impulso reciente)
+- Retorno 7d: -0.98%
+- Retorno 30d: +3.46%
+- Retorno 90d: -2.38%
+- Momentum score: 0.34
+Lectura de momentum: Neutro/moderado
 
 **⚠️ Subida Repentina Detectada:**
-- Salto máximo reciente: +13.7% en 3 día(s) el 2026-09-04
-- Variación desde el salto: +0.0%
-- Volumen relativo: 1.0x
+- Salto máximo reciente: +9.3% en 3 día(s) el 2026-09-02
+- Variación desde el salto: -5.9%
+- Volumen relativo: 0.9x
 - Explicación encontrada: Resultados financieros/earnings como catalizador
 - Noticias recientes de la empresa: 10
-  - Does Paypay (PAYP) Have the Potential to Rally 47.37% as Wall Street Analysts Expect?
-  - PayPay (PAYP) Unveils Capital Alliance To Link Digital Payments With Store Shopping
-  - PayPay Corp (PAYP) (Q1 2026) Earnings Call Highlights: Revenue Surges 27% and EBITDA Soars 59%
-- Filings SEC recientes: 6-K (2026-08-07), 6-K (2026-07-31), 6-K (2026-07-30), 20-F (2026-06-30)
-- **Veredicto:** MANTENER — Subida explicada: Resultados financieros/earnings como catalizador. La razón justifica evaluar mantener la posición.
+  - INTR or BAM: Which Is the Better Value Stock Right Now?
+  - Wall Street Analysts Believe Inter & Co. Inc. (INTR) Could Rally 59.74%: Here's is How to Trade
+  - Inter & Co. Inc. (INTR) Upgraded to Buy: Here's Why
+- Filings SEC recientes: 6-K (2026-09-09), 6-K (2026-09-03), 6-K (2026-08-20), 6-K (2026-08-05)
+- **Veredicto:** REVISAR — La subida ya se está revirtiendo (desde el salto: -5.9%). Aunque exista un catalizador, el movimiento perdió impulso; revisar la tesis sin forzar una venta mientras los fundamentales sigan vigentes.
 
 **Contexto Regulatorio SEC Edgar:**
-- Último filing: 6-K (2026-08-07)
-- Enlace: https://www.sec.gov/ix?doc=/Archives/edgar/data/2080845/000119312526338991/fy26q1_quarterly_fs.htm
+- Último filing: 6-K (2026-09-09)
+- Enlace: https://www.sec.gov/ix?doc=/Archives/edgar/data/1864163/000186416326000074/intr-20260908.htm
 - (SEC data complementa datos financieros, no los reemplaza)
 
 **Análisis Fundamental:**
-- **Interpretación del margen neto**  
-El margen neto de la empresa es aproximadamente **0,313**, es decir, **31,3 %**. Esto significa que, por cada unidad de moneda de ingresos que genera, la empresa retiene alrededor de 0,31 unidades como beneficio neto después de pagar todos sus gastos, impuestos e...
-- El múltiplo **price‑to‑earnings (P/E)** de la empresa es aproximadamente **2 390**. Esto significa que, por cada unidad de beneficio neto que la compañía genera en un año, los inversionistas están pagando alrededor de 2 390 veces esa cantidad. Un P/E tan elevado indica que el mercado está valorando ...
-- Los ingresos muestran una tendencia creciente en los periodos analizados. Los beneficios muestran una tendencia creciente en los periodos analizados. Los ingresos crecen a una tasa compuesta de 23.1% por periodo en el tramo analizado. La variación de ingresos tiene una volatilidad de 3.8% y fue posi...
-- Proyección determinista (sin IA) de ingresos/beneficios a 1 y 2 años, con múltiplo constante y ±5pp de incertidumbre sobre el crecimiento del último año. Base: ingresos +25.0% → $19,281,488 (1a) / $24,101,860 (2a). Bajista: ingresos +20.0%; alcista: +25.0%. Invalidación: el escenario deja de ser vál...
+- **Interpretación de la rentabilidad**  
+El margen neto de la empresa es del 15,6 % (net_margin ≈ 0,156). Esto significa que, por cada 100 pesos de ingresos, la empresa genera aproximadamente 15,6 pesos de beneficio neto después de todos los gastos e impuestos. Un margen neto en este rango se conside...
+- El múltiplo precio‑beneficio (P/E) de la empresa es de **48,4 veces**. Esto indica que, por cada unidad de beneficio neto que la compañía genera en un año, los inversionistas están pagando aproximadamente 48 veces esa cantidad. Un P/E tan elevado sugiere que el mercado está valorando fuertemente las...
+- Los ingresos muestran una tendencia creciente en los periodos analizados. Los beneficios muestran una tendencia creciente en los periodos analizados. La variación de ingresos tiene una volatilidad de 1.4% y fue positiva en el 100% de los periodos comparables. El margen neto está en expansión: varió ...
+- Proyección determinista (sin IA) de ingresos/beneficios a 1 y 2 años, con múltiplo constante y ±5pp de incertidumbre sobre el crecimiento del último año. Base: ingresos +25.0% → $403,095,523 (1a) / $503,869,403 (2a). Bajista: ingresos +20.0%; alcista: +25.0%. Invalidación: el escenario deja de ser v...
 - No se encontraron noticias recientes relevantes en los últimos 7 día(s)....
 - Este bloque reúne evidencia técnica, liquidez, noticias y flujo actual para evaluar una operación de corto plazo....
-- Desde la perspectiva del **value investing**, se observa cómo la empresa está valorada en relación con sus propios beneficios y ventas, sin compararla con otras compañías ni con promedios de mercado.
+- **Lectura desde el marco de value investing**
 
-- **Múltiplos de valoración**  
-  - El **P/E (precio sobre beneficio neto)** es de aproximadamente ...
-- Desde el enfoque de **quality investing**, nos centramos en la rentabilidad sostenida y en un nivel de endeudamiento que sea manejable para el negocio, sin considerar si la acción está cara o barata ni su ritmo de crecimiento.
+- **Múltiplos de valoración disponibles**  
+  - **P/E (precio/beneficio neto)**: 48,5 veces. Esto indica que, por cada unidad de beneficio neto que la empresa genera, el mercado está pagando aproximadamente 48,5 veces esa cantidad. En términos de value ...
+- Desde el enfoque de **quality investing**, nos centramos en la rentabilidad sostenida y en un nivel de endeudamiento que sea manejable para evaluar la solidez financiera subyacente de la empresa.
 
 **Rentabilidad (net_margin)**  
-El margen neto de la empresa es del **31...
-- **Lectura desde el enfoque de growth investing**
-
-- **Tendencia agregada**: Tanto los ingresos (`revenue_trend`) como el beneficio neto (`net_income_trend`) muestran una tendencia **creciente** en el periodo analizado. Esto indica que, en términos generales, la empresa ha ido aumentando tanto sus ve...
+El margen neto es del **15,6 %**, lo que indica que por cada peso de in...
+- La empresa muestra una tendencia de crecimiento tanto en ingresos como en beneficio neto, según los indicadores agregados (`revenue_trend` y `net_income_trend` marcados como **creciente**). Esto indica que, en el periodo analizado, tanto las ventas como las ganancias han ido aumentando de forma gene...
 - ## Decisión de corto plazo (trading)
-- **Acción:** ESPERAR
-- **Motivo:** Momentum alcista leve y EMA positiva, pero presión vendedora en flujo de órdenes y precio sobre banda superior de Bollinger, con limitaciones de liquidez y falta de comparables.
-- **Qué debe confirmarse:** Confirmación de flujo...
+- **Acción:** NO INVERTIR
+- **Motivo:** Flujo de órdenes vendedor fuerte y RVOL bajo pese a noticias positivas; falta de datos de liquidez y comparables limita confianza.
+- **Qué debe confirmarse:** Mejora del order flow, aumento de RVOL y precio superando la EMA...
 
 
 **Análisis Táctico (Picos Históricos, Precio vs Fundamentales, Momentum, RSI):**
@@ -95,7 +93,7 @@ El margen neto de la empresa es del **31...
 
 **Razones:**
 - Sin señales claras de acción
-- Subida explicada: Resultados financieros/earnings como catalizador. La razón justifica evaluar mantener la posición.
+- La subida ya se está revirtiendo (desde el salto: -5.9%). Aunque exista un catalizador, el movimiento perdió impulso; revisar la tesis sin forzar una venta mientras los fundamentales sigan vigentes.
 
 **Acción sugerida:**
 - Mantener la posición. Revisar regularmente.
@@ -105,203 +103,52 @@ El margen neto de la empresa es del **31...
 
 *Nota: Las noticias se proporcionan como información complementaria. No deben ser el factor principal para tomar decisiones de inversión.*
 
-### PAYP - Últimas Noticias
+### INTR - Últimas Noticias
 
 **⚪ Noticias Neutras Recientes:**
-- **PayPay Corp (PAYP) (Q1 2026) Earnings Call Highlights: Revenue Surges 27% and EBITDA Soars 59%**
-  *Fecha: 2026-08-05 01:03:16*
-  *Fuente: GuruFocus.com*
+- **Inter & Co (INTR) Q2 2026 Earnings Call Transcript**
+  *Fecha: 2026-08-13 03:44:02*
+  *Fuente: Motley Fool*
 
-*Noticias filtradas por relevancia y consolidadas por sentimiento*
-
-### PAYP - Noticias del Sector (Contexto Macro)
-
-- **The Best Tech Stocks to Buy - Morningstar**
-  *Fecha: 2026-08-31 07:00:00+00:00*
-  *Fuente: Morningstar*
-
-- **Software stocks wrap up best month since 2001 as talk of 'SaaSpocalypse' subsides - CNBC**
-  *Fecha: 2026-05-29 07:00:00+00:00*
-  *Fuente: CNBC*
-
-- **Software’s Big Sell-Off: Structural Risk or Narrative Noise? - AllianceBernstein**
-  *Fecha: 2026-03-05 08:00:00+00:00*
-  *Fuente: AllianceBernstein*
-
-### AGI - Últimas Noticias
-
-**📈 Noticias Positivas Recientes:**
-- **AGI (NYSE:AGI) Stock Looks Below Fair Value With Earnings Stronger Than Market Read**
-  *Fecha: 2026-09-03 12:14:46*
+- **Why Inter & Co (INTR) Is Down 5.9% After Record Q2 Profitability And Capital Neutrality Milestones**
+  *Fecha: 2026-08-08 16:13:22*
   *Fuente: Simply Wall St.*
 
-**⚪ Noticias Neutras Recientes:**
-- **Verra Mobility (VRRM): How a Lost Customer Contract Changed the Investment Case**
-  *Fecha: 2026-08-20 16:10:42*
-  *Fuente: Insider Monkey*
-
-*Noticias filtradas por relevancia y consolidadas por sentimiento*
-
-### AGI - Noticias del Sector (Contexto Macro)
-
-- **5 Best Mining Stocks for 2026 and How to Invest - The Motley Fool**
-  *Fecha: 2026-09-02 21:20:00+00:00*
-  *Fuente: The Motley Fool*
-
-- **S&P/TSX composite falls more than 100 points as basic materials stocks weigh - Yahoo! Finance Canada**
-  *Fecha: 2026-06-19 07:00:00+00:00*
-  *Fuente: Yahoo! Finance Canada*
-
-- **Shandong Gold stock falls as gold stocks extend declines - AD HOC NEWS**
-  *Fecha: 2026-09-02 19:52:23+00:00*
-  *Fuente: AD HOC NEWS*
-
-### AGI
-
-**Cantidad:** 5.454
-**Precio promedio:** $36.70
-**Precio actual:** $36.97
-**Ganancia/Pérdida no realizada:** $1.47 (+0.74%)
-**Valor de la posición:** $201.63
-**Peso en el portafolio:** 22.91%
-
-**Análisis Estadístico de Precio:**
-- Precio actual: $36.97
-- Percentil histórico: 73.8%
-- Posición: ABOVE_MEDIAN
-- Referencia de compra (P25 últimos 12 meses): $32.95
-- Referencia de venta (P75 últimos 12 meses): $41.81
-- Confianza: MEDIUM
-
-**Momentum:**
-- Retorno 7d: +0.60%
-- Retorno 30d: +18.87%
-- Retorno 90d: +4.21%
-- Momentum score: 0.57
-Lectura de momentum: Neutro/moderado
-
-**Contexto Regulatorio SEC Edgar:**
-- Último filing: 6-K (2026-08-31)
-- Enlace: https://www.sec.gov/ix?doc=/Archives/edgar/data/1178819/000117881926000088/a6kalamosgoldannounceschan.htm
-- (SEC data complementa datos financieros, no los reemplaza)
-
-**Análisis Fundamental:**
-- La empresa muestra un margen neto del **48.97 %**, lo que indica que por cada peso de ingresos retiene casi medio peso como beneficio neto. Este nivel es alto y sugiere una fuerte rentabilidad en el periodo reportado.
-
-El ratio de deuda sobre ingresos es del **12.33 %**, es decir, la deuda total rep...
-- El múltiplo **price‑to‑earnings (P/E)** de la empresa es aproximadamente **17.5**. Esto indica que, por cada unidad de beneficio neto anual que la compañía genera, los inversionistas están pagando alrededor de 17.5 veces esa cantidad en el precio de la acción. Un P/E más alto suele reflejar que el m...
-- Los ingresos muestran una tendencia creciente en los periodos analizados. Los beneficios muestran una tendencia creciente en los periodos analizados. Los ingresos crecen a una tasa compuesta de 30.1% por periodo en el tramo analizado. Los beneficios crecen a una tasa compuesta de 188.0% por periodo ...
-- Proyección determinista (sin IA) de ingresos/beneficios a 1 y 2 años, con múltiplo constante y ±5pp de incertidumbre sobre el crecimiento del último año. Base: ingresos +25.0% → $2,261,000,000 (1a) / $2,826,250,000 (2a). Bajista: ingresos +20.0%; alcista: +25.0%. Invalidación: el escenario deja de s...
-- Se encontraron 2 noticias recientes relevantes en los últimos 7 día(s)....
-- Este bloque reúne evidencia técnica, liquidez, noticias y flujo actual para evaluar una operación de corto plazo....
-- Desde el enfoque de **value investing**, se observa cuántas veces el precio de la acción está pagando el beneficio neto y las ventas de la empresa, sin comparar con otras compañías ni con promedios de mercado.
-
-- **Precio sobre beneficio (P/E)**: el múltiplo es de aproximadamente **17,5 veces** el b...
-- Desde el enfoque de **quality investing**, nos centramos en la solidez financiera subyacente de la empresa: su capacidad para generar ganancias de forma sostenida y su nivel de endeudamiento respecto a sus ingresos.
-
-- **Rentabilidad (net_margin)**: el margen neto es del **≈ 49 %**, lo que significa...
-- La empresa muestra una tendencia **creciente** tanto en sus ingresos como en su beneficio neto a lo largo de los periodos analizados. Esto indica que, en conjunto, tanto la facturación como las utilidades han ido aumentando de forma general.
-
-Al observar el crecimiento de los ingresos por periodo, s...
-- ## Decisión de corto plazo (trading)
-- **Acción:** NO INVERTIR
-- **Motivo:** señal de flujo vendedor fuerte y bajo volumen relativo, pese a momentum ligeramente positivo y EMA alcista; la señal es puntual y puede revertirse sin previo aviso.
-- **Qué debe confirmarse:** mejora en el flujo de órdenes ...
-
-
-**Análisis Táctico (Picos Históricos, Precio vs Fundamentales, Momentum, RSI):**
-- Valoración razonable (percentil 20-80)
-- Volatilidad baja (<15%) - riesgo reducido
-- Drawdown histórico bajo (<15%) - comportamiento estable
-- *Nota: Análisis táctico complementa análisis fundamental a largo plazo. RSI > 70 indica sobrecompra extrema con alta probabilidad de retroceso técnico. Percentil > 90% indica pico histórico.*
-
-**Estado:** MANTENER
-**Confianza (cualitativa):** Media
-**Confianza (datos disponibles):** 7/7
-
-**Razones:**
-- Sin señales claras de acción
-
-**Acción sugerida:**
-- Mantener la posición. Revisar regularmente.
-- **Próxima revisión:** 30 días
-
-## Noticias Recientes (Información Complementaria)
-
-*Nota: Las noticias se proporcionan como información complementaria. No deben ser el factor principal para tomar decisiones de inversión.*
-
-### PAYP - Últimas Noticias
-
-**⚪ Noticias Neutras Recientes:**
-- **PayPay Corp (PAYP) (Q1 2026) Earnings Call Highlights: Revenue Surges 27% and EBITDA Soars 59%**
-  *Fecha: 2026-08-05 01:03:16*
-  *Fuente: GuruFocus.com*
-
-*Noticias filtradas por relevancia y consolidadas por sentimiento*
-
-### PAYP - Noticias del Sector (Contexto Macro)
-
-- **The Best Tech Stocks to Buy - Morningstar**
-  *Fecha: 2026-08-31 07:00:00+00:00*
-  *Fuente: Morningstar*
-
-- **Software stocks wrap up best month since 2001 as talk of 'SaaSpocalypse' subsides - CNBC**
-  *Fecha: 2026-05-29 07:00:00+00:00*
-  *Fuente: CNBC*
-
-- **Software’s Big Sell-Off: Structural Risk or Narrative Noise? - AllianceBernstein**
-  *Fecha: 2026-03-05 08:00:00+00:00*
-  *Fuente: AllianceBernstein*
-
-### AGI - Últimas Noticias
-
-**📈 Noticias Positivas Recientes:**
-- **AGI (NYSE:AGI) Stock Looks Below Fair Value With Earnings Stronger Than Market Read**
-  *Fecha: 2026-09-03 12:14:46*
+- **Inter & Co (INTR) Stock May Still Trade At A Discount On Earnings**
+  *Fecha: 2026-08-07 20:13:04*
   *Fuente: Simply Wall St.*
 
-**⚪ Noticias Neutras Recientes:**
-- **Verra Mobility (VRRM): How a Lost Customer Contract Changed the Investment Case**
-  *Fecha: 2026-08-20 16:10:42*
-  *Fuente: Insider Monkey*
-
 *Noticias filtradas por relevancia y consolidadas por sentimiento*
 
-### AGI - Noticias del Sector (Contexto Macro)
+### INTR - Noticias del Sector (Contexto Macro)
 
-- **5 Best Mining Stocks for 2026 and How to Invest - The Motley Fool**
-  *Fecha: 2026-09-02 21:20:00+00:00*
+- **CEO Buys $250,000 Worth of Regional Bank Stock - The Motley Fool**
+  *Fecha: 2026-09-09 14:27:44+00:00*
   *Fuente: The Motley Fool*
 
-- **S&P/TSX composite falls more than 100 points as basic materials stocks weigh - Yahoo! Finance Canada**
-  *Fecha: 2026-06-19 07:00:00+00:00*
-  *Fuente: Yahoo! Finance Canada*
+- **US Regional Bank Stocks Worth A Closer Look As Rate Expectations Reset - simplywall.st**
+  *Fecha: 2026-09-09 08:50:59+00:00*
+  *Fuente: simplywall.st*
 
-- **Shandong Gold stock falls as gold stocks extend declines - AD HOC NEWS**
-  *Fecha: 2026-09-02 19:52:23+00:00*
-  *Fuente: AD HOC NEWS*
+- **Q2 Earnings Outperformers: Enterprise Financial Services (NASDAQ:EFSC) And The Rest Of The Regional Banks Stocks - Yahoo Finance**
+  *Fecha: 2026-09-03 22:15:18+00:00*
+  *Fuente: Yahoo Finance*
 
 ## Resumen Ejecutivo
 
-**Estado general del portafolio:** Mayormente equilibrado pero podría mejorar diversificación
+**Estado general del portafolio:** Concentrado en una sola posición
 **Nivel de riesgo:** aggressive
-**Valor total del portafolio:** $880.30
-**Diversificación:** 2 posiciónes
-**Nota:** Portafolio con baja diversificación. Considerar agregar más posiciones.
+**Valor total del portafolio:** $878.31
+**Diversificación:** 1 posición
+**Advertencia:** Portafolio concentrado en una sola posición. Considerar diversificar.
 
 ## Acciones Inmediatas a Tomar
 
 *Resumen de qué hacer con cada posición (priorizado por urgencia)*
 
-### 🟢 PAYP - MANTENER
+### 🟢 INTR - MANTENER
 
-**Peso en portafolio:** 22.4%
-**Confianza:** Media
-**Acción:** Mantener la posición. Revisar regularmente.
-
-### 🟢 AGI - MANTENER
-
-**Peso en portafolio:** 22.9%
+**Peso en portafolio:** 22.3%
 **Confianza:** Media
 **Acción:** Mantener la posición. Revisar regularmente.
 
@@ -316,6 +163,5 @@ Al observar el crecimiento de los ingresos por periodo, s...
 
 ## Análisis de IA - Recomendaciones de Entry/Exit
 
-PAYP: MANTENER si > $15.50 | VENDER si < $14.50 | Razón: Momentum positivo y resultados sólidos, pero riesgo de corrección por sobrecompra técnica.  
-AGI: MANTENER si > $34.00 | VENDER si < $32.00 | Razón: Tendencia alcista de 30-90d y fundamentales fuertes, aunque cerca de máximos históricos.
+INTR: MANTENER si > $5.20 | VENDER si < $4.90 | Razón: Momentum semanal negativo y reversión del movimiento súbito indican debilidad a corto plazo; mantener mientras el precio se mantenga por encima del soporte reciente.
 

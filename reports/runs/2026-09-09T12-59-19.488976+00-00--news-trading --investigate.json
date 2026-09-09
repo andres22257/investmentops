@@ -1,0 +1,29 @@
+{
+  "run_id": "2026-09-09T12:59:19.488976+00:00::news-trading --investigate",
+  "command": "news-trading --investigate",
+  "status": "completed",
+  "started_at": "2026-09-09T12:59:19.488976+00:00",
+  "finished_at": "2026-09-09T13:13:28.191694+00:00",
+  "items": [
+    {
+      "command": "news-trading",
+      "status": "completed",
+      "tickers": [],
+      "decision": "NO_ACTION"
+    }
+  ],
+  "changes": [
+    {
+      "type": "added",
+      "item": {
+        "command": "news-trading",
+        "status": "completed",
+        "tickers": [],
+        "decision": "NO_ACTION"
+      }
+    }
+  ],
+  "limitations": [],
+  "report_path": "reports\\CAPR.md",
+  "notification": {}
+}

@@ -1,0 +1,40 @@
+{
+  "run_id": "2026-09-09T14:04:13.416960+00:00::portfolio-review",
+  "command": "portfolio-review",
+  "status": "completed",
+  "started_at": "2026-09-09T14:04:13.416960+00:00",
+  "finished_at": "2026-09-09T14:12:15.165172+00:00",
+  "items": [
+    {
+      "command": "portfolio-review",
+      "status": "completed",
+      "tickers": [],
+      "decision": "NO_ACTION"
+    }
+  ],
+  "changes": [
+    {
+      "type": "added",
+      "item": {
+        "command": "portfolio-review",
+        "status": "completed",
+        "tickers": [],
+        "decision": "NO_ACTION"
+      }
+    },
+    {
+      "type": "removed",
+      "item": {
+        "command": "portfolio-review",
+        "status": "completed",
+        "tickers": [
+          "INTR"
+        ],
+        "decision": "SIGNAL"
+      }
+    }
+  ],
+  "limitations": [],
+  "report_path": "reports\\portfolio_review.md",
+  "notification": {}
+}

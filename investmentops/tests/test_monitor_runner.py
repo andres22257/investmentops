@@ -2,10 +2,11 @@
 
 from datetime import datetime, timezone
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from investmentops.monitor import (
     _parse_end,
+    _opportunity_ai_results,
     format_monitor_results,
     outcome_from_dispatch,
 )
@@ -76,6 +77,46 @@ def test_outcome_from_dispatch_news_trading_does_not_notify_review_tickers():
     assert outcome.results == []
 
 
+def test_news_trading_ignores_long_term_investment_action(tmp_path):
+    report = tmp_path / "GPRK.md"
+    report.write_text(
+        "## Decisión de corto plazo (trading)\n"
+        "- **Acción:** NO INVERTIR\n\n"
+        "## Decisión de inversión a 1-2 años\n"
+        "- **Acción:** INVERTIR\n",
+        encoding="utf-8",
+    )
+
+    outcome = outcome_from_dispatch(
+        "news-trading",
+        {"review_tickers": ["GPRK"], "investigate_report_paths": [str(report)]},
+    )
+
+    assert outcome.decision == SignalDecision.NO_ACTION
+    assert outcome.tickers == []
+
+
+def test_news_trading_notifies_investment_action_in_trading_section(tmp_path):
+    report = tmp_path / "AAPL.md"
+    report.write_text(
+        "## Decisión de corto plazo (trading)\n"
+        "- **Acción:** INVERTIR\n"
+        "- **Motivo:** señal confirmada\n\n"
+        "## Decisión de inversión a 1-2 años\n"
+        "- **Acción:** NO INVERTIR\n",
+        encoding="utf-8",
+    )
+
+    outcome = outcome_from_dispatch(
+        "news-trading",
+        {"review_tickers": ["AAPL"], "investigate_report_paths": [str(report)]},
+    )
+
+    assert outcome.decision == SignalDecision.SIGNAL
+    assert outcome.tickers == ["AAPL"]
+    assert outcome.results == ["AAPL: trading: INVERTIR — señal confirmada"]
+
+
 def test_outcome_from_dispatch_news_trading_notifies_buy_action(tmp_path):
     report = tmp_path / "AAPL.md"
     report.write_text(
@@ -92,7 +133,7 @@ def test_outcome_from_dispatch_news_trading_notifies_buy_action(tmp_path):
 
     assert outcome.decision == SignalDecision.SIGNAL
     assert outcome.tickers == ["AAPL"]
-    assert outcome.results[0].startswith("AAPL: corto plazo: COMPRAR")
+    assert outcome.results[0].startswith("AAPL: trading: COMPRAR")
 
 
 def test_outcome_from_dispatch_derives_signal_from_strong_candidates():
@@ -113,10 +154,25 @@ def test_outcome_from_dispatch_formats_candidate_with_prices():
     )
     outcome = outcome_from_dispatch("opportunity-screener", [candidate])
 
-    assert outcome.decision == SignalDecision.SIGNAL
-    assert outcome.results == [
-        "AAPL: OPPORTUNITY (score 88) ~$210.50 entrada $205.00 salida $235.00"
-    ]
+    assert outcome.decision == SignalDecision.NO_ACTION
+    assert outcome.results == []
+
+
+def test_opportunity_ai_results_only_returns_validated_buy_actions():
+    candidate = SimpleNamespace(ticker="AAPL")
+    summary = (
+        "## Decision\n\n**BUY**\n\n## Acciones concretas\n\n"
+        "- **AAPL**: comprar a $205.00 | invertir $100.00 | vender a $235.00"
+    )
+
+    with patch(
+        "investmentops.opportunity_screener.summarize_opportunities_with_ai",
+        return_value=summary,
+    ):
+        tickers, results = _opportunity_ai_results([candidate], {})
+
+    assert tickers == ["AAPL"]
+    assert results[0].startswith("AAPL: BUY validado por IA")
 
 
 def test_outcome_from_dispatch_derives_signal_from_portfolio_buy():
