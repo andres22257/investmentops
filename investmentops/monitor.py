@@ -774,6 +774,13 @@ def default_command_runner(spec: str, config: Mapping[str, Any] | None) -> Comma
     argv = str(spec).split()
     args = build_parser().parse_args(argv)
     result = dispatch(args, config=config)
+    if args.command == "earnings-screener" and isinstance(result, list):
+        output_dir = Path(
+            ((config or {}).get("output") or {}).get("output_dir") or "reports"
+        )
+        outcome = outcome_from_dispatch(args.command, result)
+        outcome.report_paths = [output_dir / "earnings_screener_report.md"]
+        return outcome
     if args.command == "opportunity-screener" and isinstance(result, list):
         tickers, results = _opportunity_ai_results(result, config)
         return CommandOutcome(
