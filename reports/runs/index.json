@@ -918,5 +918,515 @@
     "run_id": "2026-09-09T15:54:51.870749+00:00::portfolio",
     "command": "portfolio",
     "finished_at": "2026-09-09T16:33:58.887692+00:00"
+  },
+  {
+    "run_id": "2026-09-09T16:37:42.551822+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-09T16:42:16.239650+00:00"
+  },
+  {
+    "run_id": "2026-09-09T16:37:42.567376+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-09T16:52:29.316302+00:00"
+  },
+  {
+    "run_id": "2026-09-09T16:54:09.320090+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-09T17:08:14.395527+00:00"
+  },
+  {
+    "run_id": "2026-09-09T17:12:16.240195+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-09T17:16:37.832501+00:00"
+  },
+  {
+    "run_id": "2026-09-09T16:37:42.534315+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-09-09T17:18:41.762573+00:00"
+  },
+  {
+    "run_id": "2026-09-09T16:37:42.660617+00:00::earnings-screener",
+    "command": "earnings-screener",
+    "finished_at": "2026-09-09T17:21:06.634978+00:00"
+  },
+  {
+    "run_id": "2026-09-09T17:09:54.442017+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-09T17:22:58.082039+00:00"
+  },
+  {
+    "run_id": "2026-09-09T17:24:38.082406+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-09T17:41:35.975520+00:00"
+  },
+  {
+    "run_id": "2026-09-09T17:46:37.832828+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-09T17:51:26.681309+00:00"
+  },
+  {
+    "run_id": "2026-09-09T17:43:15.976070+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-09T17:59:14.219937+00:00"
+  },
+  {
+    "run_id": "2026-09-09T17:22:46.635473+00:00::earnings-screener",
+    "command": "earnings-screener",
+    "finished_at": "2026-09-09T18:05:51.417538+00:00"
+  },
+  {
+    "run_id": "2026-09-09T17:28:41.762987+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-09-09T18:11:28.191150+00:00"
+  },
+  {
+    "run_id": "2026-09-09T18:00:54.220102+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-09T18:17:46.972003+00:00"
+  },
+  {
+    "run_id": "2026-09-09T18:21:26.682693+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-09T18:26:27.205713+00:00"
+  },
+  {
+    "run_id": "2026-09-09T18:19:26.972654+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-09T18:35:51.537592+00:00"
+  },
+  {
+    "run_id": "2026-09-09T18:37:31.538168+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-09T18:46:00.405350+00:00"
+  },
+  {
+    "run_id": "2026-09-09T18:07:31.417983+00:00::earnings-screener",
+    "command": "earnings-screener",
+    "finished_at": "2026-09-09T18:51:22.819168+00:00"
+  },
+  {
+    "run_id": "2026-09-09T18:47:40.405550+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-09T18:55:40.345025+00:00"
+  },
+  {
+    "run_id": "2026-09-09T18:56:27.205964+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-09T18:58:50.942441+00:00"
+  },
+  {
+    "run_id": "2026-09-09T18:21:28.191289+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-09-09T19:02:23.622440+00:00"
+  },
+  {
+    "run_id": "2026-09-09T18:57:20.345358+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-09T19:05:19.526786+00:00"
+  },
+  {
+    "run_id": "2026-09-10T12:47:50.065998+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-10T12:51:35.324573+00:00"
+  },
+  {
+    "run_id": "2026-09-10T12:47:50.077042+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T13:13:08.451347+00:00"
+  },
+  {
+    "run_id": "2026-09-10T13:14:48.451909+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T13:24:22.002352+00:00"
+  },
+  {
+    "run_id": "2026-09-10T12:47:50.055126+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-09-10T13:25:25.248464+00:00"
+  },
+  {
+    "run_id": "2026-09-10T13:21:35.324784+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-10T13:25:27.411421+00:00"
+  },
+  {
+    "run_id": "2026-09-10T12:47:50.087406+00:00::earnings-screener",
+    "command": "earnings-screener",
+    "finished_at": "2026-09-10T13:32:40.126718+00:00"
+  },
+  {
+    "run_id": "2026-09-10T13:26:02.002780+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T13:36:00.067726+00:00"
+  },
+  {
+    "run_id": "2026-09-10T13:37:40.067874+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T13:52:48.281479+00:00"
+  },
+  {
+    "run_id": "2026-09-10T13:55:27.411771+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-10T13:58:50.541953+00:00"
+  },
+  {
+    "run_id": "2026-09-10T13:54:28.290990+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T14:10:19.000294+00:00"
+  },
+  {
+    "run_id": "2026-09-10T13:35:25.248623+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-09-10T14:12:38.428828+00:00"
+  },
+  {
+    "run_id": "2026-09-10T13:34:20.127130+00:00::earnings-screener",
+    "command": "earnings-screener",
+    "finished_at": "2026-09-10T14:17:41.413564+00:00"
+  },
+  {
+    "run_id": "2026-09-10T14:11:59.000587+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T14:29:06.244945+00:00"
+  },
+  {
+    "run_id": "2026-09-10T14:28:50.542253+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-10T14:32:55.171972+00:00"
+  },
+  {
+    "run_id": "2026-09-10T14:30:46.245224+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T14:44:30.567758+00:00"
+  },
+  {
+    "run_id": "2026-09-10T14:46:10.568323+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T14:53:28.495643+00:00"
+  },
+  {
+    "run_id": "2026-09-10T14:22:38.429241+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-09-10T15:01:27.650194+00:00"
+  },
+  {
+    "run_id": "2026-09-10T14:55:08.498228+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T15:01:58.990215+00:00"
+  },
+  {
+    "run_id": "2026-09-10T14:19:21.413936+00:00::earnings-screener",
+    "command": "earnings-screener",
+    "finished_at": "2026-09-10T15:05:33.488469+00:00"
+  },
+  {
+    "run_id": "2026-09-10T15:02:55.172398+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-10T15:07:30.179314+00:00"
+  },
+  {
+    "run_id": "2026-09-10T15:03:38.990441+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T15:16:23.726779+00:00"
+  },
+  {
+    "run_id": "2026-09-10T15:18:03.726945+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T15:32:26.668074+00:00"
+  },
+  {
+    "run_id": "2026-09-10T15:37:30.179425+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-10T15:41:38.569340+00:00"
+  },
+  {
+    "run_id": "2026-09-10T15:34:06.668198+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T15:45:05.802438+00:00"
+  },
+  {
+    "run_id": "2026-09-10T15:11:27.650325+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-09-10T15:48:15.252082+00:00"
+  },
+  {
+    "run_id": "2026-09-10T15:07:13.489195+00:00::earnings-screener",
+    "command": "earnings-screener",
+    "finished_at": "2026-09-10T15:51:47.951646+00:00"
+  },
+  {
+    "run_id": "2026-09-10T15:46:45.803006+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T15:57:04.132361+00:00"
+  },
+  {
+    "run_id": "2026-09-10T15:58:44.132696+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T16:06:06.373684+00:00"
+  },
+  {
+    "run_id": "2026-09-10T16:07:46.374160+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T16:15:38.318118+00:00"
+  },
+  {
+    "run_id": "2026-09-10T16:11:38.569532+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-10T16:15:42.267660+00:00"
+  },
+  {
+    "run_id": "2026-09-10T16:17:18.318443+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T16:24:43.299648+00:00"
+  },
+  {
+    "run_id": "2026-09-10T16:26:23.300059+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T16:34:00.178425+00:00"
+  },
+  {
+    "run_id": "2026-09-10T15:58:15.252566+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-09-10T16:35:11.105426+00:00"
+  },
+  {
+    "run_id": "2026-09-10T15:53:27.952205+00:00::earnings-screener",
+    "command": "earnings-screener",
+    "finished_at": "2026-09-10T16:38:01.523903+00:00"
+  },
+  {
+    "run_id": "2026-09-10T16:35:40.178955+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T16:42:20.180259+00:00"
+  },
+  {
+    "run_id": "2026-09-10T16:45:42.275875+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-10T16:50:20.021072+00:00"
+  },
+  {
+    "run_id": "2026-09-10T16:44:00.180419+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T16:51:45.176181+00:00"
+  },
+  {
+    "run_id": "2026-09-10T16:53:25.195795+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T17:01:30.007157+00:00"
+  },
+  {
+    "run_id": "2026-09-10T17:03:10.007749+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T17:10:41.869072+00:00"
+  },
+  {
+    "run_id": "2026-09-10T17:12:21.869304+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T17:20:29.647470+00:00"
+  },
+  {
+    "run_id": "2026-09-10T16:45:11.105955+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-09-10T17:22:43.993911+00:00"
+  },
+  {
+    "run_id": "2026-09-10T16:39:41.524329+00:00::earnings-screener",
+    "command": "earnings-screener",
+    "finished_at": "2026-09-10T17:24:37.808210+00:00"
+  },
+  {
+    "run_id": "2026-09-10T17:20:20.021523+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-10T17:25:56.401850+00:00"
+  },
+  {
+    "run_id": "2026-09-10T17:22:09.647964+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T17:30:50.248758+00:00"
+  },
+  {
+    "run_id": "2026-09-10T17:32:30.248972+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T17:40:19.363606+00:00"
+  },
+  {
+    "run_id": "2026-09-10T17:41:59.363839+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T17:49:54.617259+00:00"
+  },
+  {
+    "run_id": "2026-09-10T17:51:34.617877+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T17:58:36.540322+00:00"
+  },
+  {
+    "run_id": "2026-09-10T17:55:56.402169+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-10T18:00:35.563142+00:00"
+  },
+  {
+    "run_id": "2026-09-10T18:00:16.540939+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T18:07:54.656243+00:00"
+  },
+  {
+    "run_id": "2026-09-10T17:32:43.994155+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-09-10T18:10:35.344874+00:00"
+  },
+  {
+    "run_id": "2026-09-10T17:26:17.808360+00:00::earnings-screener",
+    "command": "earnings-screener",
+    "finished_at": "2026-09-10T18:10:49.930555+00:00"
+  },
+  {
+    "run_id": "2026-09-10T18:09:34.656673+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T18:17:13.694250+00:00"
+  },
+  {
+    "run_id": "2026-09-10T18:18:53.694838+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T18:27:48.943280+00:00"
+  },
+  {
+    "run_id": "2026-09-10T18:30:35.563271+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-10T18:36:45.954686+00:00"
+  },
+  {
+    "run_id": "2026-09-10T18:29:28.943757+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T18:38:57.705906+00:00"
+  },
+  {
+    "run_id": "2026-09-10T18:40:37.706280+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T18:49:13.471309+00:00"
+  },
+  {
+    "run_id": "2026-09-10T18:50:53.471711+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T18:58:57.626961+00:00"
+  },
+  {
+    "run_id": "2026-09-10T18:12:29.931093+00:00::earnings-screener",
+    "command": "earnings-screener",
+    "finished_at": "2026-09-10T19:05:11.390343+00:00"
+  },
+  {
+    "run_id": "2026-09-10T18:20:35.345029+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-09-10T19:06:05.459992+00:00"
+  },
+  {
+    "run_id": "2026-09-10T19:00:37.627307+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T19:08:19.374557+00:00"
+  },
+  {
+    "run_id": "2026-09-10T19:06:45.955569+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-10T19:09:32.838742+00:00"
+  },
+  {
+    "run_id": "2026-09-10T19:09:59.375107+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T19:16:38.573389+00:00"
+  },
+  {
+    "run_id": "2026-09-10T19:18:18.573649+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T19:25:14.033946+00:00"
+  },
+  {
+    "run_id": "2026-09-10T19:26:54.034156+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T19:33:46.605882+00:00"
+  },
+  {
+    "run_id": "2026-09-10T19:39:32.839349+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-10T19:42:39.454080+00:00"
+  },
+  {
+    "run_id": "2026-09-10T19:35:26.606235+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T19:42:40.268287+00:00"
+  },
+  {
+    "run_id": "2026-09-10T19:44:20.268771+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T19:51:21.636598+00:00"
+  },
+  {
+    "run_id": "2026-09-10T19:53:01.637036+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T20:00:34.853286+00:00"
+  },
+  {
+    "run_id": "2026-09-10T19:16:05.460338+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-09-10T20:01:08.256640+00:00"
+  },
+  {
+    "run_id": "2026-09-10T19:06:51.390516+00:00::earnings-screener",
+    "command": "earnings-screener",
+    "finished_at": "2026-09-10T20:02:54.139180+00:00"
+  },
+  {
+    "run_id": "2026-09-10T20:02:14.853419+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T20:08:47.790418+00:00"
+  },
+  {
+    "run_id": "2026-09-10T20:12:39.454306+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-10T20:15:26.083896+00:00"
+  },
+  {
+    "run_id": "2026-09-10T20:10:27.791057+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T20:16:59.277678+00:00"
+  },
+  {
+    "run_id": "2026-09-10T20:18:39.277946+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T20:26:16.351313+00:00"
+  },
+  {
+    "run_id": "2026-09-10T20:27:56.352004+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T20:33:40.381061+00:00"
+  },
+  {
+    "run_id": "2026-09-10T20:35:20.381646+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T20:41:52.960677+00:00"
+  },
+  {
+    "run_id": "2026-09-10T20:45:26.098679+00:00::portfolio-review",
+    "command": "portfolio-review",
+    "finished_at": "2026-09-10T20:48:35.677600+00:00"
+  },
+  {
+    "run_id": "2026-09-10T20:43:32.960973+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T20:51:04.526973+00:00"
+  },
+  {
+    "run_id": "2026-09-10T20:11:08.274896+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-09-10T20:54:10.833924+00:00"
+  },
+  {
+    "run_id": "2026-09-10T20:04:34.139632+00:00::earnings-screener",
+    "command": "earnings-screener",
+    "finished_at": "2026-09-10T20:56:33.222496+00:00"
+  },
+  {
+    "run_id": "2026-09-10T20:52:44.527393+00:00::news-trading --investigate",
+    "command": "news-trading --investigate",
+    "finished_at": "2026-09-10T20:58:40.810823+00:00"
   }
 ]

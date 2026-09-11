@@ -1,0 +1,19 @@
+{
+  "run_id": "2026-09-10T19:53:01.637036+00:00::news-trading --investigate",
+  "command": "news-trading --investigate",
+  "status": "completed",
+  "started_at": "2026-09-10T19:53:01.637036+00:00",
+  "finished_at": "2026-09-10T20:00:34.853286+00:00",
+  "items": [
+    {
+      "command": "news-trading",
+      "status": "completed",
+      "tickers": [],
+      "decision": "NO_ACTION"
+    }
+  ],
+  "changes": [],
+  "limitations": [],
+  "report_path": "reports\\DBI.md",
+  "notification": {}
+}

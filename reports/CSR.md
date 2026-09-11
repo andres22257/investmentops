@@ -1,17 +1,17 @@
 # Investigación: CSR
 
-Generado: 2026-09-09T16:22:47.120118+00:00
+Generado: 2026-09-10T13:32:05.841955+00:00
 
 ## Decisión
 
 ## Decisión de corto plazo (trading)
 - **Acción:** ESPERAR
-- **Motivo:** A pesar de la falta de datos de liquidez y la ausencia de comparables, los indicadores técnicos están mixtos con precio sobre la banda superior de Bollinger y volumen muy alto, requiriendo confirmación de dirección.
-- **Qué debe confirmarse:** Un cierre de precio bajo la banda superior de Bollinger o una señal clara de flujo y RSI que indique continuidad o reversión.
+- **Motivo:** indicadores técnicos mixtos (RSI sobrecomprado, EMA alcista, precio sobre Banda Superior) y noticias encontradas (fusión positiva vs. Zacks Strong Sell), con limitaciones de liquidez y falta de datos de comparables.
+- **Qué debe confirmarse:** dirección clara del precio acompañada de volumen elevado y flujo de órdenes, así como resolución de la incertidumbre noticiosa y disponibilidad de datos de liquidez y comparables.
 
 ## Decisión de inversión a 1-2 años
 - **Acción:** ESPERAR
-- **Motivo:** A pesar de la falta de datos de liquidez y la ausencia de comparables, los fundamentals muestran crecimiento de ingresos negativo, alto endeudamiento y valoración elevada, aunque respaldados por alto rendimiento de dividendo y interés institucional.
-- **Qué debe confirmarse:** Mejora sostenida del crecimiento de ingresos, reducción del apalancamiento y una valoración más razonable (P/E más bajo) antes de considerar inversión.
+- **Motivo:** crecimiento de ingresos negativo y alto apalancamiento, aunque márgenes y dividendo son atractivos, con limitaciones de liquidez y ausencia de datos de comparables.
+- **Qué debe confirmarse:** recuperación sostenida de ingresos, reducción de la relación deuda/ingresos y validación de la valoración mediante múltiplos adicionales como P/B o EV/EBITDA.
 
 **Avisos:** Falta la API key del proveedor de comparables (FMP). Configúrala en config.local.toml, sección [data_providers.comparables] (ver CONFIGURATION.md).

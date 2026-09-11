@@ -1,0 +1,19 @@
+{
+  "run_id": "2026-09-09T18:57:20.345358+00:00::news-trading --investigate",
+  "command": "news-trading --investigate",
+  "status": "completed",
+  "started_at": "2026-09-09T18:57:20.345358+00:00",
+  "finished_at": "2026-09-09T19:05:19.526786+00:00",
+  "items": [
+    {
+      "command": "news-trading",
+      "status": "completed",
+      "tickers": [],
+      "decision": "NO_ACTION"
+    }
+  ],
+  "changes": [],
+  "limitations": [],
+  "report_path": "reports\\AVO.md",
+  "notification": {}
+}

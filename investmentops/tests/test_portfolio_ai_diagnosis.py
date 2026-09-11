@@ -192,6 +192,24 @@ def test_reconcile_actions_uses_ai_selection_and_budget():
     assert reconciled[1].suggested_shares is None
 
 
+def test_reconcile_actions_ignores_unvalidated_ai_buy_price():
+    actions = [PortfolioAction(ticker="FICO", action="wait", current_price=950.0)]
+
+    reconciled, mode = _reconcile_actions_with_ai(
+        "BUY\n- FICO: COMPRAR a $1126.63 | VENDER a $1200",
+        actions,
+        portfolio_cash=2_000.0,
+        cash_buffer=0.0,
+        portfolio_value=2_000.0,
+        max_position_pct=1.0,
+    )
+
+    assert mode == "ai_authoritative"
+    assert reconciled[0].action == "buy"
+    assert reconciled[0].buy_price == 950.0
+    assert reconciled[0].suggested_shares == 2.105
+
+
 def test_reconcile_actions_blocks_algorithm_buys_when_ai_is_not_executable():
     actions = [PortfolioAction(ticker="COP", action="buy", current_price=100.0, suggested_shares=1)]
 

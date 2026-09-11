@@ -6784,7 +6784,7 @@ def _reconcile_actions_with_ai(
             replace(
                 current,
                 action="buy",
-                buy_price=decision["buy_price"] or current.buy_price,
+                buy_price=current.current_price,
                 sell_price=decision["sell_price"] or current.sell_price,
                 suggested_shares=shares,
                 reason="Seleccionada explícitamente por la IA y validada por presupuesto.",
@@ -9801,7 +9801,7 @@ def recommend_portfolio(
                 action=action,
                 current_price=current_price,
                 target_price=target_price,
-                buy_price=buy_price,
+                buy_price=current_price if action == "buy" else buy_price,
                 sell_price=sell_price,
                 suggested_shares=suggested_shares,
                 reason=reason,

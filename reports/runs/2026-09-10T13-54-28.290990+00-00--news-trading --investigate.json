@@ -1,0 +1,19 @@
+{
+  "run_id": "2026-09-10T13:54:28.290990+00:00::news-trading --investigate",
+  "command": "news-trading --investigate",
+  "status": "completed",
+  "started_at": "2026-09-10T13:54:28.290990+00:00",
+  "finished_at": "2026-09-10T14:10:19.000294+00:00",
+  "items": [
+    {
+      "command": "news-trading",
+      "status": "completed",
+      "tickers": [],
+      "decision": "NO_ACTION"
+    }
+  ],
+  "changes": [],
+  "limitations": [],
+  "report_path": "reports\\AAPL.md",
+  "notification": {}
+}
