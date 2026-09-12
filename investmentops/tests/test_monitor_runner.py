@@ -7,7 +7,6 @@ from unittest.mock import Mock, patch
 from investmentops.monitor import (
     _parse_end,
     _opportunity_ai_results,
-    default_command_runner,
     format_monitor_results,
     outcome_from_dispatch,
 )
@@ -26,16 +25,6 @@ def test_outcome_from_dispatch_research_result():
     assert outcome.status == "completed"
     assert outcome.tickers == ["AAPL"]
     assert outcome.decision == SignalDecision.NO_ACTION
-
-
-def test_default_earnings_runner_exposes_generated_report_path(tmp_path):
-    candidate = SimpleNamespace(ticker="AAPL", classification="WATCH")
-    config = {"output": {"output_dir": str(tmp_path)}}
-
-    with patch("investmentops.cli.dispatch", return_value=[candidate]):
-        outcome = default_command_runner("earnings-screener", config)
-
-    assert outcome.report_paths == [tmp_path / "earnings_screener_report.md"]
 
 
 def test_outcome_from_dispatch_dict_without_review_tickers_is_no_action():

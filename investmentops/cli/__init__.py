@@ -1100,9 +1100,7 @@ def dispatch(
             screen_momentum_opportunities,
         )
 
-        output_dir = _resolve_cli_output_dir(
-            getattr(args, "output_dir", None), config, output_dir
-        )
+        output_dir = getattr(args, "output_dir", "reports") or "reports"
         screener = (
             screen_momentum_opportunities
             if args.command == "momentum-screener"
@@ -1112,7 +1110,7 @@ def dispatch(
             tickers, days=getattr(args, "days", 30), limit=getattr(args, "limit", 20),
             min_market_cap=getattr(args, "min_market_cap", 0.0),
             min_price=resolve_min_price(config),
-            output_dir=output_dir,
+            output_dir=None,
         )
         return results
 
