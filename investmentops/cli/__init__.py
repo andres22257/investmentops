@@ -1110,7 +1110,7 @@ def dispatch(
             tickers, days=getattr(args, "days", 30), limit=getattr(args, "limit", 20),
             min_market_cap=getattr(args, "min_market_cap", 0.0),
             min_price=resolve_min_price(config),
-            output_dir=None,
+            output_dir=output_dir,
         )
         return results
 
