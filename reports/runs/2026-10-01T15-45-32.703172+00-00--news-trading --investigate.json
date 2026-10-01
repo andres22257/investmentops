@@ -1,0 +1,19 @@
+{
+  "run_id": "2026-10-01T15:45:32.703172+00:00::news-trading --investigate",
+  "command": "news-trading --investigate",
+  "status": "completed",
+  "started_at": "2026-10-01T15:45:32.703172+00:00",
+  "finished_at": "2026-10-01T15:53:38.700385+00:00",
+  "items": [
+    {
+      "command": "news-trading",
+      "status": "completed",
+      "tickers": [],
+      "decision": "NO_ACTION"
+    }
+  ],
+  "changes": [],
+  "limitations": [],
+  "report_path": "reports\\CAPR.md",
+  "notification": {}
+}

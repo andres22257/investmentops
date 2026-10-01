@@ -1416,6 +1416,10 @@ def _fetch_sector_news(ticker: str, max_news: int = 5) -> list[dict[str, Any]]:
         return []
 
 
+# Losses at or beyond this threshold require thesis review, not an automatic sale.
+PORTFOLIO_REVIEW_LOSS_THRESHOLD_PCT = -10.0
+
+
 def _fetch_analyst_ratings(ticker: str, *, config: dict[str, Any] | None = None) -> dict[str, Any]:
     """Obtiene ratings de analistas de FMP, yfinance o Alpha Vantage (en orden de prioridad).
     
@@ -4212,10 +4216,6 @@ def _build_portfolio_category_scores(
         if earnings_growth is not None
         else 0.0
     )
-    if statement is not None and statement.revenue > 0 and statement.net_income > 0:
-        net_margin = statement.net_income / statement.revenue
-        growth_score = max(growth_score, max(0.0, min(1.0, (net_margin + 0.10) / 0.25)))
-
     dividend_yield = _portfolio_metric_from_info(
         metrics,
         "dividend_yield",
@@ -4461,10 +4461,22 @@ def _build_portfolio_shortlist_evidence(
             score = float(getattr(entry, "category_global_score", entry.score))
         except Exception:
             score = None
+        try:
+            absolute_score = float(getattr(entry, "category_absolute_score", None))
+        except (TypeError, ValueError):
+            absolute_score = None
+        try:
+            preanalysis_score = float(metrics.get("preanalysis_score"))
+        except (TypeError, ValueError):
+            preanalysis_score = None
         evidence_entries.append(
             {
                 "ticker": entry.ticker,
                 "score": score,
+                "relative_score": score,
+                "absolute_score": absolute_score,
+                "preanalysis_score": preanalysis_score,
+                "score_semantics": "relative_percentile" if score is not None else "unavailable",
                 "category_scores": category_scores,
                 "current_price_usd": price,
                 "market_cap_usd": market_cap,
@@ -4498,6 +4510,7 @@ def _build_portfolio_shortlist_evidence(
                 "cashflow_consistency": metrics.get("cashflow_consistency"),
                 # Sector y screeners (contexto para la IA y disponibilidad de datos)
                 "sector": metrics.get("sector"),
+                "industry": metrics.get("industry"),
                 "screener_score": metrics.get("screener_score"),
                 "screeners": metrics.get("screener_names") or metrics.get("screeners") or [],
                 # Nuevas métricas de crecimiento
@@ -5014,8 +5027,6 @@ def _portfolio_preanalysis_from_yfinance(
     for value in (revenue_growth, earnings_growth, earnings_quarterly_growth):
         if value is not None:
             growth_values.append(_scale(value, scale=0.20))
-    if revenue_consistency is not None:
-        growth_values.append(revenue_consistency)
     growth_score = sum(growth_values) / len(growth_values) if growth_values else 0.0
 
     profitability_values: list[float] = []
@@ -5027,6 +5038,8 @@ def _portfolio_preanalysis_from_yfinance(
     profitability_score = sum(profitability_values) / len(profitability_values) if profitability_values else 0.0
 
     quality_values: list[float] = []
+    if net_income is not None:
+        quality_values.append(1.0 if net_income >= 0 else 0.0)
     if debt_to_equity is not None:
         quality_values.append(max(0.0, min(1.0, 1.0 - min(debt_to_equity, 3.0) / 3.0)))
     if current_ratio is not None:
@@ -5036,6 +5049,10 @@ def _portfolio_preanalysis_from_yfinance(
     elif operating_cashflow is not None and revenue is not None and revenue > 0:
         quality_values.append(max(0.0, min(1.0, operating_cashflow / revenue)))
     quality_score = sum(quality_values) / len(quality_values) if quality_values else profitability_score * 0.50
+    if net_income is not None and net_income < 0:
+        quality_score *= 0.50
+    if free_cashflow is not None and free_cashflow < 0:
+        quality_score *= 0.75
 
     valuation_values: list[float] = []
     if forward_pe is not None and forward_pe > 0:
@@ -5151,6 +5168,7 @@ def _portfolio_preanalysis_from_yfinance(
         "institutional_percent": institutional_percent,
         "beta": beta,
         "sector": info.get("sector"),
+        "industry": info.get("industry"),
         "margin_consistency": margin_consistency,
         "roe_consistency": roe_consistency,
         "cashflow_consistency": cashflow_consistency,
@@ -5459,6 +5477,11 @@ def _rank_portfolio_candidates(
             candidate[f"{category}_rank"] = percentile
 
     for candidate in scored_candidates:
+        absolute_base_score = sum(
+            weights.get(category, 0.0) * candidate[category]
+            for category in categories
+            if category in weights
+        )
         base_score = sum(
             weights.get(category, 0.0) * candidate[f"{category}_rank"]
             for category in categories
@@ -5472,6 +5495,7 @@ def _rank_portfolio_candidates(
             elif rank >= 0.95:
                 bonus += 0.02
         confidence_factor = 0.55 + (0.45 * candidate["data_quality"])
+        candidate["absolute_score"] = min(1.0, absolute_base_score * confidence_factor)
         candidate["global_score"] = min(1.0, (base_score + bonus) * confidence_factor)
 
     scored_candidates.sort(
@@ -5480,15 +5504,68 @@ def _rank_portfolio_candidates(
             candidate["quality"],
             candidate["growth"],
             candidate["entry"].score if isinstance(candidate["entry"].score, (int, float)) else 0.0,
+            candidate["entry"].ticker,
         ),
         reverse=True,
     )
+
+    def _non_negative_config_float(name: str, default: float) -> float:
+        raw_value = portfolio_cfg.get(name, default)
+        try:
+            return max(0.0, float(default if raw_value is None else raw_value))
+        except (TypeError, ValueError):
+            return default
+
+    sector_penalty = _non_negative_config_float("sector_diversification_penalty", 0.06)
+    industry_penalty = _non_negative_config_float("industry_diversification_penalty", 0.02)
+    if sector_penalty or industry_penalty:
+        remaining = list(scored_candidates)
+        ordered_candidates: list[dict[str, Any]] = []
+        sector_counts: dict[str, int] = {}
+        industry_counts: dict[str, int] = {}
+        while remaining:
+            def selection_key(candidate: dict[str, Any]) -> tuple[float, float, float, float, str]:
+                metrics = candidate["entry"].metrics or {}
+                sector = str(metrics.get("sector") or "").strip().casefold()
+                industry = str(metrics.get("industry") or "").strip().casefold()
+                penalty = (
+                    sector_penalty * sector_counts.get(sector, 0) if sector else 0.0
+                ) + (
+                    industry_penalty * industry_counts.get(industry, 0) if industry else 0.0
+                )
+                candidate["diversification_penalty"] = penalty
+                return (
+                    candidate["global_score"] - penalty,
+                    candidate["global_score"],
+                    candidate["quality"],
+                    candidate["growth"],
+                    candidate["entry"].ticker,
+                )
+
+            chosen = max(remaining, key=selection_key)
+            remaining.remove(chosen)
+            metrics = chosen["entry"].metrics or {}
+            sector = str(metrics.get("sector") or "").strip().casefold()
+            industry = str(metrics.get("industry") or "").strip().casefold()
+            if sector:
+                sector_counts[sector] = sector_counts.get(sector, 0) + 1
+            if industry:
+                industry_counts[industry] = industry_counts.get(industry, 0) + 1
+            ordered_candidates.append(chosen)
+        scored_candidates = ordered_candidates
 
     # Attach the computed global/category score to each entry so callers
     # can prefer it over the raw `entry.score` when assembling results.
     for candidate in scored_candidates:
         try:
             setattr(candidate["entry"], "category_global_score", float(candidate["global_score"]))
+            setattr(candidate["entry"], "category_relative_score", float(candidate["global_score"]))
+            setattr(candidate["entry"], "category_absolute_score", float(candidate["absolute_score"]))
+            setattr(
+                candidate["entry"],
+                "diversification_penalty",
+                float(candidate.get("diversification_penalty", 0.0)),
+            )
         except Exception:
             pass
 
@@ -7327,6 +7404,13 @@ def save_portfolio_report(
             )
             lines.append(f"### {ticker} (score={score_text})")
             lines.append(
+                "- Scores: "
+                f"relativo={evidence.get('relative_score', score_text)}, "
+                f"absoluto={evidence.get('absolute_score', 'n/d')}, "
+                f"preanálisis={evidence.get('preanalysis_score', 'n/d')}, "
+                f"calidad_datos={category_scores.get('data_quality', 'n/d')}"
+            )
+            lines.append(
                 "- Categorías: "
                 f"momentum={category_scores.get('momentum', 'n/d')}, "
                 f"valuation={category_scores.get('valuation', 'n/d')}, "
@@ -7878,6 +7962,7 @@ def review_portfolio(
     
     # NEW: Store recommendations for executive summary
     position_recommendations: list[dict[str, str]] = []
+    rendered_news_tickers: set[str] = set()
     
     for position in portfolio.positions:
         ticker = position.ticker
@@ -8117,8 +8202,8 @@ def review_portfolio(
         sentiment = None  # Declare outside try block for later use
         
         try:
-            pos_tokens = ["positivo", "optimista", "fuerte", "sólido", "saludable", "confianza", "mejora", "crecimiento", "aumento", "superó", "rentable"]
-            neg_tokens = ["negativo", "pesimista", "débil", "preocupación", "incertidumbre", "reto", "caída", "debilidad", "disminuye", "falla", "recorte", "miedo", "venta", "deterioro", "declive", "problema", "riesgo"]
+            pos_tokens = ["positivo", "optimista", "fuerte", "sólido", "saludable", "confianza", "mejora", "crecimiento", "aumento", "superó", "rentable", "positive", "optimistic", "strong", "solid", "healthy", "confidence", "improves", "growth", "increase", "beat", "profitable"]
+            neg_tokens = ["negativo", "pesimista", "débil", "preocupación", "incertidumbre", "reto", "caída", "debilidad", "disminuye", "falla", "recorte", "miedo", "venta", "deterioro", "declive", "problema", "riesgo", "negative", "pessimistic", "weak", "concern", "uncertainty", "fall", "decline", "miss", "cut", "risk", "loss"]
             
             news_items_with_dates = []
             
@@ -8591,15 +8676,6 @@ def review_portfolio(
                 sell_condition = f"Considerar ventas parciales por encima de ${current_price * 1.30:,.2f}"
                 review_timeline = "30 días"
             
-            # Caso: Pérdida significativa + fundamentales sólidos
-            elif -25 <= pnl_pct < -15 and fundamental_signals["quality_positive"]:
-                status = "MANTENER"
-                confidence = "Media"
-                reasons.append(f"Pérdida del {pnl_pct:.1f}% pero fundamentales sólidos")
-                action = "Mantener la posición. Los fundamentales sugieren potencial de recuperación."
-                change_conditions.append("Si los fundamentales se deterioran, considerar venta para limitar pérdidas")
-                review_timeline = "21 días"
-            
             # Caso: Pérdida severa + fundamentales negativos
             elif pnl_pct < -25 and (fundamental_signals["quality_negative"] or fundamental_signals["growth_negative"]):
                 status = "VENDER"
@@ -8620,12 +8696,22 @@ def review_portfolio(
                 change_conditions.append("Si se identifica la causa de la caída y es temporal, reconsiderar mantener")
                 review_timeline = "14 días"
             
-            # Caso: Pérdida moderada
-            elif pnl_pct < -15:
+            # Una pérdida de 10% activa revisión de tesis, no una orden de venta.
+            # Esta rama va después de las pérdidas severas para preservar su prioridad.
+            elif pnl_pct <= PORTFOLIO_REVIEW_LOSS_THRESHOLD_PCT:
                 status = "REVISAR"
                 confidence = "Media"
-                reasons.append(f"Pérdida del {pnl_pct:.1f}%")
-                action = "Evaluar si la tesis de inversión sigue vigente. Revisar más frecuentemente."
+                reasons.append(
+                    f"Umbral de revisión activado: P&L de {pnl_pct:.2f}% "
+                    f"(umbral {PORTFOLIO_REVIEW_LOSS_THRESHOLD_PCT:.0f}%)"
+                )
+                if fundamental_signals["quality_positive"]:
+                    reasons.append("Los fundamentales positivos apoyan la tesis, pero no anulan la revisión por pérdida")
+                elif fundamental_signals["quality_negative"] or fundamental_signals["growth_negative"]:
+                    reasons.append("Las señales fundamentales negativas aumentan el riesgo de la tesis")
+                else:
+                    reasons.append("Sin evidencia fundamental concluyente a favor o en contra")
+                action = "Revisar la tesis y los riesgos; este umbral no implica vender automáticamente."
                 change_conditions.append("Considerar venta si hay deterioro fundamental adicional")
                 review_timeline = "14 días"
             
@@ -8665,7 +8751,8 @@ def review_portfolio(
         else:
             status = "REVISAR"
             confidence = "Baja"
-            reasons.append("No se pudo obtener el precio actual")
+            reasons.append("No se pudo obtener el precio actual; el cálculo de P&L no está disponible")
+            reasons.append("El umbral de pérdida no puede evaluarse hasta disponer de un precio actual")
             action = "No se puede determinar la acción sin precio actual. Revisar cuando esté disponible."
             review_timeline = "Cuando esté disponible el precio"
         
@@ -8787,6 +8874,9 @@ def review_portfolio(
             sector_news_available = False
             for position in portfolio.positions:
                 try:
+                    if position.ticker in rendered_news_tickers:
+                        continue
+                    rendered_news_tickers.add(position.ticker)
                     news_list = fetch_and_normalize_news(position.ticker, config=config)
                     sector_news_list = _fetch_sector_news(position.ticker, max_news=3)
                     
@@ -8861,9 +8951,27 @@ def review_portfolio(
                         
                         if sector_news_list:
                             sector_news_available = True
-                            lines.append(f"### {position.ticker} - Noticias del Sector (Contexto Macro)")
-                            lines.append("")
-                            for news in sector_news_list[:3]:
+                            macro_terms = ("interest rate", "rates", "tariff", "war", "sanction", "oil", "copper", "gold", "commodity", "tasa de interés", "arancel", "guerra", "sanción", "materia prima")
+                            macro_news = [
+                                news for news in sector_news_list
+                                if any(
+                                    re.search(rf"\b{re.escape(term)}\b", str(news.get("title", "")).lower())
+                                    for term in macro_terms
+                                )
+                            ]
+                            industry_news = [news for news in sector_news_list if news not in macro_news]
+                            if industry_news:
+                                lines.append(f"### {position.ticker} - Noticias del Sector")
+                                lines.append("")
+                            for news in industry_news[:3]:
+                                lines.append(f"- **{news['title']}**")
+                                lines.append(f"  *Fecha: {news['published_date']}*")
+                                lines.append(f"  *Fuente: {news['source']}*")
+                                lines.append("")
+                            if macro_news:
+                                lines.append(f"### {position.ticker} - Noticias Macroeconómicas Relacionadas")
+                                lines.append("")
+                            for news in macro_news[:3]:
                                 lines.append(f"- **{news['title']}**")
                                 lines.append(f"  *Fecha: {news['published_date']}*")
                                 lines.append(f"  *Fuente: {news['source']}*")
@@ -8871,7 +8979,12 @@ def review_portfolio(
                 except Exception:
                     continue
             
-            if news_section_added and not news_available and not sector_news_available:
+            if not news_section_added:
+                lines.append("## Noticias Recientes (Información Complementaria)")
+                lines.append("")
+                lines.append("*No hay noticias recientes disponibles para las posiciones del portafolio.*")
+                lines.append("")
+            elif not news_available and not sector_news_available:
                 lines.append("*No hay noticias recientes disponibles para las posiciones del portafolio.*")
                 lines.append("")
         except Exception:
@@ -9005,6 +9118,8 @@ def review_portfolio(
     
     if ai_summary:
         lines.append("## Análisis de IA - Recomendaciones de Entry/Exit")
+        lines.append("")
+        lines.append("*La IA es análisis complementario; el estado estructurado anterior se calcula con reglas deterministas y no se reemplaza aunque la IA discrepe.*")
         lines.append("")
         lines.append(ai_summary)
         lines.append("")

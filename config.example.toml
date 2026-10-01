@@ -172,6 +172,13 @@ commands = []              # comandos a vigilar (ej. ["portfolio", "investigate"
 # portfolio = 21600          # ej. cada 6 horas (solo si quieres distinto ritmo)
 # earnings-screener = 7200   # ej. cada 2 horas
 
+[portfolio]
+# Penalizaciones suaves para que el shortlist alterne sectores/industrias
+# sin excluir candidatos.  0 desactiva cada regla; los datos sin sector
+# o industria no reciben penalización.
+sector_diversification_penalty = 0.06
+industry_diversification_penalty = 0.02
+
 [opportunity_screener]
 # Configuracion del screener independiente de operaciones menores a un ano.
 target_pct = 0.05

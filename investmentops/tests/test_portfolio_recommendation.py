@@ -550,6 +550,103 @@ def test_complete_small_cap_can_beat_incomplete_large_cap() -> None:
     assert ranked[0].ticker == "SMALL"
 
 
+def _category_entry(ticker: str, *, sector: str | None = None, industry: str | None = None):
+    metrics = {
+        "current_price": 10.0,
+        "growth_score": 0.60,
+        "valuation_score": 0.60,
+        "quality_score": 0.60,
+        "momentum_score": 0.60,
+        "consistency_score": 0.60,
+        "revenue": 100.0,
+        "net_income": 10.0,
+        "sector": sector,
+        "industry": industry,
+    }
+    return type("Entry", (), {"ticker": ticker, "score": 0.5, "metrics": metrics})()
+
+
+def test_portfolio_exposes_relative_and_absolute_scores() -> None:
+    from investmentops.core.orchestrator import (
+        _build_portfolio_shortlist_evidence,
+        _rank_portfolio_candidates,
+    )
+
+    entries = [_category_entry("GOLD", sector="Materials", industry="Gold"), _category_entry("OIL", sector="Energy", industry="Oil")]
+    ranked = _rank_portfolio_candidates(
+        entries,
+        normalized_candidates={},
+        config={"portfolio": {"sector_diversification_penalty": 0, "industry_diversification_penalty": 0}},
+    )
+    evidence = _build_portfolio_shortlist_evidence(ranked, {})
+    top = evidence[0]
+
+    assert top["relative_score"] == top["score"]
+    assert top["score_semantics"] == "relative_percentile"
+    assert 0.0 <= top["absolute_score"] <= 1.0
+    assert top["absolute_score"] < 1.0
+
+
+def test_portfolio_soft_diversification_keeps_gold_and_oil_but_spreads_order() -> None:
+    from investmentops.core.orchestrator import _rank_portfolio_candidates
+
+    entries = [
+        _category_entry("GOLD-1", sector="Materials", industry="Gold"),
+        _category_entry("GOLD-2", sector="Materials", industry="Gold"),
+        _category_entry("OIL", sector="Energy", industry="Oil"),
+        _category_entry("TECH", sector="Technology", industry="Software"),
+    ]
+    ranked = _rank_portfolio_candidates(
+        entries,
+        normalized_candidates={},
+        config={"portfolio": {"sector_diversification_penalty": 0.20, "industry_diversification_penalty": 0}},
+    )
+
+    assert {entry.ticker for entry in ranked} == {"GOLD-1", "GOLD-2", "OIL", "TECH"}
+    assert len({entry.metrics["sector"] for entry in ranked[:3]}) == 3
+
+
+def test_portfolio_diversification_handles_missing_sector_deterministically() -> None:
+    from investmentops.core.orchestrator import _rank_portfolio_candidates
+
+    def rank():
+        entries = [_category_entry("BETA"), _category_entry("ALPHA")]
+        return [entry.ticker for entry in _rank_portfolio_candidates(entries, normalized_candidates={}, config={})]
+
+    assert rank() == rank()
+
+
+def test_portfolio_quality_penalizes_losses_and_does_not_call_margin_growth() -> None:
+    from datetime import date
+    from investmentops.core.orchestrator import _build_portfolio_category_scores
+
+    def normalized(net_income: float, free_cash_flow: float):
+        return NormalizedCompanyData(
+            financial_statement=FinancialStatement(
+                revenue=100.0,
+                net_income=net_income,
+                debt=10.0,
+                source="test",
+                period_end=date(2025, 12, 31),
+                free_cash_flow=free_cash_flow,
+            ),
+            market_data=MarketData(
+                price=10.0,
+                market_cap=100.0,
+                multiples={},
+                source="test",
+                as_of=date(2025, 12, 31),
+            ),
+        )
+
+    entry = type("Entry", (), {"ticker": "GOLD", "score": 0.5, "metrics": {"momentum_30d": 0.1}})()
+    profitable = _build_portfolio_category_scores(entry, normalized(10.0, 5.0))
+    loss = _build_portfolio_category_scores(entry, normalized(-10.0, -5.0))
+
+    assert profitable["growth"] == 0.0
+    assert loss["quality"] < profitable["quality"]
+
+
 def test_cash_alone_does_not_create_a_buy() -> None:
     with patch("investmentops.discovery.discover") as mock_discover:
         mock_discover.return_value = [

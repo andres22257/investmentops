@@ -1,0 +1,19 @@
+{
+  "run_id": "2026-10-01T16:07:00.923755+00:00::portfolio-review",
+  "command": "portfolio-review",
+  "status": "completed",
+  "started_at": "2026-10-01T16:07:00.923755+00:00",
+  "finished_at": "2026-10-01T16:28:55.184668+00:00",
+  "items": [
+    {
+      "command": "portfolio-review",
+      "status": "completed",
+      "tickers": [],
+      "decision": "NO_ACTION"
+    }
+  ],
+  "changes": [],
+  "limitations": [],
+  "report_path": "reports\\portfolio_review.md",
+  "notification": {}
+}
