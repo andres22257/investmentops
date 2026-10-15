@@ -1,0 +1,19 @@
+{
+  "run_id": "2026-10-14T15:00:39.309202+00:00::news-trading --investigate",
+  "command": "news-trading --investigate",
+  "status": "completed",
+  "started_at": "2026-10-14T15:00:39.309202+00:00",
+  "finished_at": "2026-10-14T15:05:08.849542+00:00",
+  "items": [
+    {
+      "command": "news-trading",
+      "status": "completed",
+      "tickers": [],
+      "decision": "NO_ACTION"
+    }
+  ],
+  "changes": [],
+  "limitations": [],
+  "report_path": null,
+  "notification": {}
+}
