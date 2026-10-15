@@ -133,6 +133,7 @@ model = ""
 # financial_health = "default"
 # valuation = "default"
 # portfolio = "default"
+# sector_scan = "default"
 
 # --- Preferencias de salida (investmentops.reports, desde la Fase 2) -------
 

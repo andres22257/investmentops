@@ -230,6 +230,45 @@ def test_outcome_from_dispatch_no_action_for_hold_only_portfolio():
     assert outcome.decision == SignalDecision.NO_ACTION
 
 
+def test_outcome_from_dispatch_sector_scan_buy_is_signal_and_actionable():
+    result = SimpleNamespace(
+        candidates=(SimpleNamespace(ticker="AAPL", classification="BUY"),),
+        buy=(SimpleNamespace(
+            ticker="AAPL",
+            sector="Technology",
+            industry="Software",
+            absolute_score=0.82,
+            relative_score=1.0,
+            metrics_used=("pe", "net_margin"),
+            ai_verified=True,
+        ),),
+        watch=(),
+        excluded=(),
+    )
+
+    outcome = outcome_from_dispatch("sector-scan", result)
+
+    assert outcome.decision == SignalDecision.SIGNAL
+    assert outcome.tickers == ["AAPL"]
+    assert "COMPRAR AAPL" in outcome.results[0]
+    assert "Technology / Software" in outcome.results[0]
+
+
+def test_outcome_from_dispatch_sector_scan_watch_does_not_signal():
+    result = SimpleNamespace(
+        candidates=(SimpleNamespace(ticker="AAPL", classification="WATCH"),),
+        buy=(),
+        watch=(SimpleNamespace(ticker="AAPL"),),
+        excluded=(),
+    )
+
+    outcome = outcome_from_dispatch("sector-scan", result)
+
+    assert outcome.decision == SignalDecision.NO_ACTION
+    assert outcome.tickers == []
+    assert outcome.results == []
+
+
 def test_outcome_from_dispatch_reads_review_report_sell(tmp_path):
     report = tmp_path / "portfolio_review.md"
     report.write_text(

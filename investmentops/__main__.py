@@ -290,6 +290,33 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         return 0
 
+    if args.command == "sector-scan":
+        from investmentops.sector_scan import compare_with_portfolio, save_sector_scan_report
+
+        comparison = None
+        if getattr(args, "compare_portfolio", False):
+            portfolio_argv = ["portfolio", "--universe", args.universe]
+            if args.universe == "file":
+                portfolio_argv.extend(["--file", args.file or "tickers_potential.txt"])
+            elif args.universe == "market":
+                portfolio_argv.extend(["--market", args.market])
+            portfolio_args = parse_args(portfolio_argv)
+            portfolio_result = dispatch(
+                portfolio_args,
+                output_dir=getattr(args, "output_dir", "reports") or "reports",
+            )
+            comparison = compare_with_portfolio(dispatch_result, portfolio_result)
+
+        report = save_sector_scan_report(
+            dispatch_result,
+            output_dir=getattr(args, "output_dir", "reports") or "reports",
+            comparison=comparison,
+        )
+        print(report.read_text(encoding="utf-8"))
+        print()
+        print(f"Reporte guardado en: {report}")
+        return 0
+
     # `compare` returns a ComparisonResult (multiple ResearchResult).
     # Handle it explicitly so the CLI doesn't assume a single ResearchResult.
     from investmentops.core.orchestrator import ComparisonResult

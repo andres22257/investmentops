@@ -872,6 +872,55 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
 
+    sector_scan_parser = subparsers.add_parser(
+        "sector-scan",
+        help="Explora la identidad sectorial de un universo de empresas.",
+    )
+    sector_scan_parser.add_argument(
+        "--universe",
+        choices=["watchlist", "file", "market"],
+        default="file",
+        help="Fuente de tickers: 'file', 'watchlist' o 'market'.",
+    )
+    sector_scan_parser.add_argument(
+        "--market",
+        choices=["world", "usa", "canada", "europe", "latam", "asia", "australia"],
+        default="world",
+        help="Mercado objetivo cuando se usa --universe=market.",
+    )
+    sector_scan_parser.add_argument(
+        "--file",
+        help="Ruta a un archivo con un ticker por línea (por defecto tickers_potential.txt).",
+    )
+    sector_scan_parser.add_argument(
+        "--sector",
+        action="append",
+        default=[],
+        help="Filtra por sector; puede repetirse.",
+    )
+    sector_scan_parser.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Máximo de tickers a consultar.",
+    )
+    sector_scan_parser.add_argument(
+        "--limit-per-sector",
+        type=int,
+        default=None,
+        help="Máximo de candidatos representados por sector.",
+    )
+    sector_scan_parser.add_argument(
+        "--output-dir",
+        default="reports",
+        help="Directorio donde guardar el reporte básico.",
+    )
+    sector_scan_parser.add_argument(
+        "--compare-portfolio",
+        action="store_true",
+        help="Ejecuta también portfolio sobre el mismo universo y anexa la comparación.",
+    )
+
     portfolio_review_parser = subparsers.add_parser(
         "portfolio-review",
         help="Analiza únicamente el portafolio actual y genera recomendaciones de mantenimiento.",
@@ -1287,6 +1336,43 @@ def dispatch(
             preanalysis_context=preanalysis_context,
         )
         return recommendation
+
+    if args.command == "sector-scan":
+        from dataclasses import replace
+
+        from investmentops.sector_scan import (
+            resolve_sector_scan_file,
+            resolve_sector_scan_universe,
+            save_sector_scan_report,
+            scan_sector_universe,
+        )
+        from investmentops.screening import resolve_min_price
+
+        sector_config = config if config is not None else load_config()
+
+        universe_source = getattr(args, "universe", "file")
+        if universe_source == "watchlist":
+            tickers = list_watchlist(config=config)
+        elif universe_source == "market":
+            tickers = resolve_sector_scan_universe(config=config)
+        else:
+            path = getattr(args, "file", None) or _DEFAULT_PORTFOLIO_UNIVERSE_PATH
+            tickers = resolve_sector_scan_file(path)
+
+        result = scan_sector_universe(
+            tickers,
+            sectors=getattr(args, "sector", None),
+            limit=getattr(args, "limit", None),
+            limit_per_sector=getattr(args, "limit_per_sector", None),
+            verify_with_ai=True,
+            config=sector_config,
+            minimum_price=resolve_min_price(sector_config),
+        )
+        report_path = save_sector_scan_report(
+            result,
+            output_dir=(getattr(args, "output_dir", None) or output_dir or "reports"),
+        )
+        return replace(result, report_path=report_path)
 
     if args.command == "portfolio-review":
         portfolio = load_portfolio_profile(getattr(args, "portfolio_file", None), config=config)

@@ -321,7 +321,7 @@ def _extract_tickers(value: Any) -> list[str]:
             ticker = getattr(item, "ticker", None)
             if isinstance(ticker, str):
                 _add(ticker)
-            for attr in ("portfolio_tickers", "holdings_tickers", "actions"):
+            for attr in ("portfolio_tickers", "holdings_tickers", "actions", "buy"):
                 nested = getattr(item, attr, None)
                 # Solo secuencias concretas: evita recursión infinita con MagicMock.
                 if isinstance(nested, (list, tuple)):
@@ -463,6 +463,28 @@ def _summarize_signal_results(payload: Any) -> list[str]:
                 ticker = str(getattr(item, "ticker", "") or "").strip().upper() or "?"
                 lines.append(f"{ticker}: compra elegible")
         return lines
+    buy_candidates = getattr(payload, "buy", None)
+    if buy_candidates and any(getattr(candidate, "ai_verified", False) for candidate in buy_candidates):
+        lines = []
+        for candidate in buy_candidates:
+            if not getattr(candidate, "ai_verified", False):
+                continue
+            ticker = str(getattr(candidate, "ticker", "") or "").strip().upper() or "?"
+            sector = getattr(candidate, "sector", None) or "N/D"
+            industry = getattr(candidate, "industry", None) or "N/D"
+            absolute = getattr(candidate, "absolute_score", None)
+            relative = getattr(candidate, "relative_score", None)
+            metrics = ", ".join(getattr(candidate, "metrics_used", ()) or ()) or "N/D"
+            score_text = (
+                f"score abs {absolute:.2f}, rel {relative:.2f}"
+                if isinstance(absolute, (int, float)) and isinstance(relative, (int, float))
+                else "scores N/D"
+            )
+            lines.append(
+                f"COMPRAR {ticker} — {sector} / {industry}; {score_text}; métricas: {metrics}"
+            )
+        return lines
+
     actions = getattr(payload, "actions", None)
     if actions:
         return [
@@ -627,6 +649,11 @@ def _derive_decision(payload: Any) -> SignalDecision:
                 return SignalDecision.SIGNAL
             if getattr(item, "buy_eligible", False) is True:
                 return SignalDecision.SIGNAL
+
+    # SectorScanResult: solo la lista BUY constituye una señal ejecutable.
+    buy_candidates = getattr(payload, "buy", None)
+    if buy_candidates and any(getattr(candidate, "ai_verified", False) for candidate in buy_candidates):
+        return SignalDecision.SIGNAL
 
     # Objetos tipo PortfolioRecommendation: acciones de compra/venta explícitas.
     actions = getattr(payload, "actions", None)
