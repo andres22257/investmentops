@@ -178,10 +178,6 @@ commands = []              # comandos a vigilar (ej. ["portfolio", "investigate"
 # o industria no reciben penalización.
 sector_diversification_penalty = 0.06
 industry_diversification_penalty = 0.02
-# Tope duro del shortlist enviado a IA (0 desactiva). Evita que oro, bancos
-# o tecnológicas ocupen las 30 plazas aunque el ranking las ponga arriba.
-max_shortlist_per_sector = 4
-max_shortlist_per_industry = 2
 
 [opportunity_screener]
 # Configuracion del screener independiente de operaciones menores a un ano.

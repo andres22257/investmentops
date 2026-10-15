@@ -4211,7 +4211,11 @@ def _build_portfolio_category_scores(
             "earnings_quarterly_growth",
             "earningsQuarterlyGrowth",
         )
-    growth_score = _normalize_growth_rate(earnings_growth)
+    growth_score = (
+        max(0.0, min(1.0, earnings_growth / 0.20))
+        if earnings_growth is not None
+        else 0.0
+    )
     dividend_yield = _portfolio_metric_from_info(
         metrics,
         "dividend_yield",
@@ -5022,7 +5026,7 @@ def _portfolio_preanalysis_from_yfinance(
     growth_values: list[float] = []
     for value in (revenue_growth, earnings_growth, earnings_quarterly_growth):
         if value is not None:
-            growth_values.append(_normalize_growth_rate(value))
+            growth_values.append(_scale(value, scale=0.20))
     growth_score = sum(growth_values) / len(growth_values) if growth_values else 0.0
 
     profitability_values: list[float] = []
@@ -5362,122 +5366,6 @@ def _write_portfolio_preanalysis_audit(
         )
     audit_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return audit_path
-
-
-def _normalize_growth_rate(value: float | None) -> float:
-    """Convierte crecimiento YoY a 0-1 con rendimientos decrecientes.
-
-    Un techo lineal en 20% igualaba a un minero de oro con +80% y a un
-    compounder con +20%. Eso, junto a múltiplos bajos de cíclicas y bancos,
-    empujaba el shortlist hacia financieros, tecnológicas y minería.
-    """
-    if value is None:
-        return 0.0
-    try:
-        numeric = float(value)
-    except (TypeError, ValueError):
-        return 0.0
-    if numeric <= 0:
-        return 0.0
-    return min(1.0, numeric / (numeric + 0.20))
-
-
-def _portfolio_config_int(config: dict[str, Any] | None, name: str, default: int) -> int:
-    raw_value = ((config or {}).get("portfolio") or {}).get(name, default)
-    try:
-        return int(default if raw_value is None else raw_value)
-    except (TypeError, ValueError):
-        return default
-
-
-def _slice_portfolio_shortlist(
-    entries: Sequence[Any],
-    top_n: int | None,
-    *,
-    config: dict[str, Any] | None = None,
-) -> list[Any]:
-    """Toma los mejores `top_n` sin dejar que un sector o industria monopolice.
-
-    No elimina candidatos del ranking completo: solo recorta lo que se envía
-    a la IA / al reporte. Si no hay suficiente diversidad, rellena con el
-    orden original para no acortar el shortlist.
-    """
-    ranked = list(entries)
-    if top_n is None:
-        return ranked
-    limit = max(0, int(top_n))
-    if limit == 0:
-        return []
-    max_sector = _portfolio_config_int(config, "max_shortlist_per_sector", 4)
-    max_industry = _portfolio_config_int(config, "max_shortlist_per_industry", 2)
-    if max_sector <= 0 and max_industry <= 0:
-        return ranked[:limit]
-
-    def entry_groups(entry: Any) -> tuple[str, str]:
-        metrics = getattr(entry, "metrics", None) or {}
-        return (
-            str(metrics.get("sector") or "").strip().casefold(),
-            str(metrics.get("industry") or "").strip().casefold(),
-        )
-
-    def sector_priority(sector: str) -> tuple[int, str]:
-        # Keep room for sectors that were historically underrepresented in
-        # portfolio results when candidates are otherwise tied by rank.
-        return (
-            1 if sector in {"financial services", "technology"} else 0,
-            sector,
-        )
-
-    selected: list[Any] = []
-    remaining = list(ranked)
-    sector_counts: dict[str, int] = {}
-    industry_counts: dict[str, int] = {}
-    while remaining and len(selected) < limit:
-        eligible = []
-        for index, entry in enumerate(remaining):
-            sector, industry = entry_groups(entry)
-            sector_ok = max_sector <= 0 or not sector or sector_counts.get(sector, 0) < max_sector
-            industry_ok = (
-                max_industry <= 0
-                or not industry
-                or industry_counts.get(industry, 0) < max_industry
-            )
-            if sector_ok and industry_ok:
-                eligible.append((index, entry, sector, industry))
-        if not eligible:
-            # A homogeneous universe may exhaust its caps before top_n; keep
-            # the documented fallback and fill from the original ranking.
-            selected.extend(remaining[: limit - len(selected)])
-            break
-
-        unseen_sectors = {sector for _, _, sector, _ in eligible if sector and not sector_counts.get(sector)}
-        if unseen_sectors:
-            initial_sector = entry_groups(ranked[0])[0]
-            initial_sector_candidate = next(
-                (
-                    item
-                    for item in eligible
-                    if item[2] == initial_sector and sector_counts.get(initial_sector, 0) == 1
-                ),
-                None,
-            )
-            if initial_sector_candidate and sector_priority(initial_sector)[0] == 0:
-                eligible = [initial_sector_candidate]
-            else:
-                eligible = [item for item in eligible if item[2] in unseen_sectors]
-                eligible.sort(key=lambda item: (sector_priority(item[2]), item[0]))
-        else:
-            eligible.sort(key=lambda item: item[0])
-
-        index, entry, sector, industry = eligible[0]
-        selected.append(entry)
-        remaining.pop(index)
-        if sector:
-            sector_counts[sector] = sector_counts.get(sector, 0) + 1
-        if industry:
-            industry_counts[industry] = industry_counts.get(industry, 0) + 1
-
-    return selected
 
 
 def _rank_portfolio_candidates(
@@ -6691,11 +6579,7 @@ def _summarize_portfolio_with_ai(
                 provider._timeout = 600.0
         # Keep the AI summary payload at 30 companies so it receives more
         # evidence without exceeding a manageable token budget.
-        ai_selected = _slice_portfolio_shortlist(
-            selected,
-            AI_SUMMARY_SHORTLIST_LIMIT,
-            config=cfg,
-        )
+        ai_selected = list(selected)[:AI_SUMMARY_SHORTLIST_LIMIT]
         data = _build_portfolio_summary_data(
             selected=ai_selected,
             ranked_candidates=ranked_candidates,
@@ -9541,7 +9425,7 @@ def recommend_portfolio(
             config=config,
         )
         selected_entries = ranked_by_categories
-        selected = _slice_portfolio_shortlist(ranked_by_categories, top_n, config=config)
+        selected = ranked_by_categories if top_n is None else ranked_by_categories[:top_n]
         ranked_tickers = {entry.ticker: index for index, entry in enumerate(ranked_by_categories)}
         preanalysis_rows_for_report.sort(
             key=lambda row: ranked_tickers.get(row["ticker"], len(ranked_tickers))
@@ -9600,7 +9484,7 @@ def recommend_portfolio(
                 ),
                 reverse=True,
             )
-            selected = _slice_portfolio_shortlist(selected, top_n, config=config)
+            selected = selected if top_n is None else selected[:top_n]
         else:
             # Build normalized candidates only when category inputs exist.
             # However, if the entry already contains category metrics, prefer
@@ -9733,7 +9617,7 @@ def recommend_portfolio(
                 normalized_candidates=normalized_candidates,
                 config=config,
             )
-            selected = _slice_portfolio_shortlist(ranked_by_categories, top_n, config=config)
+            selected = ranked_by_categories if top_n is None else ranked_by_categories[:top_n]
 
     # Prepare the list sent to the AI. When `use_ai_summary` is True,
     # prefer the preanalysis entries (if available) or the selected list,
@@ -9742,20 +9626,16 @@ def recommend_portfolio(
     # receives a consistent amount of evidence.
     if use_ai_summary:
         source_list = selected_entries if 'selected_entries' in locals() and selected_entries else selected
-        ai_selected = _slice_portfolio_shortlist(
-            source_list,
-            AI_SUMMARY_SHORTLIST_LIMIT,
-            config=config,
-        )
+        ai_selected = list(source_list)[:AI_SUMMARY_SHORTLIST_LIMIT]
         # If we have fewer than the target, try to pad from valid_entries preserving order
         if len(ai_selected) < AI_SUMMARY_SHORTLIST_LIMIT and 'valid_entries' in locals():
             existing = {e.ticker for e in ai_selected}
-            padding = [e for e in valid_entries if e.ticker not in existing]
-            ai_selected = _slice_portfolio_shortlist(
-                list(ai_selected) + padding,
-                AI_SUMMARY_SHORTLIST_LIMIT,
-                config=config,
-            )
+            for e in valid_entries:
+                if e.ticker in existing:
+                    continue
+                ai_selected.append(e)
+                if len(ai_selected) >= AI_SUMMARY_SHORTLIST_LIMIT:
+                    break
         selected_for_payload = ai_selected
     else:
         selected_for_payload = selected
