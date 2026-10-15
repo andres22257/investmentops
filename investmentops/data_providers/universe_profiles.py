@@ -15,7 +15,37 @@ INVESTMENT_SCREENERS = [
     "undervalued_wide_moat_stocks",
     "solid_mid_cap_growth_stocks",
     "solid_large_growth_stocks",
+    "medical_devices",
+    "biotechnology",
+    "aerospace_defense",
 ]
+
+# Consultas por sector para que el universo de portfolio no dependa solo de
+# screeners "undervalued"/"growth tech", que hoy concentran bancos, tecnológicas
+# y mineras de oro.
+_PORTFOLIO_SECTORS = (
+    "Healthcare",
+    "Industrials",
+    "Consumer Cyclical",
+    "Consumer Defensive",
+    "Energy",
+    "Utilities",
+    "Real Estate",
+    "Communication Services",
+    "Basic Materials",
+    "Financial Services",
+    "Technology",
+)
+
+
+def _sector_quality_query(sector: str, min_eps_growth: int = 8) -> EquityQuery:
+    return EquityQuery("and", [
+        EquityQuery("eq", ["sector", sector]),
+        EquityQuery("gte", ["intradaymarketcap", 500_000_000]),
+        EquityQuery("gte", ["intradayprice", 5]),
+        EquityQuery("gt", ["epsgrowth.lasttwelvemonths", min_eps_growth]),
+    ])
+
 
 INVESTMENT_QUERIES = [
     EquityQuery("and", [
@@ -39,6 +69,7 @@ INVESTMENT_QUERIES = [
         EquityQuery("gt", ["epsgrowth.lasttwelvemonths", 20]),
         EquityQuery("lt", ["peratio.lasttwelvemonths", 30]),
     ]),
+    *[_sector_quality_query(sector) for sector in _PORTFOLIO_SECTORS],
 ]
 
 TRADING_SCREENERS = [
