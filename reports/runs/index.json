@@ -2018,5 +2018,35 @@
     "run_id": "2026-10-15T17:43:17.644822+00:00::portfolio",
     "command": "portfolio",
     "finished_at": "2026-10-15T18:23:42.479023+00:00"
+  },
+  {
+    "run_id": "2026-10-15T23:21:01.491393+00:00::earnings-screener",
+    "command": "earnings-screener",
+    "finished_at": "2026-10-15T23:21:17.000541+00:00"
+  },
+  {
+    "run_id": "2026-10-15T23:22:57.001093+00:00::earnings-screener",
+    "command": "earnings-screener",
+    "finished_at": "2026-10-15T23:23:12.348622+00:00"
+  },
+  {
+    "run_id": "2026-10-15T23:24:52.349138+00:00::earnings-screener",
+    "command": "earnings-screener",
+    "finished_at": "2026-10-15T23:25:07.936577+00:00"
+  },
+  {
+    "run_id": "2026-10-15T23:26:47.937054+00:00::earnings-screener",
+    "command": "earnings-screener",
+    "finished_at": "2026-10-15T23:27:02.194272+00:00"
+  },
+  {
+    "run_id": "2026-10-15T23:28:42.194780+00:00::earnings-screener",
+    "command": "earnings-screener",
+    "finished_at": "2026-10-15T23:28:55.723730+00:00"
+  },
+  {
+    "run_id": "2026-10-15T23:21:01.492616+00:00::sector-scan",
+    "command": "sector-scan",
+    "finished_at": "2026-10-15T23:29:35.015124+00:00"
   }
 ]
