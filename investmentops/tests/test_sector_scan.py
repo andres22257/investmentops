@@ -131,6 +131,43 @@ def test_missing_pe_does_not_create_a_fake_valuation() -> None:
     assert "valuation" in candidate.missing_data
 
 
+def test_provider_ps_is_omitted_when_inconsistent_with_normalized_financials() -> None:
+    candidate = analyze_sector_candidates([
+        _record(
+            "BADPS",
+            revenue=100,
+            marketCap=100,
+            netIncomeToCommon=10,
+            freeCashflow=5,
+            priceToSales=27_641.36,
+            totalDebt=10,
+            beta=1.0,
+        ),
+    ])[0]
+
+    assert candidate.metrics.ps is None
+    assert candidate.metrics.ps_suspect is True
+    assert any("P/S del proveedor inconsistente" in warning for warning in candidate.warnings)
+
+
+def test_provider_ps_consistent_with_normalized_financials_is_kept_as_context() -> None:
+    candidate = analyze_sector_candidates([
+        _record(
+            "GOODPS",
+            revenue=100,
+            marketCap=200,
+            netIncomeToCommon=10,
+            freeCashflow=5,
+            priceToSales=2.0,
+            totalDebt=10,
+            beta=1.0,
+        ),
+    ])[0]
+
+    assert candidate.metrics.ps == 2.0
+    assert candidate.metrics.ps_suspect is False
+
+
 def test_pb_is_valuation_for_financials_but_ps_is_context_for_technology() -> None:
     candidates = analyze_sector_candidates([
         {"ticker": "BANK", "info": {"sector": "Financial Services", "industry": "Banks", "currency": "USD", "revenue": 100, "marketCap": 100, "netIncome": 10, "priceToBook": 0.8, "debt": 10, "beta": 1.0}},

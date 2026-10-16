@@ -20,6 +20,7 @@ class SectorScanMetrics:
     pe: float | None = None
     pb: float | None = None
     ps: float | None = None
+    ps_suspect: bool = False
     fcf_yield: float | None = None
     fcf_yield_suspect: bool = False
     revenue_growth: float | None = None
@@ -242,11 +243,21 @@ def _metrics_from_info(info: Mapping[str, Any]) -> SectorScanMetrics:
         currency_consistent = False
     pe = _first_finite(info, "forwardPE", "trailingPE", "pe") or _first_finite(multiples, "pe", "forward_pe", "forwardPE")
     pb = _first_finite(info, "priceToBook", "pb") or _first_finite(multiples, "pb", "price_to_book", "priceToBook")
-    ps = _first_finite(info, "priceToSalesTrailing12Months", "priceToSales", "ps") or _first_finite(multiples, "ps", "price_to_sales", "priceToSales")
+    source_ps = _first_finite(info, "priceToSalesTrailing12Months", "priceToSales", "ps") or _first_finite(multiples, "ps", "price_to_sales", "priceToSales")
     if pe is None and market_cap and market_cap > 0 and net_income and net_income > 0:
         pe = market_cap / net_income
-    if ps is None and market_cap and market_cap > 0 and revenue and revenue > 0:
-        ps = market_cap / revenue
+    derived_ps = (
+        market_cap / revenue
+        if market_cap is not None and market_cap > 0 and revenue is not None and revenue > 0
+        else None
+    )
+    ps_suspect = False
+    if source_ps is not None and source_ps > 0 and derived_ps is not None:
+        ratio = source_ps / derived_ps
+        ps_suspect = source_ps > 1000 or ratio > 10 or ratio < 0.1
+    elif source_ps is not None and source_ps > 1000:
+        ps_suspect = True
+    ps = None if ps_suspect else source_ps if source_ps is not None else derived_ps
     if net_income is None or net_income <= 0:
         pe = None
     net_margin = None
@@ -272,6 +283,7 @@ def _metrics_from_info(info: Mapping[str, Any]) -> SectorScanMetrics:
         pe=pe if pe is not None and pe > 0 else None,
         pb=pb if pb is not None and pb > 0 else None,
         ps=ps if ps is not None and ps > 0 else None,
+        ps_suspect=ps_suspect,
         fcf_yield=raw_fcf_yield if raw_fcf_yield is None or raw_fcf_yield <= 0.30 else None,
         fcf_yield_suspect=raw_fcf_yield is not None and raw_fcf_yield > 0.30,
         revenue_growth=_first_finite(info, "revenueGrowth", "revenue_growth"),
@@ -368,6 +380,8 @@ def _score_candidate(
         reasons.append("moneda inconsistente")
     if metrics.net_income is not None and metrics.net_income <= 0:
         warnings.append("beneficio negativo: P/E no utilizado")
+    if metrics.ps_suspect:
+        warnings.append("P/S del proveedor inconsistente con market cap/ingresos normalizados; se omite")
     if metrics.fcf_yield_suspect:
         reasons.append("FCF yield > 30%; datos posiblemente inconsistentes")
         warnings.append("FCF yield anómalo; no se usa para recomendar")
