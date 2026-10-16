@@ -254,6 +254,41 @@ def test_outcome_from_dispatch_sector_scan_buy_is_signal_and_actionable():
     assert "Technology / Software" in outcome.results[0]
 
 
+def test_outcome_from_dispatch_sector_scan_uses_concise_ai_decision():
+    result = SimpleNamespace(
+        ai_summary=(
+            "Decisión global: BUY\n"
+            "AAPL: BUY | Entrada: $180 | Motivo: valoración razonable | Riesgo: deuda moderada"
+        ),
+        buy=(SimpleNamespace(ticker="AAPL", ai_verified=True),),
+    )
+
+    outcome = outcome_from_dispatch("sector-scan", result)
+
+    assert outcome.decision == SignalDecision.SIGNAL
+    assert outcome.tickers == ["AAPL"]
+    assert outcome.results == [
+        "Decisión IA: BUY",
+        "AAPL: Entrada: $180 | Motivo: valoración razonable | Riesgo: deuda moderada",
+    ]
+
+
+def test_outcome_from_dispatch_sector_scan_global_wait_is_not_a_signal():
+    result = SimpleNamespace(
+        ai_summary=(
+            "Decisión global: WAIT\n"
+            "AAPL: BUY | Entrada: $180 | Motivo: tesis | Riesgo: medio"
+        ),
+        buy=(SimpleNamespace(ticker="AAPL", ai_verified=True),),
+    )
+
+    outcome = outcome_from_dispatch("sector-scan", result)
+
+    assert outcome.decision == SignalDecision.NO_ACTION
+    assert outcome.tickers == ["AAPL"]
+    assert outcome.results == []
+
+
 def test_outcome_from_dispatch_sector_scan_watch_does_not_signal():
     result = SimpleNamespace(
         candidates=(SimpleNamespace(ticker="AAPL", classification="WATCH"),),

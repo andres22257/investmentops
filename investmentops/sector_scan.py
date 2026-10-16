@@ -525,8 +525,8 @@ def _enrich_with_portfolio_evidence(
     except Exception:
         return tuple(candidates)
 
-    enriched: list[SectorScanCandidate] = []
-    for candidate in candidates[:limit]:
+    enriched_by_ticker: dict[str, SectorScanCandidate] = {}
+    for candidate in _top_ai_candidates(candidates, limit):
         evidence: dict[str, Any] = {}
         try:
             price_stats = calculate_price_statistics(candidate.ticker, years=2)
@@ -554,14 +554,28 @@ def _enrich_with_portfolio_evidence(
             evidence["analyst_ratings"] = _fetch_analyst_ratings(candidate.ticker, config=dict(config or {}))
         except Exception:
             evidence["analyst_ratings"] = {}
-        enriched.append(replace(candidate, evidence=evidence))
-    enriched.extend(candidates[limit:])
-    return tuple(enriched)
+        enriched_by_ticker[candidate.ticker] = replace(candidate, evidence=evidence)
+    return tuple(enriched_by_ticker.get(candidate.ticker, candidate) for candidate in candidates)
+
+
+def _top_ai_candidates(
+    candidates: Sequence[SectorScanCandidate],
+    limit: int,
+) -> tuple[SectorScanCandidate, ...]:
+    eligible = [candidate for candidate in candidates if candidate.classification == "BUY"]
+    eligible.sort(key=lambda candidate: (
+        candidate.global_rank is None,
+        candidate.global_rank if candidate.global_rank is not None else math.inf,
+        -(candidate.absolute_score if candidate.absolute_score is not None else 0.0),
+        -(candidate.relative_score if candidate.relative_score is not None else 0.0),
+        candidate.ticker,
+    ))
+    return tuple(eligible[:max(0, int(limit))])
 
 
 def _sector_ai_payload(candidates: Sequence[SectorScanCandidate], limit: int = 30) -> list[dict[str, Any]]:
     payload: list[dict[str, Any]] = []
-    for candidate in candidates[:limit]:
+    for candidate in _top_ai_candidates(candidates, limit):
         payload.append({
             "ticker": candidate.ticker,
             "company_name": candidate.company_name,
@@ -607,6 +621,10 @@ def verify_sector_scan_with_ai(
     limit: int = 30,
 ) -> tuple[tuple[SectorScanCandidate, ...], str | None, bool]:
     """Pide a la IA una confirmación final; nunca convierte WATCH en BUY."""
+    selected = _top_ai_candidates(candidates, limit)
+    if not selected:
+        return tuple(candidates), None, False
+    selected_tickers = {candidate.ticker for candidate in selected}
     try:
         from investmentops.ai_providers import build_ai_provider, resolve_agent_provider
         from investmentops.analysis_engines.prompts import load_prompt
@@ -626,9 +644,17 @@ def verify_sector_scan_with_ai(
             data={"candidates": _sector_ai_payload(candidates, limit)},
         )
         summary = str(response.content or "")
-        approved = _parse_ai_buy_tickers(
+        global_decision = re.search(
+            r"(?im)^\s*Decisión global:\s*(BUY|WAIT)\s*$",
             summary,
-            [candidate.ticker for candidate in candidates if candidate.classification == "BUY"],
+        )
+        approved = (
+            _parse_ai_buy_tickers(
+                summary,
+                [candidate.ticker for candidate in selected],
+            )
+            if global_decision and global_decision.group(1).upper() == "BUY"
+            else set()
         )
     except Exception as exc:
         fallback = tuple(
@@ -648,6 +674,12 @@ def verify_sector_scan_with_ai(
     for candidate in candidates:
         if candidate.classification != "BUY":
             verified.append(candidate)
+        elif candidate.ticker not in selected_tickers:
+            verified.append(replace(
+                candidate,
+                classification="WATCH",
+                warnings=(*candidate.warnings, "Fuera del límite de verificación IA"),
+            ))
         elif candidate.ticker in approved:
             verified.append(replace(candidate, ai_verified=True))
         else:
@@ -773,15 +805,15 @@ def resolve_sector_scan_universe(
     config: dict[str, Any] | None = None,
     limit_per_sector: int = 10,
 ) -> list[str]:
-    """Construye un universo de busqueda amplio sin usar el perfil portfolio."""
+    """Construye un universo dinámico con los proveedores del perfil portfolio."""
     tickers: list[str] = []
     try:
         from investmentops.data_providers.yfinance_screener import get_combined_universe
 
         tickers.extend(get_combined_universe(
             config=config,
-            limit_per_screener=max(10, int(limit_per_sector)),
-            profile="opportunity",
+            limit_per_screener=50,
+            profile="portfolio",
         ))
     except Exception:
         pass

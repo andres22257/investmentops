@@ -879,7 +879,7 @@ def build_parser() -> argparse.ArgumentParser:
     sector_scan_parser.add_argument(
         "--universe",
         choices=["watchlist", "file", "market"],
-        default="file",
+        default="market",
         help="Fuente de tickers: 'file', 'watchlist' o 'market'.",
     )
     sector_scan_parser.add_argument(
@@ -1341,20 +1341,27 @@ def dispatch(
         from dataclasses import replace
 
         from investmentops.sector_scan import (
+            SECTOR_UNIVERSE_SEEDS,
             resolve_sector_scan_file,
-            resolve_sector_scan_universe,
             save_sector_scan_report,
             scan_sector_universe,
         )
-        from investmentops.screening import resolve_min_price
-
         sector_config = config if config is not None else load_config()
 
-        universe_source = getattr(args, "universe", "file")
+        universe_source = getattr(args, "universe", "market")
         if universe_source == "watchlist":
             tickers = list_watchlist(config=config)
         elif universe_source == "market":
-            tickers = resolve_sector_scan_universe(config=config)
+            market_tickers, _ = resolve_portfolio_universe(
+                getattr(args, "market", "world"),
+                config=sector_config,
+            )
+            sector_seeds = [
+                ticker
+                for sector_tickers in SECTOR_UNIVERSE_SEEDS.values()
+                for ticker in sector_tickers
+            ]
+            tickers = list(dict.fromkeys([*market_tickers, *sector_seeds]))
         else:
             path = getattr(args, "file", None) or _DEFAULT_PORTFOLIO_UNIVERSE_PATH
             tickers = resolve_sector_scan_file(path)

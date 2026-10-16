@@ -5,6 +5,7 @@ from unittest.mock import patch
 from investmentops.cli import dispatch, parse_args
 from investmentops.sector_scan import (
     SECTOR_UNIVERSE_SEEDS,
+    SectorScanCandidate,
     SectorScanResult,
     analyze_sector_candidates,
     verify_sector_scan_with_ai,
@@ -20,6 +21,9 @@ from investmentops.data_layer.market_data import MarketData
 
 
 def test_sector_scan_imports_and_parser_recognizes_command() -> None:
+    default_args = parse_args(["sector-scan"])
+    assert default_args.universe == "market"
+
     args = parse_args(["sector-scan", "--universe", "file", "--file", "tickers.txt"])
 
     assert args.command == "sector-scan"
@@ -62,6 +66,33 @@ def test_dispatch_sector_scan_empty_file_universe(tmp_path) -> None:
 
     assert result.universe_size == 0
     assert result.candidates == ()
+
+
+def test_dispatch_sector_scan_market_uses_portfolio_universe(monkeypatch, tmp_path) -> None:
+    scanned_tickers = []
+    monkeypatch.setattr(
+        "investmentops.cli.resolve_portfolio_universe",
+        lambda market, config: (["DYNAMIC"], {}),
+    )
+
+    def fake_scan(tickers, **kwargs):
+        scanned_tickers.extend(tickers)
+        return SectorScanResult(universe_size=len(tickers), candidates=())
+
+    monkeypatch.setattr("investmentops.sector_scan.scan_sector_universe", fake_scan)
+    monkeypatch.setattr(
+        "investmentops.sector_scan.save_sector_scan_report",
+        lambda result, output_dir: tmp_path / "report.md",
+    )
+
+    result = dispatch(parse_args(["sector-scan"]), config={})
+
+    expected_seeds = {
+        ticker for sector_tickers in SECTOR_UNIVERSE_SEEDS.values() for ticker in sector_tickers
+    }
+    assert scanned_tickers[0] == "DYNAMIC"
+    assert expected_seeds.issubset(set(scanned_tickers))
+    assert result.universe_size == len(scanned_tickers)
 
 
 def _record(ticker: str, **info):
@@ -181,6 +212,36 @@ def test_ai_verification_confirms_only_deterministic_buy(monkeypatch) -> None:
     assert all(candidate.classification != "BUY" for candidate in verified if candidate.ticker != "BUYME")
 
 
+def test_ai_global_wait_rejects_candidate_buy_line(monkeypatch) -> None:
+    candidates = analyze_sector_candidates([_record(
+        "BUYME", revenue=100, marketCap=100, netIncomeToCommon=20,
+        totalDebt=5, freeCashflow=15, revenueGrowth=.2, beta=.8,
+    )], minimum_comparable_group_size=1)
+    monkeypatch.setattr("investmentops.analysis_engines.prompts.load_prompt", lambda name: "prompt")
+    monkeypatch.setattr(
+        "investmentops.ai_providers.resolve_agent_provider",
+        lambda name, cfg: SimpleNamespace(provider="fake"),
+    )
+
+    class FakeProvider:
+        def complete(self, prompt, data):
+            return SimpleNamespace(content=(
+                "Decisión global: WAIT\n"
+                "BUYME: BUY | Entrada: $10 | Motivo: tesis | Riesgo: medio"
+            ))
+
+    monkeypatch.setattr(
+        "investmentops.ai_providers.build_ai_provider",
+        lambda provider, config, timeout: FakeProvider(),
+    )
+
+    verified, _, available = verify_sector_scan_with_ai(candidates, config={})
+
+    assert available is True
+    assert verified[0].classification == "WATCH"
+    assert verified[0].ai_verified is False
+
+
 def test_ai_failure_does_not_create_a_buy_signal(monkeypatch) -> None:
     candidates = analyze_sector_candidates([_record(
         "BUYME", revenue=100, marketCap=100, netIncomeToCommon=20,
@@ -224,9 +285,15 @@ def test_scan_limits_candidates_per_sector_and_counts_unknown(monkeypatch) -> No
 
 
 def test_sector_market_universe_declares_all_required_sector_seeds(monkeypatch) -> None:
+    captured = {}
+
+    def empty_universe(**kwargs):
+        captured.update(kwargs)
+        return []
+
     monkeypatch.setattr(
         "investmentops.data_providers.yfinance_screener.get_combined_universe",
-        lambda **kwargs: [],
+        empty_universe,
     )
 
     universe = resolve_sector_scan_universe(limit_per_sector=1)
@@ -234,6 +301,51 @@ def test_sector_market_universe_declares_all_required_sector_seeds(monkeypatch) 
     seed_tickers = {ticker for tickers in SECTOR_UNIVERSE_SEEDS.values() for ticker in tickers[:1]}
     assert seed_tickers.issubset(set(universe))
     assert len(universe) == len(SECTOR_UNIVERSE_SEEDS)
+    assert captured["profile"] == "portfolio"
+
+
+def test_ai_verifies_only_top_ranked_buy_candidates(monkeypatch) -> None:
+    candidates = tuple(
+        SectorScanCandidate(
+            ticker=f"RANK{rank:02}",
+            company_name=None,
+            sector="Technology",
+            industry="Software",
+            absolute_score=1.0 - rank / 100,
+            relative_score=0.8,
+            classification="BUY",
+            global_rank=rank,
+        )
+        for rank in range(31, 0, -1)
+    )
+    captured = {}
+
+    class FakeProvider:
+        def complete(self, prompt, data):
+            captured["tickers"] = [item["ticker"] for item in data["candidates"]]
+            return SimpleNamespace(content="RANK01: BUY")
+
+    monkeypatch.setattr("investmentops.analysis_engines.prompts.load_prompt", lambda name: "prompt")
+    monkeypatch.setattr(
+        "investmentops.ai_providers.resolve_agent_provider",
+        lambda name, cfg: SimpleNamespace(provider="fake"),
+    )
+    monkeypatch.setattr(
+        "investmentops.ai_providers.build_ai_provider",
+        lambda provider, config, timeout: FakeProvider(),
+    )
+
+    verified, _, available = verify_sector_scan_with_ai(candidates, config={})
+
+    assert available is True
+    assert len(captured["tickers"]) == 30
+    assert captured["tickers"][0] == "RANK01"
+    assert "RANK31" not in captured["tickers"]
+    rank_one = next(candidate for candidate in verified if candidate.ticker == "RANK01")
+    rank_31 = next(candidate for candidate in verified if candidate.ticker == "RANK31")
+    assert rank_one.ai_verified is True
+    assert rank_31.classification == "WATCH"
+    assert "Fuera del límite de verificación IA" in rank_31.warnings
 
 
 def test_currency_mismatch_uses_shared_conversion(monkeypatch) -> None:

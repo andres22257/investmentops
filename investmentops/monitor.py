@@ -424,6 +424,53 @@ def _expectations_buy_candidate(item: Any) -> bool:
         return False
 
 
+def _sector_scan_global_decision(payload: Any) -> str | None:
+    summary = getattr(payload, "ai_summary", None)
+    if not isinstance(summary, str):
+        return None
+    match = re.search(r"(?im)^\s*Decisión global:\s*(BUY|WAIT)\s*$", summary)
+    return match.group(1).upper() if match else None
+
+
+def _sector_scan_ai_results(payload: Any) -> list[str]:
+    decision = _sector_scan_global_decision(payload)
+    confirmed = {
+        str(getattr(candidate, "ticker", "") or "").strip().upper()
+        for candidate in (getattr(payload, "buy", None) or ())
+        if getattr(candidate, "ai_verified", False)
+    }
+    if decision != "BUY" or not confirmed:
+        return []
+
+    lines = ["Decisión IA: BUY"]
+    summary = str(getattr(payload, "ai_summary", "") or "")
+    pattern = re.compile(
+        r"^\s*([A-Z][A-Z0-9.\-]{0,9})\s*:\s*BUY\s*\|\s*(.+?)\s*$",
+        re.IGNORECASE,
+    )
+    included: set[str] = set()
+    for raw_line in summary.splitlines():
+        match = pattern.match(raw_line)
+        if not match:
+            continue
+        ticker = match.group(1).upper()
+        if ticker not in confirmed or ticker in included:
+            continue
+        detail = " ".join(match.group(2).split())
+        if len(detail) > 180:
+            detail = f"{detail[:177].rstrip()}..."
+        lines.append(f"{ticker}: {detail}")
+        included.add(ticker)
+        if len(included) == 3:
+            break
+
+    if not included:
+        lines.append(f"BUY confirmados: {', '.join(sorted(confirmed)[:3])}")
+    elif len(confirmed) > len(included):
+        lines.append(f"+{len(confirmed) - len(included)} BUY confirmados")
+    return lines
+
+
 def _format_expectations_buy(item: Any) -> str:
     """Formatea una compra final de expectations para el correo."""
     ticker = str(getattr(item, "ticker", "") or "").strip().upper()
@@ -465,6 +512,9 @@ def _summarize_signal_results(payload: Any) -> list[str]:
         return lines
     buy_candidates = getattr(payload, "buy", None)
     if buy_candidates and any(getattr(candidate, "ai_verified", False) for candidate in buy_candidates):
+        ai_summary = getattr(payload, "ai_summary", None)
+        if isinstance(ai_summary, str):
+            return _sector_scan_ai_results(payload)
         lines = []
         for candidate in buy_candidates:
             if not getattr(candidate, "ai_verified", False):
@@ -652,6 +702,9 @@ def _derive_decision(payload: Any) -> SignalDecision:
 
     # SectorScanResult: solo la lista BUY constituye una señal ejecutable.
     buy_candidates = getattr(payload, "buy", None)
+    if isinstance(getattr(payload, "ai_summary", None), str):
+        if _sector_scan_global_decision(payload) != "BUY":
+            return SignalDecision.NO_ACTION
     if buy_candidates and any(getattr(candidate, "ai_verified", False) for candidate in buy_candidates):
         return SignalDecision.SIGNAL
 
