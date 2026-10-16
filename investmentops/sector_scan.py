@@ -20,6 +20,8 @@ class SectorScanMetrics:
     pe: float | None = None
     pb: float | None = None
     ps: float | None = None
+    fcf_yield: float | None = None
+    fcf_yield_suspect: bool = False
     revenue_growth: float | None = None
     net_margin: float | None = None
     debt_to_revenue: float | None = None
@@ -45,6 +47,7 @@ class SectorScanCandidate:
     global_rank: int | None = None
     evidence: Mapping[str, Any] = field(default_factory=dict)
     ai_verified: bool = False
+    valuation_basis: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -58,6 +61,10 @@ class SectorScanResult:
     report_path: Path | None = None
     ai_summary: str | None = None
     ai_verified: bool = False
+    received_count: int = 0
+    unique_ticker_count: int = 0
+    duplicate_count: int = 0
+    analyzed_count: int = 0
 
 
 @dataclass(frozen=True)
@@ -71,6 +78,8 @@ class SectorScanComparison:
     sector_scan_decisions: Mapping[str, int]
     sector_scan_missing_data_count: int
     sector_scan_metrics_available: tuple[str, ...]
+    portfolio_top: tuple[str, ...] = ()
+    sector_scan_top: tuple[str, ...] = ()
 
 
 SECTOR_UNIVERSE_SEEDS: Mapping[str, tuple[str, ...]] = {
@@ -142,12 +151,14 @@ def _fetch_info(
                 "net_income": statement.net_income,
                 "debt": statement.debt,
                 "free_cash_flow": statement.free_cash_flow,
+                "_statement_currency_normalized": True,
             })
         if market_data is not None:
             normalized_info.update({
                 "currentPrice": market_data.price,
                 "marketCap": market_data.market_cap,
                 "multiples": dict(market_data.multiples),
+                "_market_currency_normalized": True,
             })
         if failures:
             normalized_info["normalization_failures"] = failures
@@ -194,34 +205,41 @@ def _metrics_from_info(info: Mapping[str, Any]) -> SectorScanMetrics:
     raw_free_cash_flow = _first_finite(info, "freeCashflow", "free_cash_flow", "free_cash_flow")
     quote_currency = info.get("currency")
     financial_currency = info.get("financialCurrency") or quote_currency
-    currency_consistent = not (
-        quote_currency and financial_currency and quote_currency != financial_currency
-    )
-    if quote_currency and financial_currency and quote_currency != financial_currency:
-        currency_consistent = True
-        market_cap = _convert_amount(raw_market_cap, quote_currency)
+    statement_is_usd = bool(info.get("_statement_currency_normalized"))
+    market_is_usd = bool(info.get("_market_currency_normalized"))
+    currency_consistent = True
+    if statement_is_usd:
+        revenue, net_income, debt, free_cash_flow = raw_revenue, raw_net_income, raw_debt, raw_free_cash_flow
+    elif financial_currency:
         revenue = _convert_amount(raw_revenue, financial_currency)
         net_income = _convert_amount(raw_net_income, financial_currency)
         debt = _convert_amount(raw_debt, financial_currency)
         free_cash_flow = _convert_amount(raw_free_cash_flow, financial_currency)
         if any(raw is not None and converted is None for raw, converted in (
-            (raw_market_cap, market_cap),
-            (raw_revenue, revenue),
-            (raw_net_income, net_income),
-            (raw_debt, debt),
-            (raw_free_cash_flow, free_cash_flow),
+            (raw_revenue, revenue), (raw_net_income, net_income),
+            (raw_debt, debt), (raw_free_cash_flow, free_cash_flow),
         )):
             currency_consistent = False
     else:
-        revenue = raw_revenue
-        net_income = raw_net_income
+        revenue, net_income, debt, free_cash_flow = raw_revenue, raw_net_income, raw_debt, raw_free_cash_flow
+        currency_consistent = False
+    if market_is_usd:
         market_cap = raw_market_cap
-        debt = raw_debt
-        free_cash_flow = raw_free_cash_flow
-    current_price = _convert_amount(
-        _first_finite(info, "currentPrice", "regularMarketPrice", "price"),
-        quote_currency,
-    )
+        current_price = _first_finite(info, "currentPrice", "regularMarketPrice", "price")
+    elif quote_currency:
+        market_cap = _convert_amount(raw_market_cap, quote_currency)
+        current_price = _convert_amount(
+            _first_finite(info, "currentPrice", "regularMarketPrice", "price"),
+            quote_currency,
+        )
+        if (raw_market_cap is not None and market_cap is None) or (
+            _first_finite(info, "currentPrice", "regularMarketPrice", "price") is not None and current_price is None
+        ):
+            currency_consistent = False
+    else:
+        market_cap = raw_market_cap
+        current_price = _first_finite(info, "currentPrice", "regularMarketPrice", "price")
+        currency_consistent = False
     pe = _first_finite(info, "forwardPE", "trailingPE", "pe") or _first_finite(multiples, "pe", "forward_pe", "forwardPE")
     pb = _first_finite(info, "priceToBook", "pb") or _first_finite(multiples, "pb", "price_to_book", "priceToBook")
     ps = _first_finite(info, "priceToSalesTrailing12Months", "priceToSales", "ps") or _first_finite(multiples, "ps", "price_to_sales", "priceToSales")
@@ -238,6 +256,12 @@ def _metrics_from_info(info: Mapping[str, Any]) -> SectorScanMetrics:
             net_margin = net_income / revenue
         if debt is not None:
             debt_to_revenue = debt / revenue
+    raw_fcf_yield = (
+        free_cash_flow / market_cap
+        if free_cash_flow is not None and free_cash_flow > 0
+        and market_cap is not None and market_cap > 0
+        else None
+    )
     return SectorScanMetrics(
         current_price=current_price,
         revenue=revenue,
@@ -248,48 +272,38 @@ def _metrics_from_info(info: Mapping[str, Any]) -> SectorScanMetrics:
         pe=pe if pe is not None and pe > 0 else None,
         pb=pb if pb is not None and pb > 0 else None,
         ps=ps if ps is not None and ps > 0 else None,
+        fcf_yield=raw_fcf_yield if raw_fcf_yield is None or raw_fcf_yield <= 0.30 else None,
+        fcf_yield_suspect=raw_fcf_yield is not None and raw_fcf_yield > 0.30,
         revenue_growth=_first_finite(info, "revenueGrowth", "revenue_growth"),
         net_margin=net_margin,
         debt_to_revenue=debt_to_revenue,
         beta=_first_finite(info, "beta"),
-        currency="USD" if quote_currency and financial_currency and quote_currency != financial_currency and currency_consistent else financial_currency or quote_currency,
+        currency=(
+            "USD" if (statement_is_usd or market_is_usd or (quote_currency and financial_currency)) and currency_consistent
+            else financial_currency or quote_currency
+        ),
         currency_consistent=currency_consistent,
     )
 
 
-def _apply_min_price_gate(
-    candidates: Sequence[SectorScanCandidate],
-    minimum_price: float,
-) -> tuple[SectorScanCandidate, ...]:
-    if minimum_price <= 0:
-        return tuple(candidates)
-    gated: list[SectorScanCandidate] = []
-    for candidate in candidates:
-        price = candidate.metrics.current_price
-        if price is None:
-            gated.append(replace(
-                candidate,
-                classification="EXCLUDED",
-                missing_data=(*candidate.missing_data, "current_price"),
-                exclusion_reasons=(*candidate.exclusion_reasons, "precio no disponible"),
-            ))
-        elif price < minimum_price:
-            gated.append(replace(
-                candidate,
-                classification="EXCLUDED",
-                exclusion_reasons=(
-                    *candidate.exclusion_reasons,
-                    f"precio inferior a ${minimum_price:.2f}",
-                ),
-            ))
-        else:
-            gated.append(candidate)
-    return tuple(gated)
-
-
-def _sector_profile(sector: str | None) -> str:
+def _sector_profile(sector: str | None, industry: str | None = None) -> str:
     value = (sector or "").casefold()
-    return "financial" if "financial" in value or "bank" in value else "general"
+    industry_value = (industry or "").casefold()
+    if "financial" in value or "bank" in value:
+        return "financial"
+    if "technology" in value:
+        return "technology"
+    mineral_industry = any(token in industry_value for token in (
+        "gold", "silver", "copper", "aluminum", "steel", "iron", "uranium",
+        "lithium", "metals", "mining", "coal", "precious metals", "industrial metals",
+    ))
+    if "basic materials" in value and mineral_industry:
+        return "materials_cyclical"
+    if "energy" in value:
+        return "energy_cyclical"
+    if "real estate" in value:
+        return "unsupported"
+    return "cash_flow"
 
 
 def _normalize_company_name(value: Any) -> str | None:
@@ -333,7 +347,7 @@ def deduplicate_sector_records(records: Sequence[Mapping[str, Any]]) -> list[dic
 
 def _score_candidate(
     candidate: SectorScanCandidate,
-) -> tuple[float, tuple[str, ...], tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
+) -> tuple[float, tuple[str, ...], tuple[str, ...], tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
     metrics = candidate.metrics
     missing: list[str] = []
     warnings: list[str] = []
@@ -348,46 +362,115 @@ def _score_candidate(
         missing.append("net_income_or_free_cash_flow")
     if metrics.currency is None:
         missing.append("currency")
+    if not candidate.sector:
+        missing.append("sector")
     if not metrics.currency_consistent:
         reasons.append("moneda inconsistente")
     if metrics.net_income is not None and metrics.net_income <= 0:
         warnings.append("beneficio negativo: P/E no utilizado")
+    if metrics.fcf_yield_suspect:
+        reasons.append("FCF yield > 30%; datos posiblemente inconsistentes")
+        warnings.append("FCF yield anómalo; no se usa para recomendar")
 
+    profile = _sector_profile(candidate.sector, candidate.industry)
     valuation_values: list[float] = []
-    if metrics.pe is not None:
-        valuation_values.append(max(0.0, min(1.0, 1.0 / (1.0 + metrics.pe / 20.0))))
-        used.append("pe")
-    if metrics.pb is not None and _sector_profile(candidate.sector) == "financial":
-        valuation_values.append(max(0.0, min(1.0, 1.0 / (1.0 + metrics.pb / 2.0))))
-        used.append("pb")
+    valuation_weights: list[float] = []
+    valuation_basis: list[str] = []
+    if profile == "financial":
+        if metrics.pb is not None:
+            valuation_values.append(0.65 * max(0.0, min(1.0, 1.0 / (1.0 + metrics.pb / 2.0))))
+            valuation_weights.append(0.65)
+            valuation_basis.append("P/B")
+            used.append("pb")
+        if metrics.pe is not None:
+            valuation_values.append(0.35 * max(0.0, min(1.0, 1.0 / (1.0 + metrics.pe / 15.0))))
+            valuation_weights.append(0.35)
+            valuation_basis.append("P/E")
+            used.append("pe")
+    elif profile == "technology":
+        if metrics.fcf_yield is not None:
+            valuation_values.append(0.65 * max(0.0, min(1.0, metrics.fcf_yield / 0.08)))
+            valuation_weights.append(0.65)
+            valuation_basis.append("FCF yield")
+            used.append("fcf_yield")
+        if metrics.pe is not None:
+            valuation_values.append(0.35 * max(0.0, min(1.0, 1.0 / (1.0 + metrics.pe / 25.0))))
+            valuation_weights.append(0.35)
+            valuation_basis.append("P/E")
+            used.append("pe")
+    elif profile == "materials_cyclical":
+        if metrics.fcf_yield is not None:
+            valuation_values.append(0.70 * max(0.0, min(1.0, metrics.fcf_yield / 0.10)))
+            valuation_weights.append(0.70)
+            valuation_basis.append("FCF yield")
+            used.append("fcf_yield")
+        if metrics.pe is not None and metrics.free_cash_flow is not None and metrics.free_cash_flow > 0:
+            valuation_values.append(0.30 * max(0.0, min(1.0, 1.0 / (1.0 + metrics.pe / 15.0))))
+            valuation_weights.append(0.30)
+            valuation_basis.append("P/E (cíclico, auxiliar)")
+            used.append("pe")
+            warnings.append("sector cíclico: P/E es auxiliar y requiere FCF positivo")
+    else:
+        if metrics.fcf_yield is not None:
+            valuation_values.append(max(0.0, min(1.0, metrics.fcf_yield / 0.08)))
+            valuation_weights.append(1.0)
+            valuation_basis.append("FCF yield")
+            used.append("fcf_yield")
+        if metrics.pe is not None:
+            warnings.append("P/E no puntúa en este perfil sectorial")
+        if metrics.pb is not None:
+            warnings.append("P/B no puntúa fuera de servicios financieros")
+    if profile == "unsupported":
+        valuation_values.clear()
+        valuation_weights.clear()
+        valuation_basis.clear()
+        used = [metric for metric in used if metric not in {"pe", "pb", "ps", "fcf_yield"}]
+        missing.append("sector_specific_valuation")
+        warnings.append("Real Estate requiere FFO/AFFO; FCF/P/E no se usa como sustituto")
     if metrics.ps is not None:
-        valuation_values.append(max(0.0, min(1.0, 1.0 / (1.0 + metrics.ps / 5.0))))
-        used.append("ps")
+        warnings.append("P/S se informa como contexto y no basta para valorar una compra")
     if not valuation_values:
         missing.append("valuation")
-    valuation = sum(valuation_values) / len(valuation_values) if valuation_values else 0.0
+    valuation = (
+        min(1.0, sum(valuation_values) / sum(valuation_weights))
+        if valuation_values and sum(valuation_weights) > 0
+        else 0.0
+    )
 
     quality_values: list[float] = []
     if metrics.net_margin is not None:
         quality_values.append(max(0.0, min(1.0, (metrics.net_margin + 0.10) / 0.30)))
         used.append("net_margin")
-    if metrics.free_cash_flow is not None:
+    if metrics.free_cash_flow is not None and profile != "financial":
         quality_values.append(1.0 if metrics.free_cash_flow > 0 else 0.0)
         used.append("free_cash_flow")
+    elif metrics.free_cash_flow is not None:
+        warnings.append("FCF no puntúa en financieras; requiere métricas bancarias específicas")
     if not quality_values:
         missing.append("quality")
     quality = sum(quality_values) / len(quality_values) if quality_values else 0.0
 
     risk_values: list[float] = []
-    if metrics.debt_to_revenue is not None:
+    if metrics.debt_to_revenue is not None and profile != "financial":
         risk_values.append(max(0.0, min(1.0, 1.0 - metrics.debt_to_revenue / 2.0)))
         used.append("debt_to_revenue")
+    elif metrics.debt_to_revenue is not None:
+        warnings.append("deuda/ingresos no puntúa en financieras")
     if metrics.beta is not None:
         risk_values.append(max(0.0, min(1.0, 1.0 - metrics.beta / 2.5)))
         used.append("beta")
     if not risk_values:
         missing.append("risk")
     risk = sum(risk_values) / len(risk_values) if risk_values else 0.0
+
+    if metrics.beta is not None and metrics.beta >= 2.2:
+        warnings.append("beta elevada; reduce confianza y exige mayor margen de seguridad")
+        if metrics.beta >= 3.0:
+            reasons.append("riesgo crítico: beta >= 3.0")
+    if profile != "financial" and metrics.debt_to_revenue is not None and metrics.debt_to_revenue > 1.3:
+        warnings.append("apalancamiento elevado; exige FCF y tesis especialmente sólidas")
+        if metrics.debt_to_revenue > 2.0:
+            reasons.append("riesgo crítico: deuda/ingresos > 2.0")
 
     growth = max(0.0, min(1.0, (metrics.revenue_growth or 0.0) / 0.20))
     if metrics.revenue_growth is not None:
@@ -403,15 +486,17 @@ def _score_candidate(
         tuple(dict.fromkeys(warnings)),
         tuple(dict.fromkeys(reasons)),
         tuple(dict.fromkeys(used)),
+        tuple(dict.fromkeys(valuation_basis)),
     )
 
 
 def analyze_sector_candidates(
     records: Sequence[Mapping[str, Any]],
     *,
-    minimum_absolute_score: float = 0.60,
-    minimum_relative_score: float = 0.60,
+    minimum_absolute_score: float = 0.78,
+    minimum_relative_score: float = 0.75,
     minimum_comparable_group_size: int = 3,
+    minimum_price: float = 0.0,
 ) -> tuple[SectorScanCandidate, ...]:
     """Calcula scores y decisiones desde registros ya obtenidos, sin red."""
     candidates: list[SectorScanCandidate] = []
@@ -425,36 +510,77 @@ def analyze_sector_candidates(
             industry=info.get("industry") or record.get("industry"),
             metrics=_metrics_from_info(info),
         )
-        score, missing, warnings, reasons, used = _score_candidate(candidate)
+        if minimum_price > 0:
+            current_price = candidate.metrics.current_price
+            if current_price is None or current_price < minimum_price:
+                reason = (
+                    "precio no disponible"
+                    if current_price is None
+                    else f"precio inferior a ${minimum_price:.2f}"
+                )
+                missing_data = ("current_price",) if current_price is None else ()
+                candidates.append(replace(
+                    candidate,
+                    classification="EXCLUDED",
+                    missing_data=missing_data,
+                    exclusion_reasons=(reason,),
+                ))
+                continue
+        score, missing, warnings, reasons, used, valuation_basis = _score_candidate(candidate)
+        missing = list(missing)
+        reasons = list(reasons)
         candidates.append(
             replace(
                 candidate,
                 absolute_score=score,
-                missing_data=missing,
+                missing_data=tuple(dict.fromkeys(missing)),
                 warnings=warnings,
-                exclusion_reasons=reasons,
+                exclusion_reasons=tuple(dict.fromkeys(reasons)),
                 metrics_used=used,
+                valuation_basis=valuation_basis,
+                classification="EXCLUDED" if reasons and any(reason.startswith("precio ") for reason in reasons) else "WATCH",
             )
         )
 
-    groups: dict[tuple[str, str], list[SectorScanCandidate]] = {}
-    for candidate in candidates:
-        group_name = (candidate.industry or candidate.sector or "").casefold()
-        currency = (candidate.metrics.currency or "").casefold()
-        groups.setdefault((group_name, currency), []).append(candidate)
+    core_missing = {
+        "revenue", "valuation", "net_income_or_free_cash_flow",
+        "current_price", "sector", "currency",
+    }
+    candidates = [
+        replace(candidate, classification="EXCLUDED")
+        if core_missing.intersection(candidate.missing_data) or candidate.exclusion_reasons
+        else candidate
+        for candidate in candidates
+    ]
 
+    industry_groups: dict[tuple[str, str], list[SectorScanCandidate]] = {}
+    sector_groups: dict[tuple[str, str], list[SectorScanCandidate]] = {}
+    relative_warnings: dict[str, str] = {}
     relative: dict[str, float | None] = {}
-    for group in groups.values():
+    for candidate in candidates:
+        currency = (candidate.metrics.currency or "").casefold()
+        industry = (candidate.industry or "").casefold()
+        sector = (candidate.sector or "").casefold()
+        if industry:
+            industry_groups.setdefault((industry, currency), []).append(candidate)
+        if sector:
+            sector_groups.setdefault((sector, currency), []).append(candidate)
+        if not industry and not sector:
+            relative_warnings[candidate.ticker] = "comparación relativa no disponible: sector/industria desconocido"
+
+    fallback_candidates: list[SectorScanCandidate] = []
+    for group in industry_groups.values():
         valid = [
             candidate
             for candidate in group
             if candidate.absolute_score is not None
             and not candidate.exclusion_reasons
-            and not candidate.missing_data
+            and candidate.classification != "EXCLUDED"
         ]
         if len(valid) < minimum_comparable_group_size:
-            for candidate in group:
-                relative[candidate.ticker] = None
+            fallback_candidates.extend(
+                candidate for candidate in group if candidate.classification != "EXCLUDED"
+            )
             continue
         ordered = sorted(valid, key=lambda candidate: candidate.absolute_score or 0.0)
         if len(ordered) == 1:
@@ -463,10 +589,45 @@ def analyze_sector_candidates(
         for index, candidate in enumerate(ordered):
             relative[candidate.ticker] = index / (len(ordered) - 1)
 
+    for candidate in candidates:
+        if not candidate.industry and candidate.sector and candidate.classification != "EXCLUDED":
+            fallback_candidates.append(candidate)
+    fallback_by_sector: dict[tuple[str, str], list[SectorScanCandidate]] = {}
+    for candidate in fallback_candidates:
+        key = ((candidate.sector or "").casefold(), (candidate.metrics.currency or "").casefold())
+        fallback_by_sector.setdefault(key, []).append(candidate)
+    for key, needs_fallback in fallback_by_sector.items():
+        pool = [
+            candidate for candidate in sector_groups.get(key, ())
+            if candidate.absolute_score is not None
+            and not candidate.exclusion_reasons
+            and candidate.classification != "EXCLUDED"
+        ]
+        if len(pool) < minimum_comparable_group_size:
+            for candidate in needs_fallback:
+                relative[candidate.ticker] = None
+                relative_warnings[candidate.ticker] = (
+                    f"comparables insuficientes en industria y sector: {len(pool)}/{minimum_comparable_group_size} válidos"
+                )
+            continue
+        ordered_pool = sorted(pool, key=lambda candidate: candidate.absolute_score or 0.0)
+        for candidate in needs_fallback:
+            position = next((index for index, item in enumerate(ordered_pool) if item.ticker == candidate.ticker), None)
+            relative[candidate.ticker] = (
+                position / (len(ordered_pool) - 1)
+                if position is not None and len(ordered_pool) > 1
+                else None
+            )
+            relative_warnings[candidate.ticker] = "comparación de fallback por sector; confianza menor que por industria"
+
     ranked = sorted(
-        (candidate for candidate in candidates if candidate.absolute_score is not None),
-        key=lambda candidate: candidate.absolute_score or 0.0,
-        reverse=True,
+        (
+            candidate for candidate in candidates
+            if candidate.absolute_score is not None
+            and not candidate.exclusion_reasons
+            and candidate.classification != "EXCLUDED"
+        ),
+        key=lambda candidate: (-(candidate.absolute_score or 0.0), candidate.ticker),
     )
     global_ranks = {candidate.ticker: index for index, candidate in enumerate(ranked, 1)}
 
@@ -478,18 +639,22 @@ def analyze_sector_candidates(
             candidate.metrics.free_cash_flow is None or candidate.metrics.free_cash_flow <= 0
         ):
             reasons.append("pérdidas")
-        if candidate.missing_data:
-            classification = (
-                "EXCLUDED"
-                if "revenue" in candidate.missing_data or "valuation" in candidate.missing_data
-                else "WATCH"
-            )
+        if candidate.classification == "EXCLUDED":
+            classification = "EXCLUDED"
+        elif set(candidate.missing_data).intersection({"risk", "quality"}):
+            classification = "WATCH"
+        elif set(candidate.missing_data).intersection({"revenue", "valuation", "net_income_or_free_cash_flow", "current_price", "sector", "currency"}):
+            classification = "EXCLUDED"
         elif reasons:
             classification = "EXCLUDED"
         elif (
             (candidate.absolute_score or 0.0) >= minimum_absolute_score
             and relative_score is not None
             and relative_score >= minimum_relative_score
+            and not any(
+                marker in " ".join(candidate.warnings).casefold()
+                for marker in ("comparación de fallback", "beta elevada", "apalancamiento elevado")
+            )
         ):
             classification = "BUY"
         else:
@@ -501,6 +666,10 @@ def analyze_sector_candidates(
                 classification=classification,
                 exclusion_reasons=tuple(dict.fromkeys(reasons)),
                 global_rank=global_ranks.get(candidate.ticker),
+                warnings=tuple(dict.fromkeys((
+                    *candidate.warnings,
+                    *((relative_warnings[candidate.ticker],) if candidate.ticker in relative_warnings else ()),
+                ))),
             )
         )
     return tuple(finalized)
@@ -554,6 +723,23 @@ def _enrich_with_portfolio_evidence(
             evidence["analyst_ratings"] = _fetch_analyst_ratings(candidate.ticker, config=dict(config or {}))
         except Exception:
             evidence["analyst_ratings"] = {}
+        try:
+            from investmentops.sec_edgar import analyze_filings_for_insights, fetch_filings_metadata
+
+            filings = fetch_filings_metadata(candidate.ticker, limit=3)
+            evidence["sec_filings"] = [
+                {
+                    "form": item.get("form"),
+                    "filing_date": item.get("filing_date"),
+                    "filing_href": item.get("filing_href"),
+                }
+                for item in filings or []
+            ]
+            evidence["sec_insights"] = analyze_filings_for_insights(candidate.ticker, limit=1) or []
+        except Exception as exc:
+            evidence["sec_filings"] = []
+            evidence["sec_insights"] = []
+            evidence["sec_status"] = f"unavailable:{type(exc).__name__}"
         enriched_by_ticker[candidate.ticker] = replace(candidate, evidence=evidence)
     return tuple(enriched_by_ticker.get(candidate.ticker, candidate) for candidate in candidates)
 
@@ -585,6 +771,7 @@ def _sector_ai_payload(candidates: Sequence[SectorScanCandidate], limit: int = 3
             "absolute_score": candidate.absolute_score,
             "relative_score": candidate.relative_score,
             "global_rank": candidate.global_rank,
+            "valuation_basis": candidate.valuation_basis,
             "metrics": {
                 name: getattr(candidate.metrics, name)
                 for name in candidate.metrics.__dataclass_fields__
@@ -612,6 +799,104 @@ def _parse_ai_buy_tickers(text: str, known_tickers: Sequence[str]) -> set[str]:
         if ticker in known:
             approved.add(ticker)
     return approved
+
+
+def _ai_buy_is_evidence_consistent(
+    candidate: SectorScanCandidate,
+    summary: str,
+) -> bool:
+    ticker_pattern = re.compile(rf"(?im)^\s*{re.escape(candidate.ticker)}\s*:\s*BUY\b[^\r\n]*")
+    match = ticker_pattern.search(summary)
+    if match is None:
+        return False
+    line = match.group(0)
+    price_stats = candidate.evidence.get("price_statistics")
+    expected_entry = _finite((price_stats or {}).get("recommended_buy_price")) if isinstance(price_stats, Mapping) else None
+    entry_match = re.search(r"\bEntrada\s*:\s*\$?\s*([\d,]+(?:\.\d+)?)", line, re.IGNORECASE)
+    if expected_entry is None or entry_match is None:
+        return False
+    claimed_entry = _finite(entry_match.group(1).replace(",", ""))
+    if claimed_entry is None or abs(claimed_entry - expected_entry) > max(0.05, expected_entry * 0.05):
+        return False
+
+    basis = {value.casefold() for value in candidate.valuation_basis}
+    metric_aliases = {
+        "pe": ("P/E", ("pe", "forward_pe", "p/e")),
+        "pb": ("P/B", ("pb", "p/b")),
+        "ps": ("P/S", ("ps", "p/s")),
+    }
+    raw_metrics = {
+        "pe": candidate.metrics.pe,
+        "pb": candidate.metrics.pb,
+        "ps": candidate.metrics.ps,
+    }
+    for key, (label, basis_aliases) in metric_aliases.items():
+        pattern = re.compile(rf"\bP\s*/?\s*{key[-1].upper()}\b", re.IGNORECASE)
+        claims = list(pattern.finditer(line))
+        if not claims:
+            continue
+        if not any(alias in basis for alias in basis_aliases):
+            return False
+        number_pattern = re.compile(rf"\bP\s*/?\s*{key[-1].upper()}\b\s*(?:[:=])?\s*([\d]+(?:\.\d+)?)", re.IGNORECASE)
+        number_match = number_pattern.search(line)
+        if number_match is None:
+            return False
+        claimed_value = _finite(number_match.group(1))
+        actual_value = raw_metrics[key]
+        if claimed_value is None or actual_value is None or abs(claimed_value - actual_value) > max(0.05, actual_value * 0.05):
+            return False
+
+    fcf_claim = re.search(r"\bFCF\s+yield\s*[:=]?\s*([\d]+(?:\.\d+)?)\s*(%)?", line, re.IGNORECASE)
+    if fcf_claim:
+        if "fcf yield" not in basis or candidate.metrics.fcf_yield is None:
+            return False
+        claimed_fcf_yield = _finite(fcf_claim.group(1))
+        if claimed_fcf_yield is None:
+            return False
+        if fcf_claim.group(2):
+            claimed_fcf_yield /= 100.0
+        elif claimed_fcf_yield > 1:
+            claimed_fcf_yield /= 100.0
+        if abs(claimed_fcf_yield - candidate.metrics.fcf_yield) > max(0.005, candidate.metrics.fcf_yield * 0.05):
+            return False
+
+    beta_claim = re.search(r"\bBeta\s*[:=]?\s*([\d]+(?:\.\d+)?)", line, re.IGNORECASE)
+    if beta_claim:
+        claimed_beta = _finite(beta_claim.group(1))
+        actual_beta = candidate.metrics.beta
+        if claimed_beta is None or actual_beta is None or abs(claimed_beta - actual_beta) > max(0.05, actual_beta * 0.05):
+            return False
+
+    debt_claim = re.search(r"\b(?:debt\s*/\s*revenue|deuda\s*/\s*ingresos)\s*(?:[:=><]+)?\s*([\d]+(?:\.\d+)?)", line, re.IGNORECASE)
+    if debt_claim:
+        claimed_debt_ratio = _finite(debt_claim.group(1))
+        actual_debt_ratio = candidate.metrics.debt_to_revenue
+        if (
+            "debt_to_revenue" not in candidate.metrics_used
+            or claimed_debt_ratio is None
+            or actual_debt_ratio is None
+            or abs(claimed_debt_ratio - actual_debt_ratio) > max(0.05, actual_debt_ratio * 0.05)
+        ):
+            return False
+
+    return True
+
+
+def _sanitize_ai_summary(
+    summary: str,
+    candidates: Sequence[SectorScanCandidate],
+    approved: set[str],
+) -> str:
+    if not approved:
+        return "Decisión global: WAIT\nMotivo: Ningún BUY superó la validación de datos y precio de entrada."
+    known = {candidate.ticker for candidate in candidates}
+    lines = ["Decisión global: BUY"]
+    for raw_line in summary.splitlines():
+        line = raw_line.strip()
+        match = re.match(r"([A-Z][A-Z0-9.\-]{0,14})\s*:\s*BUY\b", line, re.IGNORECASE)
+        if match and match.group(1).upper() in known and match.group(1).upper() in approved:
+            lines.append(line)
+    return "\n".join(lines)
 
 
 def verify_sector_scan_with_ai(
@@ -648,7 +933,7 @@ def verify_sector_scan_with_ai(
             r"(?im)^\s*Decisión global:\s*(BUY|WAIT)\s*$",
             summary,
         )
-        approved = (
+        ai_approved = (
             _parse_ai_buy_tickers(
                 summary,
                 [candidate.ticker for candidate in selected],
@@ -656,6 +941,12 @@ def verify_sector_scan_with_ai(
             if global_decision and global_decision.group(1).upper() == "BUY"
             else set()
         )
+        selected_by_ticker = {candidate.ticker: candidate for candidate in selected}
+        approved = {
+            ticker for ticker in ai_approved
+            if _ai_buy_is_evidence_consistent(selected_by_ticker[ticker], summary)
+        }
+        summary = _sanitize_ai_summary(summary, selected, approved)
     except Exception as exc:
         fallback = tuple(
             replace(
@@ -691,6 +982,43 @@ def verify_sector_scan_with_ai(
     return tuple(verified), summary, True
 
 
+def _apply_entry_timing_gate(
+    candidates: Sequence[SectorScanCandidate],
+    *,
+    max_entry_percentile: float = 25.0,
+    minimum_price_observations: int = 500,
+) -> tuple[SectorScanCandidate, ...]:
+    """Degrada a WATCH las compras no ejecutables en un precio razonable."""
+    updated: list[SectorScanCandidate] = []
+    for candidate in candidates:
+        if candidate.classification != "BUY":
+            updated.append(candidate)
+            continue
+        stats = candidate.evidence.get("price_statistics")
+        stats = stats if isinstance(stats, Mapping) else {}
+        current_price = _finite(stats.get("current_price"))
+        entry_price = _finite(stats.get("recommended_buy_price"))
+        percentile = _finite(stats.get("current_percentile"))
+        observations = _finite(stats.get("observations"))
+        confidence = str(stats.get("price_confidence") or "").upper()
+        reasons: list[str] = []
+        if current_price is None or entry_price is None or percentile is None:
+            reasons.append("timing de entrada no verificable")
+        elif current_price > entry_price * 1.01 or percentile > max_entry_percentile:
+            reasons.append("precio actual fuera de zona de entrada (P25)")
+        if observations is None or observations < minimum_price_observations or confidence not in {"MEDIUM", "HIGH"}:
+            reasons.append("histórico de precio insuficiente para validar entrada")
+        if reasons:
+            updated.append(replace(
+                candidate,
+                classification="WATCH",
+                warnings=tuple(dict.fromkeys((*candidate.warnings, *reasons))),
+            ))
+        else:
+            updated.append(candidate)
+    return tuple(updated)
+
+
 def compare_with_portfolio(
     result: SectorScanResult,
     portfolio_result: Any,
@@ -719,6 +1047,14 @@ def compare_with_portfolio(
         "WATCH": len(result.watch),
         "EXCLUDED": len(result.excluded),
     }
+    portfolio_top = tuple(portfolio_ranked[:10])
+    sector_top = tuple(
+        candidate.ticker
+        for candidate in sorted(
+            (item for item in result.candidates if item.classification != "EXCLUDED"),
+            key=lambda item: item.global_rank if item.global_rank is not None else math.inf,
+        )[:10]
+    )
     return SectorScanComparison(
         portfolio_candidate_count=len(portfolio_ranked),
         sector_scan_candidate_count=len(result.candidates),
@@ -729,6 +1065,8 @@ def compare_with_portfolio(
         sector_scan_decisions=decisions,
         sector_scan_missing_data_count=sum(bool(candidate.missing_data) for candidate in result.candidates),
         sector_scan_metrics_available=available_metrics,
+        portfolio_top=portfolio_top,
+        sector_scan_top=sector_top,
     )
 
 
@@ -742,6 +1080,7 @@ def scan_sector_universe(
     config: Mapping[str, Any] | None = None,
     minimum_price: float = 5.0,
 ) -> SectorScanResult:
+    received_count = sum(bool(ticker and ticker.strip()) for ticker in tickers)
     normalized = list(dict.fromkeys(
         ticker.strip().upper() for ticker in tickers if ticker and ticker.strip()
     ))
@@ -755,6 +1094,7 @@ def scan_sector_universe(
         }
         for ticker in normalized
     ])
+    deduplicated_count = max(0, len(normalized) - len(records))
     if allowed_sectors:
         records = [
             record
@@ -772,14 +1112,15 @@ def scan_sector_universe(
             sector_seen[sector] = count + 1
             limited_records.append(record)
         records = limited_records
-    candidates = _apply_min_price_gate(
-        analyze_sector_candidates(records),
-        minimum_price,
+    candidates = analyze_sector_candidates(
+        records,
+        minimum_price=minimum_price,
     )
     ai_summary = None
     ai_verified = False
     if verify_with_ai and candidates:
         candidates = _enrich_with_portfolio_evidence(candidates, config=config)
+        candidates = _apply_entry_timing_gate(candidates)
         candidates, ai_summary, ai_verified = verify_sector_scan_with_ai(
             candidates,
             config=config,
@@ -797,6 +1138,10 @@ def scan_sector_universe(
         sector_counts=sector_counts,
         ai_summary=ai_summary,
         ai_verified=ai_verified,
+        received_count=received_count,
+        unique_ticker_count=len(normalized),
+        duplicate_count=deduplicated_count,
+        analyzed_count=len(candidates),
     )
 
 
@@ -830,6 +1175,8 @@ def render_sector_scan_comparison(comparison: SectorScanComparison) -> str:
         f"- Candidatos sector-scan: {comparison.sector_scan_candidate_count}",
         f"- Sectores portfolio: {', '.join(comparison.portfolio_sectors) or 'N/D'}",
         f"- Sectores sector-scan: {', '.join(comparison.sector_scan_sectors) or 'N/D'}",
+        f"- Top portfolio: {', '.join(comparison.portfolio_top) or 'N/D'}",
+        f"- Top sector-scan elegible: {', '.join(comparison.sector_scan_top) or 'N/D'}",
         f"- Candidatos repetidos: {', '.join(comparison.repeated_tickers) or 'ninguno'}",
         f"- Decision portfolio: {comparison.portfolio_decision or 'N/D'}",
         f"- Decisiones sector-scan: {dict(comparison.sector_scan_decisions)}",
@@ -844,15 +1191,31 @@ def render_sector_scan_report(
     *,
     comparison: SectorScanComparison | None = None,
 ) -> str:
-    lines = ["# Sector Scan", "", f"Universo analizado: {result.universe_size}", ""]
+    excluded_count = sum(candidate.classification == "EXCLUDED" for candidate in result.candidates)
+    included_count = len(result.candidates) - excluded_count
+    lines = [
+        "# Sector Scan",
+        "",
+        f"Tickers recibidos: {result.received_count or result.universe_size}",
+        f"Tickers únicos: {result.unique_ticker_count or result.universe_size}",
+        f"Duplicados económicos eliminados: {result.duplicate_count}",
+        f"Candidatos evaluados: {result.analyzed_count or len(result.candidates)}",
+        f"Candidatos no excluidos (BUY/WATCH): {included_count}",
+        f"Excluidos: {excluded_count}",
+        "",
+        "Política de valoración: financieras = P/B y P/E; tecnología = FCF yield y P/E; minería/metales = FCF yield y P/E auxiliar solo con FCF positivo; otros sectores = FCF yield. P/S es contexto y no habilita BUY. Real Estate requiere FFO/AFFO y no se compra con FCF/P/E sustitutos.",
+        "El rank global solo se asigna a candidatos no excluidos; WATCH no equivale a BUY. La entrada usa el percentil 25 del histórico reciente en USD y solo se acepta BUY IA si coincide con ese dato.",
+        "",
+    ]
     if not result.buy:
         lines.append("NO HAY CANDIDATOS ELEGIBLES")
     if result.sector_counts:
-        lines.extend(["", "Candidatos por sector:"])
+        lines.extend(["", "Candidatos por sector (incluye WATCH y EXCLUDED):"])
         lines.extend(f"- {sector}: {count}" for sector, count in sorted(result.sector_counts.items()))
     lines.extend([
         "",
-        f"Verificacion IA: {'completada' if result.ai_verified else 'no disponible/no ejecutada'}",
+        f"Verificación IA: {'ejecutada' if result.ai_verified else 'no ejecutada/no disponible'}",
+        f"Compras confirmadas por IA: {len(result.buy)}",
     ])
     if result.ai_summary:
         lines.extend(["", "Resumen IA:", result.ai_summary[:4000]])
@@ -861,16 +1224,61 @@ def render_sector_scan_report(
         return "\n".join(lines)
     lines.extend([
         "",
-        "| Rank | Ticker | Nombre | Sector | Industria | Score abs. | Score rel. | Estado | Metricas | Faltantes | Alertas | Motivo |",
-        "|---:|---|---|---|---|---:|---:|---|---|---|---|---|",
+        "| Rank global | Ticker | Nombre | Sector | Industria | Precio USD | Entrada P25 USD | Percentil precio | Score abs. | Score rel. | Estado IA | Valoración usada | Último filing SEC | Métricas | Faltantes | Alertas | Exclusión |",
+        "|---:|---|---|---|---|---:|---:|---:|---:|---:|---|---|---|---|---|---|---|",
     ])
-    for candidate in result.candidates:
+    ordered_candidates = sorted(
+        result.candidates,
+        key=lambda candidate: (
+            candidate.classification == "EXCLUDED",
+            candidate.global_rank is None,
+            candidate.global_rank if candidate.global_rank is not None else math.inf,
+            candidate.ticker,
+        ),
+    )
+    for candidate in ordered_candidates:
+        price_stats = candidate.evidence.get("price_statistics")
+        if not isinstance(price_stats, Mapping):
+            price_stats = {}
+        current_price = candidate.metrics.current_price
+        entry_price = _finite(price_stats.get("recommended_buy_price"))
+        price_percentile = _finite(price_stats.get("current_percentile"))
+        status = candidate.classification
+        if candidate.classification == "BUY":
+            status = "BUY confirmado IA" if candidate.ai_verified else "BUY sin IA"
+        elif "IA no confirmó la compra" in candidate.warnings:
+            status = "WATCH (IA rechazó)"
+        elif "Fuera del límite de verificación IA" in candidate.warnings:
+            status = "WATCH (IA no evaluó)"
+        valuation = ", ".join(candidate.valuation_basis) or "N/D"
+        valuation_values = []
+        if "pe" in candidate.metrics_used and candidate.metrics.pe is not None:
+            valuation_values.append(f"P/E {candidate.metrics.pe:.2f}")
+        if "pb" in candidate.metrics_used and candidate.metrics.pb is not None:
+            valuation_values.append(f"P/B {candidate.metrics.pb:.2f}")
+        if candidate.metrics.fcf_yield is not None:
+            valuation_values.append(f"FCF yield {candidate.metrics.fcf_yield:.1%}")
+        if candidate.metrics.ps is not None:
+            valuation_values.append(f"P/S {candidate.metrics.ps:.2f} (contexto)")
+        if valuation_values:
+            valuation = "; ".join(valuation_values)
+        filings = candidate.evidence.get("sec_filings") or []
+        latest_filing = filings[0] if filings and isinstance(filings[0], Mapping) else {}
+        if latest_filing:
+            sec_cell = f"{latest_filing.get('form', 'form?')} {latest_filing.get('filing_date', '')}".strip()
+        elif "sec_filings" not in candidate.evidence:
+            sec_cell = "No consultado"
+        else:
+            sec_cell = "No disponible"
         lines.append(
-            f"| {candidate.global_rank or 'N/D'} | {candidate.ticker} | {candidate.company_name or 'N/D'} | {candidate.sector or 'N/D'} | "
+            f"| {candidate.global_rank if candidate.global_rank is not None else '—'} | {candidate.ticker} | {candidate.company_name or 'N/D'} | {candidate.sector or 'N/D'} | "
             f"{candidate.industry or 'N/D'} | "
-            f"{candidate.absolute_score if candidate.absolute_score is not None else 'N/D'} | "
-            f"{candidate.relative_score if candidate.relative_score is not None else 'N/D'} | "
-            f"{candidate.classification} | {', '.join(candidate.metrics_used) or 'N/D'} | "
+            f"{f'${current_price:.2f}' if current_price is not None else 'N/D'} | "
+            f"{f'${entry_price:.2f}' if entry_price is not None else 'N/D'} | "
+            f"{f'{price_percentile:.0f}%' if price_percentile is not None else 'N/D'} | "
+            f"{f'{candidate.absolute_score:.3f}' if candidate.absolute_score is not None else 'N/D'} | "
+            f"{f'{candidate.relative_score:.0%}' if candidate.relative_score is not None else 'N/D'} | "
+            f"{status} | {valuation} | {sec_cell} | {', '.join(candidate.metrics_used) or 'N/D'} | "
             f"{', '.join(candidate.missing_data) or 'ninguno'} | "
             f"{', '.join(candidate.warnings) or 'ninguna'} | "
             f"{', '.join(candidate.exclusion_reasons) or 'ninguno'} |"

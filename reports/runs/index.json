@@ -2143,5 +2143,15 @@
     "run_id": "2026-10-16T00:10:11.073469+00:00::earnings-screener",
     "command": "earnings-screener",
     "finished_at": "2026-10-16T00:10:30.051405+00:00"
+  },
+  {
+    "run_id": "2026-10-16T00:48:28.226111+00:00::sector-scan",
+    "command": "sector-scan",
+    "finished_at": "2026-10-16T01:21:20.697015+00:00"
+  },
+  {
+    "run_id": "2026-10-16T00:48:28.172401+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-10-16T01:38:42.374827+00:00"
   }
 ]

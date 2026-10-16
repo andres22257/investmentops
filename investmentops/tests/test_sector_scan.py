@@ -1,4 +1,5 @@
 from datetime import date
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -6,8 +7,11 @@ from investmentops.cli import dispatch, parse_args
 from investmentops.sector_scan import (
     SECTOR_UNIVERSE_SEEDS,
     SectorScanCandidate,
+    SectorScanMetrics,
     SectorScanResult,
+    _apply_entry_timing_gate,
     analyze_sector_candidates,
+    _enrich_with_portfolio_evidence,
     verify_sector_scan_with_ai,
     compare_with_portfolio,
     deduplicate_sector_records,
@@ -18,6 +22,7 @@ from investmentops.sector_scan import (
 )
 from investmentops.data_layer.financial_statements import FinancialStatement
 from investmentops.data_layer.market_data import MarketData
+from investmentops.analysis_engines.price_statistics import _create_empty_result
 
 
 def test_sector_scan_imports_and_parser_recognizes_command() -> None:
@@ -60,7 +65,15 @@ def test_sector_scan_represents_known_sector_and_industry() -> None:
 def test_dispatch_sector_scan_empty_file_universe(tmp_path) -> None:
     empty_file = tmp_path / "empty.txt"
     empty_file.write_text("", encoding="utf-8")
-    args = parse_args(["sector-scan", "--universe", "file", "--file", str(empty_file)])
+    args = parse_args([
+        "sector-scan",
+        "--universe",
+        "file",
+        "--file",
+        str(empty_file),
+        "--output-dir",
+        str(tmp_path),
+    ])
 
     result = dispatch(args, config={})
 
@@ -118,14 +131,113 @@ def test_missing_pe_does_not_create_a_fake_valuation() -> None:
     assert "valuation" in candidate.missing_data
 
 
-def test_pb_is_used_for_financial_services_but_ps_for_general_sector() -> None:
+def test_pb_is_valuation_for_financials_but_ps_is_context_for_technology() -> None:
     candidates = analyze_sector_candidates([
         {"ticker": "BANK", "info": {"sector": "Financial Services", "industry": "Banks", "currency": "USD", "revenue": 100, "marketCap": 100, "netIncome": 10, "priceToBook": 0.8, "debt": 10, "beta": 1.0}},
-        _record("SALES", revenue=100, marketCap=100, netIncomeToCommon=10, priceToSales=1.2, totalDebt=10, beta=1.0),
+        _record("SALES", revenue=100, marketCap=100, netIncomeToCommon=0, priceToSales=1.2, totalDebt=10, beta=1.0),
     ])
 
     assert "pb" in candidates[0].metrics_used
-    assert "ps" in candidates[1].metrics_used
+    assert "ps" not in candidates[1].metrics_used
+    assert "valuation" in candidates[1].missing_data
+    assert any("P/S" in warning for warning in candidates[1].warnings)
+
+
+def test_pe_does_not_score_for_energy_and_fcf_yield_is_used() -> None:
+    candidate = analyze_sector_candidates([{
+        "ticker": "OIL",
+        "info": {
+            "sector": "Energy",
+            "industry": "Oil & Gas E&P",
+            "currency": "USD",
+            "revenue": 100,
+            "marketCap": 100,
+            "netIncome": 10,
+            "freeCashflow": 12,
+            "totalDebt": 10,
+            "trailingPE": 10,
+            "beta": 1.0,
+        },
+    }])[0]
+
+    assert candidate.metrics.pe == 10
+    assert "pe" not in candidate.metrics_used
+    assert "fcf_yield" in candidate.metrics_used
+    assert candidate.valuation_basis == ("FCF yield",)
+    assert any("P/E no puntúa" in warning for warning in candidate.warnings)
+
+
+def test_materials_pe_is_auxiliary_and_requires_positive_free_cash_flow() -> None:
+    profitable_cycle = analyze_sector_candidates([{
+        "ticker": "MINER",
+        "info": {
+            "sector": "Basic Materials",
+            "industry": "Gold",
+            "currency": "USD",
+            "revenue": 100,
+            "marketCap": 100,
+            "netIncome": 10,
+            "freeCashflow": 10,
+            "totalDebt": 10,
+            "trailingPE": 10,
+        },
+    }])[0]
+    negative_fcf = analyze_sector_candidates([{
+        "ticker": "MINER2",
+        "info": {
+            "sector": "Basic Materials",
+            "industry": "Gold",
+            "currency": "USD",
+            "revenue": 100,
+            "marketCap": 100,
+            "netIncome": 10,
+            "freeCashflow": -1,
+            "totalDebt": 10,
+            "trailingPE": 10,
+        },
+    }])[0]
+
+    assert "pe" in profitable_cycle.metrics_used
+    assert "cíclico" in " ".join(profitable_cycle.warnings)
+    assert "pe" not in negative_fcf.metrics_used
+    assert "valuation" in negative_fcf.missing_data
+
+
+def test_elevated_risk_warns_and_extreme_risk_blocks_buy() -> None:
+    candidates = analyze_sector_candidates([
+        _record("HIGHBETA", revenue=100, marketCap=100, netIncomeToCommon=30, freeCashflow=20, totalDebt=5, beta=2.39),
+        _record("LEVERED", sector="Energy", industry="Oil & Gas E&P", revenue=100, marketCap=100, netIncomeToCommon=30, freeCashflow=20, totalDebt=210, beta=1.0),
+        _record("STABLE", revenue=100, marketCap=100, netIncomeToCommon=30, freeCashflow=20, totalDebt=5, beta=1.0),
+    ], minimum_comparable_group_size=1)
+
+    high_beta = next(candidate for candidate in candidates if candidate.ticker == "HIGHBETA")
+    assert high_beta.classification == "WATCH"
+    assert any("beta elevada" in warning for warning in high_beta.warnings)
+    assert next(candidate for candidate in candidates if candidate.ticker == "LEVERED").classification == "EXCLUDED"
+    assert next(candidate for candidate in candidates if candidate.ticker == "STABLE").classification != "EXCLUDED"
+
+
+def test_real_estate_requires_sector_specific_valuation() -> None:
+    candidate = analyze_sector_candidates([{
+        "ticker": "REIT",
+        "info": {
+            "sector": "Real Estate",
+            "industry": "REIT - Industrial",
+            "currency": "USD",
+            "revenue": 100,
+            "marketCap": 100,
+            "netIncome": 10,
+            "freeCashflow": 20,
+            "totalDebt": 10,
+            "trailingPE": 10,
+            "priceToSales": 1.0,
+            "beta": 1.0,
+        },
+    }])[0]
+
+    assert candidate.classification == "EXCLUDED"
+    assert "sector_specific_valuation" in candidate.missing_data
+    assert "pe" not in candidate.metrics_used
 
 
 def test_non_finite_values_are_missing_not_scores() -> None:
@@ -139,7 +251,11 @@ def test_non_finite_values_are_missing_not_scores() -> None:
     assert candidate.classification == "EXCLUDED"
 
 
-def test_relative_score_is_computed_only_within_same_industry_and_currency() -> None:
+def test_relative_score_is_computed_within_industry_after_usd_normalization(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "investmentops.data_layer.normalization._convert_amount_to_usd",
+        lambda value, currency: value * 1.1,
+    )
     records = [
         _record("A", revenue=100, marketCap=1000, netIncomeToCommon=20, totalDebt=10, freeCashflow=15, revenueGrowth=.1, beta=1.0),
         _record("B", revenue=100, marketCap=800, netIncomeToCommon=20, totalDebt=10, freeCashflow=15, revenueGrowth=.1, beta=1.0),
@@ -151,12 +267,53 @@ def test_relative_score_is_computed_only_within_same_industry_and_currency() -> 
     assert candidates[0].relative_score is not None
     assert candidates[1].relative_score is not None
     assert candidates[2].relative_score is not None
-    assert candidates[3].relative_score is None
+    assert candidates[3].relative_score is not None
+    assert candidates[3].metrics.currency == "USD"
+
+    insufficient = analyze_sector_candidates([records[0]])[0]
+    assert insufficient.relative_score is None
+    assert any("comparables insuficientes" in warning for warning in insufficient.warnings)
+
+
+def test_sector_level_relative_comparison_is_marked_weak() -> None:
+    records = [
+        {"ticker": ticker, "info": {
+            "sector": "Healthcare", "currency": "USD", "revenue": 100,
+            "marketCap": cap, "netIncome": 20, "freeCashflow": 15,
+            "totalDebt": 10, "beta": 1.0,
+        }}
+        for ticker, cap in (("S1", 1000), ("S2", 800), ("S3", 600))
+    ]
+
+    candidates = analyze_sector_candidates(records)
+
+    assert all(candidate.relative_score is not None for candidate in candidates)
+    assert all(any("fallback por sector" in warning for warning in candidate.warnings) for candidate in candidates)
+
+
+def test_sparse_industries_fall_back_to_sector_percentile() -> None:
+    records = [
+        {"ticker": ticker, "info": {
+            "sector": "Technology", "industry": industry, "currency": "USD",
+            "revenue": 100, "marketCap": cap, "netIncome": 20,
+            "freeCashflow": 15, "totalDebt": 10, "beta": 1.0,
+        }}
+        for ticker, industry, cap in (
+            ("CHIP", "Semiconductors", 1000),
+            ("CLOUD", "Software - Infrastructure", 800),
+            ("HARD", "Computer Hardware", 600),
+        )
+    ]
+
+    candidates = analyze_sector_candidates(records, minimum_comparable_group_size=3)
+
+    assert all(candidate.relative_score is not None for candidate in candidates)
+    assert all(any("fallback por sector" in warning for warning in candidate.warnings) for candidate in candidates)
 
 
 def test_high_relative_score_with_low_absolute_score_is_not_buy() -> None:
     records = [
-        _record("WEAK", revenue=100, marketCap=100, netIncomeToCommon=1, totalDebt=190, beta=2.4),
+        _record("WEAK", revenue=100, marketCap=100, netIncomeToCommon=1, totalDebt=100, beta=2.0),
         _record("MID", revenue=100, marketCap=200, netIncomeToCommon=10, totalDebt=20, freeCashflow=5, beta=1.0),
         _record("GOOD", revenue=100, marketCap=300, netIncomeToCommon=30, totalDebt=10, freeCashflow=20, revenueGrowth=.2, beta=.8),
     ]
@@ -173,6 +330,21 @@ def test_partial_data_is_watch_not_buy() -> None:
     ])[0]
 
     assert candidate.classification == "WATCH"
+
+
+def test_good_candidate_can_buy_with_optional_market_cap_and_growth_missing() -> None:
+    candidates = analyze_sector_candidates([
+        _record("COMP1", revenue=100, marketCap=500, netIncomeToCommon=10, trailingPE=20, totalDebt=10, beta=1.2, revenueGrowth=.05),
+        _record("COMP2", revenue=100, marketCap=600, netIncomeToCommon=8, trailingPE=25, totalDebt=10, beta=1.3, revenueGrowth=.04),
+        _record("GOOD", revenue=100, netIncomeToCommon=20, trailingPE=10, totalDebt=5, beta=.8),
+    ])
+    good = next(candidate for candidate in candidates if candidate.ticker == "GOOD")
+
+    assert "market_cap" in good.missing_data
+    assert "revenue_growth" not in good.metrics_used
+    assert good.absolute_score is not None and good.absolute_score >= 0.60
+    assert good.relative_score is not None and good.relative_score >= 0.60
+    assert good.classification == "BUY"
 
 
 def test_liquid_popular_candidate_without_fundamentals_is_excluded() -> None:
@@ -197,12 +369,13 @@ def test_ai_verification_confirms_only_deterministic_buy(monkeypatch) -> None:
         _record("LOSS", revenue=100, marketCap=80, netIncomeToCommon=-10, freeCashflow=-5, totalDebt=5, beta=1.0),
     ], minimum_comparable_group_size=1)
     candidates = tuple(
-        candidate if candidate.ticker == "BUYME" else candidate
+        replace(candidate, evidence={"price_statistics": {"recommended_buy_price": 100.0}})
+        if candidate.ticker == "BUYME" else candidate
         for candidate in candidates
     )
     monkeypatch.setattr("investmentops.analysis_engines.prompts.load_prompt", lambda name: "prompt")
     monkeypatch.setattr("investmentops.ai_providers.resolve_agent_provider", lambda name, cfg: type("S", (), {"provider": "fake"})())
-    monkeypatch.setattr("investmentops.ai_providers.build_ai_provider", lambda provider, config: type("P", (), {"complete": lambda self, prompt, data: type("R", (), {"content": "Decisión global: BUY\nBUYME: BUY | Entrada: 100 | Motivo: tesis | Riesgo: medio"})()})())
+    monkeypatch.setattr("investmentops.ai_providers.build_ai_provider", lambda provider, config: type("P", (), {"complete": lambda self, prompt, data: type("R", (), {"content": "Decisión global: BUY\nBUYME: BUY | Entrada: 100 | P/E 5.00 | Motivo: tesis | Riesgo: medio"})()})())
 
     verified, summary, available = verify_sector_scan_with_ai(candidates, config={})
 
@@ -210,6 +383,54 @@ def test_ai_verification_confirms_only_deterministic_buy(monkeypatch) -> None:
     assert summary and "BUYME" in summary
     assert next(candidate for candidate in verified if candidate.ticker == "BUYME").ai_verified is True
     assert all(candidate.classification != "BUY" for candidate in verified if candidate.ticker != "BUYME")
+
+
+def test_entry_timing_gate_allows_only_discount_with_sufficient_price_history() -> None:
+    good = SectorScanCandidate(
+        ticker="ENTRY", company_name="Entry Co", sector="Technology", industry="Software",
+        classification="BUY",
+        evidence={"price_statistics": {
+            "current_price": 95.0,
+            "recommended_buy_price": 100.0,
+            "current_percentile": 20.0,
+            "observations": 600,
+            "price_confidence": "MEDIUM",
+        }},
+    )
+    extended = replace(good, ticker="EXTENDED", evidence={"price_statistics": {
+        "current_price": 146.11,
+        "recommended_buy_price": 100.0,
+        "current_percentile": 84.0,
+        "observations": 600,
+        "price_confidence": "MEDIUM",
+    }})
+    weak_history = replace(good, ticker="SHORT", evidence={"price_statistics": {
+        "current_price": 95.0,
+        "recommended_buy_price": 100.0,
+        "current_percentile": 20.0,
+        "observations": 250,
+        "price_confidence": "LOW",
+    }})
+
+    results = _apply_entry_timing_gate([good, extended, weak_history])
+
+    assert results[0].classification == "BUY"
+    assert results[1].classification == "WATCH"
+    assert any("fuera de zona de entrada" in warning for warning in results[1].warnings)
+    assert results[2].classification == "WATCH"
+    assert any("histórico de precio insuficiente" in warning for warning in results[2].warnings)
+
+
+def test_extreme_fcf_yield_is_excluded_as_suspect() -> None:
+    candidate = analyze_sector_candidates([_record(
+        "YIELD", revenue=100, marketCap=100, netIncomeToCommon=20,
+        totalDebt=5, freeCashflow=40, beta=1.0,
+    )])[0]
+
+    assert candidate.metrics.fcf_yield is None
+    assert candidate.metrics.fcf_yield_suspect is True
+    assert candidate.classification == "EXCLUDED"
+    assert any("FCF yield > 30%" in reason for reason in candidate.exclusion_reasons)
 
 
 def test_ai_global_wait_rejects_candidate_buy_line(monkeypatch) -> None:
@@ -258,6 +479,81 @@ def test_ai_failure_does_not_create_a_buy_signal(monkeypatch) -> None:
     assert verified[0].ai_verified is False
 
 
+def test_ai_rejects_fabricated_multiple_or_entry_price(monkeypatch) -> None:
+    candidates = analyze_sector_candidates([_record(
+        "BUYME", revenue=100, marketCap=100, netIncomeToCommon=20,
+        totalDebt=5, freeCashflow=15, revenueGrowth=.2, beta=.8,
+    )], minimum_comparable_group_size=1)
+    candidates = tuple(replace(
+        candidate,
+        evidence={"price_statistics": {"recommended_buy_price": 100.0}},
+    ) for candidate in candidates)
+    monkeypatch.setattr("investmentops.analysis_engines.prompts.load_prompt", lambda name: "prompt")
+    monkeypatch.setattr("investmentops.ai_providers.resolve_agent_provider", lambda name, cfg: SimpleNamespace(provider="fake"))
+
+    class FakeProvider:
+        def complete(self, prompt, data):
+            return SimpleNamespace(content=(
+                "Decisión global: BUY\n"
+                "BUYME: BUY | Entrada: 120 | P/E 99 | Motivo: barato | Riesgo: bajo"
+            ))
+
+    monkeypatch.setattr("investmentops.ai_providers.build_ai_provider", lambda provider, config, timeout: FakeProvider())
+    verified, summary, available = verify_sector_scan_with_ai(candidates, config={})
+
+    assert available is True
+    assert verified[0].classification == "WATCH"
+    assert verified[0].ai_verified is False
+    assert "Decisión global: WAIT" in summary
+
+
+def test_report_orders_eligible_candidates_first_and_shows_price_and_counts() -> None:
+    eligible = SectorScanCandidate(
+        ticker="GOOD", company_name="Good Co", sector="Technology", industry="Software",
+        metrics=SectorScanMetrics(
+            current_price=12.5, pe=10.0, fcf_yield=0.08,
+        ),
+        absolute_score=0.8, relative_score=1.0, classification="BUY",
+        metrics_used=("pe", "fcf_yield"), valuation_basis=("FCF yield", "P/E"),
+        global_rank=1, ai_verified=True,
+        evidence={"price_statistics": {"recommended_buy_price": 11.5, "current_percentile": 22.0}},
+    )
+    excluded = SectorScanCandidate(
+        ticker="BAD", company_name="Bad Co", sector="Technology", industry="Software",
+        absolute_score=0.99, classification="EXCLUDED", exclusion_reasons=("precio inferior a $5.00",),
+    )
+    report = render_sector_scan_report(SectorScanResult(
+        universe_size=3,
+        candidates=(excluded, eligible),
+        buy=(eligible,),
+        excluded=(excluded,),
+        sector_counts={"Technology": 2},
+        received_count=4,
+        unique_ticker_count=3,
+        duplicate_count=1,
+        analyzed_count=2,
+        ai_verified=True,
+    ))
+
+    assert report.index("| 1 | GOOD |") < report.index("| — | BAD |")
+    assert "Tickers recibidos: 4" in report
+    assert "Duplicados económicos eliminados: 1" in report
+    assert "$12.50" in report and "$11.50" in report and "22%" in report
+    assert "FCF yield 8.0%" in report and "P/E 10.00" in report
+    assert "BUY confirmado IA" in report
+
+
+def test_excluded_candidates_have_no_global_rank() -> None:
+    candidates = analyze_sector_candidates([
+        _record("GOOD", revenue=100, marketCap=100, netIncomeToCommon=10, freeCashflow=10, totalDebt=5, beta=1),
+        _record("BAD", revenue=-1, marketCap=100, netIncomeToCommon=10, freeCashflow=10, totalDebt=5, beta=1),
+    ])
+
+    excluded = next(candidate for candidate in candidates if candidate.ticker == "BAD")
+    assert excluded.classification == "EXCLUDED"
+    assert excluded.global_rank is None
+
+
 def test_deduplicates_cross_listings_and_share_classes() -> None:
     records = deduplicate_sector_records([
         {"ticker": "ZTO", "info": {"longName": "ZTO Express (Cayman) Inc."}},
@@ -304,6 +600,27 @@ def test_sector_market_universe_declares_all_required_sector_seeds(monkeypatch) 
     assert captured["profile"] == "portfolio"
 
 
+def test_sec_edgar_filings_are_attached_as_buy_review_evidence(monkeypatch) -> None:
+    candidate = SectorScanCandidate(
+        ticker="SECX", company_name="Example", sector="Technology", industry="Software",
+        absolute_score=0.9, relative_score=1.0, classification="BUY", global_rank=1,
+    )
+    monkeypatch.setattr(
+        "investmentops.analysis_engines.price_statistics.calculate_price_statistics",
+        lambda ticker, years: _create_empty_result(),
+    )
+    monkeypatch.setattr("investmentops.core.orchestrator.fetch_and_normalize_news", lambda *args, **kwargs: [])
+    monkeypatch.setattr("investmentops.core.orchestrator._fetch_sector_news", lambda *args, **kwargs: [])
+    monkeypatch.setattr("investmentops.core.orchestrator._fetch_analyst_ratings", lambda *args, **kwargs: {})
+    monkeypatch.setattr("investmentops.sec_edgar.fetch_filings_metadata", lambda ticker, limit: [{"form": "10-K", "filing_date": "2026-03-01", "filing_href": "https://sec.example/filing"}])
+    monkeypatch.setattr("investmentops.sec_edgar.analyze_filings_for_insights", lambda ticker, limit: [{"material_8k": False, "guidance_change": None}])
+
+    enriched = _enrich_with_portfolio_evidence([candidate], config={})[0]
+
+    assert enriched.evidence["sec_filings"][0]["form"] == "10-K"
+    assert enriched.evidence["sec_insights"][0]["material_8k"] is False
+
+
 def test_ai_verifies_only_top_ranked_buy_candidates(monkeypatch) -> None:
     candidates = tuple(
         SectorScanCandidate(
@@ -315,6 +632,7 @@ def test_ai_verifies_only_top_ranked_buy_candidates(monkeypatch) -> None:
             relative_score=0.8,
             classification="BUY",
             global_rank=rank,
+            evidence={"price_statistics": {"recommended_buy_price": 100.0}},
         )
         for rank in range(31, 0, -1)
     )
@@ -323,7 +641,7 @@ def test_ai_verifies_only_top_ranked_buy_candidates(monkeypatch) -> None:
     class FakeProvider:
         def complete(self, prompt, data):
             captured["tickers"] = [item["ticker"] for item in data["candidates"]]
-            return SimpleNamespace(content="RANK01: BUY")
+            return SimpleNamespace(content="Decisión global: BUY\nRANK01: BUY | Entrada: 100")
 
     monkeypatch.setattr("investmentops.analysis_engines.prompts.load_prompt", lambda name: "prompt")
     monkeypatch.setattr(
@@ -395,6 +713,8 @@ def test_scan_excludes_prices_below_five_dollars(monkeypatch) -> None:
     assert result.buy == ()
     assert result.watch == ()
     assert result.excluded[0].classification == "EXCLUDED"
+    assert result.excluded[0].absolute_score is None
+    assert result.excluded[0].global_rank is None
     assert "precio inferior a $5.00" in result.excluded[0].exclusion_reasons
 
 
@@ -486,6 +806,8 @@ def test_fetch_info_uses_normalized_fallback_data_and_yfinance_identity(monkeypa
     assert info["marketCap"] == 10_000.0
     assert info["currentPrice"] == 12.0
     assert info["sector"] == "Energy"
+    candidate = analyze_sector_candidates([{"ticker": "FALLBACK", "info": info}])[0]
+    assert candidate.metrics.current_price == 12.0
 
 
 def test_report_exposes_ranking_metrics_missing_data_and_reasons() -> None:
@@ -500,7 +822,7 @@ def test_report_exposes_ranking_metrics_missing_data_and_reasons() -> None:
     report = render_sector_scan_report(result)
 
     assert "Rank" in report
-    assert "Metricas" in report
+    assert "Métricas" in report
     assert "Faltantes" in report
     assert "beneficio negativo" in report
     assert "pérdidas" in report
@@ -530,3 +852,6 @@ def test_compare_with_portfolio_reports_overlap_sectors_and_decisions() -> None:
     assert comparison.portfolio_sectors == ("Technology",)
     assert comparison.sector_scan_decisions["WATCH"] == 1
     assert "Candidatos repetidos: A" in rendered
+    assert comparison.portfolio_top == ("A", "B")
+    assert comparison.sector_scan_top == ("A",)
+    assert "Top sector-scan elegible: A" in rendered
