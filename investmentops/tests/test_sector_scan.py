@@ -412,7 +412,7 @@ def test_ai_verification_confirms_only_deterministic_buy(monkeypatch) -> None:
     )
     monkeypatch.setattr("investmentops.analysis_engines.prompts.load_prompt", lambda name: "prompt")
     monkeypatch.setattr("investmentops.ai_providers.resolve_agent_provider", lambda name, cfg: type("S", (), {"provider": "fake"})())
-    monkeypatch.setattr("investmentops.ai_providers.build_ai_provider", lambda provider, config: type("P", (), {"complete": lambda self, prompt, data: type("R", (), {"content": "Decisión global: BUY\nBUYME: BUY | Entrada: 100 | P/E 5.00 | Motivo: tesis | Riesgo: medio"})()})())
+    monkeypatch.setattr("investmentops.ai_providers.build_ai_provider", lambda provider, config: type("P", (), {"complete": lambda self, prompt, data: type("R", (), {"content": "Decisión global: BUY\nBUYME: BUY | Entrada: 100 | P/E 5.00 | FCF yield 15% | margen neto 20% | deuda/ingresos 0.05 | beta 0.8 | Motivo: tesis | Riesgo: medio"})()})())
 
     verified, summary, available = verify_sector_scan_with_ai(candidates, config={})
 
@@ -430,6 +430,8 @@ def test_entry_timing_gate_allows_only_discount_with_sufficient_price_history() 
             "current_price": 95.0,
             "recommended_buy_price": 100.0,
             "current_percentile": 20.0,
+            "sma50": 105.0,
+            "sma200": 90.0,
             "observations": 600,
             "price_confidence": "MEDIUM",
         }},
@@ -438,6 +440,8 @@ def test_entry_timing_gate_allows_only_discount_with_sufficient_price_history() 
         "current_price": 146.11,
         "recommended_buy_price": 100.0,
         "current_percentile": 84.0,
+        "sma50": 105.0,
+        "sma200": 90.0,
         "observations": 600,
         "price_confidence": "MEDIUM",
     }})
@@ -445,17 +449,40 @@ def test_entry_timing_gate_allows_only_discount_with_sufficient_price_history() 
         "current_price": 95.0,
         "recommended_buy_price": 100.0,
         "current_percentile": 20.0,
+        "sma50": 105.0,
+        "sma200": 90.0,
         "observations": 250,
         "price_confidence": "LOW",
     }})
 
-    results = _apply_entry_timing_gate([good, extended, weak_history])
+    falling = replace(good, ticker="FALLING", evidence={"price_statistics": {
+        "current_price": 80.0,
+        "recommended_buy_price": 100.0,
+        "current_percentile": 10.0,
+        "sma50": 90.0,
+        "sma200": 100.0,
+        "observations": 600,
+        "price_confidence": "MEDIUM",
+    }})
+    missing_trend = replace(good, ticker="NO_TREND", evidence={"price_statistics": {
+        "current_price": 95.0,
+        "recommended_buy_price": 100.0,
+        "current_percentile": 20.0,
+        "observations": 600,
+        "price_confidence": "MEDIUM",
+    }})
+
+    results = _apply_entry_timing_gate([good, extended, weak_history, falling, missing_trend])
 
     assert results[0].classification == "BUY"
     assert results[1].classification == "WATCH"
     assert any("fuera de zona de entrada" in warning for warning in results[1].warnings)
     assert results[2].classification == "WATCH"
     assert any("histórico de precio insuficiente" in warning for warning in results[2].warnings)
+    assert results[3].classification == "WATCH"
+    assert any("tendencia bajista" in warning for warning in results[3].warnings)
+    assert results[4].classification == "WATCH"
+    assert any("tendencia no verificable" in warning for warning in results[4].warnings)
 
 
 def test_extreme_fcf_yield_is_excluded_as_suspect() -> None:
@@ -544,6 +571,42 @@ def test_ai_rejects_fabricated_multiple_or_entry_price(monkeypatch) -> None:
     assert "Decisión global: WAIT" in summary
 
 
+def test_ai_rejects_unquantified_fundamental_claims(monkeypatch) -> None:
+    candidates = analyze_sector_candidates([_record(
+        "BUYME", revenue=100, marketCap=100, netIncomeToCommon=20,
+        totalDebt=5, freeCashflow=15, revenueGrowth=.2, beta=.8,
+    )], minimum_comparable_group_size=1)
+    candidates = tuple(replace(
+        candidate,
+        evidence={"price_statistics": {"recommended_buy_price": 100.0}},
+    ) for candidate in candidates)
+    monkeypatch.setattr("investmentops.analysis_engines.prompts.load_prompt", lambda name: "prompt")
+    monkeypatch.setattr(
+        "investmentops.ai_providers.resolve_agent_provider",
+        lambda name, cfg: SimpleNamespace(provider="fake"),
+    )
+
+    class FakeProvider:
+        def complete(self, prompt, data):
+            return SimpleNamespace(content=(
+                "Decisión global: BUY\n"
+                "BUYME: BUY | Entrada: 100 | FCF yield atractivo y margen neto sólido | "
+                "deuda moderada y beta baja"
+            ))
+
+    monkeypatch.setattr(
+        "investmentops.ai_providers.build_ai_provider",
+        lambda provider, config, timeout: FakeProvider(),
+    )
+
+    verified, summary, available = verify_sector_scan_with_ai(candidates, config={})
+
+    assert available is True
+    assert verified[0].classification == "WATCH"
+    assert verified[0].ai_verified is False
+    assert "Decisión global: WAIT" in summary
+
+
 def test_report_orders_eligible_candidates_first_and_shows_price_and_counts() -> None:
     eligible = SectorScanCandidate(
         ticker="GOOD", company_name="Good Co", sector="Technology", industry="Software",
@@ -553,7 +616,13 @@ def test_report_orders_eligible_candidates_first_and_shows_price_and_counts() ->
         absolute_score=0.8, relative_score=1.0, classification="BUY",
         metrics_used=("pe", "fcf_yield"), valuation_basis=("FCF yield", "P/E"),
         global_rank=1, ai_verified=True,
-        evidence={"price_statistics": {"recommended_buy_price": 11.5, "current_percentile": 22.0}},
+        deterministic_classification="BUY",
+        evidence={"price_statistics": {
+            "recommended_buy_price": 11.5,
+            "current_percentile": 22.0,
+            "sma50": 12.0,
+            "sma200": 11.0,
+        }},
     )
     excluded = SectorScanCandidate(
         ticker="BAD", company_name="Bad Co", sector="Technology", industry="Software",
@@ -577,7 +646,8 @@ def test_report_orders_eligible_candidates_first_and_shows_price_and_counts() ->
     assert "Duplicados económicos eliminados: 1" in report
     assert "$12.50" in report and "$11.50" in report and "22%" in report
     assert "FCF yield 8.0%" in report and "P/E 10.00" in report
-    assert "BUY confirmado IA" in report
+    assert "BUY validado" in report
+    assert "SMA50 USD" in report and "ALCISTA" in report
 
 
 def test_excluded_candidates_have_no_global_rank() -> None:
@@ -775,6 +845,31 @@ def test_scan_excludes_unknown_price_from_recommendations(monkeypatch) -> None:
     assert result.buy == ()
     assert result.watch == ()
     assert "precio no disponible" in result.excluded[0].exclusion_reasons
+
+
+def test_scan_applies_entry_gate_when_ai_is_disabled(monkeypatch) -> None:
+    candidate = SectorScanCandidate(
+        ticker="ENTRY", company_name="Entry Co", sector="Technology", industry="Software",
+        classification="BUY",
+    )
+    monkeypatch.setattr("investmentops.sector_scan._fetch_info", lambda ticker: {})
+    monkeypatch.setattr("investmentops.sector_scan.analyze_sector_candidates", lambda records, **kwargs: (candidate,))
+    monkeypatch.setattr(
+        "investmentops.sector_scan._enrich_with_portfolio_evidence",
+        lambda candidates, **kwargs: tuple(replace(item, evidence={"price_statistics": {
+            "current_price": 120.0,
+            "recommended_buy_price": 100.0,
+            "current_percentile": 80.0,
+            "observations": 600,
+            "price_confidence": "HIGH",
+        }}) for item in candidates),
+    )
+
+    result = scan_sector_universe(["ENTRY"], verify_with_ai=False)
+
+    assert result.buy == ()
+    assert result.watch[0].classification == "WATCH"
+    assert any("fuera de zona de entrada" in warning for warning in result.watch[0].warnings)
 
 
 def test_scan_converts_foreign_price_before_minimum_filter(monkeypatch) -> None:

@@ -2153,5 +2153,75 @@
     "run_id": "2026-10-16T00:48:28.172401+00:00::portfolio",
     "command": "portfolio",
     "finished_at": "2026-10-16T01:38:42.374827+00:00"
+  },
+  {
+    "run_id": "2026-10-16T19:28:56.986599+00:00::sector-scan",
+    "command": "sector-scan",
+    "finished_at": "2026-10-16T19:55:48.046287+00:00"
+  },
+  {
+    "run_id": "2026-10-16T19:28:56.949764+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-10-16T20:15:24.708633+00:00"
+  },
+  {
+    "run_id": "2026-10-16T19:28:56.967714+00:00::earnings-screener",
+    "command": "earnings-screener",
+    "finished_at": "2026-10-16T20:24:02.547798+00:00"
+  },
+  {
+    "run_id": "2026-10-16T20:25:48.046537+00:00::sector-scan",
+    "command": "sector-scan",
+    "finished_at": "2026-10-16T20:50:10.561777+00:00"
+  },
+  {
+    "run_id": "2026-10-16T20:25:24.709039+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-10-16T21:08:23.408866+00:00"
+  },
+  {
+    "run_id": "2026-10-16T20:25:42.548111+00:00::earnings-screener",
+    "command": "earnings-screener",
+    "finished_at": "2026-10-16T21:21:28.334041+00:00"
+  },
+  {
+    "run_id": "2026-10-16T21:20:10.562188+00:00::sector-scan",
+    "command": "sector-scan",
+    "finished_at": "2026-10-16T21:45:09.475552+00:00"
+  },
+  {
+    "run_id": "2026-10-16T21:18:23.409071+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-10-16T22:00:46.791996+00:00"
+  },
+  {
+    "run_id": "2026-10-17T13:09:01.921412+00:00::sector-scan",
+    "command": "sector-scan",
+    "finished_at": "2026-10-17T13:33:02.886602+00:00"
+  },
+  {
+    "run_id": "2026-10-17T13:09:01.892494+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-10-17T13:50:55.304401+00:00"
+  },
+  {
+    "run_id": "2026-10-17T13:09:01.905645+00:00::earnings-screener",
+    "command": "earnings-screener",
+    "finished_at": "2026-10-17T14:02:01.728832+00:00"
+  },
+  {
+    "run_id": "2026-10-17T14:03:02.887114+00:00::sector-scan",
+    "command": "sector-scan",
+    "finished_at": "2026-10-17T14:28:59.314913+00:00"
+  },
+  {
+    "run_id": "2026-10-17T14:00:55.304804+00:00::portfolio",
+    "command": "portfolio",
+    "finished_at": "2026-10-17T14:42:24.385821+00:00"
+  },
+  {
+    "run_id": "2026-10-17T14:03:41.729322+00:00::earnings-screener",
+    "command": "earnings-screener",
+    "finished_at": "2026-10-17T14:51:45.995212+00:00"
   }
 ]

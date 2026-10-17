@@ -41,6 +41,7 @@ class SectorScanCandidate:
     absolute_score: float | None = None
     relative_score: float | None = None
     classification: str = "EXCLUDED"
+    deterministic_classification: str = "EXCLUDED"
     missing_data: tuple[str, ...] = ()
     warnings: tuple[str, ...] = ()
     exclusion_reasons: tuple[str, ...] = ()
@@ -678,6 +679,7 @@ def analyze_sector_candidates(
                 candidate,
                 relative_score=relative_score,
                 classification=classification,
+                deterministic_classification=classification,
                 exclusion_reasons=tuple(dict.fromkeys(reasons)),
                 global_rank=global_ranks.get(candidate.ticker),
                 warnings=tuple(dict.fromkeys((
@@ -694,6 +696,7 @@ def _enrich_with_portfolio_evidence(
     *,
     config: Mapping[str, Any] | None = None,
     limit: int = 30,
+    include_context: bool = True,
 ) -> tuple[SectorScanCandidate, ...]:
     """Añade evidencia determinista que portfolio ya usa antes de la IA."""
     from dataclasses import asdict
@@ -716,6 +719,9 @@ def _enrich_with_portfolio_evidence(
             evidence["price_statistics"] = asdict(price_stats)
         except Exception:
             evidence["price_statistics"] = None
+        if not include_context:
+            enriched_by_ticker[candidate.ticker] = replace(candidate, evidence=evidence)
+            continue
         try:
             news = fetch_and_normalize_news(candidate.ticker, config=dict(config or {}))[:5]
             evidence["company_news"] = [
@@ -844,6 +850,7 @@ def _ai_buy_is_evidence_consistent(
         "pb": candidate.metrics.pb,
         "ps": candidate.metrics.ps,
     }
+    valuation_evidence = False
     for key, (label, basis_aliases) in metric_aliases.items():
         pattern = re.compile(rf"\bP\s*/?\s*{key[-1].upper()}\b", re.IGNORECASE)
         claims = list(pattern.finditer(line))
@@ -859,8 +866,12 @@ def _ai_buy_is_evidence_consistent(
         actual_value = raw_metrics[key]
         if claimed_value is None or actual_value is None or abs(claimed_value - actual_value) > max(0.05, actual_value * 0.05):
             return False
+        valuation_evidence = True
 
+    fcf_mentioned = re.search(r"\bFCF\s+yield\b", line, re.IGNORECASE) is not None
     fcf_claim = re.search(r"\bFCF\s+yield\s*[:=]?\s*([\d]+(?:\.\d+)?)\s*(%)?", line, re.IGNORECASE)
+    if fcf_mentioned and fcf_claim is None:
+        return False
     if fcf_claim:
         if "fcf yield" not in basis or candidate.metrics.fcf_yield is None:
             return False
@@ -873,15 +884,45 @@ def _ai_buy_is_evidence_consistent(
             claimed_fcf_yield /= 100.0
         if abs(claimed_fcf_yield - candidate.metrics.fcf_yield) > max(0.005, candidate.metrics.fcf_yield * 0.05):
             return False
+        valuation_evidence = True
 
+    net_margin_mentioned = re.search(r"\b(?:net\s+margin|margen\s+neto)\b", line, re.IGNORECASE) is not None
+    net_margin_claim = re.search(
+        r"\b(?:net\s+margin|margen\s+neto)\b\s*(?:[:=])?\s*(-?[\d]+(?:[.,][\d]+)?)\s*(%)?",
+        line,
+        re.IGNORECASE,
+    )
+    if net_margin_mentioned and net_margin_claim is None:
+        return False
+    net_margin_evidence = False
+    if net_margin_claim:
+        claimed_margin = _finite(net_margin_claim.group(1).replace(",", "."))
+        actual_margin = candidate.metrics.net_margin
+        if claimed_margin is None or actual_margin is None:
+            return False
+        if net_margin_claim.group(2) or abs(claimed_margin) > 1:
+            claimed_margin /= 100.0
+        if abs(claimed_margin - actual_margin) > max(0.005, abs(actual_margin) * 0.05):
+            return False
+        net_margin_evidence = True
+
+    beta_mentioned = re.search(r"\bbeta\b", line, re.IGNORECASE) is not None
     beta_claim = re.search(r"\bBeta\s*[:=]?\s*([\d]+(?:\.\d+)?)", line, re.IGNORECASE)
+    if beta_mentioned and beta_claim is None:
+        return False
+    beta_evidence = False
     if beta_claim:
         claimed_beta = _finite(beta_claim.group(1))
         actual_beta = candidate.metrics.beta
         if claimed_beta is None or actual_beta is None or abs(claimed_beta - actual_beta) > max(0.05, actual_beta * 0.05):
             return False
+        beta_evidence = True
 
+    debt_mentioned = re.search(r"\b(?:debt|deuda)\b", line, re.IGNORECASE) is not None
     debt_claim = re.search(r"\b(?:debt\s*/\s*revenue|deuda\s*/\s*ingresos)\s*(?:[:=><]+)?\s*([\d]+(?:\.\d+)?)", line, re.IGNORECASE)
+    if debt_mentioned and debt_claim is None:
+        return False
+    debt_evidence = False
     if debt_claim:
         claimed_debt_ratio = _finite(debt_claim.group(1))
         actual_debt_ratio = candidate.metrics.debt_to_revenue
@@ -892,6 +933,14 @@ def _ai_buy_is_evidence_consistent(
             or abs(claimed_debt_ratio - actual_debt_ratio) > max(0.05, actual_debt_ratio * 0.05)
         ):
             return False
+        debt_evidence = True
+
+    if candidate.metrics_used and not (
+        valuation_evidence
+        and (net_margin_evidence or fcf_claim is not None)
+        and (beta_evidence or debt_evidence)
+    ):
+        return False
 
     return True
 
@@ -1013,6 +1062,8 @@ def _apply_entry_timing_gate(
         current_price = _finite(stats.get("current_price"))
         entry_price = _finite(stats.get("recommended_buy_price"))
         percentile = _finite(stats.get("current_percentile"))
+        sma50 = _finite(stats.get("sma50"))
+        sma200 = _finite(stats.get("sma200"))
         observations = _finite(stats.get("observations"))
         confidence = str(stats.get("price_confidence") or "").upper()
         reasons: list[str] = []
@@ -1020,16 +1071,22 @@ def _apply_entry_timing_gate(
             reasons.append("timing de entrada no verificable")
         elif current_price > entry_price * 1.01 or percentile > max_entry_percentile:
             reasons.append("precio actual fuera de zona de entrada (P25)")
+        if sma50 is None or sma200 is None:
+            reasons.append("tendencia no verificable: faltan SMA50/SMA200")
+        elif sma50 <= sma200 or (current_price is not None and current_price < sma200):
+            reasons.append("tendencia bajista: precio o SMA50 por debajo de SMA200")
         if observations is None or observations < minimum_price_observations or confidence not in {"MEDIUM", "HIGH"}:
             reasons.append("histórico de precio insuficiente para validar entrada")
         if reasons:
+            final_classification = "WATCH"
             updated.append(replace(
                 candidate,
-                classification="WATCH",
+                classification=final_classification,
+                deterministic_classification=final_classification,
                 warnings=tuple(dict.fromkeys((*candidate.warnings, *reasons))),
             ))
         else:
-            updated.append(candidate)
+            updated.append(replace(candidate, deterministic_classification=candidate.classification))
     return tuple(updated)
 
 
@@ -1130,11 +1187,16 @@ def scan_sector_universe(
         records,
         minimum_price=minimum_price,
     )
+    if candidates:
+        candidates = _enrich_with_portfolio_evidence(
+            candidates,
+            config=config,
+            include_context=verify_with_ai,
+        )
+        candidates = _apply_entry_timing_gate(candidates)
     ai_summary = None
     ai_verified = False
     if verify_with_ai and candidates:
-        candidates = _enrich_with_portfolio_evidence(candidates, config=config)
-        candidates = _apply_entry_timing_gate(candidates)
         candidates, ai_summary, ai_verified = verify_sector_scan_with_ai(
             candidates,
             config=config,
@@ -1218,7 +1280,7 @@ def render_sector_scan_report(
         f"Excluidos: {excluded_count}",
         "",
         "Política de valoración: financieras = P/B y P/E; tecnología = FCF yield y P/E; minería/metales = FCF yield y P/E auxiliar solo con FCF positivo; otros sectores = FCF yield. P/S es contexto y no habilita BUY. Real Estate requiere FFO/AFFO y no se compra con FCF/P/E sustitutos.",
-        "El rank global solo se asigna a candidatos no excluidos; WATCH no equivale a BUY. La entrada usa el percentil 25 del histórico reciente en USD y solo se acepta BUY IA si coincide con ese dato.",
+        "El rank global solo se asigna a candidatos no excluidos; WATCH no equivale a BUY. Para BUY, el precio debe estar en zona P25 y la tendencia debe confirmarse con SMA50 > SMA200 y precio >= SMA200. Sin estas señales, solo WATCH.",
         "",
     ]
     if not result.buy:
@@ -1229,7 +1291,8 @@ def render_sector_scan_report(
     lines.extend([
         "",
         f"Verificación IA: {'ejecutada' if result.ai_verified else 'no ejecutada/no disponible'}",
-        f"Compras confirmadas por IA: {len(result.buy)}",
+        f"Compras elegibles finales: {len(result.buy)}",
+        f"Compras confirmadas por IA: {sum(candidate.ai_verified for candidate in result.candidates)}",
     ])
     if result.ai_summary:
         lines.extend(["", "Resumen IA:", result.ai_summary[:4000]])
@@ -1238,8 +1301,8 @@ def render_sector_scan_report(
         return "\n".join(lines)
     lines.extend([
         "",
-        "| Rank global | Ticker | Nombre | Sector | Industria | Precio USD | Entrada P25 USD | Percentil precio | Score abs. | Score rel. | Estado IA | Valoración usada | Último filing SEC | Métricas | Faltantes | Alertas | Exclusión |",
-        "|---:|---|---|---|---|---:|---:|---:|---:|---:|---|---|---|---|---|---|---|",
+        "| Rank global | Ticker | Nombre | Sector | Industria | Precio USD | Entrada P25 USD | Percentil precio | SMA50 USD | SMA200 USD | Tendencia | Score abs. | Score rel. | Clasificación determinista | Decisión final | IA | Valoración usada | Evidencia cuantitativa | Último filing SEC | Métricas | Faltantes | Alertas | Exclusión |",
+        "|---:|---|---|---|---|---:|---:|---:|---:|---:|---|---:|---:|---|---|---|---|---|---|---|---|---|---|",
     ])
     ordered_candidates = sorted(
         result.candidates,
@@ -1257,13 +1320,25 @@ def render_sector_scan_report(
         current_price = candidate.metrics.current_price
         entry_price = _finite(price_stats.get("recommended_buy_price"))
         price_percentile = _finite(price_stats.get("current_percentile"))
-        status = candidate.classification
-        if candidate.classification == "BUY":
-            status = "BUY confirmado IA" if candidate.ai_verified else "BUY sin IA"
+        sma50 = _finite(price_stats.get("sma50"))
+        sma200 = _finite(price_stats.get("sma200"))
+        trend = (
+            "ALCISTA"
+            if sma50 is not None and sma200 is not None and sma50 > sma200 and current_price is not None and current_price >= sma200
+            else "BAJISTA"
+            if sma50 is not None and sma200 is not None
+            else "N/D"
+        )
+        if candidate.ai_verified:
+            ai_status = "BUY validado"
         elif "IA no confirmó la compra" in candidate.warnings:
-            status = "WATCH (IA rechazó)"
+            ai_status = "BUY rechazado"
         elif "Fuera del límite de verificación IA" in candidate.warnings:
-            status = "WATCH (IA no evaluó)"
+            ai_status = "No evaluado (límite)"
+        elif result.ai_verified:
+            ai_status = "No confirmado"
+        else:
+            ai_status = "No ejecutada"
         valuation = ", ".join(candidate.valuation_basis) or "N/D"
         valuation_values = []
         if "pe" in candidate.metrics_used and candidate.metrics.pe is not None:
@@ -1276,6 +1351,18 @@ def render_sector_scan_report(
             valuation_values.append(f"P/S {candidate.metrics.ps:.2f} (contexto)")
         if valuation_values:
             valuation = "; ".join(valuation_values)
+        quantitative_evidence = []
+        for metric, label in (
+            ("fcf_yield", "FCF yield"),
+            ("net_margin", "margen neto"),
+            ("debt_to_revenue", "deuda/ingresos"),
+            ("beta", "beta"),
+            ("revenue_growth", "crecimiento ingresos"),
+        ):
+            value = getattr(candidate.metrics, metric)
+            if value is not None:
+                formatted = f"{value:.1%}" if metric in {"fcf_yield", "net_margin", "revenue_growth"} else f"{value:.2f}"
+                quantitative_evidence.append(f"{label} {formatted}")
         filings = candidate.evidence.get("sec_filings") or []
         latest_filing = filings[0] if filings and isinstance(filings[0], Mapping) else {}
         if latest_filing:
@@ -1290,9 +1377,12 @@ def render_sector_scan_report(
             f"{f'${current_price:.2f}' if current_price is not None else 'N/D'} | "
             f"{f'${entry_price:.2f}' if entry_price is not None else 'N/D'} | "
             f"{f'{price_percentile:.0f}%' if price_percentile is not None else 'N/D'} | "
+            f"{f'${sma50:.2f}' if sma50 is not None else 'N/D'} | "
+            f"{f'${sma200:.2f}' if sma200 is not None else 'N/D'} | {trend} | "
             f"{f'{candidate.absolute_score:.3f}' if candidate.absolute_score is not None else 'N/D'} | "
             f"{f'{candidate.relative_score:.0%}' if candidate.relative_score is not None else 'N/D'} | "
-            f"{status} | {valuation} | {sec_cell} | {', '.join(candidate.metrics_used) or 'N/D'} | "
+            f"{candidate.deterministic_classification} | {candidate.classification} | {ai_status} | {valuation} | "
+            f"{', '.join(quantitative_evidence) or 'N/D'} | {sec_cell} | {', '.join(candidate.metrics_used) or 'N/D'} | "
             f"{', '.join(candidate.missing_data) or 'ninguno'} | "
             f"{', '.join(candidate.warnings) or 'ninguna'} | "
             f"{', '.join(candidate.exclusion_reasons) or 'ninguno'} |"

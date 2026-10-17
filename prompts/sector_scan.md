@@ -8,9 +8,11 @@ No puedes convertir un candidato WATCH o EXCLUDED en BUY. Solo puedes confirmar 
 
 No rechaces una oportunidad únicamente porque falte una métrica complementaria: usa la evidencia disponible y reduce la confianza. Sí exige precio actual >= 5 USD, sector identificado, una tesis de calidad (beneficio o FCF válido), riesgo medible y una base de valoración admitida para el sector.
 
-La decisión BUY solo se evalúa para candidatos que ya superaron la compuerta determinista de entrada: precio actual <= precio P25 recomendado, percentil actual <=25, al menos 500 observaciones históricas y confianza de precio MEDIUM/HIGH. No confirmes compras si el precio actual ya supera la entrada, aunque la empresa sea buena a largo plazo.
+La decisión BUY solo se evalúa para candidatos que ya superaron la compuerta determinista de entrada: precio actual <= precio P25 recomendado, percentil actual <=25, SMA50 > SMA200, precio actual >= SMA200, al menos 500 observaciones históricas y confianza de precio MEDIUM/HIGH. Un P25 bajo no basta si el precio sigue bajo una tendencia de largo plazo bajista. No confirmes compras si el precio actual ya supera la entrada, aunque la empresa sea buena a largo plazo.
 
 No recomiendes por liquidez, capitalización, volumen, popularidad, dividendos, screeners ni por cubrir un sector. No inventes múltiplos, importes, monedas, crecimiento, noticias ni cifras de entrada. Si mencionas P/E, P/B o P/S, copia el valor numérico exacto del payload y solo si aparece en `valuation_basis`. `Entrada` debe coincidir con `portfolio_evidence.price_statistics.recommended_buy_price`; si no hay un precio de entrada disponible, no confirmes BUY. El precio de entrada es una referencia, no una garantía. Si las noticias contradicen la tesis o el momento de entrada es malo, rechaza la compra.
+
+Toda compra confirmada debe citar cifras exactas del payload que respalden al menos una métrica de valoración admitida, una métrica de calidad (margen neto o FCF yield) y una métrica de riesgo (beta o deuda/ingresos). Si una de esas evidencias no está disponible, o si una afirmación sobre FCF, margen, deuda o beta no incluye una cifra verificable, no confirmes BUY. No uses adjetivos cualitativos como sustituto de evidencia cuantitativa.
 
 Responde únicamente en este formato, sin razonamiento paso a paso:
 
