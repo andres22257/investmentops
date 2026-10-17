@@ -1048,10 +1048,24 @@ def verify_sector_scan_with_ai(
 def _apply_entry_timing_gate(
     candidates: Sequence[SectorScanCandidate],
     *,
-    max_entry_percentile: float = 25.0,
+    max_value_entry_percentile: float = 25.0,
+    max_trend_pullback_percentile: float = 50.0,
+    overvalued_percentile_ceiling: float = 90.0,
     minimum_price_observations: int = 500,
 ) -> tuple[SectorScanCandidate, ...]:
-    """Degrada a WATCH las compras no ejecutables en un precio razonable."""
+    """Degrada a WATCH las compras sin un momento de entrada razonable.
+
+    Dos caminos de entrada, inspirados en la lógica disyuntiva de ``portfolio``
+    (``entry_evidence_ok``: percentil bajo O valoración favorable) pero sin
+    reutilizar su scoring: una compra es ejecutable si está en descuento
+    profundo respecto a su propio histórico (percentil <= P25, camino
+    "value") O si es un retroceso dentro de una tendencia alcista confirmada
+    (SMA50 > SMA200, precio >= SMA200 y percentil <= P50, camino "trend
+    pullback"). No se exigen ambos caminos simultáneamente: en la práctica un
+    precio en el P25 de dos años casi nunca coincide con SMA50 > SMA200, así
+    que exigir ambos a la vez descarta casi cualquier candidato. Un
+    percentil >= 90 descalifica de todas formas, igual que en ``portfolio``.
+    """
     updated: list[SectorScanCandidate] = []
     for candidate in candidates:
         if candidate.classification != "BUY":
@@ -1067,26 +1081,41 @@ def _apply_entry_timing_gate(
         observations = _finite(stats.get("observations"))
         confidence = str(stats.get("price_confidence") or "").upper()
         reasons: list[str] = []
-        if current_price is None or entry_price is None or percentile is None:
+        if current_price is None or percentile is None:
             reasons.append("timing de entrada no verificable")
-        elif current_price > entry_price * 1.01 or percentile > max_entry_percentile:
-            reasons.append("precio actual fuera de zona de entrada (P25)")
-        if sma50 is None or sma200 is None:
-            reasons.append("tendencia no verificable: faltan SMA50/SMA200")
-        elif sma50 <= sma200 or (current_price is not None and current_price < sma200):
-            reasons.append("tendencia bajista: precio o SMA50 por debajo de SMA200")
+        elif percentile >= overvalued_percentile_ceiling:
+            reasons.append("precio en zona de sobrevaloración histórica (percentil >= 90)")
+        else:
+            value_entry_ok = (
+                entry_price is not None
+                and current_price <= entry_price * 1.01
+                and percentile <= max_value_entry_percentile
+            )
+            trend_pullback_ok = (
+                sma50 is not None
+                and sma200 is not None
+                and sma50 > sma200
+                and current_price >= sma200
+                and percentile <= max_trend_pullback_percentile
+            )
+            if not value_entry_ok and not trend_pullback_ok:
+                reasons.append(
+                    "fuera de zona de entrada: ni descuento profundo (P25) "
+                    "ni retroceso en tendencia alcista (P50 con SMA50 > SMA200)"
+                )
         if observations is None or observations < minimum_price_observations or confidence not in {"MEDIUM", "HIGH"}:
             reasons.append("histórico de precio insuficiente para validar entrada")
         if reasons:
-            final_classification = "WATCH"
+            # deterministic_classification conserva el BUY previo al gate: el
+            # reporte lo usa para mostrar que el candidato era elegible por
+            # fundamentales y solo se degradó por timing de entrada.
             updated.append(replace(
                 candidate,
-                classification=final_classification,
-                deterministic_classification=final_classification,
+                classification="WATCH",
                 warnings=tuple(dict.fromkeys((*candidate.warnings, *reasons))),
             ))
         else:
-            updated.append(replace(candidate, deterministic_classification=candidate.classification))
+            updated.append(candidate)
     return tuple(updated)
 
 
@@ -1280,7 +1309,7 @@ def render_sector_scan_report(
         f"Excluidos: {excluded_count}",
         "",
         "Política de valoración: financieras = P/B y P/E; tecnología = FCF yield y P/E; minería/metales = FCF yield y P/E auxiliar solo con FCF positivo; otros sectores = FCF yield. P/S es contexto y no habilita BUY. Real Estate requiere FFO/AFFO y no se compra con FCF/P/E sustitutos.",
-        "El rank global solo se asigna a candidatos no excluidos; WATCH no equivale a BUY. Para BUY, el precio debe estar en zona P25 y la tendencia debe confirmarse con SMA50 > SMA200 y precio >= SMA200. Sin estas señales, solo WATCH.",
+        "El rank global solo se asigna a candidatos no excluidos; WATCH no equivale a BUY. Para BUY, el precio debe estar en descuento profundo (percentil <= P25) o ser un retroceso dentro de una tendencia alcista confirmada (SMA50 > SMA200, precio >= SMA200, percentil <= P50); un percentil >= 90 descalifica siempre. Sin estas señales, solo WATCH.",
         "",
     ]
     if not result.buy:

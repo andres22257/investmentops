@@ -422,10 +422,11 @@ def test_ai_verification_confirms_only_deterministic_buy(monkeypatch) -> None:
     assert all(candidate.classification != "BUY" for candidate in verified if candidate.ticker != "BUYME")
 
 
-def test_entry_timing_gate_allows_only_discount_with_sufficient_price_history() -> None:
+def test_entry_timing_gate_allows_value_or_trend_pullback_paths() -> None:
     good = SectorScanCandidate(
         ticker="ENTRY", company_name="Entry Co", sector="Technology", industry="Software",
         classification="BUY",
+        deterministic_classification="BUY",
         evidence={"price_statistics": {
             "current_price": 95.0,
             "recommended_buy_price": 100.0,
@@ -455,7 +456,10 @@ def test_entry_timing_gate_allows_only_discount_with_sufficient_price_history() 
         "price_confidence": "LOW",
     }})
 
-    falling = replace(good, ticker="FALLING", evidence={"price_statistics": {
+    # Descuento profundo (P25) aunque la tendencia sea bajista: el camino
+    # "value" no exige confirmación de tendencia, igual que ``portfolio`` no
+    # exige SMA/RSI para su propia señal de entrada por valoración.
+    deep_value_bearish_trend = replace(good, ticker="DEEPVALUE", evidence={"price_statistics": {
         "current_price": 80.0,
         "recommended_buy_price": 100.0,
         "current_percentile": 10.0,
@@ -464,25 +468,63 @@ def test_entry_timing_gate_allows_only_discount_with_sufficient_price_history() 
         "observations": 600,
         "price_confidence": "MEDIUM",
     }})
-    missing_trend = replace(good, ticker="NO_TREND", evidence={"price_statistics": {
+    # Retroceso dentro de una tendencia alcista confirmada (P50), sin estar en
+    # descuento profundo respecto al histórico de 2 años.
+    trend_pullback_only = replace(good, ticker="PULLBACK", evidence={"price_statistics": {
+        "current_price": 130.0,
+        "recommended_buy_price": 100.0,
+        "current_percentile": 45.0,
+        "sma50": 120.0,
+        "sma200": 100.0,
+        "observations": 600,
+        "price_confidence": "MEDIUM",
+    }})
+    # Ni descuento ni retroceso en tendencia alcista, y sin datos de SMA.
+    no_entry_signal = replace(good, ticker="NO_SIGNAL", evidence={"price_statistics": {
         "current_price": 95.0,
         "recommended_buy_price": 100.0,
-        "current_percentile": 20.0,
+        "current_percentile": 60.0,
+        "observations": 600,
+        "price_confidence": "MEDIUM",
+    }})
+    # El percentil >= 90 descalifica siempre, aunque el resto de señales sean
+    # favorables (igual que el techo de ``portfolio`` en ``_is_price_entry_ok``).
+    overvalued_ceiling = replace(good, ticker="CEILING", evidence={"price_statistics": {
+        "current_price": 100.0,
+        "recommended_buy_price": 100.0,
+        "current_percentile": 92.0,
+        "sma50": 105.0,
+        "sma200": 90.0,
         "observations": 600,
         "price_confidence": "MEDIUM",
     }})
 
-    results = _apply_entry_timing_gate([good, extended, weak_history, falling, missing_trend])
+    results = _apply_entry_timing_gate([
+        good, extended, weak_history, deep_value_bearish_trend,
+        trend_pullback_only, no_entry_signal, overvalued_ceiling,
+    ])
+    by_ticker = {candidate.ticker: candidate for candidate in results}
 
-    assert results[0].classification == "BUY"
-    assert results[1].classification == "WATCH"
-    assert any("fuera de zona de entrada" in warning for warning in results[1].warnings)
-    assert results[2].classification == "WATCH"
-    assert any("histórico de precio insuficiente" in warning for warning in results[2].warnings)
-    assert results[3].classification == "WATCH"
-    assert any("tendencia bajista" in warning for warning in results[3].warnings)
-    assert results[4].classification == "WATCH"
-    assert any("tendencia no verificable" in warning for warning in results[4].warnings)
+    assert by_ticker["ENTRY"].classification == "BUY"
+    assert by_ticker["ENTRY"].deterministic_classification == "BUY"
+
+    assert by_ticker["EXTENDED"].classification == "WATCH"
+    assert by_ticker["EXTENDED"].deterministic_classification == "BUY"
+    assert any("fuera de zona de entrada" in warning for warning in by_ticker["EXTENDED"].warnings)
+
+    assert by_ticker["SHORT"].classification == "WATCH"
+    assert any("histórico de precio insuficiente" in warning for warning in by_ticker["SHORT"].warnings)
+
+    assert by_ticker["DEEPVALUE"].classification == "BUY"
+
+    assert by_ticker["PULLBACK"].classification == "BUY"
+
+    assert by_ticker["NO_SIGNAL"].classification == "WATCH"
+    assert any("fuera de zona de entrada" in warning for warning in by_ticker["NO_SIGNAL"].warnings)
+
+    assert by_ticker["CEILING"].classification == "WATCH"
+    assert any("sobrevaloración histórica" in warning for warning in by_ticker["CEILING"].warnings)
+
 
 
 def test_extreme_fcf_yield_is_excluded_as_suspect() -> None:
