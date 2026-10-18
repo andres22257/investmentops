@@ -1,0 +1,44 @@
+{
+  "run_id": "2026-10-17T17:28:59.425016+00:00::sector-scan",
+  "command": "sector-scan",
+  "status": "completed",
+  "started_at": "2026-10-17T17:28:59.425016+00:00",
+  "finished_at": "2026-10-17T17:50:31.975448+00:00",
+  "items": [
+    {
+      "command": "sector-scan",
+      "status": "completed",
+      "tickers": [
+        "FIS",
+        "NICE"
+      ],
+      "decision": "SIGNAL"
+    }
+  ],
+  "changes": [
+    {
+      "type": "added",
+      "item": {
+        "command": "sector-scan",
+        "status": "completed",
+        "tickers": [
+          "FIS",
+          "NICE"
+        ],
+        "decision": "SIGNAL"
+      }
+    },
+    {
+      "type": "removed",
+      "item": {
+        "command": "sector-scan",
+        "status": "completed",
+        "tickers": [],
+        "decision": "NO_ACTION"
+      }
+    }
+  ],
+  "limitations": [],
+  "report_path": "reports\\sector_scan_report.md",
+  "notification": {}
+}

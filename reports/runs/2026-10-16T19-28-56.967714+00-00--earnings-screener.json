@@ -1,0 +1,91 @@
+{
+  "run_id": "2026-10-16T19:28:56.967714+00:00::earnings-screener",
+  "command": "earnings-screener",
+  "status": "completed",
+  "started_at": "2026-10-16T19:28:56.967714+00:00",
+  "finished_at": "2026-10-16T20:24:02.547798+00:00",
+  "items": [
+    {
+      "command": "earnings-screener",
+      "status": "completed",
+      "tickers": [
+        "WSTCSTPAPR.NS",
+        "GRNT",
+        "EC",
+        "PFE",
+        "YPFD.BA",
+        "DHR",
+        "WRT1V.HE",
+        "XPIN11.SA",
+        "AI",
+        "LMT",
+        "ZAP.OL",
+        "TMO",
+        "YSNG.VI",
+        "YSN.F",
+        "BLK",
+        "MA",
+        "DIS",
+        "UNH",
+        "NAT",
+        "LLY",
+        "V",
+        "TME",
+        "SHOP",
+        "WPPL.XC",
+        "ABBV",
+        "XYZ.AX",
+        "AAP",
+        "SAP",
+        "WTC.XA",
+        "MSFT"
+      ],
+      "decision": "NO_ACTION"
+    }
+  ],
+  "changes": [
+    {
+      "type": "added",
+      "item": {
+        "command": "earnings-screener",
+        "status": "completed",
+        "tickers": [
+          "WSTCSTPAPR.NS",
+          "GRNT",
+          "EC",
+          "PFE",
+          "YPFD.BA",
+          "DHR",
+          "WRT1V.HE",
+          "XPIN11.SA",
+          "AI",
+          "LMT",
+          "ZAP.OL",
+          "TMO",
+          "YSNG.VI",
+          "YSN.F",
+          "BLK",
+          "MA",
+          "DIS",
+          "UNH",
+          "NAT",
+          "LLY",
+          "V",
+          "TME",
+          "SHOP",
+          "WPPL.XC",
+          "ABBV",
+          "XYZ.AX",
+          "AAP",
+          "SAP",
+          "WTC.XA",
+          "MSFT"
+        ],
+        "decision": "NO_ACTION"
+      }
+    }
+  ],
+  "limitations": [],
+  "report_path": null,
+  "notification": {}
+}

@@ -1,0 +1,91 @@
+{
+  "run_id": "2026-10-17T19:06:20.710932+00:00::earnings-screener",
+  "command": "earnings-screener",
+  "status": "completed",
+  "started_at": "2026-10-17T19:06:20.710932+00:00",
+  "finished_at": "2026-10-17T19:22:18.176387+00:00",
+  "items": [
+    {
+      "command": "earnings-screener",
+      "status": "completed",
+      "tickers": [
+        "AAP",
+        "BWIN",
+        "ABBV",
+        "DHR",
+        "AAPL",
+        "CI",
+        "NAT",
+        "BLK",
+        "IAM",
+        "ISSC"
+      ],
+      "decision": "NO_ACTION"
+    }
+  ],
+  "changes": [
+    {
+      "type": "added",
+      "item": {
+        "command": "earnings-screener",
+        "status": "completed",
+        "tickers": [
+          "AAP",
+          "BWIN",
+          "ABBV",
+          "DHR",
+          "AAPL",
+          "CI",
+          "NAT",
+          "BLK",
+          "IAM",
+          "ISSC"
+        ],
+        "decision": "NO_ACTION"
+      }
+    },
+    {
+      "type": "removed",
+      "item": {
+        "command": "earnings-screener",
+        "status": "completed",
+        "tickers": [
+          "WSTCSTPAPR.NS",
+          "EC",
+          "YETI",
+          "WRT1V.HE",
+          "DIS",
+          "XPIN11.SA",
+          "AAPL",
+          "AI",
+          "PFE",
+          "LLY",
+          "META",
+          "LMT",
+          "ZAP.OL",
+          "UNH",
+          "COST",
+          "NAT",
+          "TME",
+          "TMO",
+          "ABBV",
+          "YSNG.VI",
+          "YSN.F",
+          "BLK",
+          "CVX",
+          "AAP",
+          "V",
+          "MSFT",
+          "SHOP",
+          "WPPL.XC",
+          "XYZ.AX",
+          "MA"
+        ],
+        "decision": "NO_ACTION"
+      }
+    }
+  ],
+  "limitations": [],
+  "report_path": null,
+  "notification": {}
+}

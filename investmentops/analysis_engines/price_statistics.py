@@ -89,6 +89,8 @@ class PriceStatisticsResult:
     max_drawdown: float | None
     observations: int
     historical_period: tuple[str, str] | None
+    daily_change_pct: float | None = None
+    weekly_change_pct: float | None = None
 
 
 def calculate_price_statistics(ticker: str, *, years: int = 5) -> PriceStatisticsResult:
@@ -216,6 +218,8 @@ def calculate_price_statistics(ticker: str, *, years: int = 5) -> PriceStatistic
 
     # Calcular drawdown actual y máximo
     drawdown, max_drawdown = _calculate_drawdowns(prices)
+    daily_change_pct = _calculate_recent_price_change(prices, current_price, 1)
+    weekly_change_pct = _calculate_recent_price_change(prices, current_price, 5)
 
     return PriceStatisticsResult(
         current_price=current_price,
@@ -238,6 +242,8 @@ def calculate_price_statistics(ticker: str, *, years: int = 5) -> PriceStatistic
         max_drawdown=float(max_drawdown) if max_drawdown is not None else None,
         observations=len(prices),
         historical_period=(clean_hist.index[0].strftime("%Y-%m-%d"), clean_hist.index[-1].strftime("%Y-%m-%d")),
+        daily_change_pct=daily_change_pct,
+        weekly_change_pct=weekly_change_pct,
     )
 
 
@@ -318,6 +324,21 @@ def _calculate_sma(prices: np.ndarray, period: int) -> float | None:
     if len(prices) < period:
         return None
     return float(np.mean(prices[-period:]))
+
+
+def _calculate_recent_price_change(
+    prices: np.ndarray,
+    current_price: float,
+    sessions: int,
+) -> float | None:
+    if sessions < 1 or len(prices) <= sessions:
+        return None
+    reference_price = prices[-(sessions + 1)]
+    if not np.isfinite(reference_price) or reference_price <= 0:
+        return None
+    historical_change = prices[-1] / reference_price - 1.0
+    current_quote_change = current_price / reference_price - 1.0
+    return float(min(historical_change, current_quote_change))
 
 
 def _calculate_volatility(prices: np.ndarray) -> float | None:

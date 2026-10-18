@@ -10,8 +10,9 @@ from investmentops.sector_scan import (
     SectorScanMetrics,
     SectorScanResult,
     _apply_entry_timing_gate,
+    _sector_ai_payload,
     analyze_sector_candidates,
-    _enrich_with_portfolio_evidence,
+    _enrich_with_sector_evidence,
     verify_sector_scan_with_ai,
     compare_with_portfolio,
     deduplicate_sector_records,
@@ -147,7 +148,23 @@ def test_provider_ps_is_omitted_when_inconsistent_with_normalized_financials() -
 
     assert candidate.metrics.ps is None
     assert candidate.metrics.ps_suspect is True
-    assert any("P/S del proveedor inconsistente" in warning for warning in candidate.warnings)
+    assert any("P/S extremo o inconsistente" in warning for warning in candidate.warnings)
+
+
+def test_derived_extreme_ps_is_omitted_without_provider_multiple() -> None:
+    candidate = analyze_sector_candidates([_record(
+        "DERIVEDPS",
+        revenue=1,
+        marketCap=24_008.17,
+        netIncomeToCommon=0.2,
+        freeCashflow=0.1,
+        totalDebt=0.1,
+        beta=0.8,
+    )])[0]
+
+    assert candidate.metrics.ps is None
+    assert candidate.metrics.ps_suspect is True
+    assert any("P/S extremo o inconsistente" in warning for warning in candidate.warnings)
 
 
 def test_provider_ps_consistent_with_normalized_financials_is_kept_as_context() -> None:
@@ -406,18 +423,48 @@ def test_ai_verification_confirms_only_deterministic_buy(monkeypatch) -> None:
         _record("LOSS", revenue=100, marketCap=80, netIncomeToCommon=-10, freeCashflow=-5, totalDebt=5, beta=1.0),
     ], minimum_comparable_group_size=1)
     candidates = tuple(
-        replace(candidate, evidence={"price_statistics": {"recommended_buy_price": 100.0}})
+        replace(candidate, evidence={
+            "price_statistics": {"recommended_buy_price": 110.0},
+            "entry_timing": {
+                "eligible": True,
+                "path": "trend_pullback",
+                "approved_entry_price": 95.0,
+                "quote_difference_pct": 0.0,
+            },
+            "data_availability": {"company_news": "no_results"},
+        })
         if candidate.ticker == "BUYME" else candidate
         for candidate in candidates
     )
     monkeypatch.setattr("investmentops.analysis_engines.prompts.load_prompt", lambda name: "prompt")
     monkeypatch.setattr("investmentops.ai_providers.resolve_agent_provider", lambda name, cfg: type("S", (), {"provider": "fake"})())
-    monkeypatch.setattr("investmentops.ai_providers.build_ai_provider", lambda provider, config: type("P", (), {"complete": lambda self, prompt, data: type("R", (), {"content": "Decisión global: BUY\nBUYME: BUY | Entrada: 100 | P/E 5.00 | FCF yield 15% | margen neto 20% | deuda/ingresos 0.05 | beta 0.8 | Motivo: tesis | Riesgo: medio"})()})())
+
+    captured = {}
+
+    class FakeProvider:
+        def complete(self, prompt, data):
+            captured["candidate"] = data["candidates"][0]
+            return SimpleNamespace(content=(
+                "Decisión global: BUY\n"
+                "BUYME: BUY | Entrada: 95 | P/E 5.00 | FCF yield 15% | "
+                "margen neto 20% | deuda/ingresos 0.05 | beta 0.8 | "
+                "Motivo: tesis | Riesgo: medio"
+            ))
+
+    monkeypatch.setattr(
+        "investmentops.ai_providers.build_ai_provider",
+        lambda provider, config: FakeProvider(),
+    )
 
     verified, summary, available = verify_sector_scan_with_ai(candidates, config={})
 
     assert available is True
     assert summary and "BUYME" in summary
+    assert captured["candidate"]["entry_timing"]["path"] == "trend_pullback"
+    assert captured["candidate"]["entry_timing"]["approved_entry_price"] == 95.0
+    assert "sector_scan_evidence" in captured["candidate"]
+    assert "portfolio_evidence" not in captured["candidate"]
+    assert captured["candidate"]["sector_scan_evidence"]["data_availability"]["company_news"] == "no_results"
     assert next(candidate for candidate in verified if candidate.ticker == "BUYME").ai_verified is True
     assert all(candidate.classification != "BUY" for candidate in verified if candidate.ticker != "BUYME")
 
@@ -425,22 +472,27 @@ def test_ai_verification_confirms_only_deterministic_buy(monkeypatch) -> None:
 def test_entry_timing_gate_allows_value_or_trend_pullback_paths() -> None:
     good = SectorScanCandidate(
         ticker="ENTRY", company_name="Entry Co", sector="Technology", industry="Software",
+        metrics=SectorScanMetrics(current_price=95.0),
         classification="BUY",
         deterministic_classification="BUY",
         evidence={"price_statistics": {
             "current_price": 95.0,
             "recommended_buy_price": 100.0,
             "current_percentile": 20.0,
+            "daily_change_pct": 0.0,
+            "weekly_change_pct": 0.0,
             "sma50": 105.0,
             "sma200": 90.0,
             "observations": 600,
             "price_confidence": "MEDIUM",
         }},
     )
-    extended = replace(good, ticker="EXTENDED", evidence={"price_statistics": {
+    extended = replace(good, ticker="EXTENDED", metrics=SectorScanMetrics(current_price=146.11), evidence={"price_statistics": {
         "current_price": 146.11,
         "recommended_buy_price": 100.0,
         "current_percentile": 84.0,
+        "daily_change_pct": 0.0,
+        "weekly_change_pct": 0.0,
         "sma50": 105.0,
         "sma200": 90.0,
         "observations": 600,
@@ -450,19 +502,21 @@ def test_entry_timing_gate_allows_value_or_trend_pullback_paths() -> None:
         "current_price": 95.0,
         "recommended_buy_price": 100.0,
         "current_percentile": 20.0,
+        "daily_change_pct": 0.0,
+        "weekly_change_pct": 0.0,
         "sma50": 105.0,
         "sma200": 90.0,
         "observations": 250,
         "price_confidence": "LOW",
     }})
 
-    # Descuento profundo (P25) aunque la tendencia sea bajista: el camino
-    # "value" no exige confirmación de tendencia, igual que ``portfolio`` no
-    # exige SMA/RSI para su propia señal de entrada por valoración.
-    deep_value_bearish_trend = replace(good, ticker="DEEPVALUE", evidence={"price_statistics": {
+    # Un precio P25 durante tendencia bajista sigue siendo WATCH.
+    deep_value_bearish_trend = replace(good, ticker="DEEPVALUE", metrics=SectorScanMetrics(current_price=80.0), evidence={"price_statistics": {
         "current_price": 80.0,
         "recommended_buy_price": 100.0,
         "current_percentile": 10.0,
+        "daily_change_pct": 0.0,
+        "weekly_change_pct": 0.0,
         "sma50": 90.0,
         "sma200": 100.0,
         "observations": 600,
@@ -470,10 +524,12 @@ def test_entry_timing_gate_allows_value_or_trend_pullback_paths() -> None:
     }})
     # Retroceso dentro de una tendencia alcista confirmada (P50), sin estar en
     # descuento profundo respecto al histórico de 2 años.
-    trend_pullback_only = replace(good, ticker="PULLBACK", evidence={"price_statistics": {
+    trend_pullback_only = replace(good, ticker="PULLBACK", metrics=SectorScanMetrics(current_price=130.0), evidence={"price_statistics": {
         "current_price": 130.0,
         "recommended_buy_price": 100.0,
         "current_percentile": 45.0,
+        "daily_change_pct": 0.0,
+        "weekly_change_pct": 0.0,
         "sma50": 120.0,
         "sma200": 100.0,
         "observations": 600,
@@ -484,6 +540,8 @@ def test_entry_timing_gate_allows_value_or_trend_pullback_paths() -> None:
         "current_price": 95.0,
         "recommended_buy_price": 100.0,
         "current_percentile": 60.0,
+        "daily_change_pct": 0.0,
+        "weekly_change_pct": 0.0,
         "observations": 600,
         "price_confidence": "MEDIUM",
     }})
@@ -493,6 +551,8 @@ def test_entry_timing_gate_allows_value_or_trend_pullback_paths() -> None:
         "current_price": 100.0,
         "recommended_buy_price": 100.0,
         "current_percentile": 92.0,
+        "daily_change_pct": 0.0,
+        "weekly_change_pct": 0.0,
         "sma50": 105.0,
         "sma200": 90.0,
         "observations": 600,
@@ -515,9 +575,37 @@ def test_entry_timing_gate_allows_value_or_trend_pullback_paths() -> None:
     assert by_ticker["SHORT"].classification == "WATCH"
     assert any("histórico de precio insuficiente" in warning for warning in by_ticker["SHORT"].warnings)
 
-    assert by_ticker["DEEPVALUE"].classification == "BUY"
+    assert by_ticker["DEEPVALUE"].classification == "WATCH"
+    assert any("P25 no habilita BUY" in warning for warning in by_ticker["DEEPVALUE"].warnings)
+
+    falling_knife = replace(deep_value_bearish_trend, ticker="FALLING_KNIFE", evidence={"price_statistics": {
+        "current_price": 80.0,
+        "recommended_buy_price": 100.0,
+        "current_percentile": 10.0,
+        "daily_change_pct": -0.13,
+        "weekly_change_pct": -0.18,
+        "sma50": 90.0,
+        "sma200": 100.0,
+        "observations": 600,
+        "price_confidence": "MEDIUM",
+    }})
+    falling_result = _apply_entry_timing_gate([falling_knife])[0]
+    assert falling_result.classification == "WATCH"
+    assert any("caída diaria fuerte" in warning for warning in falling_result.warnings)
+    assert any("caída semanal fuerte" in warning for warning in falling_result.warnings)
+
+    mismatched_quote = replace(
+        good,
+        ticker="QUOTE_MISMATCH",
+        metrics=SectorScanMetrics(current_price=110.0),
+    )
+    mismatch_result = _apply_entry_timing_gate([mismatched_quote])[0]
+    assert mismatch_result.classification == "WATCH"
+    assert any("cotizaciones desalineadas" in warning for warning in mismatch_result.warnings)
 
     assert by_ticker["PULLBACK"].classification == "BUY"
+    assert by_ticker["PULLBACK"].evidence["entry_timing"]["approved_entry_price"] == 130.0
+    assert by_ticker["PULLBACK"].evidence["entry_timing"]["path"] == "trend_pullback"
 
     assert by_ticker["NO_SIGNAL"].classification == "WATCH"
     assert any("fuera de zona de entrada" in warning for warning in by_ticker["NO_SIGNAL"].warnings)
@@ -660,11 +748,14 @@ def test_report_orders_eligible_candidates_first_and_shows_price_and_counts() ->
         global_rank=1, ai_verified=True,
         deterministic_classification="BUY",
         evidence={"price_statistics": {
+            "current_price": 12.5,
             "recommended_buy_price": 11.5,
             "current_percentile": 22.0,
+            "daily_change_pct": 0.0,
+            "weekly_change_pct": 0.0,
             "sma50": 12.0,
             "sma200": 11.0,
-        }},
+        }, "entry_timing": {"approved_entry_price": 12.5}},
     )
     excluded = SectorScanCandidate(
         ticker="BAD", company_name="Bad Co", sector="Technology", industry="Software",
@@ -690,6 +781,9 @@ def test_report_orders_eligible_candidates_first_and_shows_price_and_counts() ->
     assert "FCF yield 8.0%" in report and "P/E 10.00" in report
     assert "BUY validado" in report
     assert "SMA50 USD" in report and "ALCISTA" in report
+    assert "Precio timing USD" in report and "Cambio 1d" in report and "Cambio 5d" in report
+    assert "Entrada BUY USD" in report
+    assert "$12.50" in report
 
 
 def test_excluded_candidates_have_no_global_rank() -> None:
@@ -764,7 +858,7 @@ def test_sec_edgar_filings_are_attached_as_buy_review_evidence(monkeypatch) -> N
     monkeypatch.setattr("investmentops.sec_edgar.fetch_filings_metadata", lambda ticker, limit: [{"form": "10-K", "filing_date": "2026-03-01", "filing_href": "https://sec.example/filing"}])
     monkeypatch.setattr("investmentops.sec_edgar.analyze_filings_for_insights", lambda ticker, limit: [{"material_8k": False, "guidance_change": None}])
 
-    enriched = _enrich_with_portfolio_evidence([candidate], config={})[0]
+    enriched = _enrich_with_sector_evidence([candidate], config={})[0]
 
     assert enriched.evidence["sec_filings"][0]["form"] == "10-K"
     assert enriched.evidence["sec_insights"][0]["material_8k"] is False
@@ -892,16 +986,21 @@ def test_scan_excludes_unknown_price_from_recommendations(monkeypatch) -> None:
 def test_scan_applies_entry_gate_when_ai_is_disabled(monkeypatch) -> None:
     candidate = SectorScanCandidate(
         ticker="ENTRY", company_name="Entry Co", sector="Technology", industry="Software",
+        metrics=SectorScanMetrics(current_price=120.0),
         classification="BUY",
     )
     monkeypatch.setattr("investmentops.sector_scan._fetch_info", lambda ticker: {})
     monkeypatch.setattr("investmentops.sector_scan.analyze_sector_candidates", lambda records, **kwargs: (candidate,))
     monkeypatch.setattr(
-        "investmentops.sector_scan._enrich_with_portfolio_evidence",
+        "investmentops.sector_scan._enrich_with_sector_evidence",
         lambda candidates, **kwargs: tuple(replace(item, evidence={"price_statistics": {
             "current_price": 120.0,
             "recommended_buy_price": 100.0,
             "current_percentile": 80.0,
+            "daily_change_pct": 0.0,
+            "weekly_change_pct": 0.0,
+            "sma50": 120.0,
+            "sma200": 110.0,
             "observations": 600,
             "price_confidence": "HIGH",
         }}) for item in candidates),

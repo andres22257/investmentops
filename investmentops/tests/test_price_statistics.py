@@ -55,6 +55,21 @@ class TestPriceStatistics:
         assert result.recommended_sell_price == np.percentile(prices[-252:], 75)
 
     @patch("investmentops.analysis_engines.price_statistics.yf.Ticker")
+    def test_calculates_daily_and_five_session_drops(self, mock_ticker):
+        mock_asset = Mock()
+        mock_ticker.return_value = mock_asset
+        prices = np.full(252, 100.0)
+        prices[-1] = 87.0
+        dates = pd.date_range(start="2025-01-01", periods=len(prices), freq="D")
+        mock_asset.history.return_value = pd.DataFrame({"Close": prices}, index=dates)
+        mock_asset.info = {"currentPrice": 87.0}
+
+        result = calculate_price_statistics("TEST")
+
+        assert result.daily_change_pct == pytest.approx(-0.13)
+        assert result.weekly_change_pct == pytest.approx(-0.13)
+
+    @patch("investmentops.analysis_engines.price_statistics.yf.Ticker")
     def test_recent_references_do_not_use_old_five_year_prices(self, mock_ticker):
         """Recent references must reflect the current price regime."""
         mock_asset = Mock()

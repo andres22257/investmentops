@@ -252,10 +252,10 @@ def _metrics_from_info(info: Mapping[str, Any]) -> SectorScanMetrics:
         if market_cap is not None and market_cap > 0 and revenue is not None and revenue > 0
         else None
     )
-    ps_suspect = False
+    ps_suspect = derived_ps is not None and derived_ps > 1000
     if source_ps is not None and source_ps > 0 and derived_ps is not None:
         ratio = source_ps / derived_ps
-        ps_suspect = source_ps > 1000 or ratio > 10 or ratio < 0.1
+        ps_suspect = ps_suspect or source_ps > 1000 or ratio > 10 or ratio < 0.1
     elif source_ps is not None and source_ps > 1000:
         ps_suspect = True
     ps = None if ps_suspect else source_ps if source_ps is not None else derived_ps
@@ -382,7 +382,7 @@ def _score_candidate(
     if metrics.net_income is not None and metrics.net_income <= 0:
         warnings.append("beneficio negativo: P/E no utilizado")
     if metrics.ps_suspect:
-        warnings.append("P/S del proveedor inconsistente con market cap/ingresos normalizados; se omite")
+        warnings.append("P/S extremo o inconsistente con market cap/ingresos normalizados; se omite")
     if metrics.fcf_yield_suspect:
         reasons.append("FCF yield > 30%; datos posiblemente inconsistentes")
         warnings.append("FCF yield anómalo; no se usa para recomendar")
@@ -691,14 +691,14 @@ def analyze_sector_candidates(
     return tuple(finalized)
 
 
-def _enrich_with_portfolio_evidence(
+def _enrich_with_sector_evidence(
     candidates: Sequence[SectorScanCandidate],
     *,
     config: Mapping[str, Any] | None = None,
     limit: int = 30,
     include_context: bool = True,
 ) -> tuple[SectorScanCandidate, ...]:
-    """Añade evidencia determinista que portfolio ya usa antes de la IA."""
+    """Añade evidencia de precio y contexto para verificar sector-scan."""
     from dataclasses import asdict
 
     try:
@@ -714,12 +714,20 @@ def _enrich_with_portfolio_evidence(
     enriched_by_ticker: dict[str, SectorScanCandidate] = {}
     for candidate in _top_ai_candidates(candidates, limit):
         evidence: dict[str, Any] = {}
+        availability: dict[str, str] = {}
         try:
             price_stats = calculate_price_statistics(candidate.ticker, years=2)
             evidence["price_statistics"] = asdict(price_stats)
-        except Exception:
+            availability["price_statistics"] = (
+                "available"
+                if price_stats.current_price is not None and price_stats.observations > 0
+                else "incomplete"
+            )
+        except Exception as exc:
             evidence["price_statistics"] = None
+            availability["price_statistics"] = f"unavailable:{type(exc).__name__}"
         if not include_context:
+            evidence["data_availability"] = availability
             enriched_by_ticker[candidate.ticker] = replace(candidate, evidence=evidence)
             continue
         try:
@@ -733,16 +741,24 @@ def _enrich_with_portfolio_evidence(
                 }
                 for item in news
             ]
-        except Exception:
+            availability["company_news"] = "available" if news else "no_results"
+        except Exception as exc:
             evidence["company_news"] = []
+            availability["company_news"] = f"unavailable:{type(exc).__name__}"
         try:
-            evidence["sector_news"] = _fetch_sector_news(candidate.ticker, max_news=3)
-        except Exception:
+            sector_news = _fetch_sector_news(candidate.ticker, max_news=3)
+            evidence["sector_news"] = sector_news
+            availability["sector_news"] = "available" if sector_news else "no_results"
+        except Exception as exc:
             evidence["sector_news"] = []
+            availability["sector_news"] = f"unavailable:{type(exc).__name__}"
         try:
-            evidence["analyst_ratings"] = _fetch_analyst_ratings(candidate.ticker, config=dict(config or {}))
-        except Exception:
+            analyst_ratings = _fetch_analyst_ratings(candidate.ticker, config=dict(config or {}))
+            evidence["analyst_ratings"] = analyst_ratings
+            availability["analyst_ratings"] = "available" if analyst_ratings else "no_coverage"
+        except Exception as exc:
             evidence["analyst_ratings"] = {}
+            availability["analyst_ratings"] = f"unavailable:{type(exc).__name__}"
         try:
             from investmentops.sec_edgar import analyze_filings_for_insights, fetch_filings_metadata
 
@@ -756,10 +772,13 @@ def _enrich_with_portfolio_evidence(
                 for item in filings or []
             ]
             evidence["sec_insights"] = analyze_filings_for_insights(candidate.ticker, limit=1) or []
+            availability["sec_filings"] = "available" if evidence["sec_filings"] else "no_filings"
         except Exception as exc:
             evidence["sec_filings"] = []
             evidence["sec_insights"] = []
             evidence["sec_status"] = f"unavailable:{type(exc).__name__}"
+            availability["sec_filings"] = f"unavailable:{type(exc).__name__}"
+        evidence["data_availability"] = availability
         enriched_by_ticker[candidate.ticker] = replace(candidate, evidence=evidence)
     return tuple(enriched_by_ticker.get(candidate.ticker, candidate) for candidate in candidates)
 
@@ -800,7 +819,8 @@ def _sector_ai_payload(candidates: Sequence[SectorScanCandidate], limit: int = 3
             "missing_data": candidate.missing_data,
             "warnings": candidate.warnings,
             "exclusion_reasons": candidate.exclusion_reasons,
-            "portfolio_evidence": candidate.evidence,
+            "entry_timing": candidate.evidence.get("entry_timing"),
+            "sector_scan_evidence": candidate.evidence,
         })
     return payload
 
@@ -830,13 +850,22 @@ def _ai_buy_is_evidence_consistent(
     if match is None:
         return False
     line = match.group(0)
+    entry_timing = candidate.evidence.get("entry_timing")
     price_stats = candidate.evidence.get("price_statistics")
-    expected_entry = _finite((price_stats or {}).get("recommended_buy_price")) if isinstance(price_stats, Mapping) else None
+    if isinstance(entry_timing, Mapping):
+        if not entry_timing.get("eligible"):
+            return False
+        quote_difference = _finite(entry_timing.get("quote_difference_pct"))
+        if quote_difference is None or quote_difference > 0.02:
+            return False
+        expected_entry = _finite(entry_timing.get("approved_entry_price"))
+    else:
+        expected_entry = _finite((price_stats or {}).get("recommended_buy_price")) if isinstance(price_stats, Mapping) else None
     entry_match = re.search(r"\bEntrada\s*:\s*\$?\s*([\d,]+(?:\.\d+)?)", line, re.IGNORECASE)
     if expected_entry is None or entry_match is None:
         return False
     claimed_entry = _finite(entry_match.group(1).replace(",", ""))
-    if claimed_entry is None or abs(claimed_entry - expected_entry) > max(0.05, expected_entry * 0.05):
+    if claimed_entry is None or abs(claimed_entry - expected_entry) > max(0.05, expected_entry * 0.01):
         return False
 
     basis = {value.casefold() for value in candidate.valuation_basis}
@@ -1051,20 +1080,16 @@ def _apply_entry_timing_gate(
     max_value_entry_percentile: float = 25.0,
     max_trend_pullback_percentile: float = 50.0,
     overvalued_percentile_ceiling: float = 90.0,
+    max_daily_drop_pct: float = 0.08,
+    max_weekly_drop_pct: float = 0.12,
+    max_quote_difference_pct: float = 0.02,
     minimum_price_observations: int = 500,
 ) -> tuple[SectorScanCandidate, ...]:
     """Degrada a WATCH las compras sin un momento de entrada razonable.
 
-    Dos caminos de entrada, inspirados en la lógica disyuntiva de ``portfolio``
-    (``entry_evidence_ok``: percentil bajo O valoración favorable) pero sin
-    reutilizar su scoring: una compra es ejecutable si está en descuento
-    profundo respecto a su propio histórico (percentil <= P25, camino
-    "value") O si es un retroceso dentro de una tendencia alcista confirmada
-    (SMA50 > SMA200, precio >= SMA200 y percentil <= P50, camino "trend
-    pullback"). No se exigen ambos caminos simultáneamente: en la práctica un
-    precio en el P25 de dos años casi nunca coincide con SMA50 > SMA200, así
-    que exigir ambos a la vez descarta casi cualquier candidato. Un
-    percentil >= 90 descalifica de todas formas, igual que en ``portfolio``.
+    Hay dos zonas de entrada, ambas dentro de una tendencia alcista confirmada:
+    descuento P25 o retroceso hasta P50. Un P25 durante una tendencia bajista
+    no basta para distinguir una oportunidad de una caída persistente.
     """
     updated: list[SectorScanCandidate] = []
     for candidate in candidates:
@@ -1074,34 +1099,71 @@ def _apply_entry_timing_gate(
         stats = candidate.evidence.get("price_statistics")
         stats = stats if isinstance(stats, Mapping) else {}
         current_price = _finite(stats.get("current_price"))
+        reported_price = _finite(candidate.metrics.current_price)
         entry_price = _finite(stats.get("recommended_buy_price"))
         percentile = _finite(stats.get("current_percentile"))
         sma50 = _finite(stats.get("sma50"))
         sma200 = _finite(stats.get("sma200"))
+        daily_change = _finite(stats.get("daily_change_pct"))
+        weekly_change = _finite(stats.get("weekly_change_pct"))
         observations = _finite(stats.get("observations"))
         confidence = str(stats.get("price_confidence") or "").upper()
         reasons: list[str] = []
+        entry_path: str | None = None
+        trend_confirmed = (
+            sma50 is not None
+            and sma200 is not None
+            and sma50 > sma200
+            and current_price is not None
+            and current_price >= sma200
+        )
+        quote_difference_pct = (
+            abs(current_price / reported_price - 1.0)
+            if current_price is not None and reported_price is not None and reported_price > 0
+            else None
+        )
         if current_price is None or percentile is None:
             reasons.append("timing de entrada no verificable")
         elif percentile >= overvalued_percentile_ceiling:
             reasons.append("precio en zona de sobrevaloración histórica (percentil >= 90)")
         else:
             value_entry_ok = (
-                entry_price is not None
+                trend_confirmed
+                and entry_price is not None
                 and current_price <= entry_price * 1.01
                 and percentile <= max_value_entry_percentile
             )
             trend_pullback_ok = (
-                sma50 is not None
-                and sma200 is not None
-                and sma50 > sma200
-                and current_price >= sma200
+                trend_confirmed
                 and percentile <= max_trend_pullback_percentile
             )
-            if not value_entry_ok and not trend_pullback_ok:
+            if value_entry_ok:
+                entry_path = "value_p25"
+            elif trend_pullback_ok:
+                entry_path = "trend_pullback"
+            else:
                 reasons.append(
                     "fuera de zona de entrada: ni descuento profundo (P25) "
                     "ni retroceso en tendencia alcista (P50 con SMA50 > SMA200)"
+                )
+            if not trend_confirmed:
+                reasons.append("P25 no habilita BUY sin tendencia alcista confirmada")
+        if current_price is None or reported_price is None:
+            reasons.append("cotización actual no verificable en ambas fuentes")
+        elif abs(current_price / reported_price - 1.0) > max_quote_difference_pct:
+            reasons.append(
+                f"cotizaciones desalineadas entre fuentes (> {max_quote_difference_pct:.0%}); revisar precio antes de entrar"
+            )
+        if daily_change is None or weekly_change is None:
+            reasons.append("variación diaria/semanal no disponible; timing no verificable")
+        else:
+            if daily_change <= -max_daily_drop_pct:
+                reasons.append(
+                    f"caída diaria fuerte ({daily_change:.1%}); esperar estabilización"
+                )
+            if weekly_change <= -max_weekly_drop_pct:
+                reasons.append(
+                    f"caída semanal fuerte ({weekly_change:.1%}); esperar estabilización"
                 )
         if observations is None or observations < minimum_price_observations or confidence not in {"MEDIUM", "HIGH"}:
             reasons.append("histórico de precio insuficiente para validar entrada")
@@ -1109,13 +1171,52 @@ def _apply_entry_timing_gate(
             # deterministic_classification conserva el BUY previo al gate: el
             # reporte lo usa para mostrar que el candidato era elegible por
             # fundamentales y solo se degradó por timing de entrada.
+            timing_evidence = {
+                "eligible": False,
+                "path": entry_path,
+                "reported_price": reported_price,
+                "timing_price": current_price,
+                "approved_entry_price": None,
+                "reference_p25": entry_price,
+                "current_percentile": percentile,
+                "daily_change_pct": daily_change,
+                "weekly_change_pct": weekly_change,
+                "quote_difference_pct": quote_difference_pct,
+                "sma50": sma50,
+                "sma200": sma200,
+                "price_confidence": confidence,
+                "observations": observations,
+                "reasons": tuple(dict.fromkeys(reasons)),
+            }
+            candidate_evidence = dict(candidate.evidence)
+            candidate_evidence["entry_timing"] = timing_evidence
             updated.append(replace(
                 candidate,
                 classification="WATCH",
+                evidence=candidate_evidence,
                 warnings=tuple(dict.fromkeys((*candidate.warnings, *reasons))),
             ))
         else:
-            updated.append(candidate)
+            timing_evidence = {
+                "eligible": True,
+                "path": entry_path,
+                "reported_price": reported_price,
+                "timing_price": current_price,
+                "approved_entry_price": current_price,
+                "reference_p25": entry_price,
+                "current_percentile": percentile,
+                "daily_change_pct": daily_change,
+                "weekly_change_pct": weekly_change,
+                "quote_difference_pct": quote_difference_pct,
+                "sma50": sma50,
+                "sma200": sma200,
+                "price_confidence": confidence,
+                "observations": observations,
+                "reasons": (),
+            }
+            candidate_evidence = dict(candidate.evidence)
+            candidate_evidence["entry_timing"] = timing_evidence
+            updated.append(replace(candidate, evidence=candidate_evidence))
     return tuple(updated)
 
 
@@ -1217,7 +1318,7 @@ def scan_sector_universe(
         minimum_price=minimum_price,
     )
     if candidates:
-        candidates = _enrich_with_portfolio_evidence(
+        candidates = _enrich_with_sector_evidence(
             candidates,
             config=config,
             include_context=verify_with_ai,
@@ -1309,7 +1410,7 @@ def render_sector_scan_report(
         f"Excluidos: {excluded_count}",
         "",
         "Política de valoración: financieras = P/B y P/E; tecnología = FCF yield y P/E; minería/metales = FCF yield y P/E auxiliar solo con FCF positivo; otros sectores = FCF yield. P/S es contexto y no habilita BUY. Real Estate requiere FFO/AFFO y no se compra con FCF/P/E sustitutos.",
-        "El rank global solo se asigna a candidatos no excluidos; WATCH no equivale a BUY. Para BUY, el precio debe estar en descuento profundo (percentil <= P25) o ser un retroceso dentro de una tendencia alcista confirmada (SMA50 > SMA200, precio >= SMA200, percentil <= P50); un percentil >= 90 descalifica siempre. Sin estas señales, solo WATCH.",
+        "El rank global solo se asigna a candidatos no excluidos; WATCH no equivale a BUY. Para BUY, exige cotizaciones consistentes (diferencia <=2%), tendencia alcista confirmada (SMA50 > SMA200 y precio >= SMA200), percentil <90, sin caída diaria <=-8% ni semanal <=-12%, y precio en P25 o retroceso hasta P50. P25 no habilita BUY bajo SMA200.",
         "",
     ]
     if not result.buy:
@@ -1330,8 +1431,8 @@ def render_sector_scan_report(
         return "\n".join(lines)
     lines.extend([
         "",
-        "| Rank global | Ticker | Nombre | Sector | Industria | Precio USD | Entrada P25 USD | Percentil precio | SMA50 USD | SMA200 USD | Tendencia | Score abs. | Score rel. | Clasificación determinista | Decisión final | IA | Valoración usada | Evidencia cuantitativa | Último filing SEC | Métricas | Faltantes | Alertas | Exclusión |",
-        "|---:|---|---|---|---|---:|---:|---:|---:|---:|---|---:|---:|---|---|---|---|---|---|---|---|---|---|",
+        "| Rank global | Ticker | Nombre | Sector | Industria | Precio USD | Precio timing USD | Entrada BUY USD | Referencia P25 USD | Percentil precio | Cambio 1d | Cambio 5d | SMA50 USD | SMA200 USD | Tendencia | Score abs. | Score rel. | Clasificación determinista | Decisión final | IA | Valoración usada | Evidencia cuantitativa | Último filing SEC | Métricas | Faltantes | Alertas | Exclusión |",
+        "|---:|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---|---|---|---|---|---|---|---|---|---|",
     ])
     ordered_candidates = sorted(
         result.candidates,
@@ -1347,8 +1448,17 @@ def render_sector_scan_report(
         if not isinstance(price_stats, Mapping):
             price_stats = {}
         current_price = candidate.metrics.current_price
+        timing_price = _finite(price_stats.get("current_price"))
         entry_price = _finite(price_stats.get("recommended_buy_price"))
+        entry_timing = candidate.evidence.get("entry_timing")
+        approved_entry_price = (
+            _finite(entry_timing.get("approved_entry_price"))
+            if isinstance(entry_timing, Mapping)
+            else None
+        )
         price_percentile = _finite(price_stats.get("current_percentile"))
+        daily_change = _finite(price_stats.get("daily_change_pct"))
+        weekly_change = _finite(price_stats.get("weekly_change_pct"))
         sma50 = _finite(price_stats.get("sma50"))
         sma200 = _finite(price_stats.get("sma200"))
         trend = (
@@ -1404,8 +1514,12 @@ def render_sector_scan_report(
             f"| {candidate.global_rank if candidate.global_rank is not None else '—'} | {candidate.ticker} | {candidate.company_name or 'N/D'} | {candidate.sector or 'N/D'} | "
             f"{candidate.industry or 'N/D'} | "
             f"{f'${current_price:.2f}' if current_price is not None else 'N/D'} | "
+            f"{f'${timing_price:.2f}' if timing_price is not None else 'N/D'} | "
+            f"{f'${approved_entry_price:.2f}' if approved_entry_price is not None else 'N/D'} | "
             f"{f'${entry_price:.2f}' if entry_price is not None else 'N/D'} | "
             f"{f'{price_percentile:.0f}%' if price_percentile is not None else 'N/D'} | "
+            f"{f'{daily_change:.1%}' if daily_change is not None else 'N/D'} | "
+            f"{f'{weekly_change:.1%}' if weekly_change is not None else 'N/D'} | "
             f"{f'${sma50:.2f}' if sma50 is not None else 'N/D'} | "
             f"{f'${sma200:.2f}' if sma200 is not None else 'N/D'} | {trend} | "
             f"{f'{candidate.absolute_score:.3f}' if candidate.absolute_score is not None else 'N/D'} | "
