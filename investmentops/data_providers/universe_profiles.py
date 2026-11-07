@@ -114,6 +114,38 @@ OPPORTUNITY_SCREENERS = [
     "aerospace_defense",
 ]
 
+SECTOR_SCAN_SCREENERS = [
+    "ms_basic_materials",
+    "ms_communication_services",
+    "ms_consumer_cyclical",
+    "ms_consumer_defensive",
+    "ms_energy",
+    "ms_financial_services",
+    "ms_healthcare",
+    "ms_industrials",
+    "ms_real_estate",
+    "ms_technology",
+    "ms_utilities",
+    "aerospace_defense",
+    "biotechnology",
+    "medical_devices",
+    "other_industrial_metals_mining",
+    "reit_healthcare_facilities",
+    "reit_industrial",
+    "top_energy_us",
+    "utilities_regulated_electric",
+    "utilities_renewable",
+]
+
+SECTOR_SCAN_QUERIES = [
+    EquityQuery("lt", ["intradaymarketcap", 2_000_000_000]),
+    EquityQuery("and", [
+        EquityQuery("gte", ["intradaymarketcap", 2_000_000_000]),
+        EquityQuery("lt", ["intradaymarketcap", 10_000_000_000]),
+    ]),
+    EquityQuery("gte", ["intradaymarketcap", 10_000_000_000]),
+]
+
 OPPORTUNITY_QUERIES = [
     EquityQuery("and", [
         EquityQuery("gte", ["intradayprice", 2]),

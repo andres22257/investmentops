@@ -1,0 +1,21 @@
+{
+  "run_id": "2026-10-21T15:48:38.761800+00:00::portfolio",
+  "command": "portfolio",
+  "status": "completed",
+  "started_at": "2026-10-21T15:48:38.761800+00:00",
+  "finished_at": "2026-10-21T16:26:57.231299+00:00",
+  "items": [
+    {
+      "command": "portfolio",
+      "status": "completed",
+      "tickers": [
+        "HL"
+      ],
+      "decision": "SIGNAL"
+    }
+  ],
+  "changes": [],
+  "limitations": [],
+  "report_path": "reports\\portfolio_report.md",
+  "notification": {}
+}

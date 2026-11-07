@@ -1,0 +1,43 @@
+{
+  "run_id": "2026-10-20T18:46:05.065706+00:00::portfolio",
+  "command": "portfolio",
+  "status": "completed",
+  "started_at": "2026-10-20T18:46:05.065706+00:00",
+  "finished_at": "2026-10-20T19:24:55.433562+00:00",
+  "items": [
+    {
+      "command": "portfolio",
+      "status": "completed",
+      "tickers": [],
+      "decision": "NO_ACTION"
+    }
+  ],
+  "changes": [
+    {
+      "type": "added",
+      "item": {
+        "command": "portfolio",
+        "status": "completed",
+        "tickers": [],
+        "decision": "NO_ACTION"
+      }
+    },
+    {
+      "type": "removed",
+      "item": {
+        "command": "portfolio",
+        "status": "completed",
+        "tickers": [
+          "INTR",
+          "HL",
+          "KGC",
+          "NU"
+        ],
+        "decision": "SIGNAL"
+      }
+    }
+  ],
+  "limitations": [],
+  "report_path": "reports\\portfolio_report.md",
+  "notification": {}
+}

@@ -105,7 +105,7 @@ api_key = ""
 # variables de entorno OPENROUTER_API_KEY / OPENROUTER_API_KEY_1..N.
 api_key = ""
 # api_keys = []         # lista ordenada para rotar; vacío = usa api_key o env
-# model = ""            # ej. "nvidia/nemotron-3-super-120b-a12b:free"
+# model = ""            # ej. "nvidia/nemotron-3.5-lightning:free"
 # base_url = ""         # opcional; por defecto https://openrouter.ai/api/v1
 # max_retries = 2       # reintentos por clave ante errores transitorios
 # max_rotations = 0     # 0 = sin límite (usa todas las claves)

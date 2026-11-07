@@ -98,6 +98,9 @@ SECTOR_UNIVERSE_SEEDS: Mapping[str, tuple[str, ...]] = {
     "Technology": ("MSFT", "AAPL", "ORCL"),
 }
 
+_MINIMUM_ABSOLUTE_SCORE = 0.78
+_MINIMUM_RELATIVE_SCORE = 0.75
+
 
 def _finite(value: Any) -> float | None:
     try:
@@ -338,22 +341,39 @@ def _normalize_company_name(value: Any) -> str | None:
 def deduplicate_sector_records(records: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     """Deduplica tickers, clases de accion y cross-listings por empresa."""
     share_class_skip = {"GOOG", "BRK-A", "PBR-A", "BF-A", "HEI-A"}
-    seen_tickers: set[str] = set()
-    seen_companies: set[str] = set()
-    result: list[dict[str, Any]] = []
+    prepared: list[tuple[dict[str, Any], str, str | None]] = []
+    seen_source_tickers: set[str] = set()
+    canonical_by_company: dict[str, dict[str, Any]] = {}
+    canonical_priority: dict[str, tuple[bool, int, str]] = {}
     for source in records:
         record = dict(source)
         info = record.get("info") if isinstance(record.get("info"), Mapping) else record
         ticker = str(record.get("ticker") or info.get("ticker") or "").strip().upper()
-        if not ticker or ticker in seen_tickers or ticker in share_class_skip:
+        if not ticker or ticker in seen_source_tickers or ticker in share_class_skip:
             continue
+        seen_source_tickers.add(ticker)
         name = _normalize_company_name(info.get("shortName") or info.get("longName") or record.get("company_name"))
+        record["ticker"] = ticker
+        prepared.append((record, ticker, name))
+        if name:
+            priority = ("." in ticker, len(ticker), ticker)
+            if name not in canonical_priority or priority < canonical_priority[name]:
+                canonical_by_company[name] = record
+                canonical_priority[name] = priority
+
+    seen_companies: set[str] = set()
+    seen_tickers: set[str] = set()
+    result: list[dict[str, Any]] = []
+    for record, ticker, name in prepared:
         if name and name in seen_companies:
             continue
-        seen_tickers.add(ticker)
         if name:
             seen_companies.add(name)
-        record["ticker"] = ticker
+            record = canonical_by_company[name]
+            ticker = record["ticker"]
+        if ticker in seen_tickers:
+            continue
+        seen_tickers.add(ticker)
         result.append(record)
     return result
 
@@ -508,8 +528,8 @@ def _score_candidate(
 def analyze_sector_candidates(
     records: Sequence[Mapping[str, Any]],
     *,
-    minimum_absolute_score: float = 0.78,
-    minimum_relative_score: float = 0.75,
+    minimum_absolute_score: float = _MINIMUM_ABSOLUTE_SCORE,
+    minimum_relative_score: float = _MINIMUM_RELATIVE_SCORE,
     minimum_comparable_group_size: int = 3,
     minimum_price: float = 0.0,
 ) -> tuple[SectorScanCandidate, ...]:
@@ -649,6 +669,10 @@ def analyze_sector_candidates(
     finalized: list[SectorScanCandidate] = []
     for candidate in candidates:
         relative_score = relative.get(candidate.ticker)
+        candidate_warnings = tuple(dict.fromkeys((
+            *candidate.warnings,
+            *((relative_warnings[candidate.ticker],) if candidate.ticker in relative_warnings else ()),
+        )))
         reasons = list(candidate.exclusion_reasons)
         if candidate.metrics.net_income is not None and candidate.metrics.net_income <= 0 and (
             candidate.metrics.free_cash_flow is None or candidate.metrics.free_cash_flow <= 0
@@ -667,7 +691,7 @@ def analyze_sector_candidates(
             and relative_score is not None
             and relative_score >= minimum_relative_score
             and not any(
-                marker in " ".join(candidate.warnings).casefold()
+                marker in " ".join(candidate_warnings).casefold()
                 for marker in ("comparación de fallback", "beta elevada", "apalancamiento elevado")
             )
         ):
@@ -682,10 +706,7 @@ def analyze_sector_candidates(
                 deterministic_classification=classification,
                 exclusion_reasons=tuple(dict.fromkeys(reasons)),
                 global_rank=global_ranks.get(candidate.ticker),
-                warnings=tuple(dict.fromkeys((
-                    *candidate.warnings,
-                    *((relative_warnings[candidate.ticker],) if candidate.ticker in relative_warnings else ()),
-                ))),
+                warnings=candidate_warnings,
             )
         )
     return tuple(finalized)
@@ -1282,9 +1303,9 @@ def scan_sector_universe(
     minimum_price: float = 5.0,
 ) -> SectorScanResult:
     received_count = sum(bool(ticker and ticker.strip()) for ticker in tickers)
-    normalized = list(dict.fromkeys(
+    normalized = sorted({
         ticker.strip().upper() for ticker in tickers if ticker and ticker.strip()
-    ))
+    })
     if limit is not None:
         normalized = normalized[: max(0, int(limit))]
     allowed_sectors = {sector.strip().casefold() for sector in (sectors or ()) if sector.strip()}
@@ -1305,7 +1326,10 @@ def scan_sector_universe(
     if limit_per_sector is not None:
         sector_seen: dict[str, int] = {}
         limited_records: list[dict[str, Any]] = []
-        for record in records:
+        for record in sorted(records, key=lambda item: (
+            str(item["info"].get("sector") or "Unknown").casefold(),
+            str(item.get("ticker") or "").upper(),
+        )):
             sector = str(record["info"].get("sector") or "Unknown")
             count = sector_seen.get(sector, 0)
             if count >= max(0, int(limit_per_sector)):
@@ -1363,14 +1387,14 @@ def resolve_sector_scan_universe(
 
         tickers.extend(get_combined_universe(
             config=config,
-            limit_per_screener=50,
-            profile="portfolio",
+            limit_per_screener=20,
+            profile="sector_scan",
         ))
     except Exception:
         pass
     for sector_tickers in SECTOR_UNIVERSE_SEEDS.values():
         tickers.extend(sector_tickers[: max(0, int(limit_per_sector))])
-    return list(dict.fromkeys(ticker.strip().upper() for ticker in tickers if ticker.strip()))
+    return sorted({ticker.strip().upper() for ticker in tickers if ticker.strip()})
 
 
 def render_sector_scan_comparison(comparison: SectorScanComparison) -> str:
@@ -1390,6 +1414,122 @@ def render_sector_scan_comparison(comparison: SectorScanComparison) -> str:
         f"- Metricas disponibles: {', '.join(comparison.sector_scan_metrics_available) or 'ninguna'}",
     ]
     return "\n".join(lines)
+
+
+def _candidate_report_blockers(candidate: SectorScanCandidate) -> tuple[str, ...]:
+    blockers: list[str] = []
+    entry_timing = candidate.evidence.get("entry_timing")
+    if isinstance(entry_timing, Mapping) and not entry_timing.get("eligible"):
+        blockers.extend(str(reason) for reason in entry_timing.get("reasons", ()) if reason)
+
+    warning_text = " ".join(candidate.warnings).casefold()
+    for marker in (
+        "ia no confirmó la compra",
+        "fuera del límite de verificación ia",
+        "ia no disponible",
+        "beta elevada",
+        "apalancamiento elevado",
+    ):
+        if marker in warning_text:
+            warning = next(
+                (warning for warning in candidate.warnings if marker in warning.casefold()),
+                marker,
+            )
+            blockers.append(warning)
+
+    if candidate.classification == "EXCLUDED":
+        blockers.extend(candidate.exclusion_reasons)
+        if candidate.missing_data:
+            blockers.append(f"datos faltantes: {', '.join(candidate.missing_data)}")
+    elif candidate.classification == "WATCH":
+        if set(candidate.missing_data).intersection({"risk", "quality"}):
+            blockers.append(
+                f"datos insuficientes: {', '.join(sorted(set(candidate.missing_data).intersection({'risk', 'quality'})))}"
+            )
+        if candidate.deterministic_classification == "WATCH":
+            if candidate.absolute_score is not None and candidate.absolute_score < _MINIMUM_ABSOLUTE_SCORE:
+                blockers.append(f"score absoluto inferior al mínimo ({_MINIMUM_ABSOLUTE_SCORE:.2f})")
+            if candidate.relative_score is None:
+                relative_warning = next(
+                    (warning for warning in candidate.warnings if "comparables insuficientes" in warning),
+                    "comparación relativa no disponible",
+                )
+                blockers.append(relative_warning)
+            elif candidate.relative_score < _MINIMUM_RELATIVE_SCORE:
+                blockers.append(f"score relativo inferior al mínimo ({_MINIMUM_RELATIVE_SCORE:.2f})")
+        if not blockers:
+            blockers.append("no superó todos los filtros de elegibilidad")
+
+    return tuple(dict.fromkeys(blockers))
+
+
+def _render_sector_exploration(candidates: Sequence[SectorScanCandidate]) -> list[str]:
+    by_sector: dict[str, list[SectorScanCandidate]] = {}
+    for candidate in candidates:
+        by_sector.setdefault(candidate.sector or "Unknown", []).append(candidate)
+
+    if not by_sector:
+        return []
+
+    lines = [
+        "",
+        "## Exploración sectorial (WATCH; no son BUY):",
+        "",
+        "| Sector | BUY | WATCH | EXCLUDED | Mejor WATCH para investigar | Motivo principal |",
+        "|---|---:|---:|---:|---|---|",
+    ]
+    for sector, sector_candidates in sorted(by_sector.items()):
+        counts = {
+            classification: sum(candidate.classification == classification for candidate in sector_candidates)
+            for classification in ("BUY", "WATCH", "EXCLUDED")
+        }
+        watches = sorted(
+            (candidate for candidate in sector_candidates if candidate.classification == "WATCH"),
+            key=lambda candidate: (
+                candidate.absolute_score is None,
+                -(candidate.absolute_score or 0.0),
+                candidate.ticker,
+            ),
+        )
+        if watches:
+            candidate = watches[0]
+            absolute_score = (
+                f"{candidate.absolute_score:.3f}"
+                if candidate.absolute_score is not None
+                else "N/D"
+            )
+            relative_score = (
+                f"{candidate.relative_score:.0%}"
+                if candidate.relative_score is not None
+                else "N/D"
+            )
+            watch_label = f"{candidate.ticker} (abs. {absolute_score}; rel. {relative_score})"
+            blockers = _candidate_report_blockers(candidate)
+            blocker_text = "; ".join(blockers) or "filtros no superados"
+        else:
+            watch_label = "N/D"
+            excluded_candidates = sorted(
+                (candidate for candidate in sector_candidates if candidate.classification == "EXCLUDED"),
+                key=lambda candidate: (
+                    candidate.absolute_score is None,
+                    -(candidate.absolute_score or 0.0),
+                    candidate.ticker,
+                ),
+            )
+            if excluded_candidates:
+                excluded_candidate = excluded_candidates[0]
+                exclusion_reasons = _candidate_report_blockers(excluded_candidate)
+                reason_text = "; ".join(exclusion_reasons) or "filtros de exclusión"
+                blocker_text = f"sin WATCH; {excluded_candidate.ticker} EXCLUDED: {reason_text}"
+            else:
+                blocker_text = "sin candidatos WATCH"
+        if len(blocker_text) > 180:
+            blocker_text = f"{blocker_text[:177]}..."
+        lines.append(
+            f"| {sector} | {counts['BUY']} | {counts['WATCH']} | {counts['EXCLUDED']} | "
+            f"{watch_label} | {blocker_text} |"
+        )
+    return lines
 
 
 def render_sector_scan_report(
@@ -1429,6 +1569,7 @@ def render_sector_scan_report(
     if not result.candidates:
         lines.append("No se encontraron empresas para representar.")
         return "\n".join(lines)
+    lines.extend(_render_sector_exploration(result.candidates))
     lines.extend([
         "",
         "| Rank global | Ticker | Nombre | Sector | Industria | Precio USD | Precio timing USD | Entrada BUY USD | Referencia P25 USD | Percentil precio | Cambio 1d | Cambio 5d | SMA50 USD | SMA200 USD | Tendencia | Score abs. | Score rel. | Clasificación determinista | Decisión final | IA | Valoración usada | Evidencia cuantitativa | Último filing SEC | Métricas | Faltantes | Alertas | Exclusión |",

@@ -2614,19 +2614,31 @@ def _fetch_professional_trading_metrics(ticker: str) -> dict[str, Any]:
                     etf_history = etf.history(period="3mo", interval="1d")
                     
                     if not ticker_history.empty and not etf_history.empty:
+                        # ETF momentum is still useful when correlation is undefined.
+                        etf_momentum = (etf_history["Close"].iloc[-1] / etf_history["Close"].iloc[0]) - 1.0
+                        result["sector_etf_momentum"] = etf_momentum
+
                         # Calculate correlation
                         ticker_returns = ticker_history["Close"].pct_change().dropna()
                         etf_returns = etf_history["Close"].pct_change().dropna()
                         
                         # Align dates
                         common_dates = ticker_returns.index.intersection(etf_returns.index)
-                        if len(common_dates) > 10:
-                            correlation = ticker_returns.loc[common_dates].corr(etf_returns.loc[common_dates])
-                            result["sector_etf_correlation"] = correlation
-                            
-                            # ETF momentum
-                            etf_momentum = (etf_history["Close"].iloc[-1] / etf_history["Close"].iloc[0]) - 1.0
-                            result["sector_etf_momentum"] = etf_momentum
+                        aligned_returns = pd.concat(
+                            [
+                                ticker_returns.loc[common_dates].rename("ticker"),
+                                etf_returns.loc[common_dates].rename("etf"),
+                            ],
+                            axis=1,
+                        ).replace([np.inf, -np.inf], np.nan).dropna()
+                        if (
+                            len(aligned_returns) > 10
+                            and aligned_returns["ticker"].nunique() > 1
+                            and aligned_returns["etf"].nunique() > 1
+                        ):
+                            correlation = aligned_returns["ticker"].corr(aligned_returns["etf"])
+                            if pd.notna(correlation):
+                                result["sector_etf_correlation"] = correlation
                 except Exception:
                     pass
     except Exception:
@@ -2864,10 +2876,8 @@ def summarize_earnings_screener_with_ai(
             text = "Esperar y entrar solo con catalyst claro."
         return text
     except Exception as e:
-        # Log the actual error for debugging
-        import traceback
-        error_msg = f"Error en IA: {str(e)}\n{traceback.format_exc()}"
-        print(f"[ERROR] {error_msg}")  # Log to console for debugging
+        # ponytail: keep logs concise; the deterministic fallback preserves the command.
+        print(f"[ERROR] Error en IA: {e}")
 
         # Mantener la espera explícita: si la IA tarda, no devolvemos el fallback
         # sintético ni la respuesta heurística mientras el proveedor siga respondiendo

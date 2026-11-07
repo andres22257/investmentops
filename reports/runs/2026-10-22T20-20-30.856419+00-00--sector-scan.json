@@ -1,0 +1,19 @@
+{
+  "run_id": "2026-10-22T20:20:30.856419+00:00::sector-scan",
+  "command": "sector-scan",
+  "status": "completed",
+  "started_at": "2026-10-22T20:20:30.856419+00:00",
+  "finished_at": "2026-10-22T21:08:48.291214+00:00",
+  "items": [
+    {
+      "command": "sector-scan",
+      "status": "completed",
+      "tickers": [],
+      "decision": "NO_ACTION"
+    }
+  ],
+  "changes": [],
+  "limitations": [],
+  "report_path": "reports\\sector_scan_report.md",
+  "notification": {}
+}

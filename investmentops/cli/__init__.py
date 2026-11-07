@@ -1341,8 +1341,8 @@ def dispatch(
         from dataclasses import replace
 
         from investmentops.sector_scan import (
-            SECTOR_UNIVERSE_SEEDS,
             resolve_sector_scan_file,
+            resolve_sector_scan_universe,
             save_sector_scan_report,
             scan_sector_universe,
         )
@@ -1352,16 +1352,9 @@ def dispatch(
         if universe_source == "watchlist":
             tickers = list_watchlist(config=config)
         elif universe_source == "market":
-            market_tickers, _ = resolve_portfolio_universe(
-                getattr(args, "market", "world"),
+            tickers = resolve_sector_scan_universe(
                 config=sector_config,
             )
-            sector_seeds = [
-                ticker
-                for sector_tickers in SECTOR_UNIVERSE_SEEDS.values()
-                for ticker in sector_tickers
-            ]
-            tickers = list(dict.fromkeys([*market_tickers, *sector_seeds]))
         else:
             path = getattr(args, "file", None) or _DEFAULT_PORTFOLIO_UNIVERSE_PATH
             tickers = resolve_sector_scan_file(path)

@@ -608,6 +608,15 @@ class FMPScreener:
                 self.value_stocks,
                 self.recent_ipo,
             ]
+        elif profile == "sector_scan":
+            screener_functions = [
+                self.value_stocks,
+                self.growth_stocks,
+                self.small_cap_gainers,
+                self.mid_cap_gainers,
+                self.large_cap_gainers,
+                self.momentum,
+            ]
         else:
             screener_functions = [
                 self.momentum,

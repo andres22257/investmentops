@@ -1,0 +1,111 @@
+{
+  "run_id": "2026-10-18T17:09:16.364933+00:00::earnings-screener",
+  "command": "earnings-screener",
+  "status": "completed",
+  "started_at": "2026-10-18T17:09:16.364933+00:00",
+  "finished_at": "2026-10-18T18:03:33.449250+00:00",
+  "items": [
+    {
+      "command": "earnings-screener",
+      "status": "completed",
+      "tickers": [
+        "XPIN11.SA",
+        "WSTCSTPAPR.NS",
+        "AI",
+        "WRT1V.HE",
+        "AAPL",
+        "PFE",
+        "DIS",
+        "LLY",
+        "LMT",
+        "UNH",
+        "COST",
+        "TME",
+        "META",
+        "DHR",
+        "ABBV",
+        "YSNG.VI",
+        "YSN.F",
+        "NAT",
+        "MSFT",
+        "BLK",
+        "CVX",
+        "AAP",
+        "V",
+        "WPPL.XC",
+        "XYZ.AX",
+        "SHOP",
+        "MA",
+        "ZTS",
+        "WTC.XA",
+        "VLO"
+      ],
+      "decision": "NO_ACTION"
+    }
+  ],
+  "changes": [
+    {
+      "type": "added",
+      "item": {
+        "command": "earnings-screener",
+        "status": "completed",
+        "tickers": [
+          "XPIN11.SA",
+          "WSTCSTPAPR.NS",
+          "AI",
+          "WRT1V.HE",
+          "AAPL",
+          "PFE",
+          "DIS",
+          "LLY",
+          "LMT",
+          "UNH",
+          "COST",
+          "TME",
+          "META",
+          "DHR",
+          "ABBV",
+          "YSNG.VI",
+          "YSN.F",
+          "NAT",
+          "MSFT",
+          "BLK",
+          "CVX",
+          "AAP",
+          "V",
+          "WPPL.XC",
+          "XYZ.AX",
+          "SHOP",
+          "MA",
+          "ZTS",
+          "WTC.XA",
+          "VLO"
+        ],
+        "decision": "NO_ACTION"
+      }
+    },
+    {
+      "type": "removed",
+      "item": {
+        "command": "earnings-screener",
+        "status": "completed",
+        "tickers": [
+          "AAP",
+          "BWIN",
+          "ABBV",
+          "DHR",
+          "AAPL",
+          "CI",
+          "NAT",
+          "BLK",
+          "IAM",
+          "ISSC"
+        ],
+        "decision": "NO_ACTION"
+      }
+    }
+  ],
+  "limitations": [],
+  "report_path": null,
+  "notification": {}
+}

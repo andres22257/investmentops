@@ -82,11 +82,23 @@ def test_dispatch_sector_scan_empty_file_universe(tmp_path) -> None:
     assert result.candidates == ()
 
 
-def test_dispatch_sector_scan_market_uses_portfolio_universe(monkeypatch, tmp_path) -> None:
+def test_dispatch_sector_scan_market_uses_its_own_universe(monkeypatch, tmp_path) -> None:
     scanned_tickers = []
+    resolved = {}
+
+    def resolve_sector_universe(*, config):
+        resolved["config"] = config
+        return ["SECTOR_SCAN"]
+
+    monkeypatch.setattr(
+        "investmentops.sector_scan.resolve_sector_scan_universe",
+        resolve_sector_universe,
+    )
     monkeypatch.setattr(
         "investmentops.cli.resolve_portfolio_universe",
-        lambda market, config: (["DYNAMIC"], {}),
+        lambda *args, **kwargs: (_ for _ in ()).throw(
+            AssertionError("sector-scan no debe usar el universo de portfolio")
+        ),
     )
 
     def fake_scan(tickers, **kwargs):
@@ -101,12 +113,9 @@ def test_dispatch_sector_scan_market_uses_portfolio_universe(monkeypatch, tmp_pa
 
     result = dispatch(parse_args(["sector-scan"]), config={})
 
-    expected_seeds = {
-        ticker for sector_tickers in SECTOR_UNIVERSE_SEEDS.values() for ticker in sector_tickers
-    }
-    assert scanned_tickers[0] == "DYNAMIC"
-    assert expected_seeds.issubset(set(scanned_tickers))
-    assert result.universe_size == len(scanned_tickers)
+    assert scanned_tickers == ["SECTOR_SCAN"]
+    assert resolved == {"config": {}}
+    assert result.universe_size == 1
 
 
 def _record(ticker: str, **info):
@@ -365,6 +374,30 @@ def test_sparse_industries_fall_back_to_sector_percentile() -> None:
     assert all(any("fallback por sector" in warning for warning in candidate.warnings) for candidate in candidates)
 
 
+def test_sector_fallback_warning_blocks_buy_despite_high_relative_score() -> None:
+    records = [
+        {"ticker": ticker, "info": {
+            "sector": "Technology", "industry": industry, "currency": "USD",
+            "revenue": 100, "marketCap": 200, "netIncome": 20,
+            "freeCashflow": 40, "totalDebt": 10, "beta": 0.5,
+            "revenueGrowth": 0.1,
+        }}
+        for ticker, industry in (
+            ("A", "Software"),
+            ("B", "Hardware"),
+            ("C", "Semiconductors"),
+        )
+    ]
+
+    candidates = analyze_sector_candidates(records)
+    best_relative = max(candidates, key=lambda candidate: candidate.relative_score or 0.0)
+
+    assert best_relative.relative_score == 1.0
+    assert any("fallback por sector" in warning for warning in best_relative.warnings)
+    assert best_relative.deterministic_classification == "WATCH"
+    assert best_relative.classification == "WATCH"
+
+
 def test_high_relative_score_with_low_absolute_score_is_not_buy() -> None:
     records = [
         _record("WEAK", revenue=100, marketCap=100, netIncomeToCommon=1, totalDebt=100, beta=2.0),
@@ -414,6 +447,107 @@ def test_report_states_when_no_candidate_is_eligible() -> None:
     report = render_sector_scan_report(SectorScanResult(universe_size=1, candidates=()))
 
     assert "NO HAY CANDIDATOS ELEGIBLES" in report
+
+
+def test_report_separates_sector_watch_exploration_from_buy_decisions() -> None:
+    timing_watch = SectorScanCandidate(
+        ticker="PHARMA",
+        company_name="Example Pharma",
+        sector="Healthcare",
+        industry="Drug Manufacturers",
+        absolute_score=0.90,
+        relative_score=0.90,
+        classification="WATCH",
+        deterministic_classification="BUY",
+        warnings=("fuera de zona de entrada: esperar un retroceso",),
+        evidence={"entry_timing": {
+            "eligible": False,
+            "reasons": ("fuera de zona de entrada: esperar un retroceso",),
+        }},
+    )
+    lower_ranked_watch = replace(
+        timing_watch,
+        ticker="PHARMA2",
+        absolute_score=0.80,
+    )
+    low_absolute_watch = replace(
+        timing_watch,
+        ticker="LOWABS",
+        sector="Industrials",
+        absolute_score=0.60,
+        relative_score=0.90,
+        classification="WATCH",
+        deterministic_classification="WATCH",
+        warnings=(),
+        evidence={},
+    )
+    low_relative_watch = replace(
+        low_absolute_watch,
+        ticker="LOWREL",
+        sector="Utilities",
+        absolute_score=0.85,
+        relative_score=0.60,
+    )
+    technology_buy = replace(
+        timing_watch,
+        ticker="CRM",
+        sector="Technology",
+        industry="Software",
+        classification="BUY",
+        deterministic_classification="BUY",
+        warnings=(),
+        evidence={},
+    )
+    excluded_reit = replace(
+        timing_watch,
+        ticker="REIT",
+        sector="Real Estate",
+        industry="REIT - Industrial",
+        classification="EXCLUDED",
+        deterministic_classification="EXCLUDED",
+        missing_data=("sector_specific_valuation",),
+        warnings=(),
+        exclusion_reasons=("FFO/AFFO no disponible",),
+        evidence={},
+    )
+    result = SectorScanResult(
+        universe_size=6,
+        candidates=(
+            timing_watch,
+            lower_ranked_watch,
+            low_absolute_watch,
+            low_relative_watch,
+            technology_buy,
+            excluded_reit,
+        ),
+        buy=(technology_buy,),
+        watch=(timing_watch, lower_ranked_watch, low_absolute_watch, low_relative_watch),
+        excluded=(excluded_reit,),
+        sector_counts={
+            "Healthcare": 2,
+            "Industrials": 1,
+            "Real Estate": 1,
+            "Technology": 1,
+            "Utilities": 1,
+        },
+    )
+
+    report = render_sector_scan_report(result)
+    exploration = report.split("Exploración sectorial (WATCH; no son BUY):", 1)[1].split(
+        "| Rank global |", 1,
+    )[0]
+
+    assert "PHARMA" in exploration
+    assert "PHARMA2" not in exploration
+    assert "CRM" not in exploration
+    assert "fuera de zona de entrada" in exploration
+    assert "Healthcare | 0 | 2 | 0" in exploration
+    assert "score absoluto inferior al mínimo (0.78)" in exploration
+    assert "score relativo inferior al mínimo (0.75)" in exploration
+    assert "Real Estate | 0 | 0 | 1" in exploration
+    assert "FFO/AFFO no disponible" in exploration
+    assert timing_watch.classification == "WATCH"
+    assert technology_buy.classification == "BUY"
 
 
 def test_ai_verification_confirms_only_deterministic_buy(monkeypatch) -> None:
@@ -808,6 +942,17 @@ def test_deduplicates_cross_listings_and_share_classes() -> None:
     assert [record["ticker"] for record in records] == ["ZTO", "GOOGL"]
 
 
+def test_cross_listing_deduplication_is_independent_of_input_order() -> None:
+    first_listing = {"ticker": "ZTOB.F", "info": {"longName": "ZTO Express (Cayman) Inc."}}
+    preferred_listing = {"ticker": "ZTO", "info": {"longName": "ZTO Express (Cayman) Inc."}}
+    other_company = {"ticker": "AAA", "info": {"longName": "Other Company Inc."}}
+
+    forward = deduplicate_sector_records([first_listing, preferred_listing, other_company])
+    reverse = deduplicate_sector_records([other_company, preferred_listing, first_listing])
+
+    assert {record["ticker"] for record in forward} == {record["ticker"] for record in reverse}
+
+
 def test_scan_limits_candidates_per_sector_and_counts_unknown(monkeypatch) -> None:
     infos = {
         "A": {"sector": "Energy", "industry": "Oil", "shortName": "A"},
@@ -823,24 +968,187 @@ def test_scan_limits_candidates_per_sector_and_counts_unknown(monkeypatch) -> No
     assert len(result.candidates) == 3
 
 
-def test_sector_market_universe_declares_all_required_sector_seeds(monkeypatch) -> None:
+def test_global_scan_limit_is_independent_of_input_order(monkeypatch) -> None:
+    infos = {
+        ticker: {
+            "sector": "Technology",
+            "industry": "Software",
+            "shortName": ticker,
+        }
+        for ticker in ("A", "B", "C")
+    }
+    monkeypatch.setattr("investmentops.sector_scan._fetch_info", lambda ticker: infos[ticker])
+
+    forward = scan_sector_universe(["B", "A", "C"], limit=2)
+    reverse = scan_sector_universe(["C", "A", "B"], limit=2)
+
+    assert {candidate.ticker for candidate in forward.candidates} == {
+        candidate.ticker for candidate in reverse.candidates
+    }
+
+
+def test_sector_market_universe_uses_dedicated_profile_and_adds_sector_seeds(monkeypatch) -> None:
     captured = {}
 
-    def empty_universe(**kwargs):
+    def provider_universe(**kwargs):
         captured.update(kwargs)
-        return []
+        return ["MSFT", "CUSTOM", "MSFT"]
 
     monkeypatch.setattr(
         "investmentops.data_providers.yfinance_screener.get_combined_universe",
-        empty_universe,
+        provider_universe,
     )
 
     universe = resolve_sector_scan_universe(limit_per_sector=1)
 
     seed_tickers = {ticker for tickers in SECTOR_UNIVERSE_SEEDS.values() for ticker in tickers[:1]}
     assert seed_tickers.issubset(set(universe))
-    assert len(universe) == len(SECTOR_UNIVERSE_SEEDS)
-    assert captured["profile"] == "portfolio"
+    assert "CUSTOM" in universe
+    assert universe.count("MSFT") == 1
+    assert len(universe) == len(seed_tickers) + 1
+    assert captured["profile"] == "sector_scan"
+    assert captured["limit_per_screener"] == 20
+
+
+def test_combined_sector_scan_profile_merges_and_deduplicates_providers(monkeypatch) -> None:
+    from investmentops.data_providers.yfinance_screener import get_combined_universe
+
+    calls = []
+
+    def provider_result(source, tickers, **kwargs):
+        calls.append((source, kwargs["profile"], kwargs["limit_per_screener"]))
+        return tickers
+
+    monkeypatch.setattr(
+        "investmentops.data_providers.fmp_screener.get_comprehensive_universe",
+        lambda **kwargs: provider_result("fmp", ["FMP", "SHARED"], **kwargs),
+    )
+    monkeypatch.setattr(
+        "investmentops.data_providers.yfinance_screener.get_yfinance_universe",
+        lambda **kwargs: provider_result("yfinance", ["YF", "SHARED"], **kwargs),
+    )
+    monkeypatch.setattr(
+        "investmentops.data_providers.yfinance_screener.get_yahooquery_universe",
+        lambda **kwargs: provider_result("yahooquery", ["YQ", "FMP"], **kwargs),
+    )
+
+    tickers = get_combined_universe(config={}, limit_per_screener=15, profile="sector_scan")
+
+    assert tickers == ["FMP", "SHARED", "YF", "YQ"]
+    assert calls == [
+        ("fmp", "sector_scan", 15),
+        ("yfinance", "sector_scan", 15),
+        ("yahooquery", "sector_scan", 15),
+    ]
+
+
+def test_sector_market_universe_order_is_independent_of_provider_order(monkeypatch) -> None:
+    provider_tickers = ["ZZZ", "AAA"]
+    monkeypatch.setattr(
+        "investmentops.data_providers.yfinance_screener.get_combined_universe",
+        lambda **kwargs: provider_tickers,
+    )
+
+    first = resolve_sector_scan_universe(limit_per_sector=1)
+    provider_tickers.reverse()
+    second = resolve_sector_scan_universe(limit_per_sector=1)
+
+    assert first == second
+
+
+def test_sector_scan_profile_uses_fmp_discovery_screeners() -> None:
+    from investmentops.data_providers.fmp_screener import FMPScreener
+
+    screener = FMPScreener.__new__(FMPScreener)
+    called = []
+    expected = {
+        "value_stocks",
+        "growth_stocks",
+        "small_cap_gainers",
+        "mid_cap_gainers",
+        "large_cap_gainers",
+        "momentum",
+    }
+    all_discovery_methods = {*expected, "growth_tech"}
+
+    def fake_screener(name):
+        def run(limit):
+            called.append(name)
+            return [{"symbol": name.upper()}]
+
+        return run
+
+    for name in all_discovery_methods:
+        setattr(screener, name, fake_screener(name))
+
+    result = screener.all_screeners(limit_per_screener=12, profile="sector_scan")
+
+    assert set(called) == expected
+    assert result == sorted(name.upper() for name in expected)
+
+
+def test_sector_scan_profile_uses_verified_yahooquery_sector_screeners(monkeypatch) -> None:
+    import sys
+
+    from investmentops.data_providers.universe_profiles import SECTOR_SCAN_SCREENERS
+    from investmentops.data_providers.yfinance_screener import get_yahooquery_universe
+
+    called = []
+    available = set(SECTOR_SCAN_SCREENERS) | {"growth_technology_stocks"}
+
+    class FakeScreener:
+        available_screeners = available
+
+        def get_screeners(self, names, count):
+            called.extend(names)
+            return {name: {"quotes": [{"symbol": name.upper()}]} for name in names}
+
+    monkeypatch.setitem(sys.modules, "yahooquery", SimpleNamespace(Screener=FakeScreener))
+
+    result = get_yahooquery_universe(profile="sector_scan", limit_per_screener=7)
+
+    assert called == SECTOR_SCAN_SCREENERS
+    assert "MS_UTILITIES" in result
+    assert "UTILITIES_REGULATED_ELECTRIC" in result
+    assert "BIOTECHNOLOGY" in result
+    assert "GROWTH_TECHNOLOGY_STOCKS" not in result
+
+
+def test_sector_scan_profile_uses_broad_yfinance_queries(monkeypatch) -> None:
+    from investmentops.data_providers.universe_profiles import SECTOR_SCAN_QUERIES
+    from investmentops.data_providers.yfinance_screener import get_yfinance_universe
+
+    called = []
+
+    def fake_screen(query, count):
+        called.append(query)
+        return {"quotes": []}
+
+    monkeypatch.setattr("investmentops.data_providers.yfinance_screener.yf.screen", fake_screen)
+    monkeypatch.setattr(
+        "investmentops.data_providers.yfinance_screener.yf.Ticker",
+        lambda index: SimpleNamespace(info={}),
+    )
+
+    get_yfinance_universe(limit_per_screener=9, profile="sector_scan")
+
+    assert called == SECTOR_SCAN_QUERIES
+
+
+def test_sector_limit_is_independent_of_provider_order(monkeypatch) -> None:
+    infos = {
+        "A": {"sector": "Energy", "industry": "Oil", "shortName": "A"},
+        "B": {"sector": "Energy", "industry": "Oil", "shortName": "B"},
+        "C": {"sector": "Technology", "industry": "Software", "shortName": "C"},
+    }
+    monkeypatch.setattr("investmentops.sector_scan._fetch_info", lambda ticker: infos[ticker])
+
+    forward = scan_sector_universe(["A", "B", "C"], limit_per_sector=1)
+    reverse = scan_sector_universe(["C", "B", "A"], limit_per_sector=1)
+
+    assert {candidate.ticker for candidate in forward.candidates} == {
+        candidate.ticker for candidate in reverse.candidates
+    }
 
 
 def test_sec_edgar_filings_are_attached_as_buy_review_evidence(monkeypatch) -> None:

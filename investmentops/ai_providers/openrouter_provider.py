@@ -24,7 +24,7 @@ from investmentops.ai_providers.selection import resolve_provider_model
 from investmentops.config import load_config
 
 DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
-DEFAULT_MODEL = "nvidia/nemotron-3-super-120b-a12b:free"
+DEFAULT_MODEL = "nvidia/nemotron-3.5-lightning:free"
 
 #: Categorías de error para decidir la rotación de claves (ver
 #: `investmentops.ai_providers.contracts.AIProviderError.kind`).
@@ -231,8 +231,21 @@ class OpenRouterAIProvider:
                 kind=KIND_TRANSIENT,
             )
         if response.status_code >= 400:
+            detail = ""
+            try:
+                error_payload = response.json().get("error")
+                if isinstance(error_payload, dict):
+                    message = error_payload.get("message")
+                    code = error_payload.get("code")
+                    detail = str(message or "")
+                    if code is not None:
+                        detail = f"{detail} (code={code})" if detail else f"code={code}"
+            except (AttributeError, ValueError):
+                pass
+            detail = detail.replace(api_key, "[redacted]").strip()
+            detail_suffix = f": {detail}" if detail else ""
             raise AIProviderError(
-                f"OpenRouter respondió con un error ({response.status_code}).",
+                f"OpenRouter respondió con un error ({response.status_code}){detail_suffix}.",
                 kind=KIND_PERMANENT,
             )
 

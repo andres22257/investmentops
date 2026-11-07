@@ -10,6 +10,7 @@ from investmentops.earnings_screener import (
     summarize_earnings_screener_with_ai,
 )
 from investmentops.data_layer.portfolio import PortfolioProfile, PortfolioPosition
+from investmentops.ai_providers import AIProviderError
 
 
 def test_earnings_screener_includes_portfolio_data_in_ai_payload() -> None:
@@ -89,6 +90,13 @@ def test_earnings_screener_includes_portfolio_data_in_ai_payload() -> None:
         )
 
     assert result is not None
+    # Validar que el payload incluye portfolio vacío
+    payload = calls["data"]
+    assert isinstance(payload, dict)
+    assert "portfolio_context" in payload
+    assert payload["portfolio_context"]["cash_available"] == 0.0
+    assert payload["portfolio_context"]["num_holdings"] == 0
+    assert payload["portfolio_context"]["held_tickers"] == []
     assert "compra" in result.lower()
     
     # Validar que el payload incluye portfolio context
@@ -165,11 +173,37 @@ def test_earnings_screener_with_empty_portfolio() -> None:
         )
 
     assert result is not None
-    
-    # Validar que el payload incluye portfolio vacío
-    payload = calls["data"]
-    assert isinstance(payload, dict)
-    assert "portfolio_context" in payload
-    assert payload["portfolio_context"]["cash_available"] == 0.0
-    assert payload["portfolio_context"]["num_holdings"] == 0
-    assert payload["portfolio_context"]["held_tickers"] == []
+
+
+def test_earnings_screener_keeps_fallback_when_ai_returns_404(capsys) -> None:
+    candidate = EarningsOpportunityCandidate(
+        ticker="TEST",
+        company_name="Test Company",
+        earnings_date=None,
+        days_to_earnings=5,
+        score=72.0,
+        classification="OPPORTUNITY",
+        eps_beat_rate=None,
+        revenue_beat_rate=None,
+        avg_eps_surprise=None,
+        avg_revenue_surprise=None,
+        avg_next_day_return=None,
+        positive_next_day_rate=None,
+        revenue_growth=None,
+        eps_growth=None,
+        momentum=None,
+        volatility=None,
+    )
+
+    with patch("investmentops.earnings_screener.load_config", return_value={}), \
+         patch("investmentops.earnings_screener.load_portfolio_profile", return_value=PortfolioProfile(cash=0.0, risk_profile="balanced", positions=())), \
+         patch("investmentops.earnings_screener.load_prompt", return_value="Prompt"), \
+         patch("investmentops.earnings_screener.resolve_agent_provider", return_value=MagicMock(provider="openrouter")), \
+         patch("investmentops.earnings_screener.build_ai_provider", side_effect=AIProviderError("OpenRouter 404: no endpoints")):
+        result = summarize_earnings_screener_with_ai([candidate])
+
+    assert "TEST" in result
+    assert "La IA no está disponible" in result
+    output = capsys.readouterr().out
+    assert "OpenRouter 404: no endpoints" in output
+    assert "Traceback" not in output

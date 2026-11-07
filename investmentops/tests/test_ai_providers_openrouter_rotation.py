@@ -113,6 +113,26 @@ def test_does_not_rotate_on_permanent():
     assert excinfo.value.kind == "permanent"
 
 
+def test_http_404_shows_provider_reason_without_trying_other_keys():
+    provider = _provider(["key-1", "key-2"])
+    response = _response(
+        404,
+        {"error": {"message": "No endpoints found for key-1", "code": 404}},
+    )
+
+    with patch(
+        "investmentops.ai_providers.openrouter_provider.requests.post",
+        return_value=response,
+    ) as post:
+        with pytest.raises(AIProviderError) as excinfo:
+            provider.complete("Prompt")
+
+    assert "No endpoints found for" in str(excinfo.value)
+    assert "key-1" not in str(excinfo.value)
+    assert post.call_count == 1
+    assert excinfo.value.kind == "permanent"
+
+
 def test_all_keys_exhausted_raises_without_leaking_secret():
     provider = _provider(["secret-key-1", "secret-key-2"])
     calls = []

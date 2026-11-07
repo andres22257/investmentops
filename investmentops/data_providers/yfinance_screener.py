@@ -14,6 +14,8 @@ from investmentops.data_providers.universe_profiles import (
     INVESTMENT_SCREENERS,
     OPPORTUNITY_QUERIES,
     OPPORTUNITY_SCREENERS,
+    SECTOR_SCAN_QUERIES,
+    SECTOR_SCAN_SCREENERS,
     TRADING_QUERIES,
     TRADING_SCREENERS,
 )
@@ -26,6 +28,7 @@ def get_yahooquery_universe(profile: str = "portfolio", limit_per_screener: int 
     screeners = {
         "portfolio": INVESTMENT_SCREENERS,
         "opportunity": OPPORTUNITY_SCREENERS,
+        "sector_scan": SECTOR_SCAN_SCREENERS,
     }.get(profile, TRADING_SCREENERS)
     screener = Screener()
     available = getattr(screener, "available_screeners", None)
@@ -66,6 +69,7 @@ def get_yfinance_universe(limit_per_screener: int = 50, profile: str = "portfoli
     queries = {
         "portfolio": INVESTMENT_QUERIES,
         "opportunity": OPPORTUNITY_QUERIES,
+        "sector_scan": SECTOR_SCAN_QUERIES,
     }.get(profile, TRADING_QUERIES)
     for query in queries:
         try:
@@ -148,6 +152,8 @@ def get_combined_universe(
         # Avoid an accidental unbounded request while allowing this profile
         # to be materially broader than portfolio and trading.
         limit_per_screener = max(50, min(int(limit_per_screener), 250))
+    elif profile == "sector_scan":
+        limit_per_screener = max(0, min(int(limit_per_screener), 20))
     
     sources: list[tuple[str, List[str]]] = []
     try:

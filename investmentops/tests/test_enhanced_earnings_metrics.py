@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from unittest.mock import MagicMock, patch
+import warnings
 import pytest
 
 from investmentops.earnings_screener import (
@@ -12,6 +13,7 @@ from investmentops.earnings_screener import (
     _compute_enhanced_surprise_stats,
     _compute_enhanced_post_earnings_metrics,
     _compute_surprise_reaction_correlation,
+    _fetch_professional_trading_metrics,
     calculate_earnings_opportunity_score,
 )
 
@@ -150,6 +152,36 @@ def test_surprise_reaction_correlation_insufficient_data():
     )
     
     assert correlation is None  # Should return None for insufficient data
+
+
+@pytest.mark.parametrize(
+    ("closes", "expected_correlation"),
+    [
+        ([100.0] * 12, None),
+        ([100, 102, 101, 103, 102, 105, 104, 107, 106, 109, 108, 111], 1.0),
+    ],
+)
+def test_sector_correlation_skips_constant_returns_without_warning(closes, expected_correlation):
+    import pandas as pd
+
+    history = pd.DataFrame(
+        {"Close": closes}, index=pd.date_range("2026-01-01", periods=len(closes))
+    )
+    asset = MagicMock()
+    asset.info = {"sector": "Technology"}
+    asset.options = []
+    asset.history.return_value = history
+    etf = MagicMock()
+    etf.history.return_value = history
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", RuntimeWarning)
+        with patch("investmentops.earnings_screener.yf.Ticker", side_effect=[asset, etf]):
+            metrics = _fetch_professional_trading_metrics("TEST")
+
+    assert not [warning for warning in caught if issubclass(warning.category, RuntimeWarning)]
+    assert metrics.get("sector_etf_correlation") == expected_correlation
+    assert "sector_etf_momentum" in metrics
 
 
 def test_enhanced_score_with_confidence_adjustment():
