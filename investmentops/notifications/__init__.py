@@ -41,6 +41,7 @@ class TelegramMessageSender:
         self._chat_id = (
             os.environ.get("TOKEN_NUMBER")
             or os.environ.get("TELEGRAM_CHAT_ID")
+            or telegram.get("TELEGRAM_CHAT_ID")
             or telegram.get("TOKEN_NUMBER")
             or telegram.get("TELEGRAM_NUMBER")
             or telegram.get("chat_id")

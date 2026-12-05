@@ -155,7 +155,7 @@ state_path = ".investmentops_cache/notifications_state.json"
 
 [notifications.telegram]    # credenciales SOLO vía env o config.local.toml
 # TOKEN_TELEGRAM = ""      # también puede usarse TELEGRAM_BOT_TOKEN
-# TOKEN_NUMBER = ""        # chat_id; también puede usarse TELEGRAM_CHAT_ID
+TELEGRAM_CHAT_ID = ""      # chat_id del bot; TOKEN_NUMBER/TELEGRAM_NUMBER también se aceptan
 
 [monitor]
 # Vigilancia durante el día. Cada comando, al TERMINAR, espera

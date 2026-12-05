@@ -893,7 +893,7 @@ state_path = ".investmentops_cache/notifications_state.json"
 
 [notifications.telegram]
 TOKEN_TELEGRAM = ""       # o variable de entorno TELEGRAM_BOT_TOKEN
-TOKEN_NUMBER = ""         # identificador del chat; o TELEGRAM_CHAT_ID
+TELEGRAM_CHAT_ID = ""     # identificador del chat; TOKEN_NUMBER también se acepta
 ```
 
 Para ejecutar el monitor de forma puntual durante las pruebas, usa

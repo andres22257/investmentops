@@ -85,7 +85,11 @@ def test_sender_network_error_does_not_leak_token(monkeypatch):
 
 @pytest.mark.parametrize(
     ("chat_key", "chat_value"),
-    [("TOKEN_NUMBER", "config-chat"), ("TELEGRAM_NUMBER", "legacy-chat")],
+    [
+        ("TOKEN_NUMBER", "config-chat"),
+        ("TELEGRAM_CHAT_ID", "configured-chat-id"),
+        ("TELEGRAM_NUMBER", "legacy-chat"),
+    ],
 )
 def test_sender_accepts_attached_config_key_names(chat_key, chat_value):
     sender = TelegramMessageSender(
@@ -107,6 +111,29 @@ def test_sender_accepts_attached_config_key_names(chat_key, chat_value):
         sender.send(text="mensaje")
 
     assert post.call_args.kwargs["json"]["chat_id"] == chat_value
+
+
+def test_sender_prefers_chat_id_over_legacy_number_key():
+    sender = TelegramMessageSender(
+        config={
+            "notifications": {
+                "dry_run": False,
+                "telegram": {
+                    "TOKEN_TELEGRAM": "config-token",
+                    "TELEGRAM_NUMBER": "old-phone-number",
+                    "TELEGRAM_CHAT_ID": "actual-chat-id",
+                },
+            }
+        }
+    )
+    response = Mock()
+    response.status_code = 200
+    response.json.return_value = {"ok": True, "result": {}}
+
+    with patch("investmentops.notifications.requests.post", return_value=response) as post:
+        sender.send(text="mensaje")
+
+    assert post.call_args.kwargs["json"]["chat_id"] == "actual-chat-id"
 
 
 def test_sender_truncates_to_telegram_limit(monkeypatch):
