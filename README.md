@@ -868,33 +868,32 @@ Cada sección indica qué proveedor y modelo de IA generó su interpretación
   magnitud de la variación de precio), nunca una sugerencia de qué hacer al
   respecto.
 
-## Notificaciones por correo
+## Notificaciones por Telegram
 
 Las notificaciones son opcionales y se configuran en `[notifications]`.
-Permanecen desactivadas en `config.example.toml`; para Brevo se necesitan
-credenciales y un remitente verificado.
+Permanecen desactivadas en `config.example.toml`; para Telegram se necesita
+el token del bot y el identificador del chat.
 
 La política de notificación aplica deduplicación, ventana de silencio,
 cooldown y límite diario. Solo se envían señales fuertes y accionables; en
 particular, `news-trading` no notifica candidatos que únicamente estén para
 revisión ni resultados `NO INVERTIR` o `ESPERAR`. Los reportes y el histórico
-de ejecuciones se conservan aunque no se envíe correo.
+de ejecuciones se conservan aunque no se envíe un aviso.
 
 Ejemplo mínimo seguro:
 
 ```toml
 [notifications]
 enabled = true
-provider = "brevo"
+provider = "telegram"
 dry_run = true
 min_interval_seconds = 21600
-max_emails_per_day = 3
+max_notifications_per_day = 3
 state_path = ".investmentops_cache/notifications_state.json"
 
-[notifications.brevo]
-# api_key = "..."       # preferiblemente BREVO_API_KEY
-# sender_email = "..."  # preferiblemente BREVO_SENDER_EMAIL
-# recipient = "..."     # preferiblemente BREVO_ALERT_RECIPIENT
+[notifications.telegram]
+TOKEN_TELEGRAM = ""       # o variable de entorno TELEGRAM_BOT_TOKEN
+TOKEN_NUMBER = ""         # identificador del chat; o TELEGRAM_CHAT_ID
 ```
 
 Para ejecutar el monitor de forma puntual durante las pruebas, usa

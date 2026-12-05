@@ -22,18 +22,17 @@ origen (no fusionar con FinceptTerminal, no ejecutar órdenes, CONGELAR
    archivo/función ya no existe o cambió, ajústate y anótalo en la fase.
 3. **Tests cortos y sin red.** Todos los tests nuevos usan clientes falsos
    (`unittest.mock.Mock`/`patch` sobre `requests.post` o proveedores falsos
-   inyectados). NUNCA llaman a una API real (FMP, OpenRouter, Brevo,
+   inyectados). NUNCA llaman a una API real (FMP, OpenRouter, Telegram,
    yfinance). Cada test debe correr en < 1 segundo y cubrir UN solo
    comportamiento. El patrón ya existe en el repo: ver
    `investmentops/tests/test_ai_providers_openrouter.py`.
 4. **`portfolio` y `portfolio-review` están CONGELADOS.** NO se tocan en
    absoluto: ni su código, ni sus prompts, ni su salida, ni se les añade
-   envoltura de correo o JSON. Ninguna fase del plan los modifica. Si una
+   envoltura de notificaciones o JSON. Ninguna fase del plan los modifica. Si una
    fase los necesita, solo los EJECUTA tal cual (sin cambiarlos). Cualquier
    cambio que altere su salida actual está prohibido.
-5. **Nunca** introduzcas secretos (API keys) en código, docs, tests, reportes,
-   correos ni logs. La API key de Brevo compartida antes está COMPROMETIDA:
-   el usuario debe revocarla y generar una nueva (no se guarda en ningún sitio).
+5. **Nunca** introduzcas secretos (API keys o tokens) en código, docs, tests,
+   reportes ni logs. Los secretos se configuran localmente y no se versionan.
 6. Al terminar una fase: marca su checkbox `- [x]`, añade una línea en
    `PROGRESS.md` y corre `pytest` para confirmar que nada se rompió.
 7. El sistema **informa y contextualiza, no decide**. Ninguna fase debe emitir
@@ -71,9 +70,9 @@ origen (no fusionar con FinceptTerminal, no ejecutar órdenes, CONGELAR
   sin rotación; todos los fallos se traducen a `AIProviderError` genérico
   (no distingue cuota/rate-limit/auth/error permanente/temporal).
 
-### Correo / vigilancia / JSON
+### Notificaciones / vigilancia / JSON
 
-- **No existe** integración de correo (Brevo u otro) en el código.
+- **No existe** integración de notificaciones en el código.
 - **No existe** comando `monitor`/`watch` ni programación por horario.
 - `data_layer/history.py` cachea **solo datos normalizados** (entrada), no
   resultados de análisis ni salida JSON por ejecución. No hay modelo
@@ -82,7 +81,7 @@ origen (no fusionar con FinceptTerminal, no ejecutar órdenes, CONGELAR
 ### Config (`investmentops/config/__init__.py`, `load_config`)
 
 - `config.example.toml` NO tiene sección `[ai_providers.openrouter]`
-  (el proveedor sí la lee) ni nada de Brevo/monitor. `config.local.toml`
+  (el proveedor sí la lee) ni secciones de notificaciones/monitor. `config.local.toml`
   no se versiona (correcto).
 
 ### Tests
@@ -271,19 +270,19 @@ ordena "comprar".
 
 ---
 
-### Fase 4 — Brevo Transactional Email + anti-ruido
+### Fase 4 — Telegram + anti-ruido
 
 - [x] **COMPLETADA (2026-09-05).** `investmentops/signals.py`
   (`SignalDecision`), `investmentops/notifications/__init__.py`
-  (`TransactionalEmailSender` + `build_command_email`, sin exponer secretos) y
+  (`TelegramMessageSender` + `build_command_message`, sin exponer secretos) y
   `notifications/policy.py` (`NotificationPolicy`: umbral SIGNAL, dedup,
   cooldown por (comando, ticker), tope diario y ventana de silencio).
-  Config `[notifications]`/`[notifications.brevo]`. Tests: 10 nuevos
+  Config `[notifications]`/`[notifications.telegram]`. Tests: 10 nuevos
   (`test_notifications.py`). El cableado de llamadas reales se hace en Fase 5
   (monitor).
 
-**Objetivo:** un correo por comando, con dedup, cooldown, ventana de silencio
-y umbrales; sin enviar correos por ruido.
+**Objetivo:** un aviso de Telegram por comando, con dedup, cooldown, ventana
+de silencio y umbrales; sin notificar por ruido.
 
 **Archivos:**
 - Nuevo: `investmentops/notifications/__init__.py` (o `email.py`).
@@ -291,19 +290,18 @@ y umbrales; sin enviar correos por ruido.
 - `config.example.toml` — sección `[notifications]`.
 
 **Cambios:**
-1. `TransactionalEmailSender` usando la API transaccional de Brevo
-   (`POST https://api.brevo.com/v3/smtp/email` con `requests`, SIN dependencia
-   nueva). Config desde variables de entorno **y/o** `config.local.toml`:
-   `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME`,
-   `BREVO_ALERT_RECIPIENT`. Soporte `dry_run` (no envía, solo registra).
+1. `TelegramMessageSender` usando la API de bots de Telegram
+   (`sendMessage` con `requests`, SIN dependencia nueva). Config desde
+   variables de entorno **y/o** `config.local.toml`: `TOKEN_TELEGRAM` y
+   `TOKEN_NUMBER`. Soporte `dry_run` (no envía, solo registra).
    Reintentos limitados, manejo de errores y límites, registro del estado.
 2. **Redacción de secretos:** nunca loguear la key; en logs usar alias.
 3. `NotificationPolicy` (anti-ruido): decisión `NO_ACTION`/`WATCH`/`SIGNAL`/
    `INSUFFICIENT_DATA` como puerta; umbral de importancia, intervalo mínimo
-   entre correos por (comando, ticker), ventana de silencio, agrupar cambios
+   entre avisos por (comando, ticker), ventana de silencio, agrupar cambios
    pequeños, y registro de por qué se suprimió una señal. Persistir el estado
    de cooldown en disco (archivo pequeño bajo `[notifications].state_path`).
-4. Asunto por comando (ej. `InvestmentOps: resultado de portfolio`). Cuerpo
+4. Mensaje por comando (ej. `InvestmentOps: resultado de portfolio`) con
    con: comando, run_id, fecha/hora, estado, tickers, resultados importantes,
    cambios vs ciclo anterior, señales (con evidencia, horizonte, confianza,
    incertidumbre, condiciones de invalidación), datos faltantes, ruta del
@@ -317,38 +315,35 @@ y umbrales; sin enviar correos por ruido.
 ```toml
 [notifications]
 enabled = false            # OFF por defecto; activar solo cuando las señales estén afinadas
-provider = "brevo"
+provider = "telegram"
 dry_run = true             # nunca enviar de verdad hasta revisar el contenido
-digest = true              # agrupar cambios menores en UN resumen diario, no 1 correo por señal
-min_interval_seconds = 21600   # 6h mínimo entre correos del mismo (comando, ticker)
-max_emails_per_day = 3         # tope diario global de correos
+digest = true              # agrupar cambios menores en UN resumen diario, no 1 aviso por señal
+min_interval_seconds = 21600   # 6h mínimo entre avisos del mismo (comando, ticker)
+max_notifications_per_day = 3  # tope diario global de avisos
 silence_window = "22:00-08:00" # ventana de silencio (no molestar de noche)
-[notifications.brevo]      # credenciales SOLO vía env o config.local.toml
+[notifications.telegram]   # credenciales SOLO vía env o config.local.toml
 ```
 
-**Política conservadora estricta (anti-spam):** el correo es la EXCEPCIÓN,
-no la regla. Por defecto NO se envía nada. Solo se envía un correo si se
+**Política conservadora estricta (anti-spam):** Telegram es la EXCEPCIÓN,
+no la regla. Por defecto NO se envía nada. Solo se envía un aviso si se
 cumplen TODAS estas condiciones:
 1. La señal es `SIGNAL` (nunca `WATCH`/`OBSERVATION`/`INSUFFICIENT_DATA`).
 2. Es NUEVA: no repetida (dedup contra el histórico de señales ya enviadas).
 3. Está respaldada por MÚLTIPLES factores confirmados (no una métrica
    aislada; ver Fase 7, "barrera anti-basura").
 4. No se ha enviado ya dentro del intervalo mínimo (`min_interval_seconds`)
-   para ese (comando, ticker), y respeta `max_emails_per_day` y
+   para ese (comando, ticker), y respeta `max_notifications_per_day` y
    `silence_window`.
 5. Si `digest=true`, los cambios menores se acumulan en UN resumen diario en
-   vez de generar un correo por cada pequeña variación.
+   vez de generar un aviso por cada pequeña variación.
 
-Todo lo demás se guarda en el histórico (Fase 2) sin enviar correo, y se
+Todo lo demás se guarda en el histórico (Fase 2) sin enviar aviso, y se
 registra la razón por la que se suprimió.
 
-**Tests (cortos):** sender falso (sin red) verifica payload/asunto/estado;
+**Tests (cortos):** sender falso (sin red) verifica payload/mensaje/estado;
 `NotificationPolicy` de dedup/cooldown/ventana con reloj inyectado; supresión
 de ruido registrada; redacción de secretos (mensaje sin key). **Criterio:**
-tests verdes; ningún correo real enviado en tests.
-
-**Recordatorio de seguridad:** el usuario debe REVOCAR la key de Brevo ya
-compartida y generar una nueva antes de habilitar envíos reales.
+tests verdes; ningún mensaje real enviado en tests.
 
 ---
 
@@ -357,14 +352,14 @@ compartida y generar una nueva antes de habilitar envíos reales.
 - [x] **NÚCLEO COMPLETADO (2026-09-05).** `investmentops/monitor.py`
   (`CommandOutcome` + `run_monitor` con reloj/sleep/runner inyectables),
   integración con Fase 2 (`build_run_result`/`save_run_result`) y Fase 4
-  (`NotificationPolicy` + `TransactionalEmailSender`), y config `[monitor]`.
+  (`NotificationPolicy` + `TelegramMessageSender`), y config `[monitor]`.
   Tests: 6 nuevos (`test_monitor.py`).
 - [x] **INTEGRACIÓN COMPLETADA (2026-09-05).** subcomando CLI `monitor`,
   `default_command_runner` (interpreta specs CLI y delega en `dispatch`) y
   `outcome_from_dispatch` (adaptador de salidas a `CommandOutcome`).
 
 **Objetivo:** ejecutar comandos seleccionados en un horario configurable,
-guardar resultados, comparar, detectar cambios, enviar correos y esperar el
+guardar resultados, comparar, detectar cambios, enviar avisos y esperar el
 intervalo, hasta terminar el horario. Sin daemon complejo.
 
 **Decisión (tras revisar el código):** implementar un comando CLI simple
@@ -380,7 +375,7 @@ opción equivalente sin daemon.
 **Cambios:**
 1. `monitor.py`: `run_monitor(config)` que itera: ejecutar comandos
    configurados (con sus flags) → guardar `RunResult` (Fase 2) → comparar con
-   ciclo anterior → decidir señales (Fase 4) → enviar correos autorizados →
+   ciclo anterior → decidir señales (Fase 4) → enviar avisos autorizados →
    dormir `interval` → repetir hasta `end`. El `sleep` debe ser inyectable
    para tests (nada de esperas reales en tests).
 2. Evitar ejecuciones duplicadas (lock simple o run_id idempotente), respetar
@@ -394,7 +389,7 @@ opción equivalente sin daemon.
 duplicados evitados; historial por ciclo escrito en `tmp_path`; sin red.
 
 **Riesgo:** medio. **Coste:** tiempo de ejecución real lo decide el usuario.
-**Criterio:** tests de loop verdes; `monitor` no envía correos en modo
+**Criterio:** tests de loop verdes; `monitor` no envía mensajes en modo
 `dry_run`.
 
 ---
@@ -619,7 +614,7 @@ Fase 0 (baseline)
   → Fase 1 (rotación OpenRouter)          [independiente]
   → Fase 2 (JSON/histórico)               [base para 5]
   → Fase 3 (expectations prudente)        [independiente]
-  → Fase 4 (Brevo + anti-ruido)           [base para 5]
+  → Fase 4 (Telegram + anti-ruido)        [base para 5]
   → Fase 5 (monitor)                      [depende de 2 y 4]
   → Fase 6 (aislamiento/trazabilidad)     [verificación ligera, en paralelo]
   → Fase 7 (concisión secundarios)        [independiente, tras Fase 3]
@@ -643,11 +638,11 @@ aporta al usuario (arregla `news-trading` y le ahorra el `investigate` manual).
   potencial e invalidación.
 - `investigate` conserva todas sus secciones y añade horizonte 1-2 años.
 - OpenRouter rota claves solo ante cuota/rate-limit, sin fugas de secretos.
-- Existe un correo por comando con dedup/cooldown/ventana de silencio.
+- Existe un aviso por comando con dedup/cooldown/ventana de silencio.
 - `monitor` ejecuta ciclos en horario configurable y guarda historial JSON.
 - Ninguna señal de compra/venta sin evidencia, horizonte, confianza,
   incertidumbre y condiciones de invalidación.
-- El correo es la EXCEPCIÓN: solo `SIGNAL` nuevas, multifactor y respaldadas;
+- Telegram es la EXCEPCIÓN: solo `SIGNAL` nuevas, multifactor y respaldadas;
   el resto va al histórico sin molestar (tope diario y ventana de silencio).
 - Las oportunidades recomendadas pasan la barrera anti-basura (confirmación
   multifactor + umbral mínimo + evidencia), no son listas de ruido.
@@ -663,7 +658,7 @@ aporta al usuario (arregla `news-trading` y le ahorra el `investigate` manual).
   de todo cambio (congelados).
 - **Coste de APIs/tokens:** todos los tests usan clientes falsos; las corridas
   reales solo las lanza el usuario. El `monitor` respeta intervalos y umbrales.
-- **Seguridad:** claves solo vía entorno/`config.local.toml` no versionado;
-  redacción en logs/excepciones; revocar la key de Brevo comprometida.
+- **Seguridad:** claves y tokens solo vía entorno/`config.local.toml` no
+  versionado; no incluirlos en logs ni excepciones.
 - **Alcance:** no se fusiona con FinceptTerminal, no se crea CLI intermedio,
   no se ejecutan órdenes reales.

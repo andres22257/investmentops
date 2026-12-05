@@ -1,69 +1,134 @@
-"""Pruebas de notificaciones (Brevo) y política anti-ruido (Fase 4, sin red)."""
+"""Pruebas de notificaciones por Telegram y política anti-ruido (sin red)."""
 
 from unittest.mock import Mock, patch
 
 import pytest
 
 from investmentops.notifications import (
-    EmailSendError,
-    TransactionalEmailSender,
-    build_command_email,
+    TelegramMessageSender,
+    TelegramSendError,
+    build_command_message,
 )
 from investmentops.notifications.policy import NotificationPolicy
 from investmentops.signals import SignalDecision
 
-
 # --- Sender ---
 
 def test_sender_dry_run_does_not_call_network():
-    sender = TransactionalEmailSender(config={"notifications": {"dry_run": True}})
+    sender = TelegramMessageSender(config={"notifications": {"dry_run": True}})
 
-    result = sender.send(subject="s", html_body="<p>h</p>", text_body="t")
+    with patch("investmentops.notifications.requests.post") as post:
+        result = sender.send(text="mensaje")
 
     assert result["status"] == "dry_run"
+    post.assert_not_called()
 
 
-def test_sender_sends_payload_via_brevo(monkeypatch):
-    monkeypatch.setenv("BREVO_API_KEY", "secret-key")
-    monkeypatch.setenv("BREVO_SENDER_EMAIL", "me@example.com")
-    monkeypatch.setenv("BREVO_ALERT_RECIPIENT", "to@example.com")
-    sender = TransactionalEmailSender(
-        config={"notifications": {"dry_run": False, "brevo": {}}}
+def test_sender_sends_payload_via_telegram(monkeypatch):
+    monkeypatch.setenv("TOKEN_TELEGRAM", "secret-token")
+    monkeypatch.setenv("TOKEN_NUMBER", "123456")
+    sender = TelegramMessageSender(
+        config={"notifications": {"dry_run": False, "telegram": {}}}
     )
     response = Mock()
-    response.status_code = 201
+    response.status_code = 200
+    response.json.return_value = {"ok": True, "result": {"message_id": 42}}
 
     with patch(
         "investmentops.notifications.requests.post", return_value=response
     ) as post:
-        result = sender.send(subject="Alerta", html_body="<p>h</p>", text_body="t")
+        result = sender.send(text="Alerta")
 
     assert result["status"] == "sent"
-    call = post.call_args
-    assert call.kwargs["headers"]["api-key"] == "secret-key"
-    assert call.kwargs["json"]["subject"] == "Alerta"
-    assert call.kwargs["json"]["to"] == [{"email": "to@example.com", "name": "to@example.com"}]
+    assert result["message_id"] == 42
+    post.assert_called_once()
+    url = post.call_args.args[0]
+    assert url.endswith("/botsecret-token/sendMessage")
+    assert post.call_args.kwargs["json"] == {"chat_id": "123456", "text": "Alerta"}
 
 
 def test_sender_error_does_not_leak_secret(monkeypatch):
-    monkeypatch.setenv("BREVO_API_KEY", "super-secret-123")
-    monkeypatch.setenv("BREVO_SENDER_EMAIL", "me@example.com")
-    monkeypatch.setenv("BREVO_ALERT_RECIPIENT", "to@example.com")
-    sender = TransactionalEmailSender(
-        config={"notifications": {"dry_run": False, "brevo": {}}}
+    monkeypatch.setenv("TOKEN_TELEGRAM", "super-secret-123")
+    monkeypatch.setenv("TOKEN_NUMBER", "123456")
+    sender = TelegramMessageSender(
+        config={"notifications": {"dry_run": False, "telegram": {}}}
     )
     response = Mock()
     response.status_code = 401
 
-    with patch("investmentops.notifications.requests.post", return_value=response):
-        with pytest.raises(EmailSendError) as excinfo:
-            sender.send(subject="s", html_body="h", text_body="t")
+    with (
+        patch("investmentops.notifications.requests.post", return_value=response),
+        pytest.raises(TelegramSendError) as excinfo,
+    ):
+        sender.send(text="mensaje")
 
     assert "super-secret-123" not in str(excinfo.value)
 
 
-def test_build_command_email_includes_fields():
-    subject, html_body, text = build_command_email(
+def test_sender_network_error_does_not_leak_token(monkeypatch):
+    import requests
+
+    monkeypatch.setenv("TOKEN_TELEGRAM", "super-secret-123")
+    monkeypatch.setenv("TOKEN_NUMBER", "123456")
+    sender = TelegramMessageSender(
+        config={"notifications": {"dry_run": False, "telegram": {}}}
+    )
+
+    with patch(
+        "investmentops.notifications.requests.post",
+        side_effect=requests.ConnectionError("failed https://api.telegram.org/botsecret"),
+    ), pytest.raises(TelegramSendError) as excinfo:
+        sender.send(text="mensaje")
+
+    assert "super-secret-123" not in str(excinfo.value)
+
+
+@pytest.mark.parametrize(
+    ("chat_key", "chat_value"),
+    [("TOKEN_NUMBER", "config-chat"), ("TELEGRAM_NUMBER", "legacy-chat")],
+)
+def test_sender_accepts_attached_config_key_names(chat_key, chat_value):
+    sender = TelegramMessageSender(
+        config={
+            "notifications": {
+                "dry_run": False,
+                "telegram": {
+                    "TOKEN_TELEGRAM": "config-token",
+                    chat_key: chat_value,
+                },
+            }
+        }
+    )
+    response = Mock()
+    response.status_code = 200
+    response.json.return_value = {"ok": True, "result": {}}
+
+    with patch("investmentops.notifications.requests.post", return_value=response) as post:
+        sender.send(text="mensaje")
+
+    assert post.call_args.kwargs["json"]["chat_id"] == chat_value
+
+
+def test_sender_truncates_to_telegram_limit(monkeypatch):
+    monkeypatch.setenv("TOKEN_TELEGRAM", "token")
+    monkeypatch.setenv("TOKEN_NUMBER", "123456")
+    sender = TelegramMessageSender(
+        config={"notifications": {"dry_run": False, "telegram": {}}}
+    )
+    response = Mock()
+    response.status_code = 200
+    response.json.return_value = {"ok": True, "result": {}}
+
+    with patch("investmentops.notifications.requests.post", return_value=response) as post:
+        sender.send(text="x" * 5000)
+
+    sent_message = post.call_args.kwargs["json"]["text"]
+    assert len(sent_message) == 4096
+    assert sent_message.endswith("...")
+
+
+def test_build_command_message_includes_fields():
+    text = build_command_message(
         command="portfolio",
         run_id="2026-09-05T09:00:00Z",
         status="completed",
@@ -74,10 +139,9 @@ def test_build_command_email_includes_fields():
         report_path="reports/portfolio.md",
     )
 
-    assert subject == "InvestmentOps: resultado de portfolio"
+    assert "InvestmentOps: resultado de portfolio" in text
     for field in ("portfolio", "AAPL", "MSFT", "nuevo: MSFT", "reports/portfolio.md"):
         assert field in text
-    assert "<p>" in html_body
 
 
 # --- Política anti-ruido ---
@@ -117,11 +181,11 @@ def test_policy_cooldown_blocks_second_signal():
 
 def test_policy_from_config_respects_zero_interval():
     policy = NotificationPolicy.from_config(
-        {"notifications": {"min_interval_seconds": 0, "max_emails_per_day": 500, "silence_window": ""}}
+        {"notifications": {"min_interval_seconds": 0, "max_notifications_per_day": 500, "silence_window": ""}}
     )
 
     assert policy.min_interval_seconds == 0.0
-    assert policy.max_emails_per_day == 500
+    assert policy.max_notifications_per_day == 500
 
     # Sin cooldown, la misma señal se vuelve a autorizar de inmediato.
     assert policy.should_send(
@@ -136,7 +200,7 @@ def test_policy_from_config_respects_zero_interval():
 def test_policy_daily_cap_blocks():
     clock = {"now": 1_000_000.0}
     policy = NotificationPolicy(
-        state_path=None, silence_window="", max_emails_per_day=2, clock=lambda: clock["now"]
+        state_path=None, silence_window="", max_notifications_per_day=2, clock=lambda: clock["now"]
     )
     policy.record_sent(command="screener", ticker="A", now=clock["now"])
     policy.record_sent(command="screener", ticker="B", now=clock["now"])

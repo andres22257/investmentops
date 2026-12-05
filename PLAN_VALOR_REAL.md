@@ -156,7 +156,7 @@ Compara con ejecuciones anteriores
         ↓
 Detecta cambios o resultados importantes
         ↓
-Envía correos asociados a los comandos
+Envía avisos de Telegram asociados a los comandos
         ↓
 Espera el intervalo configurado
         ↓
@@ -169,13 +169,13 @@ La vigilancia debe ejecutar los comandos configurados de manera controlada, evit
 
 ---
 
-## Un correo por comando
+## Un aviso de Telegram por comando
 
-La intención es que cada comando ejecutado pueda enviar su propio correo. No se quiere únicamente un resumen global al final.
+La intención es que cada comando ejecutado pueda enviar su propio aviso. No se quiere únicamente un resumen global al final.
 
-Cada correo debe indicar nombre del comando, identificador del ciclo, fecha y hora, estado de la ejecución, tickers o posiciones analizadas, resultados importantes, cambios frente al ciclo anterior, posibles señales de compra, venta o revisión, datos faltantes, limitaciones, ubicación o enlace del reporte completo y coste o cantidad de llamadas si es posible calcularlo.
+Cada aviso debe indicar nombre del comando, identificador del ciclo, fecha y hora, estado de la ejecución, tickers o posiciones analizadas, resultados importantes, cambios frente al ciclo anterior, posibles señales de compra, venta o revisión, datos faltantes, limitaciones, ubicación o enlace del reporte completo y coste o cantidad de llamadas si es posible calcularlo.
 
-Ejemplos de asuntos:
+Ejemplo de mensaje:
 
 ```text
 InvestmentOps: resultado de portfolio
@@ -185,36 +185,34 @@ InvestmentOps: resultado de expectations
 InvestmentOps: error en earnings-screener
 ```
 
-Debe existir una forma de evitar enviar el mismo correo repetidamente cuando un ciclo se reintenta o cuando no hay cambios. También debe existir un limitador de frecuencia para impedir correos cada pocos segundos. Debe ser posible configurar por comando y ticker el umbral de importancia, el intervalo mínimo entre avisos, una ventana de silencio y si los resultados se envían individualmente o agrupados.
+Debe existir una forma de evitar enviar el mismo aviso repetidamente cuando un ciclo se reintenta o cuando no hay cambios. También debe existir un limitador de frecuencia para impedir notificaciones cada pocos segundos. Debe ser posible configurar por comando y ticker el umbral de importancia, el intervalo mínimo entre avisos, una ventana de silencio y si los resultados se envían individualmente o agrupados.
 
-La política por defecto debe ser conservadora: un comando puede ejecutarse frecuentemente para observar el mercado, pero solo debe mandar correo cuando aparezca una señal nueva, fuerte y respaldada por datos. Los resultados sin acción pueden guardarse en el histórico sin enviar un correo inmediato.
+La política por defecto debe ser conservadora: un comando puede ejecutarse frecuentemente para observar el mercado, pero solo debe mandar un aviso cuando aparezca una señal nueva, fuerte y respaldada por datos. Los resultados sin acción pueden guardarse en el histórico sin enviar una notificación inmediata.
 
 ---
 
-## Brevo
+## Telegram
 
-Brevo puede ser el proveedor de correo, pero el ejemplo proporcionado usa `EmailCampaignsApi`, que está orientado a campañas de marketing. Para alertas individuales de InvestmentOps se debe estudiar y utilizar la API de **Transactional Email** de Brevo.
+Telegram es el canal de notificación. El monitor envía mensajes al chat configurado usando la API de bots `sendMessage`.
 
-La integración debe contemplar remitente verificado, destinatario configurable, contenido HTML y texto plano, asunto específico para cada comando, modo de prueba sin enviar correos reales, reintentos limitados, manejo de errores y límites de API, registro del estado del envío, prevención de duplicados y protección de datos sensibles en el contenido y los logs.
+La integración contempla identificador del chat configurable, mensajes de texto, modo de prueba sin enviar mensajes reales, reintentos limitados, manejo de errores y límites de API, registro del estado del envío, prevención de duplicados y protección de datos sensibles en el contenido y los logs.
 
-La API key que el usuario compartió en la conversación debe considerarse comprometida. Debe revocarse y generarse una nueva antes de implementar la integración. Nunca se debe guardar una clave real en este archivo, código, tests, Git, reportes, correos ni logs.
+El token del bot y el identificador del chat no deben aparecer en este archivo, código, tests, Git, reportes ni logs.
 
 La configuración debe utilizar variables de entorno o un archivo local no versionado, por ejemplo:
 
 ```text
-BREVO_API_KEY
-BREVO_SENDER_EMAIL
-BREVO_SENDER_NAME
-BREVO_ALERT_RECIPIENT
+TOKEN_TELEGRAM
+TOKEN_NUMBER
 ```
 
 ---
 
 ## Resultados, JSON e histórico
 
-Cada ejecución debe producir un reporte humano y una salida estructurada para automatización, comparación y correos.
+Cada ejecución debe producir un reporte humano y una salida estructurada para automatización, comparación y notificaciones.
 
-El resultado debería poder identificar ciclo de ejecución, comando, estado, fecha de inicio y finalización, ticker o posiciones analizadas, resultados, cambios desde la ejecución anterior, fuentes y fechas de datos, limitaciones, fallos parciales, ruta del reporte y estado del correo enviado.
+El resultado debería poder identificar ciclo de ejecución, comando, estado, fecha de inicio y finalización, ticker o posiciones analizadas, resultados, cambios desde la ejecución anterior, fuentes y fechas de datos, limitaciones, fallos parciales, ruta del reporte y estado de la notificación enviada.
 
 Ejemplo conceptual:
 
@@ -235,7 +233,7 @@ Ejemplo conceptual:
 
 El formato exacto debe adaptarse a los modelos existentes. No se deben crear estructuras duplicadas si el proyecto ya tiene modelos adecuados.
 
-Debe conservarse suficiente histórico para saber qué datos generaron una señal, cuándo fueron consultados, qué modelo se usó y qué correo se envió.
+Debe conservarse suficiente histórico para saber qué datos generaron una señal, cuándo fueron consultados, qué modelo se usó y qué notificación se envió.
 
 ---
 
@@ -253,7 +251,7 @@ USER_APPROVED
 EXECUTED
 ```
 
-Un correo con `BUY` o `SELL` debe incluir evidencia, horizonte temporal, confianza razonable, incertidumbre, limitaciones y condiciones que invaliden la señal. La decisión final y cualquier orden deben depender del usuario.
+Un aviso con `BUY` o `SELL` debe incluir evidencia, horizonte temporal, confianza razonable, incertidumbre, limitaciones y condiciones que invaliden la señal. La decisión final y cualquier orden deben depender del usuario.
 
 La ejecución automática en broker queda fuera del alcance de este trabajo.
 
@@ -285,8 +283,7 @@ InvestmentOps debe terminar funcionando como un sistema personal que:
 - evalúa y mejora los demás comandos;
 - puede cambiar de API key de OpenRouter ante agotamiento real;
 - conserva reportes, datos, cambios y limitaciones;
-- envía un correo por cada comando ejecutado;
-- usa Brevo de forma segura para correo transaccional;
+- envía un aviso de Telegram por cada comando ejecutado;
 - avisa de posibles compras o ventas sin ejecutarlas;
 - deja al usuario revisar y decidir;
 - no necesita fusionarse con FinceptTerminal.
@@ -309,8 +306,8 @@ El plan debe respetar estas condiciones:
 - mejorar `investigate`;
 - revisar y hacer más prudente `expectations`;
 - evaluar todos los comandos restantes antes de descartarlos;
-- contemplar correos individuales por comando;
-- usar Brevo Transactional Email y secretos seguros;
+- contemplar avisos individuales por comando en Telegram;
+- usar secretos seguros, almacenados solo en configuración local no versionada;
 - investigar la rotación de claves de OpenRouter;
 - aislar contextos de IA cuando corresponda;
 - no ejecutar órdenes reales;

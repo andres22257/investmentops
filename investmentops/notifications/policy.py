@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Mapping
+from typing import Any
 
 from investmentops.signals import SignalDecision
 
-#: Decisiones que SÍ pueden generar correo (el resto se guarda sin avisar).
+#: Decisiones que SÍ pueden generar una notificación (el resto se guarda sin avisar).
 _NOTIFY_DECISIONS = frozenset({SignalDecision.SIGNAL, SignalDecision.REVIEW_REQUIRED})
 
 
@@ -19,19 +20,19 @@ def _default_clock() -> float:
 
 
 class NotificationPolicy:
-    """Decide si un evento merece correo, con cooldown, dedup y ventana de silencio."""
+    """Decide si un evento merece aviso, con cooldown, dedup y ventana de silencio."""
 
     def __init__(
         self,
         *,
         min_interval_seconds: float = 21600.0,
-        max_emails_per_day: int = 3,
+        max_notifications_per_day: int = 3,
         silence_window: str = "22:00-08:00",
         state_path: str | Path | None = None,
         clock: Callable[[], float] | None = None,
     ) -> None:
         self.min_interval_seconds = float(min_interval_seconds)
-        self.max_emails_per_day = int(max_emails_per_day)
+        self.max_notifications_per_day = int(max_notifications_per_day)
         self.silence_window = silence_window or ""
         self.state_path = Path(state_path) if state_path else None
         self._clock = clock if clock is not None else _default_clock
@@ -40,18 +41,21 @@ class NotificationPolicy:
     @classmethod
     def from_config(
         cls, config: Mapping[str, Any] | None, *, clock: Callable[[], float] | None = None
-    ) -> "NotificationPolicy":
+    ) -> NotificationPolicy:
         notifications = (config or {}).get("notifications") or {}
         # OJO: no usar `or` con el default: `0` es válido (sin cooldown / sin tope).
         raw_interval = notifications.get("min_interval_seconds", 21600)
         min_interval_seconds = (
             21600.0 if raw_interval in (None, "") else max(0.0, float(raw_interval))
         )
-        raw_cap = notifications.get("max_emails_per_day", 3)
-        max_emails_per_day = 3 if raw_cap in (None, "") else int(raw_cap)
+        raw_cap = notifications.get(
+            "max_notifications_per_day",
+            notifications.get("max_emails_per_day", 3),
+        )
+        max_notifications_per_day = 3 if raw_cap in (None, "") else int(raw_cap)
         return cls(
             min_interval_seconds=min_interval_seconds,
-            max_emails_per_day=max_emails_per_day,
+            max_notifications_per_day=max_notifications_per_day,
             silence_window=notifications.get("silence_window", "22:00-08:00") or "",
             state_path=notifications.get("state_path"),
             clock=clock,
@@ -88,8 +92,8 @@ class NotificationPolicy:
             return False, "cooldown por (comando, ticker)"
 
         day_key = self._day_key(now)
-        if self._state.get("daily_counts", {}).get(day_key, 0) >= self.max_emails_per_day:
-            return False, "tope diario de correos"
+        if self._state.get("daily_counts", {}).get(day_key, 0) >= self.max_notifications_per_day:
+            return False, "tope diario de notificaciones"
 
         return True, "autorizado"
 

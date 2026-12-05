@@ -2,7 +2,7 @@
 
 Fase 2 del plan `PLAN_ACCION.md`: cada ejecución produce, además del reporte
 humano, una salida JSON para automatización, comparación entre ciclos y
-correos. `RunResult` no reutiliza `ResearchResult`: es el registro de UNA
+notificaciones. `RunResult` no reutiliza `ResearchResult`: es el registro de UNA
 ejecución de un comando (no el resultado de una investigación puntual), y se
 serializa con una función explícita (no `dataclasses.asdict`) para controlar
 `datetime`, `Path` y estructuras anidadas.

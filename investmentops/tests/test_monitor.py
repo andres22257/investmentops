@@ -87,7 +87,7 @@ def test_run_monitor_notifies_signal_when_enabled(tmp_path):
                 "enabled": True,
                 "dry_run": True,
                 "min_interval_seconds": 0,
-                "max_emails_per_day": 10,
+                "max_notifications_per_day": 10,
                 "silence_window": "",
             },
         ),
@@ -113,7 +113,7 @@ def test_run_monitor_does_not_notify_non_signal(tmp_path):
                 "enabled": True,
                 "dry_run": True,
                 "min_interval_seconds": 0,
-                "max_emails_per_day": 10,
+                "max_notifications_per_day": 10,
                 "silence_window": "",
             },
         ),
@@ -143,15 +143,15 @@ def test_run_monitor_captures_runner_error(tmp_path):
     assert results[0]["notified"] is False
 
 
-def test_run_monitor_survives_email_send_failure(tmp_path, monkeypatch):
+def test_run_monitor_survives_telegram_send_failure(tmp_path, monkeypatch):
     import investmentops.monitor as monitor_mod
 
     class _BoomSender:
         def send(self, **kwargs):
-            raise RuntimeError("smtp caido")
+            raise RuntimeError("telegram caido")
 
     monkeypatch.setattr(
-        monitor_mod, "TransactionalEmailSender", lambda config=None: _BoomSender()
+        monitor_mod, "TelegramMessageSender", lambda config=None: _BoomSender()
     )
 
     def runner(name, cfg):
@@ -170,7 +170,7 @@ def test_run_monitor_survives_email_send_failure(tmp_path, monkeypatch):
                 "enabled": True,
                 "dry_run": False,
                 "min_interval_seconds": 0,
-                "max_emails_per_day": 10,
+                "max_notifications_per_day": 10,
                 "silence_window": "",
             },
         ),
@@ -180,7 +180,7 @@ def test_run_monitor_survives_email_send_failure(tmp_path, monkeypatch):
         max_cycles=1,
     )
 
-    # El correo falla, pero el monitor NO crashea y deja registrado el motivo.
+    # El fallo de Telegram no crashea el monitor y queda registrado.
     assert results[0]["notified"] is False
     assert "fallo al enviar" in results[0]["notify_reason"]
 

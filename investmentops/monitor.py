@@ -2,7 +2,7 @@
 
 Ejecuta los comandos configurados en `[monitor].commands`, guarda el
 `RunResult` de cada uno (Fase 2), detecta cambios frente al ciclo anterior y
-envía correo solo cuando la política anti-ruido (Fase 4) lo autoriza. El
+envía mensajes a Telegram solo cuando la política anti-ruido lo autoriza. El
 reloj, el `sleep` y el runner de comandos son inyectables para poder probar
 el bucle sin esperas reales ni red.
 
@@ -23,7 +23,7 @@ from typing import Any, Callable, Mapping, Sequence
 
 from investmentops.config import load_config
 from investmentops.core.run_history import build_run_result, save_run_result
-from investmentops.notifications import TransactionalEmailSender, build_command_email
+from investmentops.notifications import TelegramMessageSender, build_command_message
 from investmentops.notifications.policy import NotificationPolicy
 from investmentops.signals import SignalDecision
 
@@ -134,7 +134,7 @@ def run_monitor(
     notifications = cfg.get("notifications") or {}
     notifications_enabled = bool(notifications.get("enabled", False))
     policy = NotificationPolicy.from_config(cfg)
-    sender = TransactionalEmailSender(config=cfg)
+    sender = TelegramMessageSender(config=cfg)
 
     output_dir = str((cfg.get("output") or {}).get("output_dir") or "reports")
 
@@ -203,7 +203,7 @@ def run_monitor(
                     notify_reason = reason
                     if allowed:
                         try:
-                            subject, html_body, text_body = build_command_email(
+                            message = build_command_message(
                                 command=spec,
                                 run_id=run.run_id,
                                 status=outcome.status,
@@ -213,9 +213,7 @@ def run_monitor(
                                 limitations=outcome.limitations,
                                 report_path=run.report_path,
                             )
-                            send_result = sender.send(
-                                subject=subject, html_body=html_body, text_body=text_body
-                            )
+                            send_result = sender.send(text=message)
                             policy.record_sent(
                                 command=spec,
                                 ticker=primary_ticker,
@@ -226,8 +224,8 @@ def run_monitor(
                                 notify_reason = (
                                     f"envío no confirmado ({send_result.get('status')})"
                                 )
-                        except Exception as exc:  # noqa: BLE001 — un correo fallido no debe detener el monitor
-                            notify_reason = f"fallo al enviar correo: {type(exc).__name__}"
+                        except Exception as exc:  # noqa: BLE001 — Telegram no debe detener el monitor
+                            notify_reason = f"fallo al enviar Telegram: {type(exc).__name__}"
                             notified = False
 
                 cycle_results.append(
@@ -305,7 +303,7 @@ def _extract_tickers(value: Any) -> list[str]:
             return
         if isinstance(item, dict):
             # Solo claves de ticker: NO recorrer `summary`/`news`/etc. como si
-            # fueran tickers (evita listas falsas de "tickers" en el correo).
+            # fueran tickers (evita listas falsas de "tickers" en el mensaje).
             for key in ("ticker", "tickers", "symbol", "review_tickers"):
                 if key in item:
                     raw = item[key]
@@ -472,7 +470,7 @@ def _sector_scan_ai_results(payload: Any) -> list[str]:
 
 
 def _format_expectations_buy(item: Any) -> str:
-    """Formatea una compra final de expectations para el correo."""
+    """Formatea una compra final de expectations para la notificación."""
     ticker = str(getattr(item, "ticker", "") or "").strip().upper()
     price = getattr(item, "current_price", None)
     entry = getattr(item, "entry_signal", None) or "N/D"
@@ -490,7 +488,7 @@ def _format_expectations_buy(item: Any) -> str:
 
 
 def _summarize_signal_results(payload: Any) -> list[str]:
-    """Líneas legibles con la decisión a tomar (para el cuerpo del correo)."""
+    """Líneas legibles con la decisión a tomar (para el cuerpo del aviso)."""
     if isinstance(payload, dict):
         review = payload.get("review_tickers")
         if review:
@@ -765,7 +763,7 @@ def outcome_from_dispatch(command: str, result: Any) -> CommandOutcome:
             command=command, status="completed", results=[payload], report_paths=paths
         )
 
-    # `news-trading` devuelve un dict: el correo solo debe listar los tickers
+    # `news-trading` devuelve un dict: Telegram solo debe listar los tickers
     # a revisar (`review_tickers`), no el universo completo ni el `summary`.
     if isinstance(payload, dict):
         review = payload.get("review_tickers") or []
@@ -874,7 +872,7 @@ def format_monitor_results(results: Sequence[dict[str, Any]]) -> str:
     for entry in results:
         lines.append(
             f"[{entry['cycle']}] {entry['command']}: {entry['status']} · "
-            f"decisión {entry['decision']} · correo "
+            f"decisión {entry['decision']} · Telegram "
             f"{'sí' if entry['notified'] else 'no'} ({entry['notify_reason']})"
         )
     return "\n".join(lines)

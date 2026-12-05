@@ -12,9 +12,9 @@ Corrección de tests preexistentes obsoletos y configuración final:
   `"finnhub"`, que ya es soportado; ahora usan un nombre inexistente.
 - `monitor.py`: `_parse_end` acepta hora del día (`"16:00"`) como parada diaria,
   y `outcome_from_dispatch` deriva `SignalDecision` (SIGNAL/REVIEW_REQUIRED)
-  de resultados fuertes para que el correo solo se dispare ante señales reales.
-- `config.local.toml`: Brevo configurado (api_key, sender_name, recipient),
-  `[notifications].enabled=true` (dry_run=true), `[monitor].commands` con los
+  de resultados fuertes para que Telegram solo se dispare ante señales reales.
+- `config.local.toml`: configuración local de notificaciones (`dry_run=true`),
+  `[monitor].commands` con los
   8 comandos periódicos y `[monitor].end="16:00"`.
 
 Nota de suite: los tests que dependen de red (yfinance/FMP/DeepSeek en vivo)
@@ -72,7 +72,7 @@ Fase 5 del plan `PLAN_ACCION.md` (núcleo del `monitor`):
   ciclos con reloj, `sleep` y `run_command` inyectables; captura fallos
   parciales sin detener el ciclo).
 - Integra Fase 2 (`build_run_result`/`save_run_result` → histórico por ciclo)
-  y Fase 4 (`NotificationPolicy` + `TransactionalEmailSender` → un correo por
+  y Fase 4 (`NotificationPolicy` + `TelegramMessageSender` → un aviso por
   comando solo si la política lo autoriza).
 - `config.example.toml`: sección `[monitor]` (`interval_seconds`, `end`,
   `commands`).
@@ -80,17 +80,17 @@ Fase 5 del plan `PLAN_ACCION.md` (núcleo del `monitor`):
 - Pendiente (integración): subcomando CLI `monitor` + registro de runners
   reales por comando.
 
-Fase 4 del plan `PLAN_ACCION.md` (Brevo + anti-ruido):
+Fase 4 del plan `PLAN_ACCION.md` (Telegram + anti-ruido):
 
 - `investmentops/signals.py`: enum `SignalDecision` (`NO_ACTION`, `WATCH`,
   `SIGNAL`, `INSUFFICIENT_DATA`, `REVIEW_REQUIRED`).
-- `investmentops/notifications/__init__.py`: `TransactionalEmailSender`
-  (API SMTP de Brevo, `dry_run`, reintentos, sin exponer la API key) y
-  `build_command_email` (asunto + HTML + texto plano por comando).
+- `investmentops/notifications/__init__.py`: `TelegramMessageSender`
+  (API de Telegram, `dry_run`, reintentos, sin exponer el token) y
+  `build_command_message` (texto plano por comando).
 - `investmentops/notifications/policy.py`: `NotificationPolicy` con umbral
   (solo `SIGNAL`/`REVIEW_REQUIRED`), dedup por `event_key`, cooldown por
   (comando, ticker), tope diario y ventana de silencio, con estado persistido.
-- `config.example.toml`: secciones `[notifications]` y `[notifications.brevo]`.
+- `config.example.toml`: secciones `[notifications]` y `[notifications.telegram]`.
 - Tests: `investmentops/tests/test_notifications.py` (10 tests, sin red).
 - El cableado de llamadas reales (tras los screeners/monitor) se hace en Fase 5.
 

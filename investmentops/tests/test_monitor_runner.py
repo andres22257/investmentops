@@ -193,7 +193,7 @@ def test_outcome_from_dispatch_derives_signal_from_portfolio_buy():
     outcome = outcome_from_dispatch("portfolio", rec)
 
     assert outcome.decision == SignalDecision.SIGNAL
-    # Solo la acción ejecutable entra en tickers y en el cuerpo del correo.
+    # Solo la acción ejecutable entra en tickers y en el mensaje.
     assert outcome.tickers == ["AAPL"]
     assert outcome.results and outcome.results[0].startswith("COMPRAR AAPL")
 

@@ -143,28 +143,26 @@ output_dir = "reports/"
 save_json = false             # guardar RunResult JSON en <output>/runs/ por ejecución
 
 [notifications]
-# Correo transaccional por comando (Fase 4). El correo es la EXCEPCIÓN:
-# solo se envía ante una señal SIGNAL nueva, multifactor y respaldada.
+# Avisos de Telegram por comando. Solo se envían ante una señal SIGNAL nueva.
 enabled = false            # OFF por defecto
-provider = "brevo"
+provider = "telegram"
 dry_run = true             # nunca enviar de verdad hasta revisar el contenido
 digest = true              # agrupar cambios menores en UN resumen diario
-min_interval_seconds = 21600   # 6h mínimo entre correos del mismo (comando, ticker)
-max_emails_per_day = 3         # tope diario global de correos
+min_interval_seconds = 21600   # 6h mínimo entre avisos del mismo (comando, ticker)
+max_notifications_per_day = 3  # tope diario global de avisos
 silence_window = "22:00-08:00" # ventana de silencio (no molestar de noche)
 state_path = ".investmentops_cache/notifications_state.json"
 
-[notifications.brevo]      # credenciales SOLO vía env o config.local.toml
-# sender_email = ""        # BREVO_SENDER_EMAIL
-# sender_name = ""         # BREVO_SENDER_NAME
-# recipient = ""           # BREVO_ALERT_RECIPIENT
+[notifications.telegram]    # credenciales SOLO vía env o config.local.toml
+# TOKEN_TELEGRAM = ""      # también puede usarse TELEGRAM_BOT_TOKEN
+# TOKEN_NUMBER = ""        # chat_id; también puede usarse TELEGRAM_CHAT_ID
 
 [monitor]
 # Vigilancia durante el día. Cada comando, al TERMINAR, espera
 # `interval_seconds` antes de poder ejecutarse de nuevo (la MISMA espera
 # para todos). `portfolio` y `portfolio-review` pueden incluirse en
 # `commands` y se ejecutan TAL CUAL (congelados), sin modificar su código
-# ni su salida. Reutiliza Fase 2 (histórico JSON) y Fase 4 (correo).
+# ni su salida. Reutiliza Fase 2 (histórico JSON) y Fase 4 (Telegram).
 interval_seconds = 1200    # espera (segundos) entre fin y siguiente ejecución (1200 = 20 min)
 end = ""                   # hora de fin ISO (ej. "2026-09-05T18:00:00+00:00"); vacío = sin fin
 commands = []              # comandos a vigilar (ej. ["portfolio", "investigate", "expectations"])
